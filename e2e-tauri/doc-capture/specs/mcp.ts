@@ -133,7 +133,7 @@ describe('MCP screenshots', () => {
       clientInfo: { name: 'doc-capture', version: '0' },
     })
     mcp.notify('notifications/initialized')
-    await browser.waitUntil(async () => (await mcp.call<{ connected: boolean }>('get_status'))?.connected === true, {
+    await browser.waitUntil(async () => (await mcp.call<{ open: boolean }>('get_status'))?.open === true, {
       timeoutMsg: 'get_status did not report the virtual keyboard',
     })
 

@@ -20,7 +20,7 @@ const NO_ARGUMENTS: &str = r#"{"type":"object","properties":{},"additionalProper
 /// property as a JSON text fragment.
 macro_rules! uid_prop {
     () => {
-        r#""uid":{"type":"string","description":"The keyboard's uid (see list_keyboards). Default: the connected keyboard."}"#
+        r#""uid":{"type":"string","description":"The keyboard's uid (see list_keyboards). Default: the keyboard shown in Pipette's keymap editor."}"#
     };
 }
 macro_rules! range_prop {
@@ -81,47 +81,47 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "list_keyboards",
-        description: "Lists the keyboards that have typing data: { keyboards: [{ uid, name }] }. Use a uid to read the analytics of a keyboard that is not connected.",
+        description: "Lists the keyboards that have typing data: { keyboards: [{ uid, name }] }. Use a uid to read the analytics of a keyboard whose keymap Pipette is not showing.",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {
         name: "get_status",
-        description: "The connected keyboard: name, uid, Vial protocol, layer count, matrix size, and whether it is locked (null while unknown). Returns { connected: false } when none is connected.",
+        description: "The keyboard whose keymap Pipette is showing (selected from Pipette's device list): name, uid, Vial protocol, layer count, matrix size, and whether it is locked (null while unknown). The other keyboard tools act on this keyboard. Returns { open: false } when no keyboard's keymap is shown; a keyboard only listed on the device selection screen is not included.",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {
         name: "get_keymap",
-        description: "The connected keyboard's keymap. keys lists the physical keys once ({ row, col, x, y, w } in key units, the current layout options applied, encoders left out); each layer's keycodes is a list of QMK ids in the same order as keys. Also the layer names.",
+        description: "The keymap of the keyboard shown in Pipette's keymap editor. keys lists the physical keys once ({ row, col, x, y, w } in key units, the current layout options applied, encoders left out); each layer's keycodes is a list of QMK ids in the same order as keys. Also the layer names.",
         input_schema: object_schema!(layer_prop!("Only this layer. Default: every layer.")),
     },
     ToolDef {
         name: "get_dynamic_entries",
-        description: "The connected keyboard's tap dance, combo, key override and alt repeat key entries, keycodes as QMK ids, with the entry counts the firmware supports. Mods and options are the firmware's bit masks.",
+        description: "The tap dance, combo, key override and alt repeat key entries of the keyboard shown in Pipette's keymap editor, keycodes as QMK ids, with the entry counts the firmware supports. Mods and options are the firmware's bit masks.",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {
         name: "get_macros",
-        description: "The connected keyboard's macros in the .vil text form: each macro a list of actions [\"text\", \"...\"], [\"tap\"|\"down\"|\"up\", \"KC_...\", ...] or [\"delay\", ms].",
+        description: "The macros of the keyboard shown in Pipette's keymap editor, in the .vil text form: each macro a list of actions [\"text\", \"...\"], [\"tap\"|\"down\"|\"up\", \"KC_...\", ...] or [\"delay\", ms].",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {
         name: "get_qmk_settings",
-        description: "The connected keyboard's QMK settings that it supports (TAPPING_TERM, Magic, mouse keys, ...): { tab, title, qsid, value } with min and max for numbers, bit for flags.",
+        description: "The QMK settings that the keyboard shown in Pipette's keymap editor supports (TAPPING_TERM, Magic, mouse keys, ...): { tab, title, qsid, value } with min and max for numbers, bit for flags.",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {
         name: "get_lighting",
-        description: "The connected keyboard's lighting type and its current values (backlight, RGB light or VialRGB with its supported modes).",
+        description: "The lighting type and current values of the keyboard shown in Pipette's keymap editor (backlight, RGB light or VialRGB with its supported modes).",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {
         name: "get_encoders",
-        description: "The connected keyboard's encoder keycodes per layer (cw, ccw as QMK ids).",
+        description: "The encoder keycodes per layer (cw, ccw as QMK ids) of the keyboard shown in Pipette's keymap editor.",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {
         name: "get_layout_options",
-        description: "The connected keyboard's layout options (split space, ISO enter, ...) and the chosen value of each.",
+        description: "The layout options (split space, ISO enter, ...) of the keyboard shown in Pipette's keymap editor and the chosen value of each.",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {
@@ -172,7 +172,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "get_tapping_term_analysis",
-        description: "Reads how long the tap-hold keys (LT, mod-tap, ...) were held, on this computer only, and gives a verdict on TAPPING_TERM: ok, canLower (with suggestedMs), nearTerm or unknown (with the reason). The current term is the connected keyboard's; otherwise QMK's 200 ms is assumed. This is an estimate from typing data, not a safety guarantee.",
+        description: "Reads how long the tap-hold keys (LT, mod-tap, ...) were held, on this computer only, and gives a verdict on TAPPING_TERM: ok, canLower (with suggestedMs), nearTerm or unknown (with the reason). The current term is read from the keyboard shown in Pipette's keymap editor; otherwise QMK's 200 ms is assumed. This is an estimate from typing data, not a safety guarantee.",
         input_schema: object_schema!(uid_prop!(), range_prop!("30d")),
     },
     ToolDef {
@@ -212,7 +212,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "diff_snapshot",
-        description: "The keys whose keycode differs between a saved snapshot and the connected keyboard: { layer, row, col, snapshot, current } as QMK ids, at most 300 listed (differenceCount gives the total).",
+        description: "The keys whose keycode differs between a saved snapshot and the keyboard shown in Pipette's keymap editor: { layer, row, col, snapshot, current } as QMK ids, at most 300 listed (differenceCount gives the total).",
         input_schema: r#"{"type":"object","properties":{"id":{"type":"string","description":"The snapshot's id (see list_snapshots)."}},"required":["id"],"additionalProperties":false}"#,
     },
     ToolDef {
@@ -222,32 +222,32 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_keys",
-        description: "Changes keys of the connected keyboard's keymap. Pipette shows the change (old and new keycode per key) and waits for the user's approval; a rejected change is an error. A backup is saved first (see list_backups). QK_BOOT and other reset keycodes need the keyboard unlocked, which Pipette asks the user to do. Keys already holding the keycode are left out; when nothing changes, it returns changed: false without asking.",
+        description: "Changes keys in the keymap of the keyboard shown in Pipette's keymap editor. Pipette shows the change (old and new keycode per key) and waits for the user's approval; a rejected change is an error. A backup is saved first (see list_backups). QK_BOOT and other reset keycodes need the keyboard unlocked, which Pipette asks the user to do. Keys already holding the keycode are left out; when nothing changes, it returns changed: false without asking.",
         input_schema: r#"{"type":"object","properties":{"changes":{"type":"array","minItems":1,"maxItems":1024,"items":{"type":"object","properties":{"layer":{"type":"integer","minimum":0,"maximum":31},"row":{"type":"integer","minimum":0},"col":{"type":"integer","minimum":0},"keycode":{"type":"string","description":"A QMK id such as KC_A, LT(1,KC_SPC) or MO(2)."}},"required":["layer","row","col","keycode"],"additionalProperties":false}}},"required":["changes"],"additionalProperties":false}"#,
     },
     ToolDef {
         name: "save_snapshot",
-        description: "Saves the connected keyboard's current keymap and settings as a named snapshot in Pipette's snapshot list (synced like the ones the user saves). No approval is asked. Fails when the keyboard already has the maximum number of snapshots.",
+        description: "Saves the current keymap and settings of the keyboard shown in Pipette's keymap editor as a named snapshot in Pipette's snapshot list (synced like the ones the user saves). No approval is asked. Fails when the keyboard already has the maximum number of snapshots.",
         input_schema: r#"{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":200}},"required":["label"],"additionalProperties":false}"#,
     },
     ToolDef {
         name: "restore_snapshot",
-        description: "Writes a saved snapshot (list_snapshots) or a backup (list_backups) back to the connected keyboard: keymap, encoders, tap dance, combos, key overrides, alt repeat keys, macros, layout options and QMK settings. Pipette shows the differences and waits for the user's approval, then asks the user to unlock the keyboard. A backup of the current state is saved first.",
+        description: "Writes a saved snapshot (list_snapshots) or a backup (list_backups) back to the keyboard shown in Pipette's keymap editor: keymap, encoders, tap dance, combos, key overrides, alt repeat keys, macros, layout options and QMK settings. Pipette shows the differences and waits for the user's approval, then asks the user to unlock the keyboard. A backup of the current state is saved first.",
         input_schema: r#"{"type":"object","properties":{"id":{"type":"string"},"source":{"type":"string","enum":["snapshot","backup"],"description":"Default: snapshot."}},"required":["id"],"additionalProperties":false}"#,
     },
     ToolDef {
         name: "set_layer_name",
-        description: "Renames a layer of the connected keyboard (an empty name clears it). Waits for the user's approval.",
+        description: "Renames a layer of the keyboard shown in Pipette's keymap editor (an empty name clears it). Waits for the user's approval.",
         input_schema: r#"{"type":"object","properties":{"layer":{"type":"integer","minimum":0,"maximum":31},"name":{"type":"string","maxLength":64}},"required":["layer","name"],"additionalProperties":false}"#,
     },
     ToolDef {
         name: "set_finger_assignment",
-        description: "Sets which finger types a key of the connected keyboard, for the ergonomics analytics. Keys are \"row,col\"; null puts a key back to the finger Pipette estimates. Fingers: left-pinky, left-ring, left-middle, left-index, left-thumb, right-thumb, right-index, right-middle, right-ring, right-pinky. Waits for the user's approval.",
+        description: "Sets which finger types a key of the keyboard shown in Pipette's keymap editor, for the ergonomics analytics. Keys are \"row,col\"; null puts a key back to the finger Pipette estimates. Fingers: left-pinky, left-ring, left-middle, left-index, left-thumb, right-thumb, right-index, right-middle, right-ring, right-pinky. Waits for the user's approval.",
         input_schema: r#"{"type":"object","properties":{"assignments":{"type":"object","minProperties":1,"propertyNames":{"pattern":"^\\d+,\\d+$"},"additionalProperties":{"oneOf":[{"type":"null"},{"type":"string","enum":["left-pinky","left-ring","left-middle","left-index","left-thumb","right-thumb","right-index","right-middle","right-ring","right-pinky"]}]}}},"required":["assignments"],"additionalProperties":false}"#,
     },
     ToolDef {
         name: "set_combo",
-        description: "Sets a combo entry of the connected keyboard: up to 4 keys pressed together give output. An empty keys list with output KC_NO clears it. Pipette shows the entry before and after and waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked, which Pipette asks the user to do. See get_dynamic_entries for the entry count.",
+        description: "Sets a combo entry of the keyboard shown in Pipette's keymap editor: up to 4 keys pressed together give output. An empty keys list with output KC_NO clears it. Pipette shows the entry before and after and waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked, which Pipette asks the user to do. See get_dynamic_entries for the entry count.",
         input_schema: object_schema!(
             index_prop!(),
             r#""keys":{"type":"array","maxItems":4,"items":{"type":"string"},"description":"QMK ids such as KC_J."}"#,
@@ -257,7 +257,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_tap_dance",
-        description: "Sets a tap dance entry of the connected keyboard: the keycodes for tap, hold, double tap and tap then hold (KC_NO for none) and its tapping term in ms. That tapping term is this entry's own (not TAPPING_TERM); a value taken from get_tapping_term_analysis is an estimate from typing data, not a safety guarantee. Pipette shows the entry before and after and waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        description: "Sets a tap dance entry of the keyboard shown in Pipette's keymap editor: the keycodes for tap, hold, double tap and tap then hold (KC_NO for none) and its tapping term in ms. That tapping term is this entry's own (not TAPPING_TERM); a value taken from get_tapping_term_analysis is an estimate from typing data, not a safety guarantee. Pipette shows the entry before and after and waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
         input_schema: object_schema!(
             index_prop!(),
             r#""on_tap":{"type":"string"},"on_hold":{"type":"string"},"on_double_tap":{"type":"string"},"on_tap_hold":{"type":"string"}"#,
@@ -267,7 +267,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_key_override",
-        description: "Sets a key override entry of the connected keyboard, with the fields get_dynamic_entries returns: trigger_key and replacement_key (QMK ids), layers (bit mask, bit n = layer n), trigger_mods, negative_mods and suppressed_mods (8-bit mod masks), options (the firmware's bits: 1 activation on trigger down, 2 on required mod down, 4 on negative mod up, 8 one shot, 16 no reregister, 32 no unregister on other key down) and enabled. Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        description: "Sets a key override entry of the keyboard shown in Pipette's keymap editor, with the fields get_dynamic_entries returns: trigger_key and replacement_key (QMK ids), layers (bit mask, bit n = layer n), trigger_mods, negative_mods and suppressed_mods (8-bit mod masks), options (the firmware's bits: 1 activation on trigger down, 2 on required mod down, 4 on negative mod up, 8 one shot, 16 no reregister, 32 no unregister on other key down) and enabled. Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
         input_schema: object_schema!(
             index_prop!(),
             r#""trigger_key":{"type":"string"},"replacement_key":{"type":"string"}"#,
@@ -279,7 +279,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_alt_repeat_key",
-        description: "Sets an alt repeat key entry of the connected keyboard: after last_key, the Alt Repeat key sends alt_key. allowed_mods is an 8-bit mod mask; options are the firmware's bits (1 default to this alt key, 2 bidirectional, 4 ignore mod handedness). Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        description: "Sets an alt repeat key entry of the keyboard shown in Pipette's keymap editor: after last_key, the Alt Repeat key sends alt_key. allowed_mods is an 8-bit mod mask; options are the firmware's bits (1 default to this alt key, 2 bidirectional, 4 ignore mod handedness). Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
         input_schema: object_schema!(
             index_prop!(),
             r#""last_key":{"type":"string"},"alt_key":{"type":"string"}"#,
@@ -289,7 +289,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_macro",
-        description: "Replaces one macro of the connected keyboard. actions uses the form get_macros returns: [\"text\", \"...\"] (printable ASCII), [\"tap\"|\"down\"|\"up\", \"KC_...\", ...] or [\"delay\", ms] (0 to 64000). All macros together must fit the keyboard's macro memory (get_macros gives bufferSize). Pipette shows the old and new macro and waits for the user's approval, then always asks the user to unlock the keyboard, as Vial requires for macros. A backup is saved first.",
+        description: "Replaces one macro of the keyboard shown in Pipette's keymap editor. actions uses the form get_macros returns: [\"text\", \"...\"] (printable ASCII), [\"tap\"|\"down\"|\"up\", \"KC_...\", ...] or [\"delay\", ms] (0 to 64000). All macros together must fit the keyboard's macro memory (get_macros gives bufferSize). Pipette shows the old and new macro and waits for the user's approval, then always asks the user to unlock the keyboard, as Vial requires for macros. A backup is saved first.",
         input_schema: object_schema!(
             r#""index":{"type":"integer","minimum":0,"description":"The macro's index (see get_macros)."}"#,
             r#""actions":{"type":"array","maxItems":256,"items":{"type":"array","minItems":1}}"#;
@@ -298,7 +298,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_qmk_setting",
-        description: "Sets one QMK setting the connected keyboard supports (see get_qmk_settings), named by qsid (with bit for a flag that shares its qsid with others) or by its title; a title that repeats needs qsid and bit. value is true or false for a flag, or an integer within the setting's min and max. Waits for the user's approval; a backup is saved first. A tapping term value from get_tapping_term_analysis is an estimate from typing data, not a safety guarantee: say so to the user.",
+        description: "Sets one QMK setting the keyboard shown in Pipette's keymap editor supports (see get_qmk_settings), named by qsid (with bit for a flag that shares its qsid with others) or by its title; a title that repeats needs qsid and bit. value is true or false for a flag, or an integer within the setting's min and max. Waits for the user's approval; a backup is saved first. A tapping term value from get_tapping_term_analysis is an estimate from typing data, not a safety guarantee: say so to the user.",
         input_schema: object_schema!(
             r#""qsid":{"type":"integer","minimum":0},"bit":{"type":"integer","minimum":0,"maximum":31}"#,
             r#""name":{"type":"string","description":"The setting's title, or tab/title. Some titles repeat within a tab (Permissive Hold and Retro Tapping in Tap-Hold): name those by qsid and bit."}"#,
@@ -308,7 +308,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_lighting",
-        description: "Sets lighting values of the connected keyboard and saves them on it. Give only the group its lighting type has (get_lighting): backlight {brightness 0-255, breathing}, rgblight {brightness, effect, effect_speed, hue, saturation, each 0-255} or vialrgb {mode (one of its supported modes), speed, hue, saturation 0-255, brightness up to its maxBrightness}; leave out the fields to keep. Waits for the user's approval. Lighting is not in Pipette's backups: the answer gives the previous values (previous) to set them back.",
+        description: "Sets lighting values of the keyboard shown in Pipette's keymap editor and saves them on it. Give only the group its lighting type has (get_lighting): backlight {brightness 0-255, breathing}, rgblight {brightness, effect, effect_speed, hue, saturation, each 0-255} or vialrgb {mode (one of its supported modes), speed, hue, saturation 0-255, brightness up to its maxBrightness}; leave out the fields to keep. Waits for the user's approval. Lighting is not in Pipette's backups: the answer gives the previous values (previous) to set them back.",
         input_schema: object_schema!(
             r#""backlight":{"type":"object","properties":{"brightness":{"type":"integer","minimum":0,"maximum":255},"breathing":{"type":"boolean"}},"additionalProperties":false}"#,
             r#""rgblight":{"type":"object","properties":{"brightness":{"type":"integer","minimum":0,"maximum":255},"effect":{"type":"integer","minimum":0,"maximum":255},"effect_speed":{"type":"integer","minimum":0,"maximum":255},"hue":{"type":"integer","minimum":0,"maximum":255},"saturation":{"type":"integer","minimum":0,"maximum":255}},"additionalProperties":false}"#,
@@ -317,7 +317,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_encoder",
-        description: "Sets the keycode an encoder of the connected keyboard sends on a layer when turned cw or ccw (see get_encoders). Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        description: "Sets the keycode an encoder of the keyboard shown in Pipette's keymap editor sends on a layer when turned cw or ccw (see get_encoders). Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
         input_schema: object_schema!(
             layer_prop!("The layer."),
             r#""index":{"type":"integer","minimum":0,"description":"The encoder's index."}"#,
@@ -328,7 +328,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_layout_options",
-        description: "Chooses a layout option of the connected keyboard (see get_layout_options): value true or false for an on/off option, or the index of a choice. This changes which physical keys the keymap shows; Pipette lists the keys that appear or go away and waits for the user's approval. A backup is saved first.",
+        description: "Chooses a layout option of the keyboard shown in Pipette's keymap editor (see get_layout_options): value true or false for an on/off option, or the index of a choice. This changes which physical keys the keymap shows; Pipette lists the keys that appear or go away and waits for the user's approval. A backup is saved first.",
         input_schema: object_schema!(
             r#""option":{"description":"The option's index or name.","oneOf":[{"type":"integer","minimum":0},{"type":"string"}]}"#,
             r#""value":{"oneOf":[{"type":"boolean"},{"type":"integer","minimum":0}]}"#;
@@ -346,7 +346,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "export_keymap",
-        description: "Opens Pipette's save dialog to export the connected keyboard: vil (Pipette's keyboard file), pdf (a printable keymap) or c (QMK keymap.c). The user picks where to save. Returns { saved: true, path } or { saved: false } when the user cancels.",
+        description: "Opens Pipette's save dialog to export the keyboard shown in Pipette's keymap editor: vil (Pipette's keyboard file), pdf (a printable keymap) or c (QMK keymap.c). The user picks where to save. Returns { saved: true, path } or { saved: false } when the user cancels.",
         input_schema: object_schema!(
             r#""format":{"type":"string","enum":["vil","pdf","c"]}"#;
             r#""format""#

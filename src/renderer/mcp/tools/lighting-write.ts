@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The MCP set_lighting tool: the backlight, RGB light or VialRGB values of
-// the connected keyboard, for the groups its lighting type has (as the
-// lighting editor, RGBConfigurator.tsx, offers them), written through
-// useKeyboard's setters and then saved on the keyboard (the editor's Save).
+// the keyboard whose keymap Pipette is showing, for the groups its lighting
+// type has (as the lighting editor, RGBConfigurator.tsx, offers them),
+// written through useKeyboard's setters and then saved on the keyboard (the
+// editor's Save).
 // Lighting is not part of a keyboard file, so no backup is saved; the
 // answer gives the previous values instead.
 

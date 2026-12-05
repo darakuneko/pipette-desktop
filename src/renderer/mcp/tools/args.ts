@@ -60,13 +60,13 @@ export function requiredBool(args: Args, name: string): boolean {
   return value
 }
 
-/** The keyboard the analytics are read for: `uid`, else the connected
- *  keyboard's. */
+/** The keyboard the analytics are read for: `uid`, else the one whose
+ *  keymap Pipette is showing. */
 export function resolveUid(args: Args, context: McpToolContext): string {
   const uid = optionalString(args, 'uid')
   if (uid) return uid
   const keyboard = context.keyboard()
-  if (!keyboard) throw new Error('uid is required while no keyboard is connected (see list_keyboards)')
+  if (!keyboard) throw new Error("uid is required while no keyboard's keymap is shown in Pipette (see list_keyboards)")
   return keyboard.state.uid
 }
 

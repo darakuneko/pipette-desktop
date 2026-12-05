@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// MCP write tools on the connected keyboard's dynamic entries: set_combo,
-// set_tap_dance, set_key_override and set_alt_repeat_key. Each replaces one
+// MCP write tools on the dynamic entries of the keyboard whose keymap
+// Pipette is showing: set_combo, set_tap_dance, set_key_override and set_alt_repeat_key. Each replaces one
 // entry through useKeyboard's setter, after the approval of
 // runApprovedWrite (run-approved-write.ts) showing the entry before and
 // after as get_dynamic_entries shows it. A reset keycode (QK_BOOT) in the

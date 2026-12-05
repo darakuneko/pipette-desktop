@@ -11,7 +11,7 @@
 import { useEffect, useRef } from 'react'
 import type { McpRequest } from '../../shared/types/mcp'
 import { MCP_TOOLS, runMcpTool, type McpToolRegistry } from './mcp-tool-registry'
-import { connectedKeyboard, type McpKeyboardSource, type McpToolContext } from './tools/context'
+import { shownKeyboard, type McpKeyboardSource, type McpToolContext } from './tools/context'
 import { endMcpApproval, requestMcpApproval } from './approval-store'
 
 export async function answerMcpRequest(
@@ -45,7 +45,7 @@ export function useMcpBridgeHost(source: McpKeyboardSource, tools: McpToolRegist
   })
   useEffect(() => {
     const context: McpToolContext = {
-      keyboard: () => connectedKeyboard(sourceRef.current),
+      keyboard: () => shownKeyboard(sourceRef.current),
       now: () => Date.now(),
       writer: {
         actions: () => sourceRef.current.actions ?? null,

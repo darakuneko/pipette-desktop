@@ -224,7 +224,7 @@ export async function getTappingTermAnalysis(args: unknown, context: McpToolCont
   return {
     ...describeQuery(query),
     caveat: TAPPING_TERM_CAVEAT,
-    // false: the keyboard is not connected or does not report
+    // false: the keyboard's keymap is not shown or it does not report
     // TAPPING_TERM, and QMK's default was assumed.
     currentTermReported: term.reported,
     tapHoldKeys: positions.size,

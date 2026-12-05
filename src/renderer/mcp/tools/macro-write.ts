@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The MCP set_macro tool: replaces one macro of the connected keyboard,
-// given in the form get_macros returns. Every macro is written again as one
-// buffer (as the macro editor saves), which has to fit the keyboard's macro
-// memory. Vial accepts a macro buffer write only while the keyboard is
+// The MCP set_macro tool: replaces one macro of the keyboard whose keymap
+// Pipette is showing, given in the form get_macros returns. Every macro is
+// written again as one buffer (as the macro editor saves), which has to fit
+// the keyboard's macro memory. Vial accepts a macro buffer write only while the keyboard is
 // unlocked, so the write always asks for the unlock (the macro editor's
 // Save does the same through its guardAll).
 

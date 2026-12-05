@@ -32,7 +32,7 @@ export const SUPERSEDED = 'replaced by a newer request before the user answered'
 export const DISCONNECTED = 'the keyboard was disconnected before the user answered'
 export const CANCELLED = 'cancelled: the client stopped waiting or the time ran out; nothing was written'
 export const STALE = 'the keyboard changed while the write waited for approval; read it again and retry'
-export const SWITCHED = 'the connected keyboard changed while the write waited; nothing was written'
+export const SWITCHED = 'the keyboard shown in Pipette changed while the write waited; nothing was written'
 
 const OUTCOME_ERRORS: Readonly<Record<Exclude<McpApprovalOutcome, 'approved'>, string>> = {
   rejected: REJECTED,
@@ -92,7 +92,7 @@ export function runApprovedWrite(write: ApprovedWrite): Promise<Record<string, u
   return runSerializedWrite(write.context, (signal) => runOne(write, signal))
 }
 
-function connectedUid(context: McpToolContext): string | null {
+function shownUid(context: McpToolContext): string | null {
   return context.keyboard()?.state.uid ?? null
 }
 
@@ -108,14 +108,14 @@ async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record
   if (outcome !== 'approved') throw new Error(OUTCOME_ERRORS[outcome])
   const checkUnchanged = async () => {
     throwIfCancelled()
-    if (connectedUid(context) !== uid) throw new Error(SWITCHED)
+    if (shownUid(context) !== uid) throw new Error(SWITCHED)
     if ((await write.readBefore()) !== before) throw new Error(STALE)
     throwIfCancelled()
   }
   try {
     await checkUnchanged()
     if (write.needsUnlock()) {
-      await waitForMcpUnlock({ actions, signal, stillConnected: () => connectedUid(context) === uid })
+      await waitForMcpUnlock({ actions, signal, stillShown: () => shownUid(context) === uid })
     }
     await checkUnchanged()
     let backupId: string | null = null
@@ -127,7 +127,7 @@ async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record
       await checkUnchanged()
     }
     throwIfCancelled()
-    await write.write(() => connectedUid(context) === uid)
+    await write.write(() => shownUid(context) === uid)
     return { changed: true, ...write.summary, ...(backupId ? { backupId } : {}) }
   } finally {
     writer.endApproval()

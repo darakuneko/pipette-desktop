@@ -14,12 +14,13 @@ const CONNECTION_POLL_MS = 500
 
 export interface UnlockWait {
   actions: McpKeyboardActions
-  /** False once the keyboard the write is for is no longer connected. */
-  stillConnected: () => boolean
+  /** False once the keyboard the write is for is no longer the one whose
+   *  keymap Pipette is showing. */
+  stillShown: () => boolean
   signal: AbortSignal
 }
 
-export async function waitForMcpUnlock({ actions, stillConnected, signal }: UnlockWait): Promise<void> {
+export async function waitForMcpUnlock({ actions, stillShown, signal }: UnlockWait): Promise<void> {
   const unlocked = actions.waitForUnlock()
   actions.requestUnlock()
   let poll: ReturnType<typeof setInterval> | undefined
@@ -34,7 +35,7 @@ export async function waitForMcpUnlock({ actions, stillConnected, signal }: Unlo
     if (signal.aborted) onAbort()
     else signal.addEventListener('abort', onAbort, { once: true })
     poll = setInterval(() => {
-      if (!stillConnected()) fail('the keyboard was disconnected')
+      if (!stillShown()) fail('the keyboard was disconnected')
     }, CONNECTION_POLL_MS)
   })
   try {
