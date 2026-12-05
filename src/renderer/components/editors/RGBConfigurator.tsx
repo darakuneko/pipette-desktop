@@ -7,6 +7,7 @@ import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { ConfirmButton } from './ConfirmButton'
 import { QMK_RGBLIGHT_EFFECTS, VIALRGB_EFFECTS } from '../../../shared/constants/lighting'
 import { BTN_PRIMARY } from '../../constants/ui-tokens'
+import { useLightingSavedSnapshot } from './use-lighting-saved-snapshot'
 
 interface Props {
   lightingType: string | undefined
@@ -195,9 +196,7 @@ export function RGBConfigurator({
   }
 
   type LightingSnapshot = typeof currentValues
-  // Must be state (not ref) so saving/reverting triggers a re-render and the
-  // Save button's disabled state tracks the latest baseline.
-  const [savedSnapshot, setSavedSnapshot] = useState<LightingSnapshot>(currentValues)
+  const [savedSnapshot, setSavedSnapshot] = useLightingSavedSnapshot<LightingSnapshot>(currentValues)
 
   if (!lightingType || lightingType === 'none') {
     return (

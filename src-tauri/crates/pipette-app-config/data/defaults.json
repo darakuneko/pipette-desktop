@@ -50,7 +50,8 @@
     "lastDevice",
     "packsPulledOnce",
     "updateSkippedVersion",
-    "debugMode"
+    "debugMode",
+    "mcpEnabled"
   ],
   "zoomFactor": {
     "min": 50,

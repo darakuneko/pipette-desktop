@@ -5,16 +5,7 @@ import { useCallback } from 'react'
 import type { useKeyboard } from './useKeyboard'
 import type { decodeLayoutOptions } from '../../shared/kle/layout-options'
 import type { deserializeAllMacros } from '../../shared/macro'
-import { generateKeymapC } from '../../shared/keymap-export'
-import { generateKeymapPdf } from '../../shared/pdf-export'
-import {
-  serialize as serializeKeycode,
-  serializeForCExport,
-  keycodeLabel,
-  isMask,
-  findOuterKeycode,
-  findInnerKeycode,
-} from '../../shared/keycodes/keycodes'
+import { buildKeymapC, buildKeymapPdf } from './keymap-file-builders'
 
 interface Params {
   keyboard: ReturnType<typeof useKeyboard>
@@ -25,39 +16,12 @@ interface Params {
 
 export function useFileGenerators({ keyboard, deviceName, decodedLayoutOptions, deserializedMacros }: Params) {
   const keymapCGenerator = useCallback(
-    () => generateKeymapC({
-      layers: keyboard.layers,
-      matrixRows: keyboard.rows,
-      matrixCols: keyboard.cols,
-      keymap: keyboard.keymap,
-      encoderLayout: keyboard.encoderLayout,
-      encoderCount: keyboard.encoderCount,
-      serializeKeycode: serializeForCExport,
-      customKeycodes: keyboard.definition?.customKeycodes,
-    }),
+    () => buildKeymapC(keyboard),
     [keyboard.layers, keyboard.rows, keyboard.cols, keyboard.keymap, keyboard.encoderLayout, keyboard.encoderCount, keyboard.definition?.customKeycodes],
   )
 
   const pdfGenerator = useCallback(
-    () => generateKeymapPdf({
-      deviceName,
-      layers: keyboard.layers,
-      keys: keyboard.layout?.keys ?? [],
-      keymap: keyboard.keymap,
-      encoderLayout: keyboard.encoderLayout,
-      encoderCount: keyboard.encoderCount,
-      layoutOptions: decodedLayoutOptions,
-      serializeKeycode,
-      keycodeLabel,
-      isMask,
-      findOuterKeycode,
-      findInnerKeycode,
-      tapDance: keyboard.tapDanceEntries,
-      combo: keyboard.comboEntries,
-      keyOverride: keyboard.keyOverrideEntries,
-      altRepeatKey: keyboard.altRepeatKeyEntries,
-      macros: deserializedMacros,
-    }),
+    () => buildKeymapPdf(keyboard, deviceName, decodedLayoutOptions, deserializedMacros),
     [deviceName, keyboard.layers, keyboard.layout, keyboard.keymap, keyboard.encoderLayout, keyboard.encoderCount, decodedLayoutOptions,
      keyboard.tapDanceEntries, keyboard.comboEntries, keyboard.keyOverrideEntries, keyboard.altRepeatKeyEntries, deserializedMacros],
   )

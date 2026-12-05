@@ -58,6 +58,7 @@ Screenshots were taken using the software-emulated GPK60-63R keyboard, displayed
   - [6.5 Zoom (UI Scale)](#65-zoom-ui-scale)
   - [6.6 Launch at Login / Stay in System Tray / Debug Mode](#66-launch-at-login--stay-in-system-tray--debug-mode)
   - [6.7 Updating Pipette](#67-updating-pipette)
+  - [6.8 MCP Integration](#68-mcp-integration)
 - [7. Pipette Hub](#7-pipette-hub)
   - [7.1 Hub Setup](#71-hub-setup)
   - [7.2 Uploading a Keymap](#72-uploading-a-keymap)
@@ -2412,6 +2413,64 @@ If the download or the verification fails, the modal shows what went wrong (for 
 - An error message when the check fails (for example, no network)
 
 A pre-release (beta) of Pipette is offered both betas and releases; a release is offered releases only. The skipped version is a machine-local setting — it is not synced to other devices via Cloud Sync.
+
+### 6.8 MCP Integration
+
+**MCP Integration** in the Tools tab lets an MCP client — an AI assistant app such as Claude Desktop or Claude Code — read your keyboard and typing statistics through Pipette and, with your approval each time, change the keyboard. The client talks to Pipette only while Pipette is running and the toggle is ON (default OFF). It is a machine-local setting — it is not synced to other devices via Cloud Sync.
+
+![Settings — MCP Integration](screenshots/settings-mcp.png)
+
+#### Setting Up a Client
+
+1. Turn **MCP Integration** ON. The line under the toggle shows **Waiting for MCP clients (N connected)** with the address clients connect to (a socket file on Linux and macOS, a named pipe on Windows). If it shows **Could not start**, turn the toggle OFF and ON again to retry.
+2. The **MCP Client Configuration** box below shows the JSON entry (`mcpServers` → `pipette`) that starts Pipette's MCP command, `pipette-mcp`, with your data folder. Click **Copy** and add it to your MCP client's configuration (for example `claude_desktop_config.json`, or a Claude Code MCP configuration). Then restart or reload the client.
+3. **AppImage (Linux):** the AppImage's own path changes every time it starts, so the box first asks you to **Install Command**. It copies `pipette-mcp` to `~/.local/bin/pipette-mcp`, and the copied JSON points there. When a newer Pipette carries a newer command, the box says so: click **Install Command** again to update it. Pipette never deletes this copy. Other builds (deb, Windows, macOS) use the command next to Pipette's executable, so there is nothing to install.
+
+Turning the toggle OFF stops the connection at once; the client's calls fail until you turn it ON again.
+
+#### What a Client Can Do
+
+| Group | Tools | Approval |
+|-------|-------|----------|
+| Read the keyboard | `list_keyboards`, `get_status`, `get_keymap`, `get_dynamic_entries`, `get_macros`, `get_qmk_settings`, `get_lighting`, `get_encoders`, `get_layout_options` | No |
+| Read typing statistics | `get_typing_summary`, `get_wpm_trend`, `get_key_heatmap`, `get_bigram_stats`, `get_ergonomics`, `get_layer_usage`, `get_tapping_term_analysis`, `get_rollover`, `get_typing_profile`, `get_weekly_report`, `get_streak_goal`, `compare_layouts` | No |
+| Snapshots and backups | `list_snapshots`, `diff_snapshot`, `list_backups` | No |
+| Change the keyboard | `set_keys`, `set_combo`, `set_tap_dance`, `set_key_override`, `set_alt_repeat_key`, `set_macro`, `set_qmk_setting`, `set_lighting`, `set_encoder`, `set_layout_options`, `restore_snapshot` | Every time |
+| Change Pipette's settings for the keyboard | `set_layer_name`, `set_finger_assignment` | Every time |
+| Save | `save_snapshot` (a named snapshot in the snapshot list, synced like yours), `save_practice_text` (a Typing Test text), `export_keymap` (opens the save dialog: `.vil`, PDF or `keymap.c`; you pick where to save) | No |
+
+The client also gets two prompts — **optimize-keymap** (suggest keymap changes from your typing data, compare them, and apply the ones you approve) and **typing-advice** (read the statistics and give practical advice) — and this operation guide as reference text.
+
+**Privacy:** the typing tools return aggregated statistics only (counts, intervals, rankings and the like). No tool returns the raw keystroke log or the text you typed. What the client sends on to its AI service is up to that client.
+
+#### Approving a Change
+
+Nothing is written to the keyboard until you approve it in Pipette's window. A change request opens the **Approve a change from an MCP client** modal, which names the tool and lists the changes with their **Before** and **After** values (up to 200 rows per section; the rest are counted as **…and N more**):
+
+![MCP approval](screenshots/mcp-approval.png)
+
+- **Approve** writes the change. The modal stays open showing **Applying…** until the write ends, and the window cannot be used meanwhile.
+- **Reject** writes nothing; the client is told you rejected it. Closing the modal (the close button, Escape, or a click outside it) rejects the change the same way.
+- A request that changes nothing (every value already matches) returns without asking.
+- Changes are queued and run one at a time: the next request is shown after the current one ends. If the keyboard is disconnected or switched while a request waits, it ends without writing anything.
+- If you edit the same values in the window while the request waits, the request is refused rather than written over your edit; the client has to read again and retry.
+- Pipette cancels a request when the client cancels the call or disconnects, or when its own time limit passes (about 4 minutes before the write must have started; 5 minutes for the whole request). A cancelled request leaves the queue, and its approval window or Unlock dialog closes without writing anything. A write that has already started always runs to the end.
+
+**Unlocking:** Pipette never unlocks the keyboard by itself. When a change needs the keyboard unlocked, the Unlock dialog opens after you approve, and you unlock it with the keys it shows. While the keyboard is locked, this is needed for a macro change (Vial requires it for macros), for `restore_snapshot`, and for a change that puts `QK_BOOT` or another reset keycode on a key, combo, tap dance, key override, alt repeat key or encoder. Cancelling the Unlock dialog cancels the change.
+
+#### Backups
+
+Before writing the keyboard, Pipette saves a backup of the keyboard's current state. A client can list them with `list_backups` and put one back with `restore_snapshot` (which asks for your approval again).
+
+> **Note**: MCP backups are stored only on this PC, in the `mcp/backups/` folder of the data folder, and are not synced. Only the last 10 per keyboard are kept; older ones are deleted. They are not your snapshots: they do not appear in the snapshot list and do not use up its slots. To keep a state for good, or on other devices, ask for `save_snapshot`, or save a snapshot yourself. Turning MCP Integration OFF keeps the backups; Reset Keyboard Data (for that keyboard) and Reset Local Data with keyboard data selected delete them (see the [Data Guide](Data.md#mcp-integration)).
+
+Lighting changes (`set_lighting`) are not in the backups. The answer to the client gives the previous values so it can set them back; the lighting editor (§5.1) changes them too. Layer names and finger assignments (`set_layer_name`, `set_finger_assignment`) are Pipette settings, not keyboard data, and are not backed up either.
+
+#### Tapping Term Suggestions
+
+`get_tapping_term_analysis` reads how long you held your tap-hold keys (on this computer only) and may suggest a lower `TAPPING_TERM`. A client can apply it with `set_qmk_setting`, and the approval modal then shows a caution.
+
+> **Note**: A suggested tapping term is an estimate from typing data, not a safety guarantee. Every change still needs your approval. Try it, and change it back if taps or holds feel wrong.
 
 ---
 

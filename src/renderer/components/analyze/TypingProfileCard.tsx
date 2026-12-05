@@ -40,6 +40,7 @@ import {
   classifySfbFromPairs,
   classifySpeed,
   PROFILE_WINDOW_DAYS,
+  profileWindow,
   type FatigueLabel,
   type HandBalanceLabel,
   type SfbLabel,
@@ -147,12 +148,7 @@ export function TypingProfileCard({
   const [bigrams, setBigrams] = useState<TypingBigramTopEntry[]>([])
   const [minuteStats, setMinuteStats] = useState<TypingMinuteStatsRow[]>([])
 
-  const range = useMemo(() => {
-    const fromDate = shiftLocalDate(today, -(PROFILE_WINDOW_DAYS - 1))
-    const fromMs = Date.parse(`${fromDate}T00:00:00`)
-    const toMs = Date.parse(`${today}T23:59:59`)
-    return { fromMs, toMs }
-  }, [today])
+  const range = useMemo(() => profileWindow(today).range, [today])
 
   // Exclusive next-local-day-00:00 bound for the KSPC memo's own per-result
   // filter below. `range.toMs` (23:59:59.000, handed to the bigram/minute-

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.127",
+  "version": "0.1.132",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -1039,7 +1039,23 @@
     "startInTrayDescription": "ウィンドウを開かんとトレイに常駐したまま起動しますえ",
     "debugMode": "デバッグモードどすえ",
     "debugModeDescription": "不具合を調べるためにログファイルを書き出しますえ。オフにしはったらログファイルを消しますえ",
-    "debugModeLogPath": "ログファイルはこちらどすえ: {{path}}"
+    "debugModeLogPath": "ログファイルはこちらどすえ: {{path}}",
+    "mcpEnabled": "MCP 連携どすえ",
+    "mcpEnabledDescription": "Pipette が動いてる間、Claude Desktop なんかの MCP クライアントからキーボードを読んだり、毎回承認しはったら変えたりできますえ",
+    "mcpStatusListening": "MCP クライアントのお越しを待ってますえ（接続中 {{count}}）: {{endpoint}}",
+    "mcpStatusStarting": "起動してますえ…",
+    "mcpStatusFailed": "起動できしまへんどした: {{error}}。いっぺんオフにして、もういっぺんオンにしたら試し直しますえ。",
+    "mcpBackupNote": "MCP のバックアップはこの PC にだけ保存されて、同期はされまへん。直近 10 件だけ残して、古いもんから消しますえ。",
+    "mcpClientConfig": "MCP クライアントの設定",
+    "mcpClientConfigDescription": "これを MCP クライアントの設定（claude_desktop_config.json やら）に足しておくれやす",
+    "mcpInstallFirst": "先にコマンドをインストールしておくれやす。AppImage のパスは起動するたんびに変わりますよって",
+    "mcpSidecarOutdated": "このアプリには新しいコマンドがおすえ。もういっぺんインストールして更新しておくれやす",
+    "mcpSidecarMissing": "Pipette の隣に MCP コマンド（pipette-mcp）が見当たりまへん",
+    "mcpInstallCommand": "コマンドをインストール",
+    "mcpCopy": "コピー",
+    "mcpCopied": "コピーしましたえ",
+    "mcpInstalled": "{{path}} にインストールしましたえ",
+    "mcpInstallFailed": "インストールできまへんどした: {{error}}"
   },
   "analyze": {
     "noKeyboards": "まだ打鍵データがおへんなぁ",
@@ -2229,5 +2245,37 @@
     "q15": "ホイールが動く間隔どすえ",
     "q16": "1 回のスクロールで進む最大のステップ数どすえ",
     "q17": "最大のスクロール速度になるまでの時間どすえ"
+  },
+  "mcp": {
+    "approval": {
+      "title": "MCP クライアントからの変更、承認しはりますか",
+      "description": "MCP クライアントが {{tool}} でこのキーボードを変えたい言うてはります。承認しはるまで何も書き込みまへん。",
+      "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
+      "before": "変更前",
+      "after": "変更後",
+      "none": "（なし）",
+      "more": "…ほかに {{count}} 件おすえ",
+      "approve": "承認しますえ",
+      "reject": "お断りします",
+      "section": {
+        "keys": "キーマップ",
+        "layerNames": "レイヤー名",
+        "fingers": "指の割り当て",
+        "encoders": "エンコーダ",
+        "tapDance": "タップダンス",
+        "combo": "コンボ",
+        "keyOverride": "キーオーバーライド",
+        "altRepeatKey": "Alt Repeat Key",
+        "macros": "マクロ",
+        "qmkSettings": "QMK 設定",
+        "layoutOptions": "レイアウトオプション",
+        "layoutKeys": "出てくるキー（レイヤー 0）",
+        "lighting": "ライティング"
+      },
+      "caution": {
+        "tappingTerm": "この値は打鍵データからの推測値どすさかい、安全を保証するもんやおへん。試してみはって、タップやホールドがおかしいようやったら元に戻しとくれやす。"
+      },
+      "applying": "書き込んでますえ…"
+    }
   }
 }

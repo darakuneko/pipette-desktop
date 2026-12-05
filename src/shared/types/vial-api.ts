@@ -70,6 +70,7 @@ import type { AozoraImportResult } from './aozora-import'
 import type { HubUploadPostParams, HubUpdatePostParams, HubPatchPostParams, HubUploadResult, HubDeleteResult, HubFetchMyPostsResult, HubFetchMyKeyboardPostsResult, HubFetchMyPostsParams, HubUserResult, HubUploadFavoritePostParams, HubUpdateFavoritePostParams, HubUploadAnalyticsPostParams, HubUpdateAnalyticsPostParams, HubPreviewAnalyticsPostParams, HubAnalyticsPreview, HubUploadI18nPostParams, HubUpdateI18nPostParams, HubI18nListParams, HubI18nListResponse, HubI18nExportV1, HubI18nPackTimestampsResponse, HubUploadThemePostParams, HubUpdateThemePostParams, HubThemeListParams, HubThemeListResponse, HubThemePackBody, HubThemePackTimestampsResponse, HubPrivateUploadResult, HubPrivateKind, HubPrivateUploadPostParams, HubPrivateUploadFavoritePostParams, HubPrivateUploadAnalyticsPostParams } from './hub'
 import type { HubPrivateLink } from './hub-private'
 import type { NotificationFetchResult } from './notification'
+import type { McpBackupResult, McpInstallResult, McpRequest, McpResponse, McpStatus } from './mcp'
 import type { UpdateCheckResult, UpdateFailure, UpdateInstallResult, UpdateProgress } from './update'
 
 export interface VialAPI {
@@ -207,6 +208,8 @@ export interface VialAPI {
   typingTestTextStoreDelete(id: string): Promise<TypingTestTextStoreResult<void>>
   typingTestTextStoreImport(): Promise<TypingTestTextStoreResult<TypingTestTextMeta>>
   typingTestTextStoreImportConfirm(): Promise<TypingTestTextStoreResult<TypingTestTextMeta>>
+  /** Saves `text` as a new text named `name`, with a file import's limits. */
+  typingTestTextStoreSave(name: string, text: string): Promise<TypingTestTextStoreResult<TypingTestTextMeta>>
 
   // Key Label Hub
   keyLabelHubList(params?: HubKeyLabelListParams): Promise<KeyLabelStoreResult<HubKeyLabelListResponse>>
@@ -508,6 +511,21 @@ export interface VialAPI {
 
   // Tray status
   trayStatusUpdate(status: TrayStatus): Promise<void>
+
+  // MCP bridge
+  mcpRespond(id: number, response: McpResponse): Promise<void>
+  mcpStatus(): Promise<McpStatus>
+  mcpInstallSidecar(): Promise<McpInstallResult>
+  /** Saves a backup of `uid` (the newest 10 are kept, on this machine only). */
+  mcpBackupSave(uid: string, json: string, label: string): Promise<McpBackupResult>
+  /** The backups of `uid`, newest first. */
+  mcpBackupList(uid: string): Promise<McpBackupResult>
+  /** The serialized keyboard a backup holds, as `data`. */
+  mcpBackupLoad(uid: string, id: string): Promise<McpBackupResult>
+  mcpOnRequest(callback: (request: McpRequest) => void): () => void
+  /** The bridge answered request `id` without the page (timed out, its
+   *  client gone, MCP turned off): the page stops working on it. */
+  mcpOnCancel(callback: (id: number) => void): () => void
 }
 
 /** Connected-keyboard name and REC keystroke-counter state reported by

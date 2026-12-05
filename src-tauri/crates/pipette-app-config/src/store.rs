@@ -171,14 +171,21 @@ impl AppConfigStore {
     /// [`clear`](Self::clear), then tells the listeners each default key
     /// with the value written for it, under the same store lock as
     /// [`set_from_renderer`](Self::set_from_renderer), so what they apply
-    /// follows the cleared config. A key without a default (left unset by
-    /// the clear) is not told.
+    /// follows the cleared config. A key without a default that was set
+    /// before the clear (and is now unset) is told after them as `null`, so
+    /// a listener reading it with `is_truthy` turns it off.
     pub fn clear_and_notify(&self) -> Result<(), AppConfigError> {
         let _guard = self.lock();
+        let before = read_store(&self.path)?;
         write_store(&self.path, with_current_internal(&self.path, DEFAULTS.values.clone()))?;
         for (key, value) in DEFAULTS.values.iter() {
             if let Some(key) = key.as_str() {
                 self.notify(key, value);
+            }
+        }
+        for key in before.keys().filter_map(|key| key.as_str()) {
+            if key != INTERNAL_KEY && !DEFAULTS.values.contains_key(key) {
+                self.notify(key, &Value::Null);
             }
         }
         Ok(())
@@ -252,7 +259,7 @@ mod tests {
 
     /// `clear_and_notify` writes the defaults as `clear` does and tells the
     /// listeners every default key with its default, in the defaults'
-    /// order; a key without a default is not told.
+    /// order, then each key without a default that was set as `null`.
     #[test]
     fn clear_and_notify_tells_the_listeners_every_default() {
         let tmp = TempDir::new().unwrap();
@@ -264,12 +271,14 @@ mod tests {
         store.subscribe(move |key, value| sink.lock().unwrap().push((key.to_owned(), value.clone())));
         store.clear_and_notify().unwrap();
 
-        let defaults: Vec<(String, Value)> = DEFAULTS
+        let mut expected: Vec<(String, Value)> = DEFAULTS
             .values
             .iter()
             .map(|(key, value)| (key.as_str().unwrap().to_owned(), value.clone()))
             .collect();
-        assert_eq!(*seen.lock().unwrap(), defaults);
+        let defaults = expected.clone();
+        expected.push(("debugMode".to_owned(), Value::Null));
+        assert_eq!(*seen.lock().unwrap(), expected);
         assert!(defaults.iter().any(|(key, value)| key == "zoomFactor" && *value == 100.0.into()));
         assert!(!defaults.iter().any(|(key, _)| key == "debugMode"));
         let other = AppConfigStore::open(&tmp.path().join("other"));

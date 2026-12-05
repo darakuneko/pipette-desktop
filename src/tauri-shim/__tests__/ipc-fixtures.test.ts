@@ -39,6 +39,7 @@ import type { ThemePackImportApplyOptions } from '../../shared/types/theme-store
 import type { TypingAnalyticsEvent, TypingKeymapSnapshot } from '../../shared/types/typing-analytics'
 import type { RunKeystrokeLog } from '../../shared/types/typing-run-log'
 import type { SyncScope } from '../../shared/types/sync'
+import type { McpResponse } from '../../shared/types/mcp'
 import type { TrayStatus, VialAPI } from '../../shared/types/vial-api'
 
 interface Entry {
@@ -95,6 +96,7 @@ interface Shim {
   hubAnalytics: typeof import('../api/hub-analytics')
   hubPacks: typeof import('../api/hub-packs')
   keyLabelHub: typeof import('../api/key-label-hub')
+  mcp: typeof import('../api/mcp')
   transport: typeof import('../hid-transport')
 }
 
@@ -140,6 +142,7 @@ async function load(): Promise<Shim> {
     hubAnalytics: await import('../api/hub-analytics'),
     hubPacks: await import('../api/hub-packs'),
     keyLabelHub: await import('../api/key-label-hub'),
+    mcp: await import('../api/mcp'),
     transport: await import('../hid-transport'),
   }
 }
@@ -234,6 +237,18 @@ const CALLERS: Record<string, Caller> = {
     void: true,
   },
   notificationFetch: { run: ({ notification }) => notification.notificationApi.notificationFetch() },
+  mcpRespond: {
+    run: ({ mcp }, [id, response]) => mcp.mcpApi.mcpRespond(id as number, response as McpResponse),
+    void: true,
+  },
+  'mcp.markReady': { run: ({ mcp }) => mcp.markReady(), void: true },
+  mcpStatus: { run: ({ mcp }) => mcp.mcpApi.mcpStatus() },
+  mcpInstallSidecar: { run: ({ mcp }) => mcp.mcpApi.mcpInstallSidecar() },
+  mcpBackupSave: {
+    run: ({ mcp }, [uid, json, label]) => mcp.mcpApi.mcpBackupSave(uid as string, json as string, label as string),
+  },
+  mcpBackupList: { run: ({ mcp }, [uid]) => mcp.mcpApi.mcpBackupList(uid as string) },
+  mcpBackupLoad: { run: ({ mcp }, [uid, id]) => mcp.mcpApi.mcpBackupLoad(uid as string, id as string) },
   updateCheck: { run: ({ update }) => update.updateApi.updateCheck() },
   updateInstall: { run: ({ update }, [version]) => update.updateApi.updateInstall(version as string) },
   updateTakeFailure: { run: ({ update }) => update.updateApi.updateTakeFailure() },
@@ -398,6 +413,9 @@ const CALLERS: Record<string, Caller> = {
   typingTestTextStoreImport: { run: ({ typingTexts }) => typingTexts.typingTextsApi.typingTestTextStoreImport() },
   typingTestTextStoreImportConfirm: {
     run: ({ typingTexts }) => typingTexts.typingTextsApi.typingTestTextStoreImportConfirm(),
+  },
+  typingTestTextStoreSave: {
+    run: ({ typingTexts }, [name, text]) => typingTexts.typingTextsApi.typingTestTextStoreSave(name as string, text as string),
   },
   snapshotStoreList: { run: ({ snapshots }, [uid]) => snapshots.snapshotsApi.snapshotStoreList(uid as string) },
   snapshotStoreSave: {

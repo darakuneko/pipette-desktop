@@ -23,6 +23,8 @@ import type {
   TypingMinuteStatsRow,
   TypingRolloverMinuteRow,
   TypingDurationCell,
+  PeakRecords,
+  TypingSessionRow,
 } from '../../../shared/types/typing-analytics'
 import type { DeviceScope } from '../../../shared/types/analyze-filters'
 import { isHashScope, isOwnScope } from '../../../shared/types/analyze-filters'
@@ -37,6 +39,31 @@ export function listDailyForScope(
   if (isHashScope(scope)) return window.vialAPI.typingAnalyticsListItemsForHash(uid, scope.machineHash, appScopes, typingTestScopes, runIdScopes)
   if (isOwnScope(scope)) return window.vialAPI.typingAnalyticsListItemsLocal(uid, appScopes, typingTestScopes, runIdScopes)
   return window.vialAPI.typingAnalyticsListItems(uid, appScopes, typingTestScopes, runIdScopes)
+}
+
+export function listSessionsForScope(
+  uid: string,
+  scope: DeviceScope,
+  fromMs: number,
+  toMs: number,
+): Promise<TypingSessionRow[]> {
+  if (isHashScope(scope)) return window.vialAPI.typingAnalyticsListSessionsForHash(uid, scope.machineHash, fromMs, toMs)
+  if (isOwnScope(scope)) return window.vialAPI.typingAnalyticsListSessionsLocal(uid, fromMs, toMs)
+  return window.vialAPI.typingAnalyticsListSessions(uid, fromMs, toMs)
+}
+
+export function getPeakRecordsForScope(
+  uid: string,
+  scope: DeviceScope,
+  fromMs: number,
+  toMs: number,
+  appScopes: string[] = [],
+  typingTestScopes: string[] = [],
+  runIdScopes: string[] = [],
+): Promise<PeakRecords> {
+  if (isHashScope(scope)) return window.vialAPI.typingAnalyticsGetPeakRecordsForHash(uid, scope.machineHash, fromMs, toMs, appScopes, typingTestScopes, runIdScopes)
+  if (isOwnScope(scope)) return window.vialAPI.typingAnalyticsGetPeakRecordsLocal(uid, fromMs, toMs, appScopes, typingTestScopes, runIdScopes)
+  return window.vialAPI.typingAnalyticsGetPeakRecords(uid, fromMs, toMs, appScopes, typingTestScopes, runIdScopes)
 }
 
 /** Generic in-flight de-dupe: concurrent callers with the same `key`

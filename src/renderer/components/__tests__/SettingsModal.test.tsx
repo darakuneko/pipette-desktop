@@ -87,6 +87,7 @@ const mockPasswordChangeResume = vi.fn()
 const mockPasswordChangeReleaseLocks = vi.fn()
 const mockSyncFormatStatus = vi.fn().mockResolvedValue(null)
 const mockAppConfigLogDir = vi.fn()
+const mockMcpStatus = vi.fn()
 const BASE_VIAL_API = {
   syncFormatStatus: mockSyncFormatStatus,
   syncOnFormatStatusChanged: () => () => {},
@@ -99,6 +100,7 @@ const BASE_VIAL_API = {
   keyLabelStoreList: async () => ({ success: true, data: KEY_LABEL_LIST_STUB }),
   keyLabelStoreGet: async () => ({ success: false, errorCode: 'NOT_FOUND' }),
   appConfigLogDir: mockAppConfigLogDir,
+  mcpStatus: mockMcpStatus,
 }
 function installBaseVialAPI(): void {
   Object.defineProperty(window, 'vialAPI', { value: BASE_VIAL_API, writable: true, configurable: true })
@@ -198,6 +200,17 @@ describe('SettingsModal', () => {
     mockPasswordChangeStatus.mockResolvedValue({ kind: 'none' })
     mockAppConfigLogDir.mockReset()
     mockAppConfigLogDir.mockResolvedValue('/home/user/.config/pipette-desktop/logs')
+    mockMcpStatus.mockReset()
+    mockMcpStatus.mockResolvedValue({
+      listening: true,
+      error: null,
+      clients: 1,
+      endpoint: '/home/user/.config/pipette-desktop/mcp/pipette.sock',
+      userData: '/home/user/.config/pipette-desktop',
+      sidecarPath: '/usr/bin/pipette-mcp',
+      canInstallSidecar: false,
+      sidecarOutdated: false,
+    })
     mockPasswordChangeLockStatus.mockReset()
     mockPasswordChangeLockStatus.mockResolvedValue(null)
     mockPasswordChangeResume.mockReset()
@@ -945,6 +958,54 @@ describe('SettingsModal', () => {
       await Promise.resolve()
       expect(screen.queryByTestId('settings-debug-mode-log-path')).not.toBeInTheDocument()
       expect(screen.getByTestId('settings-debug-mode-row')).toBeInTheDocument()
+    })
+  })
+
+  describe('MCP integration (Tools tab)', () => {
+    it('is off by default, shows no status, and turns on when clicked', () => {
+      renderAndSwitchToTools()
+      const toggle = screen.getByTestId('settings-mcp-toggle')
+      expect(toggle.getAttribute('aria-checked')).toBe('false')
+      expect(screen.queryByTestId('settings-mcp-status')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('settings-mcp-client-config')).not.toBeInTheDocument()
+      expect(mockMcpStatus).not.toHaveBeenCalled()
+      fireEvent.click(toggle)
+      expect(mockAppConfigSet).toHaveBeenCalledWith('mcpEnabled', true)
+    })
+
+    it('shows the status when on, and turns off when clicked', async () => {
+      mockAppConfigState.mcpEnabled = true
+      renderAndSwitchToTools()
+      await waitFor(() => expect(mockMcpStatus).toHaveBeenCalled())
+      expect(await screen.findByTestId('settings-mcp-status')).toHaveTextContent('settings.mcpStatusListening')
+      expect(screen.queryByTestId('settings-mcp-backup-note')).not.toBeInTheDocument()
+      expect(screen.getByTestId('settings-mcp-snippet')).toHaveTextContent('/usr/bin/pipette-mcp')
+      fireEvent.click(screen.getByTestId('settings-mcp-toggle'))
+      expect(mockAppConfigSet).toHaveBeenCalledWith('mcpEnabled', false)
+    })
+
+    it('shows starting while the socket is not listening yet', async () => {
+      mockAppConfigState.mcpEnabled = true
+      mockMcpStatus.mockRejectedValue(new Error('unavailable'))
+      renderAndSwitchToTools()
+      await waitFor(() => expect(mockMcpStatus).toHaveBeenCalled())
+      expect(screen.getByTestId('settings-mcp-status')).toHaveTextContent('settings.mcpStatusStarting')
+    })
+
+    it('shows why the socket could not be served', async () => {
+      mockAppConfigState.mcpEnabled = true
+      mockMcpStatus.mockResolvedValue({
+        listening: false,
+        error: 'address in use',
+        clients: 0,
+        endpoint: '/home/user/.config/pipette-desktop/mcp/pipette.sock',
+        userData: '/home/user/.config/pipette-desktop',
+        sidecarPath: '/usr/bin/pipette-mcp',
+        canInstallSidecar: false,
+        sidecarOutdated: false,
+      })
+      renderAndSwitchToTools()
+      expect(await screen.findByTestId('settings-mcp-status')).toHaveTextContent('settings.mcpStatusFailed')
     })
   })
 

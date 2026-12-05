@@ -16,7 +16,8 @@ import { ensureSyncUnitAppliedBridge } from './use-sync-unit-applied'
 
 const REFRESH_EVENT = 'pipette:typing-test-texts-changed'
 
-function emitTypingTestTextsChanged(): void {
+/** Tells every open list of the texts to read them again. */
+export function emitTypingTestTextsChanged(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(REFRESH_EVENT))
   }

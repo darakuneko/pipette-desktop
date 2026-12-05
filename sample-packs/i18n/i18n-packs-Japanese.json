@@ -1,5 +1,5 @@
 {
-  "version": "0.1.127",
+  "version": "0.1.132",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -1049,7 +1049,23 @@
     "startInTrayDescription": "ウィンドウを開かずタスクトレイ常駐で起動します",
     "debugMode": "デバッグモード",
     "debugModeDescription": "不具合の調査用にログファイルを書き出します。オフにするとログファイルを削除します",
-    "debugModeLogPath": "ログファイル: {{path}}"
+    "debugModeLogPath": "ログファイル: {{path}}",
+    "mcpEnabled": "MCP 連携",
+    "mcpEnabledDescription": "Pipette の起動中、Claude Desktop などの MCP クライアントからキーボードの読み取りと、毎回の承認を経た変更ができるようにします",
+    "mcpStatusListening": "MCP クライアントの接続を待っています（接続中 {{count}}）: {{endpoint}}",
+    "mcpStatusStarting": "起動しています…",
+    "mcpStatusFailed": "起動できませんでした: {{error}}。オフにしてからもう一度オンにすると再試行します。",
+    "mcpBackupNote": "MCP のバックアップはこの PC だけに保存され、同期されません。直近 10 件だけを残し、古いものから削除します。",
+    "mcpClientConfig": "MCP クライアントの設定",
+    "mcpClientConfigDescription": "MCP クライアントの設定（例: claude_desktop_config.json）に追加してください",
+    "mcpInstallFirst": "先にコマンドをインストールしてください。AppImage 自身のパスは起動のたびに変わります",
+    "mcpSidecarOutdated": "このアプリには新しいバージョンのコマンドがあります。もう一度インストールして更新してください",
+    "mcpSidecarMissing": "Pipette の隣に MCP コマンド（pipette-mcp）が見つかりません",
+    "mcpInstallCommand": "コマンドをインストール",
+    "mcpCopy": "コピー",
+    "mcpCopied": "コピーしました",
+    "mcpInstalled": "{{path}} にインストールしました",
+    "mcpInstallFailed": "インストールできませんでした: {{error}}"
   },
   "analyze": {
     "noKeyboards": "まだ打鍵データがありません",
@@ -2229,5 +2245,37 @@
     "q15": "ホイール移動の間隔",
     "q16": "1 回のスクロール操作あたりの最大スクロール量",
     "q17": "最大スクロール速度に達するまでの時間"
+  },
+  "mcp": {
+    "approval": {
+      "title": "MCP クライアントからの変更の承認",
+      "description": "MCP クライアントが {{tool}} でこのキーボードの変更を求めています。承認するまで何も書き込みません。",
+      "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
+      "before": "変更前",
+      "after": "変更後",
+      "none": "（なし）",
+      "more": "…ほか {{count}} 件",
+      "approve": "承認",
+      "reject": "拒否",
+      "section": {
+        "keys": "キーマップ",
+        "layerNames": "レイヤー名",
+        "fingers": "指の割り当て",
+        "encoders": "エンコーダ",
+        "tapDance": "タップダンス",
+        "combo": "コンボ",
+        "keyOverride": "キーオーバーライド",
+        "altRepeatKey": "Alt Repeat Key",
+        "macros": "マクロ",
+        "qmkSettings": "QMK 設定",
+        "layoutOptions": "レイアウトオプション",
+        "layoutKeys": "表示されるキー（レイヤー 0）",
+        "lighting": "ライティング"
+      },
+      "caution": {
+        "tappingTerm": "この値は打鍵データからの推測値で、安全を保証するものではありません。試してみて、タップやホールドに違和感があれば元に戻してください。"
+      },
+      "applying": "適用中…"
+    }
   }
 }

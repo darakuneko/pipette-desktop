@@ -19,6 +19,8 @@ pipette-google-auth = { path = "../pipette-google-auth" }
 pipette-js-json = { path = "../pipette-js-json" }
 # The stores whose units the bundles read and the merges write.
 pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
+# Where the MCP backups the keyboard resets remove live, and their lock.
+pipette-mcp-wire = { path = "../pipette-mcp-wire" }
 pipette-pack-stores = { path = "../pipette-pack-stores" }
 # The stored sync password the password-check is opened with.
 pipette-secret-store = { path = "../pipette-secret-store" }

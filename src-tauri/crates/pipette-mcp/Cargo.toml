@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-mcp"
+description = "The MCP server an MCP client starts over stdio: declares Pipette's tools and forwards their calls to the running app's MCP bridge, and serves the operation guide and the prompts on its own"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "pipette-mcp"
+path = "src/main.rs"
+
+[dependencies]
+pipette-mcp-wire = { path = "../pipette-mcp-wire" }
+# The MCP server over stdio, without the macros: the tools, resources and
+# prompts are declared as tables (src/tools.rs, src/guide.rs,
+# src/prompts.rs).
+rmcp = { version = "=3.12.1", default-features = false, features = ["server", "transport-io"] }
+# Same version as the app's.
+tokio = { version = "=1.53.3", features = ["rt", "macros", "net", "io-util", "io-std", "sync", "time"] }
+serde_json = { workspace = true }
+
+[build-dependencies]
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

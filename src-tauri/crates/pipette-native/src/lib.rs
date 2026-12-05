@@ -16,8 +16,12 @@
 //! as the 0.4 build's `@paymoapp/active-window` read them (Windows:
 //! windows_active_window.rs and app_name.rs, macOS: macos_active_window.rs).
 //!
+//! And, on Windows, [`create_user_only_pipe`]: a named pipe server only the
+//! current user can open (windows_pipe.rs).
+//!
 //! This is the one crate of the workspace with unsafe code, and only its
-//! system modules (windows.rs, windows_active_window.rs, macos.rs) have
+//! system modules (windows.rs, windows_active_window.rs, windows_pipe.rs,
+//! macos.rs) have
 //! any. Every function here is safe to call: each window call takes the
 //! window's native handle from a borrowed window and checks that it runs on
 //! the thread the window belongs to (the main thread); the active window
@@ -41,6 +45,11 @@ mod windows;
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows_active_window;
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod windows_pipe;
+#[cfg(windows)]
+pub use windows_pipe::create_user_only_pipe;
 
 use raw_window_handle::HasWindowHandle;
 

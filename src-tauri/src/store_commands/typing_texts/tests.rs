@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use pipette_keyboard_stores::TYPING_TEXT_MAX_FILE_BYTES;
 use pipette_sync_pending::PendingStore;
 use serde_json::json;
 use tauri::Manager;
@@ -135,4 +136,48 @@ fn a_cancelled_dialog_answers_cancelled() {
     let user_data = TempDir::new().unwrap();
     let t = test_app(user_data.path(), None);
     assert_eq!(t.import(), r#"{"success":false,"errorCode":"IO_ERROR","error":"cancelled"}"#);
+}
+
+#[test]
+fn a_text_given_as_a_string_is_saved_with_the_import_limits() {
+    let user_data = TempDir::new().unwrap();
+    let t = test_app(user_data.path(), None);
+    let save = |name: serde_json::Value, body: serde_json::Value| {
+        text(block_on(typing_test_text_store_save(t.stores(), t.texts(), Some(name), Some(body))))
+    };
+    let saved = save(json!(" Drill "), json!("one two three"));
+    assert!(saved.contains(r#""name":"Drill""#) && saved.contains(r#""wordCount":3"#), "{saved}");
+    assert!(t.requests().is_empty());
+    assert_ne!(t.app.state::<PendingStore>().pending_generation_of("typing-test-texts"), 0);
+    assert_eq!(
+        save(json!("drill"), json!("four")),
+        r#"{"success":false,"errorCode":"DUPLICATE_NAME","error":"A text with the same name already exists"}"#
+    );
+    assert_eq!(
+        save(json!("Blank"), json!("  \n ")),
+        r#"{"success":false,"errorCode":"EMPTY_TEXT","error":"Text has no typeable words"}"#
+    );
+    let too_large = "a ".repeat(usize::try_from(TYPING_TEXT_MAX_FILE_BYTES).unwrap() / 2 + 1);
+    assert_eq!(
+        save(json!("Big"), json!(too_large)),
+        r#"{"success":false,"errorCode":"TOO_LARGE","error":"Text exceeds the size limit"}"#
+    );
+    assert_eq!(
+        text(block_on(typing_test_text_store_save(t.stores(), t.texts(), Some(json!("x")), Some(json!(1))))),
+        r#"{"success":false,"errorCode":"EMPTY_TEXT","error":"Invalid text"}"#
+    );
+}
+
+#[test]
+fn a_saved_string_keeps_at_most_the_import_word_limit() {
+    let user_data = TempDir::new().unwrap();
+    let t = test_app(user_data.path(), None);
+    let many = "w ".repeat(6000);
+    let saved = text(block_on(typing_test_text_store_save(
+        t.stores(),
+        t.texts(),
+        Some(json!("Many")),
+        Some(json!(many)),
+    )));
+    assert!(saved.contains(r#""wordCount":5000"#), "{saved}");
 }

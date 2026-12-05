@@ -33,6 +33,7 @@ mod hub_commands;
 mod ipc_contract;
 mod lifecycle;
 mod main_window;
+mod mcp_bridge;
 mod navigation;
 mod notification_commands;
 mod refusal;
@@ -132,6 +133,7 @@ fn app_commands<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'sta
         store_commands::typing_texts::typing_test_text_store_delete,
         store_commands::typing_texts::typing_test_text_store_import,
         store_commands::typing_texts::typing_test_text_store_import_confirm,
+        store_commands::typing_texts::typing_test_text_store_save,
         store_commands::snapshots::snapshot_store_list,
         store_commands::snapshots::snapshot_store_save,
         store_commands::snapshots::snapshot_store_load,
@@ -311,6 +313,13 @@ fn app_commands<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'sta
         hub_commands::key_labels::key_label_hub_sync,
         hub_commands::key_labels::key_label_hub_timestamps,
         hub_commands::key_labels::key_label_hub_delete,
+        mcp_bridge::mcp_respond,
+        mcp_bridge::mcp_ready,
+        mcp_bridge::mcp_status,
+        mcp_bridge::mcp_install_sidecar,
+        mcp_bridge::backups::mcp_backup_save,
+        mcp_bridge::backups::mcp_backup_list,
+        mcp_bridge::backups::mcp_backup_load,
     ]
 }
 
@@ -423,6 +432,7 @@ fn main() {
             sync_commands::triggers::start(app.handle());
             analytics_commands::start(app.handle());
             hub_commands::setup(app.handle());
+            mcp_bridge::manage(app.handle(), &app.state::<UserDataDir>().0);
             tray::setup(app);
             #[cfg(target_os = "macos")]
             app_menu::install(app);

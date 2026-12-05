@@ -108,7 +108,9 @@ pub fn apply_stored_debug_mode<R: Runtime>(app: &AppHandle<R>, store: &AppConfig
 /// registers or unregisters the app to start at sign-in (pipette-autostart,
 /// which reaches the real entry only in a distributed build without
 /// `PIPETTE_USER_DATA_DIR`), `debugMode` starts or stops the log files
-/// ([`apply_debug_mode`]). Then applies the stored `autoLaunch`.
+/// ([`apply_debug_mode`]), `mcpEnabled` starts or stops the MCP bridge's
+/// socket (mcp_bridge). Then applies the stored `mcpEnabled` and
+/// `autoLaunch`.
 ///
 /// The listener runs under the store lock, once per set in the order the
 /// sets were saved. The zoom, the tray and the sign-in changes are queued
@@ -132,8 +134,13 @@ pub fn listen_for_changes(app: &AppHandle) {
         "autoSync" => crate::sync_commands::triggers::on_auto_sync_changed(&handle, value.is_truthy()),
         "debugMode" => apply_debug_mode(&handle, value.is_truthy()),
         "autoLaunch" => queue_auto_launch(&handle, value.is_truthy()),
+        "mcpEnabled" => crate::mcp_bridge::set_enabled(&handle, value.is_truthy()),
         _ => {}
     });
+    match app.state::<AppConfig>().get("mcpEnabled") {
+        Ok(stored) => crate::mcp_bridge::set_enabled(app, stored.is_some_and(|value| value.is_truthy())),
+        Err(err) => log::error!("[app-config] failed to read mcpEnabled: {err}"),
+    }
     match app.state::<AppConfig>().get("autoLaunch") {
         Ok(stored) => apply_auto_launch(stored.is_some_and(|value| value.is_truthy()), &launch_user_data),
         // Not taken as off: that would remove the entry over a read error.

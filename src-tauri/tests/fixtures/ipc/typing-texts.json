@@ -40,5 +40,12 @@
     "command": "typing_test_text_store_import_confirm",
     "invokeArgs": {},
     "response": { "success": false, "errorCode": "NOT_FOUND", "error": "No pending import to confirm" }
+  },
+  {
+    "member": "typingTestTextStoreSave",
+    "args": ["", "words"],
+    "command": "typing_test_text_store_save",
+    "invokeArgs": { "name": "", "text": "words" },
+    "response": { "success": false, "errorCode": "INVALID_NAME", "error": "name must not be empty" }
   }
 ]

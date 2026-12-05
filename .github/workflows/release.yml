@@ -95,6 +95,11 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
 
+      # tauri-build fails without the MCP sidecar externalBin names;
+      # nothing here runs or bundles it, so a placeholder does.
+      - name: Place the MCP sidecar placeholder
+        run: node ../scripts/build-sidecar.mjs --stub
+
       - name: Clippy (debug, with the development tools)
         run: cargo clippy --workspace --all-targets --features pipette-app/dev-tools -- -D warnings
 
@@ -136,6 +141,11 @@ jobs:
         with:
           tool: cargo-nextest@0.9.146
           fallback: none
+
+      # tauri-build fails without the MCP sidecar externalBin names;
+      # nothing here runs or bundles it, so a placeholder does.
+      - name: Place the MCP sidecar placeholder
+        run: node scripts/build-sidecar.mjs --stub
 
       - name: Test
         working-directory: src-tauri
@@ -225,6 +235,10 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: npm pkg set version="$VERSION"
+
+      # tauri-build fails without the MCP sidecar externalBin names.
+      - name: Build the MCP sidecar
+        run: node scripts/build-sidecar.mjs
 
       - name: Require the updater key
         if: startsWith(github.ref, 'refs/tags/')

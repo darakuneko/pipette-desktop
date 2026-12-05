@@ -92,6 +92,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "typing_test_text_store_delete",
     "typing_test_text_store_import",
     "typing_test_text_store_import_confirm",
+    "typing_test_text_store_save",
     // src/store_commands/snapshots.rs
     "snapshot_store_list",
     "snapshot_store_save",
@@ -297,4 +298,13 @@ pub const APP_COMMANDS: &[&str] = &[
     "key_label_hub_sync",
     "key_label_hub_timestamps",
     "key_label_hub_delete",
+    // src/mcp_bridge/mod.rs
+    "mcp_respond",
+    "mcp_ready",
+    "mcp_status",
+    "mcp_install_sidecar",
+    // src/mcp_bridge/backups.rs
+    "mcp_backup_save",
+    "mcp_backup_list",
+    "mcp_backup_load",
 ];

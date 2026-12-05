@@ -1,5 +1,5 @@
 {
-  "version": "0.1.127",
+  "version": "0.1.132",
   "name": "English",
   "common": {
     "save": "Save",
@@ -1049,7 +1049,23 @@
     "startInTrayDescription": "Launch resident in the system tray without opening the window",
     "debugMode": "Debug Mode",
     "debugModeDescription": "Write a log file for troubleshooting. Turning it off deletes the log files",
-    "debugModeLogPath": "Log files: {{path}}"
+    "debugModeLogPath": "Log files: {{path}}",
+    "mcpEnabled": "MCP Integration",
+    "mcpEnabledDescription": "Let MCP clients such as Claude Desktop read and, with your approval each time, change your keyboard through Pipette while it runs",
+    "mcpStatusListening": "Waiting for MCP clients ({{count}} connected): {{endpoint}}",
+    "mcpStatusStarting": "Starting…",
+    "mcpStatusFailed": "Could not start: {{error}}. Turn it off and on again to retry.",
+    "mcpBackupNote": "MCP backups are stored only on this PC and are not synced. Only the last 10 are kept; older ones are deleted.",
+    "mcpClientConfig": "MCP Client Configuration",
+    "mcpClientConfigDescription": "Add this to your MCP client's configuration (for example claude_desktop_config.json)",
+    "mcpInstallFirst": "Install the command first: the AppImage's own path changes every time it starts",
+    "mcpSidecarOutdated": "A newer version of the command is in this app: install it again to update it",
+    "mcpSidecarMissing": "The MCP command (pipette-mcp) was not found next to Pipette",
+    "mcpInstallCommand": "Install Command",
+    "mcpCopy": "Copy",
+    "mcpCopied": "Copied",
+    "mcpInstalled": "Installed to {{path}}",
+    "mcpInstallFailed": "Could not install: {{error}}"
   },
   "analyze": {
     "noKeyboards": "No typing data yet.",
@@ -2605,5 +2621,37 @@
     "q15": "Time between wheel movements",
     "q16": "Maximum number of scroll steps per scroll action",
     "q17": "Time until maximum scroll speed is reached"
+  },
+  "mcp": {
+    "approval": {
+      "title": "Approve a change from an MCP client",
+      "description": "An MCP client asks to change this keyboard with {{tool}}. Nothing is written until you approve.",
+      "key": "Layer {{layer}} · row {{row}}, col {{col}}",
+      "before": "Before",
+      "after": "After",
+      "none": "(none)",
+      "more": "…and {{count}} more",
+      "approve": "Approve",
+      "reject": "Reject",
+      "section": {
+        "keys": "Keymap",
+        "layerNames": "Layer names",
+        "fingers": "Finger assignments",
+        "encoders": "Encoders",
+        "tapDance": "Tap Dance",
+        "combo": "Combos",
+        "keyOverride": "Key Overrides",
+        "altRepeatKey": "Alt Repeat Keys",
+        "macros": "Macros",
+        "qmkSettings": "QMK Settings",
+        "layoutOptions": "Layout options",
+        "layoutKeys": "Keys shown on layer 0",
+        "lighting": "Lighting"
+      },
+      "caution": {
+        "tappingTerm": "This value is an estimate from typing data, not a safety guarantee. Try it, and change it back if taps or holds feel wrong."
+      },
+      "applying": "Applying…"
+    }
   }
 }

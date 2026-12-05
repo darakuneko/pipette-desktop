@@ -63,8 +63,11 @@
 // tap ceiling and the observed hold floor, AND still at least a full
 // margin above the observed tap p95 (a suggestion clamping has eaten
 // into isn't a candidate worth showing — see `analyzeTappingTerm`'s
-// `preservesMargin` check), and the caller must never wire it to an
-// auto-apply path.
+// `preservesMargin` check). It reaches a keyboard only as a change the
+// user approves one at a time (the MCP set_qmk_setting tool,
+// src/renderer/mcp/tools/qmk-settings-write.ts, whose approval states that
+// the value is an estimate, not a safety guarantee); nothing applies it
+// automatically.
 //
 // `unknown` itself has three causally distinct roots — too little
 // tap-side data to say anything, no tap-side data to diagnose at all,

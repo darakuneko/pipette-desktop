@@ -18,10 +18,10 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceL
 import type { PeakRecords, TypingMinuteStatsRow } from '../../../shared/types/typing-analytics'
 import { BENCHMARK_IKI_MS } from '../../../shared/typing-benchmarks'
 import { benchmarkReferenceLineProps } from './analyze-benchmark'
-import { distributionForcesOwnDevice, isHashScope, isOwnScope, primaryDeviceScope, scopeToSelectValue } from '../../../shared/types/analyze-filters'
+import { distributionForcesOwnDevice, primaryDeviceScope, scopeToSelectValue } from '../../../shared/types/analyze-filters'
 import type { DeviceScope, GranularityChoice, IntervalUnit, IntervalViewMode, RangeMs } from './analyze-types'
 import { bucketMinuteStats, pickBucketMs } from './analyze-bucket'
-import { listMinuteStatsForScope } from './analyze-fetch'
+import { getPeakRecordsForScope, listMinuteStatsForScope } from './analyze-fetch'
 import { formatBucketAxisLabel, formatSharePercent } from './analyze-format'
 import { ANALYZE_TOOLTIP_DEFAULTS, boldValue } from './analyze-tooltip'
 import { formatDateTime } from '../editors/store-modal-shared'
@@ -132,12 +132,7 @@ export function IntervalChart({ uid, range, deviceScopes, appScopes, typingTestS
       return
     }
     let cancelled = false
-    const peakPromise = isHashScope(effectiveDeviceScope)
-      ? window.vialAPI.typingAnalyticsGetPeakRecordsForHash(uid, effectiveDeviceScope.machineHash, range.fromMs, range.toMs, appScopes, typingTestScopes, runIdScopes)
-      : isOwnScope(effectiveDeviceScope)
-        ? window.vialAPI.typingAnalyticsGetPeakRecordsLocal(uid, range.fromMs, range.toMs, appScopes, typingTestScopes, runIdScopes)
-        : window.vialAPI.typingAnalyticsGetPeakRecords(uid, range.fromMs, range.toMs, appScopes, typingTestScopes, runIdScopes)
-    void peakPromise
+    void getPeakRecordsForScope(uid, effectiveDeviceScope, range.fromMs, range.toMs, appScopes, typingTestScopes, runIdScopes)
       .then((r) => { if (!cancelled) setPeakRecords(r) })
       .catch(() => { if (!cancelled) setPeakRecords(null) })
     return () => { cancelled = true }

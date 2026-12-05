@@ -41,7 +41,7 @@ import { AnalyzePage } from './components/analyze/AnalyzePage'
 import type { ConnectedTappingTerm } from './components/analyze/analyze-types'
 import { decodeLayoutOptions } from '../shared/kle/layout-options'
 import { resolveConnectedTappingTerm, resolveTappingTerm } from '../shared/qmk-settings-tapping-term'
-import { deserializeAllMacros } from '../shared/macro'
+import { keyboardMacros } from './hooks/keyboard-macros'
 import { EMPTY_UID } from '../shared/constants/protocol'
 import { PickerPrefsProvider } from './components/keycodes/PickerPrefsProvider'
 
@@ -55,16 +55,15 @@ export function App() {
   const keyboard = useKeyboard()
   const sync = useSync()
   const syncUpdate = useSyncFormatStatus()
-  const { startupNotification, updateCheck } = useStartupPrompts()
+  const keymapEditorRef = useRef<KeymapEditorHandle>(null)
+  const { startupNotification, updateCheck } = useStartupPrompts({ keyboard, actions: keyboard, keymapEditorRef, deviceName: device.connectedDevice?.productName ?? null })
 
   const effectiveIsDummy = device.isDummy && !device.isPipetteFile
 
+  const { parsedMacros, macroBuffer, macroCount, vialProtocol } = keyboard
   const deserializedMacros = useMemo(
-    () => keyboard.parsedMacros
-      ?? (keyboard.macroBuffer && keyboard.macroCount
-        ? deserializeAllMacros(keyboard.macroBuffer, keyboard.vialProtocol, keyboard.macroCount)
-        : undefined),
-    [keyboard.parsedMacros, keyboard.macroBuffer, keyboard.macroCount, keyboard.vialProtocol],
+    () => keyboardMacros({ parsedMacros, macroBuffer, macroCount, vialProtocol }),
+    [parsedMacros, macroBuffer, macroCount, vialProtocol],
   )
 
   useEffect(() => {
@@ -267,8 +266,6 @@ export function App() {
       editorUI.setShowUnlockDialog(true)
     })
   }, [keyboard.setBootGuardUnlock, editorUI.setShowUnlockDialog])
-
-  const keymapEditorRef = useRef<KeymapEditorHandle>(null)
 
   // Resolved once here and reused both for KeymapEditor's `tappingTermMs`
   // prop below and for `connectedTappingTerm` — a single source so the

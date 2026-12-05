@@ -21,7 +21,11 @@ tauri-build = { version = "=2.7.1", features = [] }
 tauri = { version = "=2.12.1", features = ["tray-icon"] }
 # The quit sequence (src/shutdown.rs) times its phases on the Tokio runtime
 # Tauri already runs, and src/lifecycle.rs listens for SIGTERM / SIGINT.
-tokio = { version = "=1.53.3", features = ["rt", "time", "signal"] }
+# The MCP bridge (src/mcp_bridge/) serves its local socket on it: "net",
+# "io-util", "sync" and "macros" (its `select!`).
+tokio = { version = "=1.53.3", features = ["rt", "time", "signal", "net", "io-util", "sync", "macros"] }
+# The MCP bridge's token (src/mcp_bridge/server.rs).
+getrandom = "=0.3.4"
 pipette-hid = { path = "crates/pipette-hid" }
 pipette-fs = { path = "crates/pipette-fs" }
 pipette-logger = { path = "crates/pipette-logger" }
@@ -66,6 +70,8 @@ pipette-autostart = { path = "crates/pipette-autostart" }
 # The opacity and the aspect ratio of the window on Windows and macOS
 # (src/window_ops/native.rs).
 pipette-native = { path = "crates/pipette-native" }
+# The MCP bridge's wire format, shared with the sidecar (src/mcp_bridge/).
+pipette-mcp-wire = { path = "crates/pipette-mcp-wire" }
 log = "=0.4.34"
 serde = { workspace = true }
 # The pending marker of the quit sequence (src/shutdown.rs).
@@ -142,7 +148,7 @@ hex = "=0.4.3"
 # The permission sets (permissions/*.toml) the capability tests read.
 toml = "=1.1.8"
 # Paused time for the quit sequence tests.
-tokio = { version = "=1.53.3", features = ["rt", "macros", "test-util"] }
+tokio = { version = "=1.53.3", features = ["rt", "macros", "test-util", "io-util"] }
 # The in-memory key store of the sync command tests.
 pipette-secret-store = { path = "crates/pipette-secret-store", features = ["test-util"] }
 # The in-memory Drive of the sync command tests.

@@ -56,7 +56,8 @@ impl<R: Runtime> ResetHooks for AppResetHooks<R> {
     fn clear_app_config(&self) -> Result<(), String> {
         // The listeners (app_config.rs `listen_for_changes`) apply the cleared
         // values: the sync's autoSync, the zoom, the tray and the sign-in
-        // registration.
+        // registration, and the keys without a default it unsets (mcpEnabled
+        // stops the MCP bridge).
         self.app.state::<AppConfig>().clear_and_notify().map_err(|err| err.to_string())
     }
 

@@ -25,7 +25,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isHashScope, isOwnScope, scopeToSelectValue } from '../../../shared/types/analyze-filters'
+import { scopeToSelectValue } from '../../../shared/types/analyze-filters'
+import { listSessionsForScope } from './analyze-fetch'
 import type { TypingSessionRow } from '../../../shared/types/typing-analytics'
 import { Tooltip as UITooltip, type TooltipAlign, type TooltipSide } from '../ui/Tooltip'
 import {
@@ -119,12 +120,7 @@ export function ActivityCalendarChart({
     let cancelled = false
     setSessionsLoading(true)
     const { fromMs, toMs } = dateRange
-    const sessionsPromise = isHashScope(deviceScope)
-      ? window.vialAPI.typingAnalyticsListSessionsForHash(uid, deviceScope.machineHash, fromMs, toMs)
-      : isOwnScope(deviceScope)
-        ? window.vialAPI.typingAnalyticsListSessionsLocal(uid, fromMs, toMs)
-        : window.vialAPI.typingAnalyticsListSessions(uid, fromMs, toMs)
-    void sessionsPromise
+    void listSessionsForScope(uid, deviceScope, fromMs, toMs)
       .then((rows) => { if (!cancelled) setSessions(rows) })
       .catch(() => { if (!cancelled) setSessions([]) })
       .finally(() => { if (!cancelled) setSessionsLoading(false) })

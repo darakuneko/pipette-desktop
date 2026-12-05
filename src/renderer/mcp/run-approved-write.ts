@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The steps every MCP write takes: show what changes and wait for the
+// user's approval, check nothing moved meanwhile, unlock when needed,
+// check again, save a backup, write, and report. The approval modal stays
+// open (applying) from the approval until the write ends, so the window
+// cannot be used meanwhile.
+//
+// A write whose request lists nothing returns { changed: false } without
+// asking. The "before" fingerprint is read again after the approval and
+// after the unlock: a difference means the user edited the same values in
+// the window, and the write is refused rather than applied over that edit.
+//
+// Writes run one at a time on the page too. Each has PAGE_DEADLINE_MS from
+// the moment it arrives, and stops when the bridge cancels it
+// (context.signal). Cancellation is honoured until the write starts: it is
+// checked after every await up to the call of `write`. A started write runs
+// to completion (a half-applied restore is worse than a late one) and its
+// result is reported if the bridge still waits. The deadline is a minute
+// under the bridge's five minutes (pipette_mcp_wire::ToolKind::timeout) so a
+// write started just before it still answers in time: a full restore of the
+// virtual keyboard, its unlock included, takes about ten seconds, and the
+// margin leaves room for a slower real keyboard.
+
+import type { McpApprovalOutcome, McpApprovalRequest } from './approval-store'
+import { waitForMcpUnlock } from './unlock-gate'
+import type { McpKeyboardActions, McpToolContext, McpWriter } from './tools/context'
+
+export const PAGE_DEADLINE_MS = 4 * 60 * 1000
+
+export const REJECTED = 'rejected by the user'
+export const SUPERSEDED = 'replaced by a newer request before the user answered'
+export const DISCONNECTED = 'the keyboard was disconnected before the user answered'
+export const CANCELLED = 'cancelled: the client stopped waiting or the time ran out; nothing was written'
+export const STALE = 'the keyboard changed while the write waited for approval; read it again and retry'
+export const SWITCHED = 'the connected keyboard changed while the write waited; nothing was written'
+
+const OUTCOME_ERRORS: Readonly<Record<Exclude<McpApprovalOutcome, 'approved'>, string>> = {
+  rejected: REJECTED,
+  superseded: SUPERSEDED,
+  disconnected: DISCONNECTED,
+  cancelled: CANCELLED,
+}
+
+export interface ApprovedWrite {
+  context: McpToolContext
+  writer: McpWriter
+  actions: McpKeyboardActions
+  uid: string
+  request: McpApprovalRequest
+  /** Whether the request lists any change. */
+  hasChanges: boolean
+  /** The current values the request's "before" side shows, as one
+   *  comparable string. */
+  readBefore: () => string | Promise<string>
+  /** The "before" the request was built from, when the caller already read
+   *  it; otherwise the first readBefore. */
+  before?: string
+  /** Whether the write needs the keyboard unlocked first. */
+  needsUnlock: () => boolean
+  /** Writes; `proceed` turns false once the keyboard switched, and a write
+   *  of many parts checks it between them. */
+  write: (proceed: () => boolean) => Promise<void>
+  /** What the tool returns besides `changed` and `backupId`. */
+  summary: Record<string, unknown>
+}
+
+let queue: Promise<unknown> = Promise.resolve()
+
+/** Runs `task` after every write queued before it has finished and been
+ *  rendered (McpToolContext.rendered), with a signal that
+ *  aborts at PAGE_DEADLINE_MS from now or when the bridge cancels the
+ *  request (context.signal). */
+export function runSerializedWrite<T>(context: McpToolContext, task: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  const deadline = setTimeout(() => controller.abort(), PAGE_DEADLINE_MS)
+  const cancel = () => controller.abort()
+  const outer = context.signal
+  if (outer?.aborted) controller.abort()
+  else outer?.addEventListener('abort', cancel, { once: true })
+  const run = queue.then(() => task(controller.signal)).finally(() => {
+    clearTimeout(deadline)
+    outer?.removeEventListener('abort', cancel)
+  })
+  // The next write starts once the page has rendered this one, so its reads
+  // of context.keyboard() see what this one wrote.
+  const settled = () => context.rendered?.()
+  queue = run.then(settled, settled).catch(() => undefined)
+  return run
+}
+
+export function runApprovedWrite(write: ApprovedWrite): Promise<Record<string, unknown>> {
+  return runSerializedWrite(write.context, (signal) => runOne(write, signal))
+}
+
+function connectedUid(context: McpToolContext): string | null {
+  return context.keyboard()?.state.uid ?? null
+}
+
+async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record<string, unknown>> {
+  const { context, writer, actions, uid, request } = write
+  if (!write.hasChanges) return { changed: false }
+  const throwIfCancelled = () => {
+    if (signal.aborted) throw new Error(CANCELLED)
+  }
+  throwIfCancelled()
+  const before = write.before ?? await write.readBefore()
+  const outcome = await writer.approve(request, signal)
+  if (outcome !== 'approved') throw new Error(OUTCOME_ERRORS[outcome])
+  const checkUnchanged = async () => {
+    throwIfCancelled()
+    if (connectedUid(context) !== uid) throw new Error(SWITCHED)
+    if ((await write.readBefore()) !== before) throw new Error(STALE)
+    throwIfCancelled()
+  }
+  try {
+    await checkUnchanged()
+    if (write.needsUnlock()) {
+      await waitForMcpUnlock({ actions, signal, stillConnected: () => connectedUid(context) === uid })
+    }
+    await checkUnchanged()
+    let backupId: string | null = null
+    if (request.backup) {
+      const json = JSON.stringify(actions.serialize())
+      const saved = await window.vialAPI.mcpBackupSave(uid, json, `MCP: ${request.tool}`)
+      if (!saved.success || !saved.entry) throw new Error(`the backup could not be saved (${saved.error ?? 'unknown error'}); nothing was written`)
+      backupId = saved.entry.id
+      await checkUnchanged()
+    }
+    throwIfCancelled()
+    await write.write(() => connectedUid(context) === uid)
+    return { changed: true, ...write.summary, ...(backupId ? { backupId } : {}) }
+  } finally {
+    writer.endApproval()
+  }
+}

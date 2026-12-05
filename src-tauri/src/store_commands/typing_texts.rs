@@ -128,6 +128,28 @@ pub async fn typing_test_text_store_import(
     .await
 }
 
+/// Saves a text given as a string (the MCP save_practice_text tool), with
+/// the size and word limits of a file import.
+#[tauri::command]
+pub async fn typing_test_text_store_save(
+    stores: State<'_, StoreContext>,
+    texts: State<'_, TypingTextStore>,
+    name: Option<Arg>,
+    text: Option<Arg>,
+) -> Result<Response, CommandError> {
+    let (name, text) = (string(name), string(text));
+    answer(&stores, &texts, move |stores, texts| {
+        let name = name.ok_or_else(|| {
+            TypingTextError::invalid_argument(TypingTextErrorCode::InvalidName, "Invalid name")
+        })?;
+        let text = text.ok_or_else(|| {
+            TypingTextError::invalid_argument(TypingTextErrorCode::EmptyText, "Invalid text")
+        })?;
+        Ok(Some(texts.save_text(stores, name, text)?.into()))
+    })
+    .await
+}
+
 /// Saves the import held for confirmation over the text it collided with.
 #[tauri::command]
 pub async fn typing_test_text_store_import_confirm(

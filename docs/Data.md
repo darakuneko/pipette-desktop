@@ -16,6 +16,7 @@ This document describes what data Pipette stores, where it lives, and how extern
   - [UI Language Packs](#ui-language-packs)
   - [Typing Test Language Packs](#typing-test-language-packs)
   - [Logs](#logs)
+  - [MCP Integration](#mcp-integration)
   - [Authentication Credentials](#authentication-credentials)
 - [Keyboard-Side Data](#keyboard-side-data)
 - [Cloud Sync (Google Drive appDataFolder)](#cloud-sync-google-drive-appdatafolder)
@@ -68,6 +69,7 @@ General preferences that apply across all keyboards.
 | Typing-view heatmap window | Window length (minutes) for the typing-view real-time heatmap overlay |
 | Monitor App enabled | Whether to capture the active application name during typing-analytics recording. Required for the App filter and By App tab in Analyze |
 | Debug Mode | Whether the app writes its log files (see [Logs](#logs)) |
+| MCP Integration | Whether MCP clients can connect (see [MCP Integration](#mcp-integration)) |
 
 ### Per-Keyboard Settings
 
@@ -205,6 +207,18 @@ Word lists downloaded from the server for the typing test. Can be managed (downl
 Rotating log files for troubleshooting (`logs/pipette-0.log` to `logs/pipette-4.log`, rotated at 5 MB). They are written only while **Debug Mode** is ON (Settings › Tools, default OFF; see the [Operation Guide](OPERATION-GUIDE.md#66-launch-at-login--stay-in-system-tray--debug-mode)); while it is ON, the folder they are written to is shown under the toggle. Turning it ON starts writing right away, without a restart; turning it OFF deletes every log file, and while it is OFF nothing is recorded, a crash included. They record what happened around connecting a keyboard, syncing, updating, and so on. When you report a problem you can turn Debug Mode ON, reproduce the problem, and attach the log to your report yourself, and the developer uses it to find the cause. Pipette itself only writes, rotates, and deletes them: it does not read them for anything else, and sharing them is always your choice. Lines can include file paths, keyboard IDs, and HID device IDs (USB vendor ID and product ID); your home folder in a path is written as `~` where possible (for example `~/.config/pipette-desktop`). Check the lines for personal information before you share them. Reset Local Data with App Settings selected turns Debug Mode OFF and deletes them.
 
 The log files stay on this computer: they are not synced to Cloud Sync, and Pipette does not send them to Pipette Hub or anywhere else. Keystrokes, keymap contents, passwords, and tokens are not written to them. The one exception is the `VIAL_DEBUG_HID` environment variable: when you set it for troubleshooting while Debug Mode is ON, every HID report sent to and received from the keyboard (keymap contents included) is written to the log.
+
+### MCP Integration
+
+Files for the MCP integration (Settings › Tools › **MCP Integration**, see the [Operation Guide](OPERATION-GUIDE.md#68-mcp-integration)), in `mcp/` (on Linux and macOS readable by your user only). None of them is synced.
+
+| Item | Description |
+|------|-------------|
+| `mcp/token` | A random key that Pipette's MCP command (`pipette-mcp`) presents when it connects. Written each time the integration starts and deleted when it stops or Pipette quits |
+| `mcp/pipette.sock` | The socket MCP clients connect through (Linux and macOS; Windows uses a named pipe instead). Exists only while the integration is ON |
+| `mcp/backups/{uid}/` | The keyboard's state saved before each MCP change to it, the last 10 per keyboard (older ones are deleted). Only on this PC; not your snapshots. Turning the integration OFF keeps them; Reset Keyboard Data (that keyboard) and Reset Local Data with keyboard data selected delete them. Lighting changes are not backed up |
+
+On Linux, **Install Command** for the AppImage copies `pipette-mcp` to `~/.local/bin/pipette-mcp`, outside the data folder; Pipette never deletes it, and no reset removes it.
 
 ### Authentication Credentials
 
@@ -362,6 +376,8 @@ Pipette can export keymap data in several formats. These are local file download
 | Export/Import Local Data | Included | Included | Included | - | - | - |
 
 > **Note**: Reset Local Data allows you to select individual targets — keyboard data, favorites, and app settings can each be reset independently.
+
+> **Note**: Reset Keyboard Data also deletes that keyboard's MCP backups (`mcp/backups/{uid}/`), and Reset Local Data with keyboard data selected deletes every keyboard's. Reset Local Data with App Settings selected turns MCP Integration OFF, which deletes `mcp/token` and the socket.
 >
 > **Note**: While a password-change lock is on Google Drive or this machine has an unfinished sync password change, Reset Sync Data is refused with an error, and so is Reset Keyboard Data. If the lock can't be checked (for example while offline), Reset Keyboard Data still resets the local data and skips the Google Drive delete. While Google Drive needs a newer Pipette (a `sync-format-v{n}.json` marker newer than this version supports, see `OPERATION-GUIDE.md` §6.1), Reset Sync Data is refused and Reset Keyboard Data resets the local data and skips the Google Drive delete. While a password change is actually running on this machine (a sync is in progress), Reset Local Data is refused whatever is selected; otherwise it is refused only when App Settings is selected and this machine has an unfinished change, because App Settings include the change's saved state.
 >

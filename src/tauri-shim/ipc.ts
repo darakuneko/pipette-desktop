@@ -30,6 +30,18 @@ export async function call<T>(command: CommandName, args?: InvokeArgs): Promise<
  * and the listener is removed as soon as listening has finished.
  */
 export function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
+  return subscribeListening(channel, callback).unsubscribe
+}
+
+/**
+ * `subscribe`, with `listening`: resolves true once events reach
+ * `callback`, false when listening failed or the subscription was ended
+ * before listening finished.
+ */
+export function subscribeListening<T>(
+  channel: string,
+  callback: (payload: T) => void,
+): { unsubscribe: () => void; listening: Promise<boolean> } {
   let subscribed = true
   const unlisten = listen<T>(channel, (event) => {
     if (subscribed) callback(event.payload)
@@ -37,11 +49,12 @@ export function subscribe<T>(channel: string, callback: (payload: T) => void): (
     console.error(`[vialAPI shim] failed to listen to ${channel}:`, err)
     return null
   })
-  return () => {
+  const unsubscribe = () => {
     if (!subscribed) return
     subscribed = false
     void unlisten.then((stop) => stop?.()).catch((err: unknown) => {
       console.error(`[vialAPI shim] failed to stop listening to ${channel}:`, err)
     })
   }
+  return { unsubscribe, listening: unlisten.then((stop) => stop !== null && subscribed) }
 }
