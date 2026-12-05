@@ -294,6 +294,34 @@ async fn a_client_that_hangs_up_has_its_waiting_write_cancelled_on_the_page() {
 }
 
 #[tokio::test]
+async fn a_hang_up_with_every_slot_busy_cancels_every_waiting_request() {
+    let forwarded = Arc::new(Mutex::new(Vec::new()));
+    let cancelled = Arc::new(Mutex::new(Vec::new()));
+    let (record, record_cancel) = (Arc::clone(&forwarded), Arc::clone(&cancelled));
+    let hub = Arc::new(Hub::with_cancel(
+        move |request: &Forwarded| record.lock().unwrap().push(request.clone()),
+        move |id| record_cancel.lock().unwrap().push(id),
+    ));
+    hub.open();
+    hub.set_ready(true);
+    let (client, server) = tokio::io::duplex(1 << 16);
+    let served = tokio::spawn(serve_connection(server, Arc::clone(&hub), Arc::from(TOKEN), GENERATION));
+    let (_read, mut write) = tokio::io::split(client);
+    let many: String = (0..MAX_IN_FLIGHT).map(|id| format!("{}\n", line(json!(id), TOKEN, "ping"))).collect();
+    write.write_all(many.as_bytes()).await.unwrap();
+    write.write_all(format!("{}\n", line(json!(99), TOKEN, "test_write")).as_bytes()).await.unwrap();
+    forwarded_ids(&forwarded, MAX_IN_FLIGHT).await;
+    write.shutdown().await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), served)
+        .await
+        .expect("the connection ends")
+        .unwrap()
+        .unwrap();
+    assert_eq!(cancelled.lock().unwrap().len(), MAX_IN_FLIGHT);
+    assert_eq!(hub.pending_count(), 0);
+}
+
+#[tokio::test]
 async fn a_connection_answers_at_most_a_bounded_number_of_lines_at_once() {
     let (hub, forwarded) = hub();
     let (client, server) = tokio::io::duplex(1 << 16);

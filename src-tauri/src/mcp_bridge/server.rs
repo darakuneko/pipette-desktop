@@ -26,6 +26,8 @@ const MAX_LINE: usize = 1 << 20;
 
 /// The most requests of one connection answered at once.
 pub const MAX_IN_FLIGHT: usize = 16;
+/// The requests one connection may have read and not yet answered.
+pub const MAX_QUEUED: usize = 4 * MAX_IN_FLIGHT;
 
 /// How long a reply may wait for the client to take it.
 pub const WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
@@ -236,8 +238,10 @@ where
     let permits = Arc::new(Semaphore::new(MAX_IN_FLIGHT));
     let mut reader = BufReader::new(read);
     let mut buffer = Vec::new();
+    // The reader never waits for a free slot, so a hang-up is seen however
+    // many requests are in flight; the slots bound the requests handled at
+    // once, and a line past MAX_QUEUED waiting ones is refused as busy.
     loop {
-        let permit = Arc::clone(&permits).acquire_owned().await.map_err(io::Error::other)?;
         while tasks.try_join_next().is_some() {}
         buffer.clear();
         let read = (&mut reader).take(MAX_LINE as u64 + 1).read_until(b'\n', &mut buffer).await?;
@@ -253,8 +257,17 @@ where
         if line.is_empty() {
             continue;
         }
-        let (hub, token, replies) = (Arc::clone(hub), Arc::clone(token), replies.clone());
+        if tasks.len() >= MAX_QUEUED {
+            let error =
+                BridgeError::new(ErrorCode::BadRequest, "too many requests are waiting on this connection");
+            let id = serde_json::from_str::<serde_json::Value>(&line).ok().and_then(|v| v.get("id").cloned());
+            let _ = replies.send(reply_line(&id.unwrap_or(serde_json::Value::Null), &Err(error))).await;
+            continue;
+        }
+        let (hub, token, replies, permits) =
+            (Arc::clone(hub), Arc::clone(token), replies.clone(), Arc::clone(&permits));
         tasks.spawn(async move {
+            let Ok(permit) = permits.acquire_owned().await else { return };
             let reply = hub.handle_line(&line, &token, generation).await;
             let _ = replies.send(reply).await;
             drop(permit);
