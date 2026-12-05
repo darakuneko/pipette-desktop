@@ -84,8 +84,8 @@ export function SettingsToggleRow({
   disabled?: boolean
 }) {
   const trackClass = disabled === undefined
-    ? toggleTrackClass(on)
-    : `${toggleTrackClass(on)} disabled:cursor-not-allowed disabled:opacity-50`
+    ? `${toggleTrackClass(on)} shrink-0`
+    : `${toggleTrackClass(on)} shrink-0 disabled:cursor-not-allowed disabled:opacity-50`
 
   return (
     <div className={ROW_CLASS} data-testid={rowTestId}>
