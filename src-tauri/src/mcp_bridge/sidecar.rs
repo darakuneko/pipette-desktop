@@ -7,6 +7,8 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::SystemTime;
 
 use serde::Serialize;
 
@@ -49,8 +51,21 @@ pub fn installed_is_outdated() -> bool {
     }
 }
 
+/// A file's size and modification time: what the comparison's cache is
+/// keyed by.
+type Stamp = (u64, Option<SystemTime>);
+
+/// The last comparison, keyed by both files' stamps. Settings polls the
+/// status every few seconds; this keeps it from reading both files each
+/// time.
+static LAST_COMPARISON: Mutex<Option<((Stamp, Stamp), bool)>> = Mutex::new(None);
+
+fn stamp(meta: &std::fs::Metadata) -> Stamp {
+    (meta.len(), meta.modified().ok())
+}
+
 /// Whether both files exist and their contents differ: sizes first, then
-/// the bytes.
+/// the bytes (cached while neither file's stamp changes).
 fn differs(bundled: &Path, installed: &Path) -> bool {
     let (Ok(a), Ok(b)) = (std::fs::metadata(bundled), std::fs::metadata(installed)) else {
         return false;
@@ -58,10 +73,23 @@ fn differs(bundled: &Path, installed: &Path) -> bool {
     if a.len() != b.len() {
         return true;
     }
-    match (std::fs::read(bundled), std::fs::read(installed)) {
+    let key = (stamp(&a), stamp(&b));
+    let mut cache = LAST_COMPARISON.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((cached_key, result)) = *cache
+        && cached_key == key
+    {
+        return result;
+    }
+    let result = match (std::fs::read(bundled), std::fs::read(installed)) {
         (Ok(a), Ok(b)) => a != b,
         _ => false,
-    }
+    };
+    *cache = Some((key, result));
+    result
+}
+
+fn forget_comparison() {
+    *LAST_COMPARISON.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
 }
 
 /// Copies `source` to `dir/pipette-mcp` (executable), replacing an older
@@ -76,9 +104,11 @@ pub fn install(source: &Path, dir: &Path) -> io::Result<PathBuf> {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&temp, std::fs::Permissions::from_mode(0o755))?;
     }
-    std::fs::rename(&temp, &target).inspect_err(|_| {
+    let renamed = std::fs::rename(&temp, &target).inspect_err(|_| {
         let _ = std::fs::remove_file(&temp);
-    })?;
+    });
+    forget_comparison();
+    renamed?;
     Ok(target)
 }
 
@@ -143,7 +173,10 @@ mod tests {
         assert!(!differs(&bundled, &installed));
         std::fs::write(&installed, b"new").unwrap();
         assert!(!differs(&bundled, &installed));
+        // Same size: a write within the clock's granularity can keep the
+        // stamp, so the cache is dropped as an install drops it.
         std::fs::write(&installed, b"old").unwrap();
+        forget_comparison();
         assert!(differs(&bundled, &installed));
         std::fs::write(&installed, b"older").unwrap();
         assert!(differs(&bundled, &installed));
