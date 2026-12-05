@@ -204,6 +204,36 @@ pub const TOOLS: &[ToolDef] = &[
         description: "The keys whose keycode differs between a saved snapshot and the connected keyboard: { layer, row, col, snapshot, current } as QMK ids, at most 300 listed (differenceCount gives the total).",
         input_schema: r#"{"type":"object","properties":{"id":{"type":"string","description":"The snapshot's id (see list_snapshots)."}},"required":["id"],"additionalProperties":false}"#,
     },
+    ToolDef {
+        name: "list_backups",
+        description: "The backups Pipette saved before each MCP change to a keyboard: { id, label, savedAt }, newest first. They are stored only on this computer, not synced, and only the latest 10 are kept. Restore one with restore_snapshot (source backup).",
+        input_schema: UID_ONLY,
+    },
+    ToolDef {
+        name: "set_keys",
+        description: "Changes keys of the connected keyboard's keymap. Pipette shows the change (old and new keycode per key) and waits for the user's approval; a rejected change is an error. A backup is saved first (see list_backups). QK_BOOT and other reset keycodes need the keyboard unlocked, which Pipette asks the user to do. Keys already holding the keycode are left out; when nothing changes, it returns changed: false without asking.",
+        input_schema: r#"{"type":"object","properties":{"changes":{"type":"array","minItems":1,"maxItems":1024,"items":{"type":"object","properties":{"layer":{"type":"integer","minimum":0,"maximum":31},"row":{"type":"integer","minimum":0},"col":{"type":"integer","minimum":0},"keycode":{"type":"string","description":"A QMK id such as KC_A, LT(1,KC_SPC) or MO(2)."}},"required":["layer","row","col","keycode"],"additionalProperties":false}}},"required":["changes"],"additionalProperties":false}"#,
+    },
+    ToolDef {
+        name: "save_snapshot",
+        description: "Saves the connected keyboard's current keymap and settings as a named snapshot in Pipette's snapshot list (synced like the ones the user saves). No approval is asked. Fails when the keyboard already has the maximum number of snapshots.",
+        input_schema: r#"{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":200}},"required":["label"],"additionalProperties":false}"#,
+    },
+    ToolDef {
+        name: "restore_snapshot",
+        description: "Writes a saved snapshot (list_snapshots) or a backup (list_backups) back to the connected keyboard: keymap, encoders, tap dance, combos, key overrides, alt repeat keys, macros, layout options and QMK settings. Pipette shows the differences and waits for the user's approval, then asks the user to unlock the keyboard. A backup of the current state is saved first.",
+        input_schema: r#"{"type":"object","properties":{"id":{"type":"string"},"source":{"type":"string","enum":["snapshot","backup"],"description":"Default: snapshot."}},"required":["id"],"additionalProperties":false}"#,
+    },
+    ToolDef {
+        name: "set_layer_name",
+        description: "Renames a layer of the connected keyboard (an empty name clears it). Waits for the user's approval.",
+        input_schema: r#"{"type":"object","properties":{"layer":{"type":"integer","minimum":0,"maximum":31},"name":{"type":"string","maxLength":64}},"required":["layer","name"],"additionalProperties":false}"#,
+    },
+    ToolDef {
+        name: "set_finger_assignment",
+        description: "Sets which finger types a key of the connected keyboard, for the ergonomics analytics. Keys are \"row,col\"; null puts a key back to the finger Pipette estimates. Fingers: left-pinky, left-ring, left-middle, left-index, left-thumb, right-thumb, right-index, right-middle, right-ring, right-pinky. Waits for the user's approval.",
+        input_schema: r#"{"type":"object","properties":{"assignments":{"type":"object","minProperties":1,"propertyNames":{"pattern":"^\\d+,\\d+$"},"additionalProperties":{"oneOf":[{"type":"null"},{"type":"string","enum":["left-pinky","left-ring","left-middle","left-index","left-thumb","right-thumb","right-index","right-middle","right-ring","right-pinky"]}]}}},"required":["assignments"],"additionalProperties":false}"#,
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static ToolDef> {

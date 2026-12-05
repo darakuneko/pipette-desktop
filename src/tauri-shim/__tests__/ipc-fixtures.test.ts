@@ -244,6 +244,11 @@ const CALLERS: Record<string, Caller> = {
   'mcp.markReady': { run: ({ mcp }) => mcp.markReady(), void: true },
   mcpStatus: { run: ({ mcp }) => mcp.mcpApi.mcpStatus() },
   mcpInstallSidecar: { run: ({ mcp }) => mcp.mcpApi.mcpInstallSidecar() },
+  mcpBackupSave: {
+    run: ({ mcp }, [uid, json, label]) => mcp.mcpApi.mcpBackupSave(uid as string, json as string, label as string),
+  },
+  mcpBackupList: { run: ({ mcp }, [uid]) => mcp.mcpApi.mcpBackupList(uid as string) },
+  mcpBackupLoad: { run: ({ mcp }, [uid, id]) => mcp.mcpApi.mcpBackupLoad(uid as string, id as string) },
   updateCheck: { run: ({ update }) => update.updateApi.updateCheck() },
   updateInstall: { run: ({ update }, [version]) => update.updateApi.updateInstall(version as string) },
   updateTakeFailure: { run: ({ update }) => update.updateApi.updateTakeFailure() },

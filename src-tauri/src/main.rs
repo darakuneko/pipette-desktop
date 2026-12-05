@@ -316,6 +316,9 @@ fn app_commands<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'sta
         mcp_bridge::mcp_ready,
         mcp_bridge::mcp_status,
         mcp_bridge::mcp_install_sidecar,
+        mcp_bridge::backups::mcp_backup_save,
+        mcp_bridge::backups::mcp_backup_list,
+        mcp_bridge::backups::mcp_backup_load,
     ]
 }
 

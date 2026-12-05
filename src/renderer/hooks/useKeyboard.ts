@@ -70,6 +70,11 @@ export function useKeyboard() {
     bootGuardRef.current.onUnlock = cb
   }, [])
 
+  /** Shows the unlock dialog the boot guard uses (App registers it). */
+  const requestUnlock = useCallback(() => {
+    bootGuardRef.current.onUnlock?.()
+  }, [])
+
   const { reload } = useKeyboardReload(setState, refs)
   const { loadDummy, loadPipetteFile } = useKeyboardLoaders(setState, refs)
   const {
@@ -96,6 +101,8 @@ export function useKeyboard() {
     reset,
     refreshUnlockStatus,
     setBootGuardUnlock,
+    requestUnlock,
+    waitForUnlock,
     rejectPendingUnlock,
     loadDummy,
     loadPipetteFile,

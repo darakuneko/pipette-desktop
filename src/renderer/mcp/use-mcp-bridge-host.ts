@@ -11,6 +11,7 @@ import { useEffect, useRef } from 'react'
 import type { McpRequest } from '../../shared/types/mcp'
 import { MCP_TOOLS, runMcpTool, type McpToolRegistry } from './mcp-tool-registry'
 import { connectedKeyboard, type McpKeyboardSource, type McpToolContext } from './tools/context'
+import { requestMcpApproval } from './approval-store'
 
 export async function answerMcpRequest(
   request: McpRequest,
@@ -33,6 +34,11 @@ export function useMcpBridgeHost(source: McpKeyboardSource): void {
     const context: McpToolContext = {
       keyboard: () => connectedKeyboard(sourceRef.current),
       now: () => Date.now(),
+      writer: {
+        actions: () => sourceRef.current.actions ?? null,
+        approve: requestMcpApproval,
+        clearKeymapHistory: () => sourceRef.current.keymapEditorRef?.current?.clearHistory(),
+      },
     }
     return window.vialAPI.mcpOnRequest((request) => void answerMcpRequest(request, context))
   }, [])

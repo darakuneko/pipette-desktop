@@ -4,8 +4,11 @@
 // (args, context) so they run without React; analytics and the stores
 // are read through window.vialAPI.
 
-import type { KeyboardState } from '../../hooks/keyboard-types'
+import type { RefObject } from 'react'
+import type { ApplyVilResult, BulkKeyEntry, KeyboardState } from '../../hooks/keyboard-types'
+import type { VilFile } from '../../../shared/types/protocol'
 import { EMPTY_UID } from '../../../shared/constants/protocol'
+import type { McpApprovalRequest } from '../approval-store'
 
 /** The connected keyboard. */
 export interface McpKeyboard {
@@ -14,10 +17,38 @@ export interface McpKeyboard {
   deviceName: string
 }
 
+/** The useKeyboard writers the write tools use; each writes the device
+ *  and App's state together. */
+export interface McpKeyboardActions {
+  setKeysBulk: (entries: BulkKeyEntry[]) => Promise<void>
+  setLayerName: (layer: number, name: string) => void
+  applyVilFile: (vil: VilFile) => Promise<ApplyVilResult>
+  serialize: () => VilFile
+  /** Shows the unlock dialog. */
+  requestUnlock: () => void
+  /** Resolves once the keyboard is unlocked; rejects when the dialog is
+   *  cancelled or rejectPendingUnlock is called. */
+  waitForUnlock: () => Promise<void>
+  rejectPendingUnlock: () => void
+}
+
+/** What the write tools need besides the keyboard's state. */
+export interface McpWriter {
+  /** The writers, or null while App has not passed them. */
+  actions: () => McpKeyboardActions | null
+  /** Asks the user in the approval modal; true when approved. */
+  approve: (request: McpApprovalRequest) => Promise<boolean>
+  /** Drops the keymap editor's undo history, which would write the old
+   *  keycodes back after a write it did not record. */
+  clearKeymapHistory: () => void
+}
+
 export interface McpToolContext {
   /** The keyboard connected right now, or null. */
   keyboard: () => McpKeyboard | null
   now: () => number
+  /** Absent where only the read tools run. */
+  writer?: McpWriter
 }
 
 export type McpToolHandler = (args: unknown, context: McpToolContext) => unknown
@@ -28,6 +59,9 @@ export interface McpKeyboardSource {
   /** Null while no device is connected (a loaded file or the dummy
    *  keyboard does not count). */
   deviceName: string | null
+  actions?: McpKeyboardActions
+  /** The keymap editor, whose undo history a keymap write clears. */
+  keymapEditorRef?: RefObject<{ clearHistory: () => void } | null>
 }
 
 /** The source's keyboard when a device is connected and loaded. A
@@ -46,4 +80,12 @@ export function requireKeyboard(context: McpToolContext): McpKeyboard {
   const keyboard = context.keyboard()
   if (!keyboard) throw new Error(NO_KEYBOARD)
   return keyboard
+}
+
+export function requireWriter(context: McpToolContext): { keyboard: McpKeyboard; writer: McpWriter; actions: McpKeyboardActions } {
+  const keyboard = requireKeyboard(context)
+  const writer = context.writer
+  const actions = writer?.actions()
+  if (!writer || !actions) throw new Error('Pipette cannot write to the keyboard right now.')
+  return { keyboard, writer, actions }
 }

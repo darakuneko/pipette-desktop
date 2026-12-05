@@ -22,6 +22,10 @@ const FORBIDDEN_KEYS = new Set([
   'sessionId', 'startMs', 'endMs', 'keystrokeLog', 'events', 'typingTestResults',
 ])
 
+/** The write tools need a keyboard writer and the user's approval; their
+ *  answers are covered in mcp-write-tools.test.ts. */
+const WRITE_TOOLS = new Set(['set_keys', 'save_snapshot', 'restore_snapshot', 'set_layer_name', 'set_finger_assignment'])
+
 /** Example arguments for the tools that need some. */
 const ARGS: Record<string, unknown> = {
   diff_snapshot: { id: 's1' },
@@ -43,7 +47,7 @@ beforeEach(() => {
 })
 
 describe('MCP tool privacy', () => {
-  for (const tool of Object.keys(MCP_TOOLS)) {
+  for (const tool of Object.keys(MCP_TOOLS).filter((name) => !WRITE_TOOLS.has(name))) {
     it(`${tool} returns aggregates only`, async () => {
       const response = await runMcpTool(tool, ARGS[tool] ?? {}, testContext())
       expect(response).not.toHaveProperty('error')

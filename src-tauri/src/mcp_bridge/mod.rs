@@ -10,6 +10,7 @@
 //! The commands are behind the shim's mcp members
 //! (src/tauri-shim/api/mcp.ts).
 
+pub mod backups;
 mod hub;
 mod protocol;
 mod server;

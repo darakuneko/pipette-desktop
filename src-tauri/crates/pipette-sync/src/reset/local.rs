@@ -28,6 +28,13 @@ use crate::preflight::PreflightError;
 use crate::scope::list_local_keyboard_uids;
 use pipette_keyboard_stores::{KEY_LABEL_SYNC_UNIT, TYPING_TEXT_SYNC_UNIT};
 
+/// The backups MCP writes take, per keyboard (`backups_dir` in the app's
+/// src/mcp_bridge/backups.rs). They are keyboard data on this machine only:
+/// the keyboard resets remove them.
+fn mcp_backups_dir(user_data: &std::path::Path) -> std::path::PathBuf {
+    user_data.join("mcp").join("backups")
+}
+
 impl Resets {
     /// The typing-analytics cleanup of every keyboard with a local directory or
     /// cache rows. Removing `sync/keyboards` alone leaves the cache, so Analyze
@@ -79,6 +86,7 @@ impl Resets {
             }
             self.cancel(Some(&units), false)?;
             remove_all(self.ctx.sync_dir().join("keyboards").join(uid)).await?;
+            remove_all(mcp_backups_dir(self.ctx.user_data()).join(uid)).await?;
             if remote_delete_allowed {
                 // Best effort: a failure leaves the files for another reset.
                 let _ = self.drive().delete_files_by_prefix(&format!("keyboards_{uid}_")).await;
@@ -132,6 +140,7 @@ impl Resets {
                 self.delete_typing_for_all_keyboards().await;
                 self.cancel(cancelled.as_deref(), false)?;
                 remove_all(self.ctx.sync_dir().join("keyboards")).await?;
+                remove_all(mcp_backups_dir(self.ctx.user_data())).await?;
             }
             let sync_dir = self.ctx.sync_dir();
             if targets.favorites {

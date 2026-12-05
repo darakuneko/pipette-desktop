@@ -4,7 +4,7 @@
 // requests as the mcp:request event.
 
 import { IpcChannels } from '../../shared/ipc/channels'
-import type { McpInstallResult, McpRequest, McpStatus } from '../../shared/types/mcp'
+import type { McpBackupResult, McpInstallResult, McpRequest, McpStatus } from '../../shared/types/mcp'
 import type { VialAPI } from '../../shared/types/vial-api'
 import { call, subscribeListening } from '../ipc'
 
@@ -20,6 +20,9 @@ export const mcpApi = {
   },
   mcpStatus: () => call<McpStatus>('mcp_status'),
   mcpInstallSidecar: () => call<McpInstallResult>('mcp_install_sidecar'),
+  mcpBackupSave: (uid, json, label) => call<McpBackupResult>('mcp_backup_save', { uid, json, label }),
+  mcpBackupList: (uid) => call<McpBackupResult>('mcp_backup_list', { uid }),
+  mcpBackupLoad: (uid, id) => call<McpBackupResult>('mcp_backup_load', { uid, id }),
   // `mcp_ready` goes only once listening has finished and only while this
   // subscription is still live, so no request is emitted before the
   // listener exists nor to one already removed.

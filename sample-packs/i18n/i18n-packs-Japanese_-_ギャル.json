@@ -1,5 +1,5 @@
 {
-  "version": "0.1.129",
+  "version": "0.1.130",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -2245,5 +2245,31 @@
     "q15": "ホイール動く間隔っしょ",
     "q16": "1 回のスクロールで進む最大ステップ数☆",
     "q17": "最高スクロール速度になるまでの時間☆"
+  },
+  "mcp": {
+    "approval": {
+      "title": "MCP クライアントからの変更、OK する？",
+      "description": "MCP クライアントが {{tool}} でこのキーボードいじりたいって言ってるよ☆ OK するまで何も書き込まないから安心してね",
+      "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
+      "before": "前",
+      "after": "後",
+      "none": "（なし）",
+      "more": "…あと {{count}} 件あるよ",
+      "approve": "OK☆",
+      "reject": "ムリ",
+      "section": {
+        "keys": "キーマップ",
+        "layerNames": "レイヤー名",
+        "fingers": "指の割り当て",
+        "encoders": "エンコーダ",
+        "tapDance": "タップダンス",
+        "combo": "コンボ",
+        "keyOverride": "キーオーバーライド",
+        "altRepeatKey": "Alt Repeat Key",
+        "macros": "マクロ",
+        "qmkSettings": "QMK 設定",
+        "layoutOptions": "レイアウトオプション"
+      }
+    }
   }
 }

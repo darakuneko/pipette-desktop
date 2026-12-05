@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# The commands of src/mcp_bridge/mod.rs.
+# The commands of src/mcp_bridge/mod.rs and src/mcp_bridge/backups.rs.
 
 [[set]]
 identifier = "mcp"
-description = "Answers the MCP bridge's requests, tells it the page listens, reads its status, and installs the AppImage's MCP sidecar."
-permissions = ["allow-mcp-respond", "allow-mcp-ready", "allow-mcp-status", "allow-mcp-install-sidecar"]
+description = "Answers the MCP bridge's requests, tells it the page listens, reads its status, installs the AppImage's MCP sidecar, and saves, lists and loads the backups MCP writes take."
+permissions = ["allow-mcp-respond", "allow-mcp-ready", "allow-mcp-status", "allow-mcp-install-sidecar", "allow-mcp-backup-save", "allow-mcp-backup-list", "allow-mcp-backup-load"]

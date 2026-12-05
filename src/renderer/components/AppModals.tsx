@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Connected-view overlay modals: Unlock dialog, lighting configurator,
 // Combo/AltRepeatKey/KeyOverride panels, startup notifications, the
-// missing-key-label dialog, and the ja-removed banner.
+// missing-key-label dialog, the ja-removed banner, and the approval of
+// MCP writes.
 
 import { useTranslation } from 'react-i18next'
 import { UnlockDialog } from './editors/UnlockDialog'
@@ -14,6 +15,7 @@ import { NotificationModal } from './NotificationModal'
 import { StartupUpdateModal } from './UpdateAvailableModal'
 import { MissingKeyLabelDialog } from './key-labels/MissingKeyLabelDialog'
 import { JaRemovedBanner } from './i18n-packs/JaRemovedBanner'
+import { McpApprovalModal } from '../mcp/McpApprovalModal'
 import type { decodeLayoutOptions } from '../../shared/kle/layout-options'
 import type { deserializeAllMacros } from '../../shared/macro'
 import type { useDeviceConnection } from '../hooks/useDeviceConnection'
@@ -55,6 +57,7 @@ export function AppModals({
 
   return (
     <>
+      <McpApprovalModal />
       {editorUI.showUnlockDialog && !device.isDummy && (
         <UnlockDialog
           keys={keyboard.layout?.keys ?? []}

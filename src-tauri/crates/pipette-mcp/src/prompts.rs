@@ -15,7 +15,8 @@ struct PromptDef {
 }
 
 const WRITES_NEED_APPROVAL: &str = "Every change you make to the keyboard waits for the user's approval in \
-Pipette's window; tell the user to look there, and never claim a change was applied before the tool says so.";
+Pipette's window; tell the user to look there, and never claim a change was applied before the tool says so. \
+Pipette saves a backup before each change (list_backups); restore_snapshot with source backup puts one back.";
 
 const TAPPING_TERM_CAVEAT: &str = "A tapping term suggestion is an estimate from typing data, not a safety \
 guarantee: say so, and suggest small steps the user can try and undo.";

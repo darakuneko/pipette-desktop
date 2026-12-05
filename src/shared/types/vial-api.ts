@@ -70,7 +70,7 @@ import type { AozoraImportResult } from './aozora-import'
 import type { HubUploadPostParams, HubUpdatePostParams, HubPatchPostParams, HubUploadResult, HubDeleteResult, HubFetchMyPostsResult, HubFetchMyKeyboardPostsResult, HubFetchMyPostsParams, HubUserResult, HubUploadFavoritePostParams, HubUpdateFavoritePostParams, HubUploadAnalyticsPostParams, HubUpdateAnalyticsPostParams, HubPreviewAnalyticsPostParams, HubAnalyticsPreview, HubUploadI18nPostParams, HubUpdateI18nPostParams, HubI18nListParams, HubI18nListResponse, HubI18nExportV1, HubI18nPackTimestampsResponse, HubUploadThemePostParams, HubUpdateThemePostParams, HubThemeListParams, HubThemeListResponse, HubThemePackBody, HubThemePackTimestampsResponse, HubPrivateUploadResult, HubPrivateKind, HubPrivateUploadPostParams, HubPrivateUploadFavoritePostParams, HubPrivateUploadAnalyticsPostParams } from './hub'
 import type { HubPrivateLink } from './hub-private'
 import type { NotificationFetchResult } from './notification'
-import type { McpInstallResult, McpRequest, McpResponse, McpStatus } from './mcp'
+import type { McpBackupResult, McpInstallResult, McpRequest, McpResponse, McpStatus } from './mcp'
 import type { UpdateCheckResult, UpdateFailure, UpdateInstallResult, UpdateProgress } from './update'
 
 export interface VialAPI {
@@ -514,6 +514,12 @@ export interface VialAPI {
   mcpRespond(id: number, response: McpResponse): Promise<void>
   mcpStatus(): Promise<McpStatus>
   mcpInstallSidecar(): Promise<McpInstallResult>
+  /** Saves a backup of `uid` (the newest 10 are kept, on this machine only). */
+  mcpBackupSave(uid: string, json: string, label: string): Promise<McpBackupResult>
+  /** The backups of `uid`, newest first. */
+  mcpBackupList(uid: string): Promise<McpBackupResult>
+  /** The serialized keyboard a backup holds, as `data`. */
+  mcpBackupLoad(uid: string, id: string): Promise<McpBackupResult>
   mcpOnRequest(callback: (request: McpRequest) => void): () => void
 }
 

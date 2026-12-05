@@ -1,5 +1,5 @@
 {
-  "version": "0.1.129",
+  "version": "0.1.130",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -2245,5 +2245,31 @@
     "q15": "ホイールが回る間隔",
     "q16": "一度のスクロールで進む最大の歩数",
     "q17": "最高のスクロール速度に至るまでの時間"
+  },
+  "mcp": {
+    "approval": {
+      "title": "MCP クライアントからの変更のご承認",
+      "description": "MCP クライアントが {{tool}} にて本キーボードの変更をお求めです。ご承認いただくまで、何も書き込みはいたしません。",
+      "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
+      "before": "変更前",
+      "after": "変更後",
+      "none": "（なし）",
+      "more": "…ほか {{count}} 件にございます",
+      "approve": "承認いたします",
+      "reject": "ご辞退いたします",
+      "section": {
+        "keys": "キーマップ",
+        "layerNames": "レイヤー名",
+        "fingers": "指の割り当て",
+        "encoders": "エンコーダ",
+        "tapDance": "タップダンス",
+        "combo": "コンボ",
+        "keyOverride": "キーオーバーライド",
+        "altRepeatKey": "Alt Repeat Key",
+        "macros": "マクロ",
+        "qmkSettings": "QMK 設定",
+        "layoutOptions": "レイアウトオプション"
+      }
+    }
   }
 }

@@ -302,4 +302,8 @@ pub const APP_COMMANDS: &[&str] = &[
     "mcp_ready",
     "mcp_status",
     "mcp_install_sidecar",
+    // src/mcp_bridge/backups.rs
+    "mcp_backup_save",
+    "mcp_backup_list",
+    "mcp_backup_load",
 ];

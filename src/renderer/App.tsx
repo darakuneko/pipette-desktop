@@ -55,7 +55,8 @@ export function App() {
   const keyboard = useKeyboard()
   const sync = useSync()
   const syncUpdate = useSyncFormatStatus()
-  const { startupNotification, updateCheck } = useStartupPrompts({ keyboard, deviceName: device.connectedDevice?.productName ?? null })
+  const keymapEditorRef = useRef<KeymapEditorHandle>(null)
+  const { startupNotification, updateCheck } = useStartupPrompts({ keyboard, actions: keyboard, keymapEditorRef, deviceName: device.connectedDevice?.productName ?? null })
 
   const effectiveIsDummy = device.isDummy && !device.isPipetteFile
 
@@ -267,8 +268,6 @@ export function App() {
       editorUI.setShowUnlockDialog(true)
     })
   }, [keyboard.setBootGuardUnlock, editorUI.setShowUnlockDialog])
-
-  const keymapEditorRef = useRef<KeymapEditorHandle>(null)
 
   // Resolved once here and reused both for KeymapEditor's `tappingTermMs`
   // prop below and for `connectedTappingTerm` — a single source so the

@@ -33,6 +33,8 @@ import {
 } from './tools/analytics-keys'
 import { compareLayouts } from './tools/analytics-compare'
 import { diffSnapshot, listSnapshots } from './tools/snapshots'
+import { setFingerAssignment, setKeys, setLayerName } from './tools/keymap-write'
+import { listBackups, restoreSnapshot, saveSnapshot } from './tools/restore'
 
 export type { McpToolHandler }
 
@@ -63,6 +65,12 @@ export const MCP_TOOLS: McpToolRegistry = {
   compare_layouts: compareLayouts,
   list_snapshots: listSnapshots,
   diff_snapshot: diffSnapshot,
+  list_backups: listBackups,
+  set_keys: setKeys,
+  save_snapshot: saveSnapshot,
+  restore_snapshot: restoreSnapshot,
+  set_layer_name: setLayerName,
+  set_finger_assignment: setFingerAssignment,
 }
 
 /** Runs `tool` with `args`: its result, or its failure as an error. */

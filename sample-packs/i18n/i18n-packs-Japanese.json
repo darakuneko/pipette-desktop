@@ -1,5 +1,5 @@
 {
-  "version": "0.1.129",
+  "version": "0.1.130",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -2245,5 +2245,31 @@
     "q15": "ホイール移動の間隔",
     "q16": "1 回のスクロール操作あたりの最大スクロール量",
     "q17": "最大スクロール速度に達するまでの時間"
+  },
+  "mcp": {
+    "approval": {
+      "title": "MCP クライアントからの変更の承認",
+      "description": "MCP クライアントが {{tool}} でこのキーボードの変更を求めています。承認するまで何も書き込みません。",
+      "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
+      "before": "変更前",
+      "after": "変更後",
+      "none": "（なし）",
+      "more": "…ほか {{count}} 件",
+      "approve": "承認",
+      "reject": "拒否",
+      "section": {
+        "keys": "キーマップ",
+        "layerNames": "レイヤー名",
+        "fingers": "指の割り当て",
+        "encoders": "エンコーダ",
+        "tapDance": "タップダンス",
+        "combo": "コンボ",
+        "keyOverride": "キーオーバーライド",
+        "altRepeatKey": "Alt Repeat Key",
+        "macros": "マクロ",
+        "qmkSettings": "QMK 設定",
+        "layoutOptions": "レイアウトオプション"
+      }
+    }
   }
 }

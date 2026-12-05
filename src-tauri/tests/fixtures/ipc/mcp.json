@@ -42,5 +42,26 @@
     "command": "mcp_install_sidecar",
     "invokeArgs": {},
     "response": { "success": false, "path": null, "error": "the sidecar is installed only from the AppImage" }
+  },
+  {
+    "member": "mcpBackupSave",
+    "args": ["../x", "{\"version\":1}", "MCP: set_keys"],
+    "command": "mcp_backup_save",
+    "invokeArgs": { "uid": "../x", "json": "{\"version\":1}", "label": "MCP: set_keys" },
+    "response": { "success": false, "error": "invalid uid" }
+  },
+  {
+    "member": "mcpBackupList",
+    "args": ["0x1234"],
+    "command": "mcp_backup_list",
+    "invokeArgs": { "uid": "0x1234" },
+    "response": { "success": true, "entries": [] }
+  },
+  {
+    "member": "mcpBackupLoad",
+    "args": ["0x1234", "1764900000000"],
+    "command": "mcp_backup_load",
+    "invokeArgs": { "uid": "0x1234", "id": "1764900000000" },
+    "response": { "success": false, "error": "backup not found" }
   }
 ]

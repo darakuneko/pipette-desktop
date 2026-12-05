@@ -1,5 +1,5 @@
 {
-  "version": "0.1.129",
+  "version": "0.1.130",
   "name": "English",
   "common": {
     "save": "Save",
@@ -2621,5 +2621,31 @@
     "q15": "Time between wheel movements",
     "q16": "Maximum number of scroll steps per scroll action",
     "q17": "Time until maximum scroll speed is reached"
+  },
+  "mcp": {
+    "approval": {
+      "title": "Approve a change from an MCP client",
+      "description": "An MCP client asks to change this keyboard with {{tool}}. Nothing is written until you approve.",
+      "key": "Layer {{layer}} · row {{row}}, col {{col}}",
+      "before": "Before",
+      "after": "After",
+      "none": "(none)",
+      "more": "…and {{count}} more",
+      "approve": "Approve",
+      "reject": "Reject",
+      "section": {
+        "keys": "Keymap",
+        "layerNames": "Layer names",
+        "fingers": "Finger assignments",
+        "encoders": "Encoders",
+        "tapDance": "Tap Dance",
+        "combo": "Combos",
+        "keyOverride": "Key Overrides",
+        "altRepeatKey": "Alt Repeat Keys",
+        "macros": "Macros",
+        "qmkSettings": "QMK Settings",
+        "layoutOptions": "Layout options"
+      }
+    }
   }
 }

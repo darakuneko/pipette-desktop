@@ -38,3 +38,21 @@ export interface McpInstallResult {
   path: string | null
   error: string | null
 }
+
+/** A backup an MCP write saved (src-tauri/src/mcp_bridge/backups.rs). */
+export interface McpBackupMeta {
+  /** The save time in ms as digits; ids sort by age. */
+  id: string
+  label: string
+  savedAt: number
+}
+
+/** The answer of the mcpBackup* members: `entry` from a save, `entries`
+ *  (newest first) from a list, `data` from a load. */
+export interface McpBackupResult {
+  success: boolean
+  entry?: McpBackupMeta
+  entries?: McpBackupMeta[]
+  data?: string
+  error?: string
+}

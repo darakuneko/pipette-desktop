@@ -93,6 +93,12 @@ pub const TOOLS: &[(&str, ToolKind)] = &[
     ("compare_layouts", ToolKind::Read),
     ("list_snapshots", ToolKind::Read),
     ("diff_snapshot", ToolKind::Read),
+    ("list_backups", ToolKind::Read),
+    ("set_keys", ToolKind::Write),
+    ("save_snapshot", ToolKind::Write),
+    ("restore_snapshot", ToolKind::Write),
+    ("set_layer_name", ToolKind::Write),
+    ("set_finger_assignment", ToolKind::Write),
 ];
 
 pub fn tool_kind(tool: &str) -> Option<ToolKind> {

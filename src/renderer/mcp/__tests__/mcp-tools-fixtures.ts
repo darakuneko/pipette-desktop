@@ -139,6 +139,7 @@ function answers(): Record<string, unknown> {
       // Never surfaced by a tool.
       typingTestResults: [{ runId: SECRET_RUN, appName: SECRET_APP }],
     },
+    mcpBackupList: { success: true, entries: [{ id: '1', label: 'MCP: set_keys', savedAt: 1 }] },
     snapshotStoreList: {
       success: true,
       entries: [

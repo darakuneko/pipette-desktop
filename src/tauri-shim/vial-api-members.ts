@@ -395,6 +395,9 @@ export const VIAL_API_MEMBER_KINDS = {
   mcpRespond: 'request',
   mcpStatus: 'request',
   mcpInstallSidecar: 'request',
+  mcpBackupSave: 'request',
+  mcpBackupList: 'request',
+  mcpBackupLoad: 'request',
   mcpOnRequest: 'listener',
 } as const satisfies MemberKinds
 
