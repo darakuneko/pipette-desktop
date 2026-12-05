@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use pipette_mcp_wire::{BridgeError, ClientRequest, ErrorCode, Outcome, Reply, ToolKind, token_path};
+use pipette_mcp_wire::{
+    BridgeError, ClientCancel, ClientRequest, ErrorCode, Outcome, Reply, ToolKind, token_path,
+};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader, WriteHalf};
 use tokio::sync::oneshot;
@@ -85,11 +87,14 @@ impl BridgeClient {
         Self { user_data, connection: tokio::sync::Mutex::new(None), next_id: AtomicU64::new(1) }
     }
 
-    /// Sends `tool` with `args` and waits for the bridge's answer.
+    /// Sends `tool` with `args` and waits for the bridge's answer. Dropped
+    /// before the answer (the MCP client cancelled the call), it tells the
+    /// bridge to cancel the request.
     pub async fn call(&self, tool: &str, kind: ToolKind, args: Value) -> Result<Value, CallError> {
         let connection = self.connection().await.map_err(|_| CallError::NotRunning)?;
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let receive = connection.register(id)?;
+        let _unanswered = CancelOnDrop { connection: Arc::clone(&connection), id };
         let request = ClientRequest {
             id: Value::from(id),
             token: connection.token.clone(),
@@ -133,6 +138,31 @@ impl BridgeClient {
             Arc::new(Connection { token, writer: tokio::sync::Mutex::new(writer), pending, open });
         *slot = Some(Arc::clone(&connection));
         Ok(connection)
+    }
+}
+
+/// Sends a cancel line for `id` when dropped while its call still waits
+/// (its entry still pending). Every way a call ends on its own takes the
+/// entry out first, so only an abandoned call sends one.
+struct CancelOnDrop {
+    connection: Arc<Connection>,
+    id: u64,
+}
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        if lock(&self.connection.pending).remove(&self.id).is_none() {
+            return;
+        }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+        let cancel = ClientCancel { cancel: Value::from(self.id), token: self.connection.token.clone() };
+        let Ok(mut line) = serde_json::to_string(&cancel) else { return };
+        line.push('\n');
+        let connection = Arc::clone(&self.connection);
+        // Best effort: a connection that is gone has ended the request already.
+        runtime.spawn(async move {
+            let _ = connection.writer.lock().await.write_all(line.as_bytes()).await;
+        });
     }
 }
 
@@ -200,6 +230,28 @@ mod tests {
             pending: Pending::default(),
             open: Arc::new(AtomicBool::new(open)),
         }
+    }
+
+    #[tokio::test]
+    async fn a_dropped_call_sends_a_cancel_line_and_an_answered_one_does_not() {
+        let (stream, other) = tokio::io::duplex(4096);
+        let stream: Box<dyn Stream + Unpin> = Box::new(stream);
+        let (_, writer) = tokio::io::split(stream);
+        let connection = Arc::new(Connection {
+            token: "t".to_owned(),
+            writer: tokio::sync::Mutex::new(writer),
+            pending: Pending::default(),
+            open: Arc::new(AtomicBool::new(true)),
+        });
+        let _answered = connection.register(1).unwrap();
+        lock(&connection.pending).remove(&1);
+        drop(CancelOnDrop { connection: Arc::clone(&connection), id: 1 });
+        let _waiting = connection.register(2).unwrap();
+        drop(CancelOnDrop { connection: Arc::clone(&connection), id: 2 });
+        assert!(lock(&connection.pending).is_empty());
+        let mut lines = BufReader::new(other).lines();
+        let line = tokio::time::timeout(Duration::from_secs(5), lines.next_line()).await.unwrap().unwrap();
+        assert_eq!(line.as_deref(), Some(r#"{"cancel":2,"token":"t"}"#));
     }
 
     #[tokio::test]

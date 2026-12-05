@@ -10,6 +10,7 @@
 //! same user can read the token, and every write still needs the user's
 //! approval in the window.
 
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,9 +18,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::{Semaphore, mpsc, watch};
+use tokio::task::AbortHandle;
 
 use super::hub::Hub;
-use super::protocol::{BridgeError, ErrorCode, reply_line};
+use super::protocol::{BridgeError, ClientCancel, ErrorCode, reply_line, token_matches};
 
 /// The longest request line read; a longer one ends the connection.
 const MAX_LINE: usize = 1 << 20;
@@ -223,7 +225,9 @@ where
 }
 
 /// Reads the lines and spawns a task for each into `tasks`; returns at the
-/// end of the stream or after a line too long.
+/// end of the stream or after a line too long. A cancel line (with the
+/// token) aborts the request in flight with that client id, the way a
+/// hang-up aborts them all; it takes no slot and gets no reply.
 async fn read_lines<R>(
     read: R,
     hub: &Arc<Hub>,
@@ -238,11 +242,14 @@ where
     let permits = Arc::new(Semaphore::new(MAX_IN_FLIGHT));
     let mut reader = BufReader::new(read);
     let mut buffer = Vec::new();
+    // The tasks still running, by their client id as JSON text.
+    let mut in_flight: HashMap<String, AbortHandle> = HashMap::new();
     // The reader never waits for a free slot, so a hang-up is seen however
     // many requests are in flight; the slots bound the requests handled at
     // once, and a line past MAX_QUEUED waiting ones is refused as busy.
     loop {
         while tasks.try_join_next().is_some() {}
+        in_flight.retain(|_, task| !task.is_finished());
         buffer.clear();
         let read = (&mut reader).take(MAX_LINE as u64 + 1).read_until(b'\n', &mut buffer).await?;
         if read == 0 {
@@ -257,6 +264,14 @@ where
         if line.is_empty() {
             continue;
         }
+        if let Ok(cancel) = serde_json::from_str::<ClientCancel>(&line) {
+            if token_matches(&cancel.token, token)
+                && let Some(task) = in_flight.remove(&cancel.cancel.to_string())
+            {
+                task.abort();
+            }
+            continue;
+        }
         if tasks.len() >= MAX_QUEUED {
             let error =
                 BridgeError::new(ErrorCode::BadRequest, "too many requests are waiting on this connection");
@@ -266,11 +281,15 @@ where
         }
         let (hub, token, replies, permits) =
             (Arc::clone(hub), Arc::clone(token), replies.clone(), Arc::clone(&permits));
-        tasks.spawn(async move {
+        let id = serde_json::from_str::<serde_json::Value>(&line).ok().and_then(|v| v.get("id").cloned());
+        let task = tasks.spawn(async move {
             let Ok(permit) = permits.acquire_owned().await else { return };
             let reply = hub.handle_line(&line, &token, generation).await;
             let _ = replies.send(reply).await;
             drop(permit);
         });
+        if let Some(id) = id.filter(|id| !id.is_null()) {
+            in_flight.insert(id.to_string(), task);
+        }
     }
 }

@@ -294,6 +294,46 @@ async fn a_client_that_hangs_up_has_its_waiting_write_cancelled_on_the_page() {
 }
 
 #[tokio::test]
+async fn a_cancel_line_cancels_its_waiting_write_on_the_page_and_the_connection_goes_on() {
+    let forwarded = Arc::new(Mutex::new(Vec::new()));
+    let cancelled = Arc::new(Mutex::new(Vec::new()));
+    let (record, record_cancel) = (Arc::clone(&forwarded), Arc::clone(&cancelled));
+    let hub = Arc::new(Hub::with_cancel(
+        move |request: &Forwarded| record.lock().unwrap().push(request.clone()),
+        move |id| record_cancel.lock().unwrap().push(id),
+    ));
+    hub.open();
+    hub.set_ready(true);
+    let (client, server) = tokio::io::duplex(4096);
+    let _served = tokio::spawn(serve_connection(server, Arc::clone(&hub), Arc::from(TOKEN), GENERATION));
+    let (read, mut write) = tokio::io::split(client);
+    let mut replies = BufReader::new(read).lines();
+    write.write_all(format!("{}\n", line(json!(1), TOKEN, "test_write")).as_bytes()).await.unwrap();
+    let ids = forwarded_ids(&forwarded, 1).await;
+    // A wrong token and an unknown id change nothing.
+    let cancels = [json!({ "cancel": 1, "token": "wrong" }), json!({ "cancel": 9, "token": TOKEN })];
+    for cancel in cancels {
+        write.write_all(format!("{cancel}\n").as_bytes()).await.unwrap();
+    }
+    write.write_all(format!("{}\n", json!({ "cancel": 1, "token": TOKEN })).as_bytes()).await.unwrap();
+    for _ in 0..1000 {
+        if !cancelled.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(*cancelled.lock().unwrap(), vec![ids[0]]);
+    assert_eq!(hub.pending_count(), 0);
+    assert!(!hub.respond(ids[0], Ok(Value::Null)));
+    // The next request is answered; the cancelled one never is.
+    write.write_all(format!("{}\n", line(json!(2), TOKEN, "ping")).as_bytes()).await.unwrap();
+    let ids = forwarded_ids(&forwarded, 2).await;
+    assert!(hub.respond(ids[1], Ok(json!("pong"))));
+    let reply = parse(&replies.next_line().await.unwrap().unwrap());
+    assert_eq!(reply["id"], json!(2));
+}
+
+#[tokio::test]
 async fn a_hang_up_with_every_slot_busy_cancels_every_waiting_request() {
     let forwarded = Arc::new(Mutex::new(Vec::new()));
     let cancelled = Arc::new(Mutex::new(Vec::new()));

@@ -2,7 +2,9 @@
 //! The bridge's side of the wire format (crates/pipette-mcp-wire), shared
 //! with the MCP sidecar.
 
-pub use pipette_mcp_wire::{BridgeError, ClientRequest, ErrorCode, Outcome, ToolKind, reply_line};
+pub use pipette_mcp_wire::{
+    BridgeError, ClientCancel, ClientRequest, ErrorCode, Outcome, ToolKind, reply_line,
+};
 
 pub fn tool_kind(tool: &str) -> Option<ToolKind> {
     // A write tool only the bridge's tests use.

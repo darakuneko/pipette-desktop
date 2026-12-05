@@ -72,9 +72,14 @@ impl ServerHandler for PipetteServer {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        self.call(&request.name, request.arguments).await.map(Into::into)
+        // rmcp only cancels the token on the client's notifications/cancelled;
+        // dropping the call is what tells the app to cancel the request.
+        tokio::select! {
+            result = self.call(&request.name, request.arguments) => result.map(Into::into),
+            () = context.ct.cancelled() => Err(ErrorData::internal_error("the call was cancelled", None)),
+        }
     }
 
     async fn list_resources(

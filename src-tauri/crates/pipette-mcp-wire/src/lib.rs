@@ -4,7 +4,9 @@
 //! client sends `{id, token, tool, args}`; the bridge answers
 //! `{id, ok: true, result}` or `{id, ok: false, error: {code, message}}`,
 //! with the client's `id` as it came (null when the line was not a
-//! request).
+//! request). A client that gives up on a request before its reply sends
+//! `{cancel: id, token}`; the bridge ends that request as if its client
+//! had gone, and answers nothing.
 //!
 //! Both sides find the socket (Unix), the named pipe (Windows) and the
 //! token from the same userData directory.
@@ -162,6 +164,14 @@ pub struct ClientRequest {
     pub args: Value,
 }
 
+/// A cancel line: the client no longer waits for request `cancel`. An id
+/// with no request in flight is ignored.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct ClientCancel {
+    pub cancel: Value,
+    pub token: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ErrorCode {
@@ -240,6 +250,17 @@ mod tests {
             assert_eq!(reply.id, id);
             assert_eq!(reply.into_outcome(), outcome);
         }
+    }
+
+    #[test]
+    fn a_cancel_line_reads_back_and_is_not_a_request() {
+        let cancel = ClientCancel { cancel: serde_json::json!(7), token: "t".to_owned() };
+        let line = serde_json::to_string(&cancel).expect("a line");
+        assert_eq!(line, r#"{"cancel":7,"token":"t"}"#);
+        assert_eq!(serde_json::from_str::<ClientCancel>(&line).expect("a cancel"), cancel);
+        assert!(serde_json::from_str::<ClientRequest>(&line).is_err());
+        let request = r#"{"id":7,"token":"t","tool":"ping"}"#;
+        assert!(serde_json::from_str::<ClientCancel>(request).is_err());
     }
 
     #[test]
