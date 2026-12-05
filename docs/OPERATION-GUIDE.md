@@ -2445,18 +2445,18 @@ The client also gets two prompts — **optimize-keymap** (suggest keymap changes
 
 #### Approving a Change
 
-Nothing is written to the keyboard until you approve it in Pipette's window. A change request opens the **Approve a change from an MCP client** modal, which names the tool and lists every change with its **Before** and **After** values:
+Nothing is written to the keyboard until you approve it in Pipette's window. A change request opens the **Approve a change from an MCP client** modal, which names the tool and lists the changes with their **Before** and **After** values (up to 200 rows per section; the rest are counted as **…and N more**):
 
 ![MCP approval](screenshots/mcp-approval.png)
 
 - **Approve** writes the change. The modal stays open showing **Applying…** until the write ends, and the window cannot be used meanwhile.
 - **Reject** writes nothing; the client is told you rejected it.
 - A request that changes nothing (every value already matches) returns without asking.
-- Changes run one at a time. If a newer request arrives before you answer, or the keyboard is disconnected or switched, the waiting request ends without writing anything.
+- Changes are queued and run one at a time: the next request is shown after the current one ends. If the keyboard is disconnected or switched while a request waits, it ends without writing anything.
 - If you edit the same values in the window while the request waits, the request is refused rather than written over your edit; the client has to read again and retry.
-- A request is cancelled if the client stops waiting, or if it is not approved and started within about 4 minutes. A write that has already started always runs to the end.
+- Pipette cancels a request when the client disconnects, or when its own time limit passes (about 4 minutes before the write must have started; 5 minutes for the whole request). If the client gives up on a call but stays connected, the request stays in Pipette's queue and may still ask for approval — reject it if you no longer want it. A write that has already started always runs to the end.
 
-**Unlocking:** Pipette never unlocks the keyboard by itself. When a change needs the keyboard unlocked, the Unlock dialog opens after you approve, and you unlock it with the keys it shows. This is needed every time for a macro change (Vial requires it for macros) and for `restore_snapshot`, and for a change that puts `QK_BOOT` or another reset keycode on a key, combo, tap dance, key override, alt repeat key or encoder. Cancelling the Unlock dialog cancels the change.
+**Unlocking:** Pipette never unlocks the keyboard by itself. When a change needs the keyboard unlocked, the Unlock dialog opens after you approve, and you unlock it with the keys it shows. While the keyboard is locked, this is needed for a macro change (Vial requires it for macros), for `restore_snapshot`, and for a change that puts `QK_BOOT` or another reset keycode on a key, combo, tap dance, key override, alt repeat key or encoder. Cancelling the Unlock dialog cancels the change.
 
 #### Backups
 
