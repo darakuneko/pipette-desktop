@@ -27,6 +27,8 @@ const MAX_COMBO_KEYS = 4
 interface EntryWrite<E> {
   tool: string
   title: McpSectionTitle
+  /** The entry kind in error messages. */
+  name: string
   /** The entries of this kind on the keyboard. */
   entries: (state: KeyboardState) => readonly E[]
   /** How many the firmware has. */
@@ -45,7 +47,7 @@ async function writeEntry<E>(
   const { keyboard, writer, actions } = requireWriter(context)
   const { state } = keyboard
   const available = Math.min(spec.count(state), spec.entries(state).length)
-  if (available === 0) throw new Error(`this keyboard has no ${spec.title} entries`)
+  if (available === 0) throw new Error(`this keyboard has no ${spec.name} entries`)
   const index = requiredInt(args, 'index', available)
   const protocol = state.vialProtocol
   const next = parse(args, protocol)
@@ -71,6 +73,8 @@ function parseCombo(args: Args, protocol: number): ComboEntry {
   const keys = args.keys
   if (!Array.isArray(keys) || keys.length > MAX_COMBO_KEYS) throw new Error(`keys must be a list of at most ${MAX_COMBO_KEYS} QMK ids`)
   const codes = keys.map((id: unknown, i) => parseKeycode(id, protocol, `keys[${i}]`))
+  // The firmware reads KC_NO as an unused slot.
+  if (codes.includes(0)) throw new Error('keys cannot hold KC_NO; list only the keys of the combo')
   const [key1 = 0, key2 = 0, key3 = 0, key4 = 0] = codes
   return { key1, key2, key3, key4, output: parseKeycode(args.output, protocol, 'output') }
 }
@@ -79,6 +83,7 @@ export function setCombo(args: unknown, context: McpToolContext): Promise<unknow
   return writeEntry<ComboEntry>({
     tool: 'set_combo',
     title: 'combo',
+    name: 'combo',
     entries: (s) => s.comboEntries,
     count: (s) => s.dynamicCounts.combo,
     view: comboView,
@@ -91,6 +96,7 @@ export function setTapDance(args: unknown, context: McpToolContext): Promise<unk
   return writeEntry<TapDanceEntry>({
     tool: 'set_tap_dance',
     title: 'tapDance',
+    name: 'tap dance',
     entries: (s) => s.tapDanceEntries,
     count: (s) => s.dynamicCounts.tapDance,
     view: tapDanceView,
@@ -109,6 +115,7 @@ export function setKeyOverride(args: unknown, context: McpToolContext): Promise<
   return writeEntry<KeyOverrideEntry>({
     tool: 'set_key_override',
     title: 'keyOverride',
+    name: 'key override',
     entries: (s) => s.keyOverrideEntries,
     count: (s) => s.dynamicCounts.keyOverride,
     view: keyOverrideView,
@@ -131,6 +138,7 @@ export function setAltRepeatKey(args: unknown, context: McpToolContext): Promise
   return writeEntry<AltRepeatKeyEntry>({
     tool: 'set_alt_repeat_key',
     title: 'altRepeatKey',
+    name: 'alt repeat key',
     entries: (s) => s.altRepeatKeyEntries,
     count: (s) => s.dynamicCounts.altRepeatKey,
     view: altRepeatKeyView,

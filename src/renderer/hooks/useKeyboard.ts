@@ -85,7 +85,7 @@ export function useKeyboard() {
   const {
     setBacklightBrightness, setBacklightEffect,
     setRgblightBrightness, setRgblightEffect, setRgblightEffectSpeed, setRgblightColor,
-    setVialRGBMode, setVialRGBSpeed, setVialRGBColor, setVialRGBBrightness, setVialRGBHSV,
+    setVialRGBMode, setVialRGBSpeed, setVialRGBColor, setVialRGBBrightness, setVialRGBHSV, setVialRGB,
     updateQmkSettingsValue,
   } = useKeyboardLighting(setState, stateRef, bumpActivity)
   const {
@@ -129,6 +129,7 @@ export function useKeyboard() {
     setVialRGBColor,
     setVialRGBBrightness,
     setVialRGBHSV,
+    setVialRGB,
     serialize,
     serializeVialGui,
     applyDefinition,

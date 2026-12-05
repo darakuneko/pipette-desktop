@@ -8,13 +8,13 @@
 
 import { VIAL_PROTOCOL_ADVANCED_MACROS } from '../../../shared/constants/protocol'
 import {
-  deserializeAllMacros,
   isValidMacroText,
   macroActionsToJson,
   serializeAllMacros,
   type MacroAction,
 } from '../../../shared/macro'
 import { withSerializeProtocol } from '../../../shared/keycodes/with-protocol'
+import { keyboardMacros } from '../../hooks/keyboard-macros'
 import type { KeyboardState } from '../../hooks/keyboard-types'
 import { runApprovedWrite } from '../run-approved-write'
 import { asArgs, requiredInt } from './args'
@@ -27,7 +27,7 @@ export const MAX_MACRO_DELAY_MS = 64000
 
 /** The keyboard's macros, one list of actions per macro slot. */
 function currentMacros(state: KeyboardState): MacroAction[][] {
-  const parsed = state.parsedMacros ?? deserializeAllMacros(state.macroBuffer, state.vialProtocol, state.macroCount)
+  const parsed = keyboardMacros(state) ?? []
   return Array.from({ length: state.macroCount }, (_, i) => parsed[i] ?? [])
 }
 
@@ -50,6 +50,10 @@ function parseAction(raw: unknown, protocol: number, at: string): MacroAction {
     case 'up': {
       if (rest.length === 0) throw new Error(`${at}: ${type} needs at least one keycode`)
       const keycodes = rest.map((id, i) => parseKeycode(id, protocol, `${at}[${i + 1}]`))
+      // A keycode is stored as its own byte below 256, and a 0 byte ends the
+      // macro (shared/macro.ts, as vial-gui encodes it); 2-byte keycodes are
+      // encoded without a 0 byte.
+      if (keycodes.includes(0)) throw new Error(`${at}: KC_NO cannot be part of a macro`)
       if (!advanced && keycodes.some((code) => code > 0xff)) {
         throw new Error(`${at}: this keyboard's macros take only basic keycodes`)
       }

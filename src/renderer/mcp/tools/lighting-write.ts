@@ -3,19 +3,24 @@
 // the connected keyboard, for the groups its lighting type has (as the
 // lighting editor, RGBConfigurator.tsx, offers them), written through
 // useKeyboard's setters and then saved on the keyboard (the editor's Save).
-// Lighting is not part of a keyboard file, so no backup is saved.
+// Lighting is not part of a keyboard file, so no backup is saved; the
+// answer gives the previous values instead.
 
 import { QMK_RGBLIGHT_EFFECTS } from '../../../shared/constants/lighting'
 import type { KeyboardState } from '../../hooks/keyboard-types'
 import { runApprovedWrite } from '../run-approved-write'
 import { asArgs, optionalBool, optionalInt, type Args } from './args'
+import { LIGHTING_SAVED_EVENT } from '../../components/editors/use-lighting-saved-snapshot'
 import { requireWriter, type McpKeyboardActions, type McpToolContext } from './context'
 
-/** How long a VialRGB step waits for useKeyboard's state to show it: each
- *  VialRGB setter sends every value from that state, so the next step must
- *  not start from the old one. */
-export const LIGHTING_STATE_TIMEOUT_MS = 2000
-const STATE_POLL_MS = 20
+/** Every lighting value of useKeyboard's state: a request is refused when
+ *  any of them changed while it waited, so the values it did not set are
+ *  written back as they were read. */
+const LIGHTING_KEYS = [
+  'backlightBrightness', 'backlightEffect',
+  'rgblightBrightness', 'rgblightEffect', 'rgblightEffectSpeed', 'rgblightHue', 'rgblightSat',
+  'vialRGBMode', 'vialRGBSpeed', 'vialRGBHue', 'vialRGBSat', 'vialRGBVal',
+] as const satisfies readonly (keyof KeyboardState)[]
 
 type Field = { label: string; key: keyof KeyboardState; value: number }
 
@@ -83,19 +88,9 @@ function valueOf(state: KeyboardState | undefined, key: keyof KeyboardState): un
   return state?.[key]
 }
 
-async function waitForState(context: McpToolContext, check: (state: KeyboardState) => boolean): Promise<void> {
-  const until = Date.now() + LIGHTING_STATE_TIMEOUT_MS
-  for (;;) {
-    const state = context.keyboard()?.state
-    if (state && check(state)) return
-    if (Date.now() >= until) throw new Error('the lighting change was sent but Pipette did not show it in time')
-    await new Promise((resolve) => setTimeout(resolve, STATE_POLL_MS))
-  }
-}
-
 /** Writes the changed fields with useKeyboard's setters, one value or one
- *  pair (hue with saturation) at a time. */
-async function writeFields(actions: McpKeyboardActions, context: McpToolContext, changed: Field[], state: KeyboardState): Promise<void> {
+ *  pair (hue with saturation) at a time; VialRGB in one write. */
+async function writeFields(actions: McpKeyboardActions, changed: Field[], state: KeyboardState): Promise<void> {
   const want = new Map(changed.map((f) => [f.key, f.value]))
   const get = (key: keyof KeyboardState) => want.get(key) ?? (state[key] as number)
   const has = (...keys: (keyof KeyboardState)[]) => keys.some((key) => want.has(key))
@@ -105,16 +100,8 @@ async function writeFields(actions: McpKeyboardActions, context: McpToolContext,
   if (has('rgblightEffect')) await actions.setRgblightEffect(get('rgblightEffect'))
   if (has('rgblightEffectSpeed')) await actions.setRgblightEffectSpeed(get('rgblightEffectSpeed'))
   if (has('rgblightHue', 'rgblightSat')) await actions.setRgblightColor(get('rgblightHue'), get('rgblightSat'))
-  if (has('vialRGBMode')) {
-    await actions.setVialRGBMode(get('vialRGBMode'))
-    await waitForState(context, (s) => s.vialRGBMode === get('vialRGBMode'))
-  }
-  if (has('vialRGBSpeed')) {
-    await actions.setVialRGBSpeed(get('vialRGBSpeed'))
-    await waitForState(context, (s) => s.vialRGBSpeed === get('vialRGBSpeed'))
-  }
-  if (has('vialRGBHue', 'vialRGBSat', 'vialRGBVal')) {
-    await actions.setVialRGBHSV(get('vialRGBHue'), get('vialRGBSat'), get('vialRGBVal'))
+  if (has('vialRGBMode', 'vialRGBSpeed', 'vialRGBHue', 'vialRGBSat', 'vialRGBVal')) {
+    await actions.setVialRGB(get('vialRGBMode'), get('vialRGBSpeed'), get('vialRGBHue'), get('vialRGBSat'), get('vialRGBVal'))
   }
 }
 
@@ -123,7 +110,7 @@ export async function setLighting(args: unknown, context: McpToolContext): Promi
   const { state } = keyboard
   const fields = parseFields(asArgs(args), state)
   const changed = fields.filter((f) => valueOf(state, f.key) !== f.value)
-  const read = (s: KeyboardState | undefined) => JSON.stringify(fields.map((f) => valueOf(s, f.key) ?? null))
+  const read = (s: KeyboardState | undefined) => JSON.stringify(LIGHTING_KEYS.map((key) => valueOf(s, key) ?? null))
   return runApprovedWrite({
     context, writer, actions,
     uid: state.uid,
@@ -137,9 +124,14 @@ export async function setLighting(args: unknown, context: McpToolContext): Promi
     readBefore: () => read(context.keyboard()?.state),
     needsUnlock: () => false,
     write: async () => {
-      await writeFields(actions, context, changed, state)
+      await writeFields(actions, changed, state)
       await window.vialAPI.saveLighting()
+      // An open lighting editor takes the saved values as its baseline.
+      window.dispatchEvent(new Event(LIGHTING_SAVED_EVENT))
     },
-    summary: { lighting: Object.fromEntries(fields.map((f) => [f.label, f.value])) },
+    summary: {
+      lighting: Object.fromEntries(fields.map((f) => [f.label, f.value])),
+      previous: Object.fromEntries(fields.map((f) => [f.label, valueOf(state, f.key)])),
+    },
   })
 }

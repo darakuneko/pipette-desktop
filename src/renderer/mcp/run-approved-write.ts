@@ -66,19 +66,26 @@ export interface ApprovedWrite {
 
 let queue: Promise<unknown> = Promise.resolve()
 
-export function runApprovedWrite(write: ApprovedWrite): Promise<Record<string, unknown>> {
+/** Runs `task` after every write queued before it, with a signal that
+ *  aborts at PAGE_DEADLINE_MS from now or when the bridge cancels the
+ *  request (context.signal). */
+export function runSerializedWrite<T>(context: McpToolContext, task: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController()
   const deadline = setTimeout(() => controller.abort(), PAGE_DEADLINE_MS)
   const cancel = () => controller.abort()
-  const outer = write.context.signal
+  const outer = context.signal
   if (outer?.aborted) controller.abort()
   else outer?.addEventListener('abort', cancel, { once: true })
-  const run = queue.then(() => runOne(write, controller.signal)).finally(() => {
+  const run = queue.then(() => task(controller.signal)).finally(() => {
     clearTimeout(deadline)
     outer?.removeEventListener('abort', cancel)
   })
   queue = run.catch(() => undefined)
   return run
+}
+
+export function runApprovedWrite(write: ApprovedWrite): Promise<Record<string, unknown>> {
+  return runSerializedWrite(write.context, (signal) => runOne(write, signal))
 }
 
 function connectedUid(context: McpToolContext): string | null {

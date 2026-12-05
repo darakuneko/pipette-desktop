@@ -41,7 +41,7 @@ import { AnalyzePage } from './components/analyze/AnalyzePage'
 import type { ConnectedTappingTerm } from './components/analyze/analyze-types'
 import { decodeLayoutOptions } from '../shared/kle/layout-options'
 import { resolveConnectedTappingTerm, resolveTappingTerm } from '../shared/qmk-settings-tapping-term'
-import { deserializeAllMacros } from '../shared/macro'
+import { keyboardMacros } from './hooks/keyboard-macros'
 import { EMPTY_UID } from '../shared/constants/protocol'
 import { PickerPrefsProvider } from './components/keycodes/PickerPrefsProvider'
 
@@ -60,12 +60,10 @@ export function App() {
 
   const effectiveIsDummy = device.isDummy && !device.isPipetteFile
 
+  const { parsedMacros, macroBuffer, macroCount, vialProtocol } = keyboard
   const deserializedMacros = useMemo(
-    () => keyboard.parsedMacros
-      ?? (keyboard.macroBuffer && keyboard.macroCount
-        ? deserializeAllMacros(keyboard.macroBuffer, keyboard.vialProtocol, keyboard.macroCount)
-        : undefined),
-    [keyboard.parsedMacros, keyboard.macroBuffer, keyboard.macroCount, keyboard.vialProtocol],
+    () => keyboardMacros({ parsedMacros, macroBuffer, macroCount, vialProtocol }),
+    [parsedMacros, macroBuffer, macroCount, vialProtocol],
   )
 
   useEffect(() => {

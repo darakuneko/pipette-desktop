@@ -25,7 +25,9 @@ export async function setEncoder(args: unknown, context: McpToolContext): Promis
   const parsed = asArgs(args)
   const layer = requiredInt(parsed, 'layer', state.layers)
   const index = requiredInt(parsed, 'index', state.encoderCount)
-  const direction = typeof parsed.direction === 'string' ? DIRECTIONS[parsed.direction] : undefined
+  const direction = typeof parsed.direction === 'string' && Object.hasOwn(DIRECTIONS, parsed.direction)
+    ? DIRECTIONS[parsed.direction]
+    : undefined
   if (direction === undefined) throw new Error('direction must be cw or ccw')
   const protocol = state.vialProtocol
   const keycode = parseKeycode(parsed.keycode, protocol, 'keycode')
@@ -41,6 +43,7 @@ export async function setEncoder(args: unknown, context: McpToolContext): Promis
       backup: true,
     },
     hasChanges: before !== keycode,
+    before: String(current(state) ?? null),
     readBefore: () => String(current(context.keyboard()?.state) ?? null),
     needsUnlock: () => context.keyboard()?.state.unlockStatus.unlocked === false && isResetKeycode(keycode),
     write: () => actions.setEncoder(layer, index, direction, keycode),
@@ -48,10 +51,15 @@ export async function setEncoder(args: unknown, context: McpToolContext): Promis
   })
 }
 
+/** The option's name; a definition may give an option no label at all. */
+function optionName(option: LayoutOption): string {
+  return option.labels[0] ?? `option ${option.index}`
+}
+
 function findOption(raw: unknown, options: LayoutOption[]): LayoutOption {
   const option = typeof raw === 'number'
     ? options.find((o) => o.index === raw)
-    : typeof raw === 'string' ? options.find((o) => o.labels[0].toLowerCase() === raw.trim().toLowerCase()) : undefined
+    : typeof raw === 'string' ? options.find((o) => optionName(o).toLowerCase() === raw.trim().toLowerCase()) : undefined
   if (!option) throw new Error('option must be the index or the name of one of the layout options (see get_layout_options)')
   return option
 }
@@ -60,12 +68,12 @@ function findOption(raw: unknown, options: LayoutOption[]): LayoutOption {
  *  index for the others. */
 function optionValue(raw: unknown, option: LayoutOption): number {
   if (option.labels.length <= 1) {
-    if (typeof raw !== 'boolean') throw new Error(`${option.labels[0]} takes true or false`)
+    if (typeof raw !== 'boolean') throw new Error(`${optionName(option)} takes true or false`)
     return Number(raw)
   }
   const choices = option.labels.length - 1
   if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 0 || raw >= choices) {
-    throw new Error(`${option.labels[0]} takes a choice index from 0 to ${choices - 1}`)
+    throw new Error(`${optionName(option)} takes a choice index from 0 to ${choices - 1}`)
   }
   return raw
 }
@@ -105,7 +113,7 @@ export async function setLayoutOptions(args: unknown, context: McpToolContext): 
   const packed = packLayoutOptions(next, options)
   const previous = current.get(option.index) ?? 0
   const sections: { title: McpSectionTitle; changes: McpValueChange[] }[] = [
-    { title: 'layoutOptions', changes: [{ label: option.labels[0], before: optionText(option, previous), after: optionText(option, value) }] },
+    { title: 'layoutOptions', changes: [{ label: optionName(option), before: optionText(option, previous), after: optionText(option, value) }] },
     { title: 'layoutKeys', changes: layoutKeyChanges(state, current, next) },
   ]
   return runApprovedWrite({
@@ -117,9 +125,10 @@ export async function setLayoutOptions(args: unknown, context: McpToolContext): 
       backup: true,
     },
     hasChanges: packed !== state.layoutOptions,
+    before: String(state.layoutOptions),
     readBefore: () => String(context.keyboard()?.state.layoutOptions ?? null),
     needsUnlock: () => false,
     write: () => actions.setLayoutOptions(packed),
-    summary: { option: option.labels[0], value: optionText(option, value), layoutOptions: packed },
+    summary: { option: optionName(option), value: optionText(option, value), layoutOptions: packed },
   })
 }

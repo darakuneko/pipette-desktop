@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import type { KeyboardState } from '../../hooks/keyboard-types'
 import { serializeAllMacros } from '../../../shared/macro'
 import type { McpApprovalOutcome, McpApprovalRequest } from '../approval-store'
-import { REJECTED } from '../run-approved-write'
+import { CANCELLED, REJECTED, STALE } from '../run-approved-write'
+import { EXPORT_ABANDONED } from '../tools/files'
+import { LIGHTING_SAVED_EVENT } from '../../components/editors/use-lighting-saved-snapshot'
 import { setAltRepeatKey, setCombo, setKeyOverride, setTapDance } from '../tools/entries-write'
 import { setMacro } from '../tools/macro-write'
 import { setQmkSetting } from '../tools/qmk-settings-write'
@@ -67,6 +69,7 @@ interface Harness {
   approve: Mock<(request: McpApprovalRequest, signal: AbortSignal) => Promise<McpApprovalOutcome>>
   order: string[]
   state: () => KeyboardState
+  setState: (state: KeyboardState) => void
 }
 
 function harness(initial: KeyboardState = deviceState(), outcome: McpApprovalOutcome = 'approved'): Harness {
@@ -94,9 +97,7 @@ function harness(initial: KeyboardState = deviceState(), outcome: McpApprovalOut
     setRgblightEffect: vi.fn(async (v) => update({ rgblightEffect: v })),
     setRgblightEffectSpeed: vi.fn(async (v) => update({ rgblightEffectSpeed: v })),
     setRgblightColor: vi.fn(async (h, s) => update({ rgblightHue: h, rgblightSat: s })),
-    setVialRGBMode: vi.fn(async (mode) => update({ vialRGBMode: mode })),
-    setVialRGBSpeed: vi.fn(async (speed) => update({ vialRGBSpeed: speed })),
-    setVialRGBHSV: vi.fn(async (h, s, v) => update({ vialRGBHue: h, vialRGBSat: s, vialRGBVal: v })),
+    setVialRGB: vi.fn(async (mode, speed, h, s, v) => update({ vialRGBMode: mode, vialRGBSpeed: speed, vialRGBHue: h, vialRGBSat: s, vialRGBVal: v })),
     requestUnlock: vi.fn(() => order.push('unlock')),
     waitForUnlock: vi.fn(async () => {}),
     rejectPendingUnlock: vi.fn(),
@@ -111,7 +112,7 @@ function harness(initial: KeyboardState = deviceState(), outcome: McpApprovalOut
     now: () => NOW,
     writer: { actions: () => actions, approve, endApproval: vi.fn(), clearKeymapHistory: vi.fn() },
   }
-  return { context, actions, approve, order, state: () => current }
+  return { context, actions, approve, order, state: () => current, setState: (state) => { current = state } }
 }
 
 let api: ApiMock
@@ -154,6 +155,7 @@ describe('set_combo', () => {
     await expect(setCombo({ index: 2, keys: [], output: 'KC_NO' }, h.context)).rejects.toThrow('index must be an integer from 0 to 1')
     await expect(setCombo({ index: 0, keys: ['KC_A', 'KC_B', 'KC_C', 'KC_D', 'KC_E'], output: 'KC_NO' }, h.context)).rejects.toThrow('at most 4')
     await expect(setCombo({ index: 0, keys: ['KC_NOPE'], output: 'KC_NO' }, h.context)).rejects.toThrow('keys[0]: KC_NOPE')
+    await expect(setCombo({ index: 0, keys: ['KC_A', 'KC_NO'], output: 'KC_B' }, h.context)).rejects.toThrow('cannot hold KC_NO')
     expect(h.approve).not.toHaveBeenCalled()
   })
 
@@ -224,6 +226,7 @@ describe('set_macro', () => {
     await expect(setMacro({ index: 1, actions: [['text', 'x'.repeat(20)]] }, h.context)).rejects.toThrow('this keyboard has 16')
     await expect(setMacro({ index: 1, actions: [['text', 'é']] }, h.context)).rejects.toThrow('printable ASCII')
     await expect(setMacro({ index: 1, actions: [['delay', 64001]] }, h.context)).rejects.toThrow('0 to 64000')
+    await expect(setMacro({ index: 1, actions: [['tap', 'KC_A', 'KC_NO']] }, h.context)).rejects.toThrow('KC_NO cannot be part of a macro')
     await expect(setMacro({ index: 2, actions: [] }, h.context)).rejects.toThrow('index must be an integer from 0 to 1')
     expect(h.approve).not.toHaveBeenCalled()
   })
@@ -269,9 +272,11 @@ describe('set_qmk_setting', () => {
 })
 
 describe('set_lighting', () => {
-  it('writes VialRGB values one step at a time and saves them on the keyboard', async () => {
+  it('writes the VialRGB values in one write, saves them and tells an open lighting editor', async () => {
     const h = harness()
-    await setLighting({ vialrgb: { mode: 2, brightness: 100 } }, h.context)
+    const saved = vi.fn()
+    window.addEventListener(LIGHTING_SAVED_EVENT, saved)
+    const result = await setLighting({ vialrgb: { mode: 2, brightness: 100 } }, h.context)
     expect(firstRequest(h)).toEqual({
       tool: 'set_lighting',
       backup: false,
@@ -280,9 +285,22 @@ describe('set_lighting', () => {
         { label: 'vialrgb.brightness', before: '40', after: '100' },
       ] }],
     })
-    expect(h.actions.setVialRGBMode).toHaveBeenCalledWith(2)
-    expect(h.actions.setVialRGBHSV).toHaveBeenCalledWith(20, 30, 100)
+    expect(h.actions.setVialRGB).toHaveBeenCalledTimes(1)
+    expect(h.actions.setVialRGB).toHaveBeenCalledWith(2, 10, 20, 30, 100)
     expect(api.saveLighting).toHaveBeenCalledTimes(1)
+    window.removeEventListener(LIGHTING_SAVED_EVENT, saved)
+    expect(saved).toHaveBeenCalledTimes(1)
+    expect(result).toMatchObject({ previous: { 'vialrgb.mode': 1, 'vialrgb.brightness': 40 } })
+  })
+
+  it('refuses when a value it did not set changed while it waited', async () => {
+    const h = harness()
+    h.approve.mockImplementation(async () => {
+      h.setState({ ...h.state(), vialRGBHue: 99 })
+      return 'approved'
+    })
+    await expect(setLighting({ vialrgb: { brightness: 100 } }, h.context)).rejects.toThrow(STALE)
+    expect(h.actions.setVialRGB).not.toHaveBeenCalled()
   })
 
   it('refuses groups the keyboard does not have, unsupported modes and brightness over the maximum', async () => {
@@ -309,6 +327,22 @@ describe('set_encoder and set_layout_options', () => {
     expect(h.state().encoderLayout.get('0,0,1')).toBe(0x7c00)
     await expect(setEncoder({ layer: 0, index: 1, direction: 'cw', keycode: 'KC_A' }, h.context)).rejects.toThrow('index must be an integer from 0 to 0')
     await expect(setEncoder({ layer: 0, index: 0, direction: 'up', keycode: 'KC_A' }, h.context)).rejects.toThrow('cw or ccw')
+    await expect(setEncoder({ layer: 0, index: 0, direction: 'toString', keycode: 'KC_A' }, h.context)).rejects.toThrow('cw or ccw')
+  })
+
+  it('set_encoder and set_layout_options compare later reads with the state the request showed', async () => {
+    for (const run of [
+      (h: Harness) => setEncoder({ layer: 0, index: 0, direction: 'cw', keycode: 'KC_A' }, h.context),
+      (h: Harness) => setLayoutOptions({ option: 0, value: true }, h.context),
+    ]) {
+      const h = harness()
+      // Another write lands between the request and its approval.
+      h.approve.mockImplementation(async () => {
+        h.setState({ ...h.state(), encoderLayout: new Map(h.state().encoderLayout).set('0,0,0', 0x05), layoutOptions: 1 })
+        return 'approved'
+      })
+      await expect(run(h)).rejects.toThrow(STALE)
+    }
   })
 
   it('set_layout_options lists the keys that appear and go away', async () => {
@@ -348,9 +382,10 @@ describe('save_practice_text', () => {
     await expect(savePracticeText({ name: '', text: 'x' })).rejects.toThrow('name must')
   })
 
-  it('notes when the word limit cut the text', async () => {
+  it('notes the word limit only when the text had more words', async () => {
     api.typingTestTextStoreSave.mockResolvedValue({ success: true, data: { id: 't2', name: 'Long', wordCount: 5000 } })
     expect(await savePracticeText({ name: 'Long', text: 'w '.repeat(6000) })).toMatchObject({ note: 'only the first 5000 words were kept' })
+    expect(await savePracticeText({ name: 'Exact', text: 'w '.repeat(5000) })).not.toHaveProperty('note')
   })
 })
 
@@ -365,6 +400,20 @@ describe('export_keymap', () => {
     expect(api.exportKeymapC.mock.calls[0][0]).toContain('LAYOUT')
     expect(h.approve).not.toHaveBeenCalled()
     await expect(exportKeymap({ format: 'doc' }, h.context)).rejects.toThrow('vil, pdf or c')
+  })
+
+  it('does not open the dialog once cancelled, and does not report a dialog the client stopped waiting for', async () => {
+    const h = harness()
+    const cancelled = new AbortController()
+    cancelled.abort()
+    await expect(exportKeymap({ format: 'vil' }, { ...h.context, signal: cancelled.signal })).rejects.toThrow(CANCELLED)
+    expect(api.saveLayout).not.toHaveBeenCalled()
+    const later = new AbortController()
+    api.saveLayout.mockImplementation(async () => {
+      later.abort()
+      return { success: true, filePath: '/x.vil' }
+    })
+    await expect(exportKeymap({ format: 'vil' }, { ...h.context, signal: later.signal })).rejects.toThrow(EXPORT_ABANDONED)
   })
 })
 

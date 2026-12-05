@@ -90,7 +90,9 @@ impl TypingTextStore {
         name: JsString,
         text: JsString,
     ) -> Result<Entry, TypingTextError> {
-        let bytes = text.to_string_lossy().len();
+        // A string from the command is valid UTF-8 and read in place; only
+        // text with unpaired surrogates is measured through a copy.
+        let bytes = text.as_str().map_or_else(|| text.to_string_lossy().len(), str::len);
         if u64::try_from(bytes).map_or(true, |len| len > TYPING_TEXT_MAX_FILE_BYTES) {
             return Err(TypingTextError::refused(
                 TypingTextErrorCode::TooLarge,

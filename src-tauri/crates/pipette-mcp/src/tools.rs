@@ -257,7 +257,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_tap_dance",
-        description: "Sets a tap dance entry of the connected keyboard: the keycodes for tap, hold, double tap and tap then hold (KC_NO for none) and its tapping term in ms. Pipette shows the entry before and after and waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        description: "Sets a tap dance entry of the connected keyboard: the keycodes for tap, hold, double tap and tap then hold (KC_NO for none) and its tapping term in ms. That tapping term is this entry's own (not TAPPING_TERM); a value taken from get_tapping_term_analysis is an estimate from typing data, not a safety guarantee. Pipette shows the entry before and after and waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
         input_schema: object_schema!(
             index_prop!(),
             r#""on_tap":{"type":"string"},"on_hold":{"type":"string"},"on_double_tap":{"type":"string"},"on_tap_hold":{"type":"string"}"#,
@@ -298,17 +298,17 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "set_qmk_setting",
-        description: "Sets one QMK setting the connected keyboard supports (see get_qmk_settings), named by qsid (with bit for a flag that shares its qsid with others) or by its title. value is true or false for a flag, or an integer within the setting's min and max. Waits for the user's approval; a backup is saved first. A tapping term value from get_tapping_term_analysis is an estimate from typing data, not a safety guarantee: say so to the user.",
+        description: "Sets one QMK setting the connected keyboard supports (see get_qmk_settings), named by qsid (with bit for a flag that shares its qsid with others) or by its title; a title that repeats needs qsid and bit. value is true or false for a flag, or an integer within the setting's min and max. Waits for the user's approval; a backup is saved first. A tapping term value from get_tapping_term_analysis is an estimate from typing data, not a safety guarantee: say so to the user.",
         input_schema: object_schema!(
             r#""qsid":{"type":"integer","minimum":0},"bit":{"type":"integer","minimum":0,"maximum":31}"#,
-            r#""name":{"type":"string","description":"The setting's title, or tab/title when titles repeat (for example Tap-Hold/Permissive Hold)."}"#,
+            r#""name":{"type":"string","description":"The setting's title, or tab/title. Some titles repeat within a tab (Permissive Hold and Retro Tapping in Tap-Hold): name those by qsid and bit."}"#,
             r#""value":{"oneOf":[{"type":"boolean"},{"type":"integer","minimum":0}]}"#;
             r#""value""#
         ),
     },
     ToolDef {
         name: "set_lighting",
-        description: "Sets lighting values of the connected keyboard and saves them on it. Give only the group its lighting type has (get_lighting): backlight {brightness 0-255, breathing}, rgblight {brightness, effect, effect_speed, hue, saturation, each 0-255} or vialrgb {mode (one of its supported modes), speed, hue, saturation 0-255, brightness up to its maxBrightness}; leave out the fields to keep. Waits for the user's approval.",
+        description: "Sets lighting values of the connected keyboard and saves them on it. Give only the group its lighting type has (get_lighting): backlight {brightness 0-255, breathing}, rgblight {brightness, effect, effect_speed, hue, saturation, each 0-255} or vialrgb {mode (one of its supported modes), speed, hue, saturation 0-255, brightness up to its maxBrightness}; leave out the fields to keep. Waits for the user's approval. Lighting is not in Pipette's backups: the answer gives the previous values (previous) to set them back.",
         input_schema: object_schema!(
             r#""backlight":{"type":"object","properties":{"brightness":{"type":"integer","minimum":0,"maximum":255},"breathing":{"type":"boolean"}},"additionalProperties":false}"#,
             r#""rgblight":{"type":"object","properties":{"brightness":{"type":"integer","minimum":0,"maximum":255},"effect":{"type":"integer","minimum":0,"maximum":255},"effect_speed":{"type":"integer","minimum":0,"maximum":255},"hue":{"type":"integer","minimum":0,"maximum":255},"saturation":{"type":"integer","minimum":0,"maximum":255}},"additionalProperties":false}"#,

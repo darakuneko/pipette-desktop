@@ -5,7 +5,7 @@
 pub use pipette_mcp_wire::{BridgeError, ClientRequest, ErrorCode, Outcome, ToolKind, reply_line};
 
 pub fn tool_kind(tool: &str) -> Option<ToolKind> {
-    // The page registers no write tool yet; the tests use this one.
+    // A write tool only the bridge's tests use.
     #[cfg(test)]
     if tool == "test_write" {
         return Some(ToolKind::Write);

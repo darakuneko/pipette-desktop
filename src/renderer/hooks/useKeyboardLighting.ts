@@ -110,6 +110,17 @@ export function useKeyboardLighting(
     bumpActivity()
   }, [setState, stateRef, bumpActivity])
 
+  // Every VialRGB value in one write, for a caller that changes several at
+  // once: the single-value setters above fill the others from stateRef,
+  // which shows a previous setter's value only after the next render.
+  const setVialRGB = useCallback(async (mode: number, speed: number, h: number, s: number, v: number) => {
+    if (!stateRef.current.isDummy) {
+      await window.vialAPI.setVialRGBMode(mode, speed, h, s, v)
+    }
+    setState((prev) => ({ ...prev, vialRGBMode: mode, vialRGBSpeed: speed, vialRGBHue: h, vialRGBSat: s, vialRGBVal: v }))
+    bumpActivity()
+  }, [setState, stateRef, bumpActivity])
+
   const updateQmkSettingsValue = useCallback((qsid: number, data: number[]) => {
     const normalized = normalizeQmkSettingData(qsid, data)
     setState((s) => ({
@@ -131,6 +142,7 @@ export function useKeyboardLighting(
     setVialRGBColor,
     setVialRGBBrightness,
     setVialRGBHSV,
+    setVialRGB,
     updateQmkSettingsValue,
   }
 }
