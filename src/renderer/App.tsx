@@ -55,7 +55,7 @@ export function App() {
   const keyboard = useKeyboard()
   const sync = useSync()
   const syncUpdate = useSyncFormatStatus()
-  const { startupNotification, updateCheck } = useStartupPrompts()
+  const { startupNotification, updateCheck } = useStartupPrompts({ keyboard, deviceName: device.connectedDevice?.productName ?? null })
 
   const effectiveIsDummy = device.isDummy && !device.isPipetteFile
 

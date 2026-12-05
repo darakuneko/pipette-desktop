@@ -6,6 +6,10 @@ import { renderHook } from '@testing-library/react'
 import type { McpRequest } from '../../../shared/types/mcp'
 import { MCP_TOOLS, runMcpTool } from '../mcp-tool-registry'
 import { answerMcpRequest, useMcpBridgeHost } from '../use-mcp-bridge-host'
+import type { McpToolContext } from '../tools/context'
+import { emptyState } from '../../hooks/keyboard-types'
+
+const context: McpToolContext = { keyboard: () => null, now: () => 0 }
 
 const mcpRespond = vi.fn()
 const unsubscribe = vi.fn()
@@ -32,12 +36,12 @@ afterEach(() => {
 
 describe('runMcpTool', () => {
   it('answers ping with pong and the app version', async () => {
-    expect(await runMcpTool('ping', {})).toEqual({ result: { pong: true, appVersion: '0.1.0' } })
+    expect(await runMcpTool('ping', {}, context)).toEqual({ result: { pong: true, appVersion: '0.1.0' } })
   })
 
   it('answers an unknown tool, or an inherited name, with an error', async () => {
-    expect(await runMcpTool('nope', {})).toEqual({ error: 'unknown tool nope' })
-    expect(await runMcpTool('toString', {})).toEqual({ error: 'unknown tool toString' })
+    expect(await runMcpTool('nope', {}, context)).toEqual({ error: 'unknown tool nope' })
+    expect(await runMcpTool('toString', {}, context)).toEqual({ error: 'unknown tool toString' })
   })
 
   it('turns a failing handler into an error and nothing into null', async () => {
@@ -48,25 +52,26 @@ describe('runMcpTool', () => {
       rejects: () => Promise.reject('no'),
       empty: () => undefined,
     }
-    expect(await runMcpTool('fails', {}, tools)).toEqual({ error: 'broken' })
-    expect(await runMcpTool('rejects', {}, tools)).toEqual({ error: 'no' })
-    expect(await runMcpTool('empty', {}, tools)).toEqual({ result: null })
+    expect(await runMcpTool('fails', {}, context, tools)).toEqual({ error: 'broken' })
+    expect(await runMcpTool('rejects', {}, context, tools)).toEqual({ error: 'no' })
+    expect(await runMcpTool('empty', {}, context, tools)).toEqual({ result: null })
   })
 
   it('passes the arguments on', async () => {
     const handler = vi.fn(() => 1)
-    await runMcpTool('echo', { a: 1 }, { echo: handler })
-    expect(handler).toHaveBeenCalledWith({ a: 1 })
+    await runMcpTool('echo', { a: 1 }, context, { echo: handler })
+    expect(handler).toHaveBeenCalledWith({ a: 1 }, context)
   })
 
-  it('lists ping', () => {
-    expect(Object.keys(MCP_TOOLS)).toEqual(['ping'])
+  it('lists ping first, then the read tools', () => {
+    expect(Object.keys(MCP_TOOLS)[0]).toBe('ping')
+    expect(Object.keys(MCP_TOOLS)).toContain('get_keymap')
   })
 })
 
 describe('useMcpBridgeHost', () => {
   it('answers each request by its id and unsubscribes on unmount', async () => {
-    const { unmount } = renderHook(() => useMcpBridgeHost())
+    const { unmount } = renderHook(() => useMcpBridgeHost({ keyboard: emptyState(), deviceName: null }))
     expect(mcpOnRequest).toHaveBeenCalledTimes(1)
     listener?.({ id: 5, tool: 'ping', args: null })
     listener?.({ id: 6, tool: 'missing', args: null })
@@ -80,7 +85,7 @@ describe('useMcpBridgeHost', () => {
   it('logs a failed answer instead of throwing', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     mcpRespond.mockRejectedValue(new Error('gone'))
-    await expect(answerMcpRequest({ id: 1, tool: 'ping', args: null })).resolves.toBeUndefined()
+    await expect(answerMcpRequest({ id: 1, tool: 'ping', args: null }, context)).resolves.toBeUndefined()
     expect(error).toHaveBeenCalled()
   })
 })

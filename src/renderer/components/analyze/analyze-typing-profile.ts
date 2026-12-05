@@ -15,6 +15,7 @@ import type {
   TypingMinuteStatsRow,
 } from '../../../shared/types/typing-analytics'
 import type { RangeMs } from './analyze-types'
+import { shiftLocalDate } from './analyze-streak-goal'
 
 export type SpeedLabel = 'unknown' | 'slow' | 'medium' | 'fast'
 export type HandBalanceLabel = 'unknown' | 'leftBias' | 'balanced' | 'rightBias'
@@ -25,6 +26,17 @@ export type FatigueLabel = 'unknown' | 'low' | 'medium' | 'high'
  * pulls the underlying IPCs over this same range so the inputs are
  * consistent. */
 export const PROFILE_WINDOW_DAYS = 30
+
+/** The Profile window ending on the local date `today`: its first date
+ * and the range the bigram / minute-stats fetches read (from that date's
+ * 00:00 to today's 23:59:59, both inclusive). */
+export function profileWindow(today: string): { fromDate: string; range: RangeMs } {
+  const fromDate = shiftLocalDate(today, -(PROFILE_WINDOW_DAYS - 1))
+  return {
+    fromDate,
+    range: { fromMs: Date.parse(`${fromDate}T00:00:00`), toMs: Date.parse(`${today}T23:59:59`) },
+  }
+}
 /** Below this aggregated keystroke count over the window we don't
  * trust the speed bucket. Tuned to ~3 WPM-worth of typing per day. */
 export const SPEED_MIN_KEYSTROKES = 1000

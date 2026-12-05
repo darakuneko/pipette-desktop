@@ -453,7 +453,7 @@ export async function buildLayerCsv(args: ScopeArgs & {
 
 // --- Ergonomics (finger / hand / row in one file) ----------------
 
-function mergeLayerHeatmaps(layerCells: Record<number, TypingHeatmapByCell>): Map<string, TypingHeatmapCell> {
+export function mergeLayerHeatmaps(layerCells: Record<number, TypingHeatmapByCell>): Map<string, TypingHeatmapCell> {
   const merged = new Map<string, TypingHeatmapCell>()
   for (const cells of Object.values(layerCells)) {
     for (const [posKey, c] of Object.entries(cells)) {

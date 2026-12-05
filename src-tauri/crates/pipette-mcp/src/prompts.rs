@@ -32,14 +32,17 @@ const PROMPTS: &[PromptDef] = &[
 1. Call get_keymap to read the current layers.\n\
 2. Call get_key_heatmap, get_bigram_stats, get_ergonomics and get_layer_usage to see how I type.\n\
 3. Propose a few concrete changes (layer, row, col, new keycode) with the reason for each.\n\
-4. Call compare_layouts with the current and the proposed layout and show me the difference.\n\
+4. Call compare_layouts with the proposed base-layer changes and show me the difference.\n\
 5. Only after I agree, call set_keys with the changes.\n\n\
 {caveat}\n\n{approval}",
     },
     PromptDef {
         name: "typing-advice",
         description: "Read the typing statistics and give practical advice.",
-        argument: ("range", "The period to look at: 7d, 30d, all or an ISO date. Optional."),
+        argument: (
+            "range",
+            "The period to look at: 7d, 30d, 90d, all, or since/until dates (YYYY-MM-DD). Optional.",
+        ),
         template: "Give me typing advice from my Pipette data for the period: {argument}.\n\n\
 1. Call get_typing_summary and get_wpm_trend for speed and its trend.\n\
 2. Call get_typing_profile and get_weekly_report for habits and recent changes.\n\

@@ -68,7 +68,32 @@ impl ToolKind {
 /// The tools the page answers (src/renderer/mcp/mcp-tool-registry.ts), with
 /// their kinds. The bridge refuses a tool missing here without reaching the
 /// page, and the sidecar declares exactly these.
-pub const TOOLS: &[(&str, ToolKind)] = &[("ping", ToolKind::Read)];
+pub const TOOLS: &[(&str, ToolKind)] = &[
+    ("ping", ToolKind::Read),
+    ("list_keyboards", ToolKind::Read),
+    ("get_status", ToolKind::Read),
+    ("get_keymap", ToolKind::Read),
+    ("get_dynamic_entries", ToolKind::Read),
+    ("get_macros", ToolKind::Read),
+    ("get_qmk_settings", ToolKind::Read),
+    ("get_lighting", ToolKind::Read),
+    ("get_encoders", ToolKind::Read),
+    ("get_layout_options", ToolKind::Read),
+    ("get_typing_summary", ToolKind::Read),
+    ("get_wpm_trend", ToolKind::Read),
+    ("get_key_heatmap", ToolKind::Read),
+    ("get_bigram_stats", ToolKind::Read),
+    ("get_ergonomics", ToolKind::Read),
+    ("get_layer_usage", ToolKind::Read),
+    ("get_tapping_term_analysis", ToolKind::Read),
+    ("get_rollover", ToolKind::Read),
+    ("get_typing_profile", ToolKind::Read),
+    ("get_weekly_report", ToolKind::Read),
+    ("get_streak_goal", ToolKind::Read),
+    ("compare_layouts", ToolKind::Read),
+    ("list_snapshots", ToolKind::Read),
+    ("diff_snapshot", ToolKind::Read),
+];
 
 pub fn tool_kind(tool: &str) -> Option<ToolKind> {
     TOOLS.iter().find(|(name, _)| *name == tool).map(|(_, kind)| *kind)
