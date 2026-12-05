@@ -1,5 +1,5 @@
 {
-  "version": "0.1.127",
+  "version": "0.1.129",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -1039,7 +1039,23 @@
     "startInTrayDescription": "ウィンドウを開かず、システムトレイに常駐した状態で起動いたします",
     "debugMode": "デバッグモード",
     "debugModeDescription": "不具合の調査のためにログファイルを書き出します。オフにいたしますと、ログファイルを削除いたします",
-    "debugModeLogPath": "ログファイルの保管先: {{path}}"
+    "debugModeLogPath": "ログファイルの保管先: {{path}}",
+    "mcpEnabled": "MCP 連携",
+    "mcpEnabledDescription": "Pipette の起動中、Claude Desktop などの MCP クライアントからキーボードの読み取りと、都度ご承認いただいた上での変更を可能にいたします",
+    "mcpStatusListening": "MCP クライアントの接続をお待ちしております（接続中 {{count}}）: {{endpoint}}",
+    "mcpStatusStarting": "起動しております…",
+    "mcpStatusFailed": "起動できませんでした: {{error}}。一度オフにし、再度オンにしていただければ再試行いたします。",
+    "mcpBackupNote": "MCP のバックアップはこの PC のみに保存され、同期はされません。直近 10 件のみを保持し、古いものから削除いたします。",
+    "mcpClientConfig": "MCP クライアントの設定",
+    "mcpClientConfigDescription": "こちらを MCP クライアントの設定（例: claude_desktop_config.json）にお加えください",
+    "mcpInstallFirst": "まずはコマンドをインストールなさってください。AppImage 自身のパスは起動のたびに変わりますゆえ",
+    "mcpSidecarOutdated": "本アプリには新しいコマンドがございます。どうぞ今一度インストールして更新なさってください",
+    "mcpSidecarMissing": "Pipette の隣に MCP コマンド（pipette-mcp）が見当たりません",
+    "mcpInstallCommand": "コマンドをインストール",
+    "mcpCopy": "コピー",
+    "mcpCopied": "コピーいたしました",
+    "mcpInstalled": "{{path}} にインストールいたしました",
+    "mcpInstallFailed": "インストールできませんでした: {{error}}"
   },
   "analyze": {
     "noKeyboards": "まだ打鍵の記録がございません",

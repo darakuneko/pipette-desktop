@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
 import { emit } from '@tauri-apps/api/event'
-import { call, subscribe } from '../ipc'
+import { call, subscribe, subscribeListening } from '../ipc'
 
 function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void; reject: (e: unknown) => void } {
   let resolve!: (v: T) => void
@@ -129,5 +129,22 @@ describe('subscribe', () => {
     expect(error).toHaveBeenCalledWith('[vialAPI shim] failed to listen to sync:progress:', 'not allowed')
     expect(() => unsubscribe()).not.toThrow()
     await settle()
+  })
+})
+
+describe('subscribeListening', () => {
+  it('resolves listening true once the listener exists', async () => {
+    mockIPC((cmd) => (cmd === 'plugin:event|listen' ? 7 : undefined))
+    const { listening } = subscribeListening('mcp:request', vi.fn())
+    expect(await listening).toBe(true)
+  })
+
+  it('resolves listening false when unsubscribed before listening finished', async () => {
+    const pending = deferred<number>()
+    mockIPC((cmd) => (cmd === 'plugin:event|listen' ? pending.promise : undefined))
+    const { unsubscribe, listening } = subscribeListening('mcp:request', vi.fn())
+    unsubscribe()
+    pending.resolve(7)
+    expect(await listening).toBe(false)
   })
 })

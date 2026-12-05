@@ -123,6 +123,11 @@ export interface AppConfig {
    * exactly that version again; a newer one is offered. Per machine, not
    * synced. */
   updateSkippedVersion?: string | null
+  /** MCP integration: while on, the app listens on a local socket
+   * (`<userData>/mcp/`) for the MCP sidecar. Unset means off: like
+   * `debugMode` it has no stored default, so the config file keeps the
+   * bytes the 0.4 build's store wrote. Per machine, not synced. */
+  mcpEnabled?: boolean
 }
 
 // src-tauri/crates/pipette-app-config/data/defaults.json copies the zoom
@@ -156,6 +161,7 @@ export const SETTABLE_APP_CONFIG_KEYS: ReadonlySet<keyof AppConfig> = new Set([
   'packsPulledOnce',
   'updateSkippedVersion',
   'debugMode',
+  'mcpEnabled',
 ])
 
 export const DEFAULT_APP_CONFIG: AppConfig = {

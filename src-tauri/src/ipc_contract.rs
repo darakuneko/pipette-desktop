@@ -149,7 +149,8 @@ pub(crate) fn probe_keyboard_service() -> HidService {
 /// delayed writes, and the stores and the typing analytics on it, the
 /// latter with a fixed machine id and an up-to-date cache), a Hub that is
 /// offline, a notice source that answers with one notice and sends
-/// nothing, and the access control the app's build generates.
+/// nothing, an MCP bridge that is off, and the access control the app's
+/// build generates.
 fn mock_app(opener: ExternalOpener, user_data: &Path) -> App<MockRuntime> {
     let config: crate::app_config::AppConfig = Arc::new(AppConfigStore::open(user_data));
     let app = mock_builder()
@@ -175,6 +176,7 @@ fn mock_app(opener: ExternalOpener, user_data: &Path) -> App<MockRuntime> {
     crate::sync_commands::reset::manage(app.handle());
     crate::hub_commands::setup::manage_for_tests(app.handle());
     crate::notification_commands::manage_for_tests(app.handle());
+    crate::mcp_bridge::manage(app.handle(), user_data);
     app
 }
 
@@ -281,13 +283,23 @@ fn run_entry(entry: &Entry, window: &WebviewWindow<MockRuntime>) -> Option<Strin
 /// fixture records the one of an X11 session without Wayland (the e2e
 /// tests' xvfb), which the shim's tests use. `app_config_log_dir` answers
 /// under the app's temp userData directory, so it gets that path; the
-/// fixture records a Linux one.
+/// fixture records a Linux one. `mcp_status` answers with the paths under
+/// that directory too, and with the sidecar next to the test executable.
 fn expected_response(entry: &Entry, window: &WebviewWindow<MockRuntime>) -> Value {
     if entry.command == "is_always_on_top_supported" {
         json!(crate::window_ops::always_on_top::is_supported_here())
     } else if entry.command == "app_config_log_dir" {
         let user_data = &window.state::<crate::UserDataDir>().0;
         json!(crate::log_dir(user_data).to_string_lossy())
+    } else if entry.command == "mcp_status" {
+        let mut expected = entry.response.clone();
+        let status = window.state::<crate::mcp_bridge::McpBridge>().status();
+        expected["endpoint"] = json!(status.endpoint);
+        expected["userData"] = json!(status.user_data);
+        expected["sidecarPath"] = json!(status.sidecar_path);
+        expected["canInstallSidecar"] = json!(status.can_install_sidecar);
+        expected["sidecarOutdated"] = json!(status.sidecar_outdated);
+        expected
     } else {
         entry.response.clone()
     }

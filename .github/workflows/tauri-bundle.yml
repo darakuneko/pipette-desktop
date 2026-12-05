@@ -65,6 +65,11 @@ jobs:
           add-job-id-key: false
           save-if: false
 
+      # tauri-build fails without the MCP sidecar externalBin names;
+      # nothing here runs or bundles it, so a placeholder does.
+      - name: Place the MCP sidecar placeholder
+        run: node ../scripts/build-sidecar.mjs --stub
+
       - name: Clippy (debug, with the development tools)
         run: cargo clippy --workspace --all-targets --features pipette-app/dev-tools -- -D warnings
 
@@ -112,6 +117,11 @@ jobs:
         with:
           tool: cargo-nextest@0.9.146
           fallback: none
+
+      # tauri-build fails without the MCP sidecar externalBin names;
+      # nothing here runs or bundles it, so a placeholder does.
+      - name: Place the MCP sidecar placeholder
+        run: node scripts/build-sidecar.mjs --stub
 
       # The whole workspace, so the code each crate has for systems other
       # than Linux runs too, every test binary even after one fails. The
@@ -165,6 +175,10 @@ jobs:
           workspaces: src-tauri -> target
           key: bundle
           add-job-id-key: false
+
+      # tauri-build fails without the MCP sidecar externalBin names.
+      - name: Build the MCP sidecar
+        run: node scripts/build-sidecar.mjs
 
       # The release build, unsigned (release.yml signs the macOS app), with
       # the bundles tauri.<platform>.conf.json lists.

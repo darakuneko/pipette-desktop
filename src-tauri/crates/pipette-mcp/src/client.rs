@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The connection to the app's MCP bridge. It is opened at the first call
+//! and again after it ends (the app quit, or its integration was turned
+//! off), each time with the token read anew. Calls share the connection
+//! and are matched to their replies by id, so a write waiting for the
+//! user's approval does not hold up a read.
+
+use std::collections::HashMap;
+use std::io;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use pipette_mcp_wire::{BridgeError, ClientRequest, ErrorCode, Outcome, Reply, ToolKind, token_path};
+use serde_json::Value;
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader, WriteHalf};
+use tokio::sync::oneshot;
+
+/// What a call reports when it cannot reach the bridge.
+pub const NOT_RUNNING: &str = "Pipette is not running, or its MCP integration is off. \
+Start Pipette and turn on the MCP integration in Settings → Tools, then try again.";
+
+/// How much longer than the bridge's own timeout a call waits for its
+/// reply, so the bridge's answer (which says why) comes first.
+const REPLY_GRACE: Duration = Duration::from_secs(5);
+
+type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Outcome>>>>;
+
+trait Stream: AsyncRead + AsyncWrite + Send + 'static {}
+impl<S: AsyncRead + AsyncWrite + Send + 'static> Stream for S {}
+
+struct Connection {
+    token: String,
+    writer: tokio::sync::Mutex<WriteHalf<Box<dyn Stream + Unpin>>>,
+    pending: Pending,
+    open: Arc<AtomicBool>,
+}
+
+impl Connection {
+    /// Waits for the reply to `id`. The reader clears the pending calls after
+    /// it marks the connection closed, so a call registered after that
+    /// clearing sees the mark here and ends now instead of at its timeout.
+    fn register(&self, id: u64) -> Result<oneshot::Receiver<Outcome>, CallError> {
+        let (send, receive) = oneshot::channel();
+        lock(&self.pending).insert(id, send);
+        if !self.open.load(Ordering::SeqCst) {
+            lock(&self.pending).remove(&id);
+            return Err(CallError::NotRunning);
+        }
+        Ok(receive)
+    }
+}
+
+pub struct BridgeClient {
+    user_data: PathBuf,
+    connection: tokio::sync::Mutex<Option<Arc<Connection>>>,
+    next_id: AtomicU64,
+}
+
+/// Why a call failed: the bridge could not be reached, or it answered with
+/// an error.
+#[derive(Debug, PartialEq)]
+pub enum CallError {
+    NotRunning,
+    Bridge(BridgeError),
+}
+
+impl CallError {
+    /// The text the MCP client shows.
+    pub fn message(&self) -> String {
+        match self {
+            Self::NotRunning => NOT_RUNNING.to_owned(),
+            Self::Bridge(error) if error.code == ErrorCode::Unauthorized => format!(
+                "{} Turn the MCP integration off and on in Pipette's Settings → Tools.",
+                error.message
+            ),
+            Self::Bridge(error) => error.message.clone(),
+        }
+    }
+}
+
+impl BridgeClient {
+    pub fn new(user_data: PathBuf) -> Self {
+        Self { user_data, connection: tokio::sync::Mutex::new(None), next_id: AtomicU64::new(1) }
+    }
+
+    /// Sends `tool` with `args` and waits for the bridge's answer.
+    pub async fn call(&self, tool: &str, kind: ToolKind, args: Value) -> Result<Value, CallError> {
+        let connection = self.connection().await.map_err(|_| CallError::NotRunning)?;
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let receive = connection.register(id)?;
+        let request = ClientRequest {
+            id: Value::from(id),
+            token: connection.token.clone(),
+            tool: tool.to_owned(),
+            args,
+        };
+        let mut line = serde_json::to_string(&request).map_err(|err| bridge_error(err.to_string()))?;
+        line.push('\n');
+        if connection.writer.lock().await.write_all(line.as_bytes()).await.is_err() {
+            lock(&connection.pending).remove(&id);
+            connection.open.store(false, Ordering::SeqCst);
+            return Err(CallError::NotRunning);
+        }
+        match tokio::time::timeout(kind.timeout() + REPLY_GRACE, receive).await {
+            Ok(Ok(outcome)) => outcome.map_err(CallError::Bridge),
+            // The connection ended before the reply.
+            Ok(Err(_)) => Err(CallError::NotRunning),
+            Err(_) => {
+                lock(&connection.pending).remove(&id);
+                Err(CallError::Bridge(BridgeError::new(
+                    ErrorCode::Timeout,
+                    "Pipette did not answer in time.",
+                )))
+            }
+        }
+    }
+
+    /// The open connection, or a new one.
+    async fn connection(&self) -> io::Result<Arc<Connection>> {
+        let mut slot = self.connection.lock().await;
+        if let Some(connection) = slot.as_ref().filter(|c| c.open.load(Ordering::SeqCst)) {
+            return Ok(Arc::clone(connection));
+        }
+        let token = std::fs::read_to_string(token_path(&self.user_data))?.trim().to_owned();
+        let stream: Box<dyn Stream + Unpin> = open(&self.user_data).await?;
+        let (read, writer) = tokio::io::split(stream);
+        let pending: Pending = Arc::default();
+        let open = Arc::new(AtomicBool::new(true));
+        tokio::spawn(read_replies(read, Arc::clone(&pending), Arc::clone(&open)));
+        let connection =
+            Arc::new(Connection { token, writer: tokio::sync::Mutex::new(writer), pending, open });
+        *slot = Some(Arc::clone(&connection));
+        Ok(connection)
+    }
+}
+
+/// Hands each reply to its call until the connection ends, then ends the
+/// calls still waiting.
+async fn read_replies<R: AsyncRead + Unpin>(read: R, pending: Pending, open: Arc<AtomicBool>) {
+    let mut lines = BufReader::new(read).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Ok(reply) = serde_json::from_str::<Reply>(&line) else { continue };
+        let Some(id) = reply.id.as_u64() else { continue };
+        if let Some(waiting) = lock(&pending).remove(&id) {
+            let _ = waiting.send(reply.into_outcome());
+        }
+    }
+    open.store(false, Ordering::SeqCst);
+    // Dropping the senders ends their calls as not running.
+    lock(&pending).clear();
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn bridge_error(message: String) -> CallError {
+    CallError::Bridge(BridgeError::new(ErrorCode::BadRequest, message))
+}
+
+#[cfg(unix)]
+async fn open(user_data: &std::path::Path) -> io::Result<Box<dyn Stream + Unpin>> {
+    let stream = tokio::net::UnixStream::connect(pipette_mcp_wire::socket_path(user_data)).await?;
+    Ok(Box::new(stream))
+}
+
+/// Opens the pipe, waiting a little while every instance is busy.
+#[cfg(windows)]
+async fn open(user_data: &std::path::Path) -> io::Result<Box<dyn Stream + Unpin>> {
+    use tokio::net::windows::named_pipe::ClientOptions;
+    /// ERROR_PIPE_BUSY.
+    const PIPE_BUSY: i32 = 231;
+    let name = pipette_mcp_wire::pipe_name(user_data);
+    let mut tries = 0;
+    loop {
+        match ClientOptions::new().open(&name) {
+            Ok(client) => return Ok(Box::new(client)),
+            Err(err) if err.raw_os_error() == Some(PIPE_BUSY) && tries < 20 => {
+                tries += 1;
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn connection(open: bool) -> Connection {
+        let (stream, _other) = tokio::io::duplex(64);
+        let stream: Box<dyn Stream + Unpin> = Box::new(stream);
+        let (_, writer) = tokio::io::split(stream);
+        Connection {
+            token: String::new(),
+            writer: tokio::sync::Mutex::new(writer),
+            pending: Pending::default(),
+            open: Arc::new(AtomicBool::new(open)),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_call_on_a_closed_connection_ends_at_once() {
+        let closed = connection(false);
+        assert_eq!(closed.register(1).err(), Some(CallError::NotRunning));
+        assert!(lock(&closed.pending).is_empty());
+        let open = connection(true);
+        assert!(open.register(2).is_ok());
+        assert!(lock(&open.pending).contains_key(&2));
+    }
+}

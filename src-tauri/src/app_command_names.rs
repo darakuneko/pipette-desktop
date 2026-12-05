@@ -297,4 +297,9 @@ pub const APP_COMMANDS: &[&str] = &[
     "key_label_hub_sync",
     "key_label_hub_timestamps",
     "key_label_hub_delete",
+    // src/mcp_bridge/mod.rs
+    "mcp_respond",
+    "mcp_ready",
+    "mcp_status",
+    "mcp_install_sidecar",
 ];

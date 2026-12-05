@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-mcp-wire"
+description = "The wire format between the MCP sidecar and the app's MCP bridge: where the socket, the named pipe and the token are, the tools the bridge forwards, and the request and reply lines"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

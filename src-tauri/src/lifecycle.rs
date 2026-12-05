@@ -298,9 +298,14 @@ pub fn on_window_event(window: &Window<Wry>, event: &WindowEvent) {
 /// The renderer closes its probe handle when the probe ends, but a reload or
 /// navigation in the middle of a probe drops that step with the old page;
 /// the new page has no probe running, so any open handle is left over.
+/// The MCP bridge waits for the new page's `mcp_ready` before it hands it
+/// requests again.
 pub fn on_page_load(webview: &Webview<Wry>, payload: &PageLoadPayload<'_>) {
     if let Some(hid) = webview.try_state::<Hid>() {
         close_probe_on_page_load(&hid.0, webview.label(), payload.event());
+    }
+    if webview.label() == MAIN_WINDOW && payload.event() == PageLoadEvent::Started {
+        crate::mcp_bridge::on_page_load(webview.app_handle());
     }
 }
 
@@ -345,6 +350,7 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: RunEvent) {
         }
         RunEvent::Exit => {
             on_loop_ended(app);
+            crate::mcp_bridge::set_enabled(app, false);
             if let Some(hid) = app.try_state::<Hid>() {
                 hid.0.close_probe();
             }

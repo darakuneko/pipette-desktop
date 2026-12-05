@@ -43,6 +43,7 @@
     "hub-analytics",
     "hub-packs",
     "hub-key-labels",
+    "mcp",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

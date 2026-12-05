@@ -390,6 +390,12 @@ export const VIAL_API_MEMBER_KINDS = {
 
   // Tray status
   trayStatusUpdate: 'request',
+
+  // MCP bridge
+  mcpRespond: 'request',
+  mcpStatus: 'request',
+  mcpInstallSidecar: 'request',
+  mcpOnRequest: 'listener',
 } as const satisfies MemberKinds
 
 export type VialApiMemberName = keyof VialAPI

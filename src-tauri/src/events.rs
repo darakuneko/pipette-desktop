@@ -53,6 +53,7 @@ mod tests {
             ("I18N_PACK_CHANGED", I18N_PACK_CHANGED),
             ("THEME_PACK_CHANGED", THEME_PACK_CHANGED),
             ("UPDATE_PROGRESS", crate::updater::UPDATE_PROGRESS),
+            ("MCP_REQUEST", crate::mcp_bridge::MCP_REQUEST),
         ] {
             let line = format!("  {key}: '{event}',");
             assert!(channels.lines().any(|l| l == line), "channels.ts has no line {line:?}");

@@ -1,0 +1,46 @@
+[
+  {
+    "member": "mcpRespond",
+    "args": [7, { "result": { "pong": true } }],
+    "command": "mcp_respond",
+    "invokeArgs": { "id": 7, "result": { "pong": true } },
+    "response": null
+  },
+  {
+    "member": "mcpRespond",
+    "args": [8, { "error": "boom" }],
+    "command": "mcp_respond",
+    "invokeArgs": { "id": 8, "error": "boom" },
+    "response": null
+  },
+  {
+    "member": "mcp.markReady",
+    "args": [],
+    "command": "mcp_ready",
+    "invokeArgs": {},
+    "response": null
+  },
+  {
+    "member": "mcpStatus",
+    "args": [],
+    "command": "mcp_status",
+    "invokeArgs": {},
+    "response": {
+      "listening": false,
+      "error": null,
+      "clients": 0,
+      "endpoint": "/home/user/.config/pipette-desktop/mcp/pipette.sock",
+      "userData": "/home/user/.config/pipette-desktop",
+      "sidecarPath": "/usr/bin/pipette-mcp",
+      "canInstallSidecar": false,
+      "sidecarOutdated": false
+    }
+  },
+  {
+    "member": "mcpInstallSidecar",
+    "args": [],
+    "command": "mcp_install_sidecar",
+    "invokeArgs": {},
+    "response": { "success": false, "path": null, "error": "the sidecar is installed only from the AppImage" }
+  }
+]

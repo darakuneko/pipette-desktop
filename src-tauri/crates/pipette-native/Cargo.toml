@@ -21,12 +21,17 @@ thiserror = { workspace = true }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
     "Win32_System_Threading",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# The named pipe of the app's MCP bridge, created with a DACL that admits
+# only the current user (src/windows_pipe.rs). Same version as the app's.
+tokio = { version = "=1.53.3", features = ["net"] }
 
 # AppKit: NSWindow's alphaValue, contentAspectRatio, frame (the screens
 # for its coordinates) and contentLayoutRect; NSWorkspace's frontmost
@@ -71,7 +76,7 @@ harness = false
 
 # The workspace forbids unsafe code; this crate denies it everywhere but in
 # the modules that call the system with it (src/windows.rs,
-# src/windows_active_window.rs, src/macos.rs) and their tests, where every
+# src/windows_active_window.rs, src/windows_pipe.rs, src/macos.rs) and their tests, where every
 # unsafe block says why it is sound.
 [lints.rust]
 unsafe_code = "deny"

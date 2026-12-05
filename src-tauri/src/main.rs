@@ -33,6 +33,7 @@ mod hub_commands;
 mod ipc_contract;
 mod lifecycle;
 mod main_window;
+mod mcp_bridge;
 mod navigation;
 mod notification_commands;
 mod refusal;
@@ -311,6 +312,10 @@ fn app_commands<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'sta
         hub_commands::key_labels::key_label_hub_sync,
         hub_commands::key_labels::key_label_hub_timestamps,
         hub_commands::key_labels::key_label_hub_delete,
+        mcp_bridge::mcp_respond,
+        mcp_bridge::mcp_ready,
+        mcp_bridge::mcp_status,
+        mcp_bridge::mcp_install_sidecar,
     ]
 }
 
@@ -423,6 +428,7 @@ fn main() {
             sync_commands::triggers::start(app.handle());
             analytics_commands::start(app.handle());
             hub_commands::setup(app.handle());
+            mcp_bridge::manage(app.handle(), &app.state::<UserDataDir>().0);
             tray::setup(app);
             #[cfg(target_os = "macos")]
             app_menu::install(app);

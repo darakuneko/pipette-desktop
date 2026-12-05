@@ -69,6 +69,7 @@
     "homepage": "https://github.com/darakuneko/pipette-desktop",
     "category": "Utility",
     "shortDescription": "Vial-compatible keyboard configurator",
+    "externalBin": ["binaries/pipette-mcp"],
     "icon": [
       "../build/icon.png",
       "../build/icon.ico",

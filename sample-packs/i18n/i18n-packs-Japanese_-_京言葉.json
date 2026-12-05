@@ -1,5 +1,5 @@
 {
-  "version": "0.1.127",
+  "version": "0.1.129",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -1039,7 +1039,23 @@
     "startInTrayDescription": "ウィンドウを開かんとトレイに常駐したまま起動しますえ",
     "debugMode": "デバッグモードどすえ",
     "debugModeDescription": "不具合を調べるためにログファイルを書き出しますえ。オフにしはったらログファイルを消しますえ",
-    "debugModeLogPath": "ログファイルはこちらどすえ: {{path}}"
+    "debugModeLogPath": "ログファイルはこちらどすえ: {{path}}",
+    "mcpEnabled": "MCP 連携どすえ",
+    "mcpEnabledDescription": "Pipette が動いてる間、Claude Desktop なんかの MCP クライアントからキーボードを読んだり、毎回承認しはったら変えたりできますえ",
+    "mcpStatusListening": "MCP クライアントのお越しを待ってますえ（接続中 {{count}}）: {{endpoint}}",
+    "mcpStatusStarting": "起動してますえ…",
+    "mcpStatusFailed": "起動できしまへんどした: {{error}}。いっぺんオフにして、もういっぺんオンにしたら試し直しますえ。",
+    "mcpBackupNote": "MCP のバックアップはこの PC にだけ保存されて、同期はされまへん。直近 10 件だけ残して、古いもんから消しますえ。",
+    "mcpClientConfig": "MCP クライアントの設定",
+    "mcpClientConfigDescription": "これを MCP クライアントの設定（claude_desktop_config.json やら）に足しておくれやす",
+    "mcpInstallFirst": "先にコマンドをインストールしておくれやす。AppImage のパスは起動するたんびに変わりますよって",
+    "mcpSidecarOutdated": "このアプリには新しいコマンドがおすえ。もういっぺんインストールして更新しておくれやす",
+    "mcpSidecarMissing": "Pipette の隣に MCP コマンド（pipette-mcp）が見当たりまへん",
+    "mcpInstallCommand": "コマンドをインストール",
+    "mcpCopy": "コピー",
+    "mcpCopied": "コピーしましたえ",
+    "mcpInstalled": "{{path}} にインストールしましたえ",
+    "mcpInstallFailed": "インストールできまへんどした: {{error}}"
   },
   "analyze": {
     "noKeyboards": "まだ打鍵データがおへんなぁ",
