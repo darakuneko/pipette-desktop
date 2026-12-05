@@ -74,9 +74,11 @@ export function useKeyboardSetters(
 
   // Invariant callers rely on: every failure of the non-dummy path below
   // (preflight unlock or a write mid-loop) rejects with a
-  // `BulkKeyWriteError`, never a bare error.
+  // `BulkKeyWriteError`, never a bare error. `shouldContinue`, when given,
+  // is asked before each device write; false stops the loop there, with the
+  // keys already written committed.
   const setKeysBulk = useCallback(
-    async (entries: BulkKeyEntry[]) => {
+    async (entries: BulkKeyEntry[], options?: { shouldContinue?: () => boolean }) => {
       if (entries.length === 0) return
       if (!stateRef.current.isDummy) {
         // Preflight: a reset keycode on a locked device waits for the
@@ -91,6 +93,7 @@ export function useKeyboardSetters(
         let appliedCount = 0
         try {
           for (const { layer, row, col, keycode } of entries) {
+            if (options?.shouldContinue && !options.shouldContinue()) throw new Error('the write was stopped')
             await window.vialAPI.setKeycode(layer, row, col, keycode)
             appliedCount++
           }

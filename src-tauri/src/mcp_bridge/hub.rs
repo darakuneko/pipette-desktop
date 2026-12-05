@@ -33,6 +33,7 @@ pub struct Forwarded {
 }
 
 type Forward = Box<dyn Fn(&Forwarded) + Send + Sync>;
+type Cancel = Box<dyn Fn(u64) + Send + Sync>;
 
 /// The requests waiting for the page, and whether new ones may enter.
 #[derive(Default)]
@@ -51,6 +52,7 @@ pub struct Hub {
     writes: tokio::sync::Mutex<()>,
     clients: AtomicUsize,
     forward: Forward,
+    cancel: Cancel,
 }
 
 impl Hub {
@@ -59,7 +61,19 @@ impl Hub {
     /// takes this lock in `close` and `set_ready`) nor call back into the
     /// hub. The hub
     /// starts closed: every request is refused `Stopped` until [`open`](Self::open).
+    #[cfg(test)]
     pub fn new(forward: impl Fn(&Forwarded) + Send + Sync + 'static) -> Self {
+        Self::with_cancel(forward, |_| {})
+    }
+
+    /// As [`new`](Self::new), with `cancel` told the id of each forwarded
+    /// request that ends without the page's answer (timed out, its client
+    /// gone, the bridge stopped), so the page stops working on it. It runs
+    /// outside the table's lock.
+    pub fn with_cancel(
+        forward: impl Fn(&Forwarded) + Send + Sync + 'static,
+        cancel: impl Fn(u64) + Send + Sync + 'static,
+    ) -> Self {
         Self {
             next_id: AtomicU64::new(1),
             pending: Mutex::new(Pending::default()),
@@ -67,6 +81,7 @@ impl Hub {
             writes: tokio::sync::Mutex::new(()),
             clients: AtomicUsize::new(0),
             forward: Box::new(forward),
+            cancel: Box::new(cancel),
         }
     }
 
@@ -91,10 +106,20 @@ impl Hub {
     /// Refuses new requests and ends the waiting ones `Stopped` (the bridge
     /// was turned off).
     pub fn close(&self, message: &str) {
-        let mut pending = self.pending();
-        pending.open = false;
-        for (_, sender) in pending.waiting.drain() {
-            let _ = sender.send(Err(BridgeError::new(ErrorCode::Stopped, message)));
+        let ended: Vec<u64> = {
+            let mut pending = self.pending();
+            pending.open = false;
+            pending
+                .waiting
+                .drain()
+                .map(|(id, sender)| {
+                    let _ = sender.send(Err(BridgeError::new(ErrorCode::Stopped, message)));
+                    id
+                })
+                .collect()
+        };
+        for id in ended {
+            (self.cancel)(id);
         }
     }
 
@@ -166,10 +191,7 @@ impl Hub {
         }
         // A write waits for the one before it (bounded by that one's own
         // timeout); its own time starts once it holds the lock.
-        let _write = match kind {
-            ToolKind::Write => Some(self.writes.lock().await),
-            ToolKind::Read => None,
-        };
+        let _write = if kind.is_serialized() { Some(self.writes.lock().await) } else { None };
         match tokio::time::timeout(kind.timeout(), self.call(&request.tool, &request.args, kind, generation))
             .await
         {
@@ -222,7 +244,10 @@ struct PendingEntry<'a> {
 
 impl Drop for PendingEntry<'_> {
     fn drop(&mut self) {
-        self.hub.pending().waiting.remove(&self.id);
+        let unanswered = self.hub.pending().waiting.remove(&self.id).is_some();
+        if unanswered {
+            (self.hub.cancel)(self.id);
+        }
     }
 }
 

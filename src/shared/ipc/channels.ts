@@ -22,4 +22,5 @@ export const IpcChannels = {
 
   // MCP bridge
   MCP_REQUEST: 'mcp:request',
+  MCP_CANCEL: 'mcp:cancel',
 } as const

@@ -33,6 +33,10 @@ use self::protocol::{BridgeError, ErrorCode, ToolKind};
 /// `IpcChannels.MCP_REQUEST`: a request for the page (`{ id, tool, args }`).
 pub const MCP_REQUEST: &str = "mcp:request";
 
+/// `IpcChannels.MCP_CANCEL`: a request the page must stop working on
+/// (`{ id }`): the bridge answered it without the page.
+pub const MCP_CANCEL: &str = "mcp:cancel";
+
 /// The bridge of this app: the requests in flight and the socket, when
 /// enabled.
 pub struct McpBridge {
@@ -58,9 +62,13 @@ struct Running {
 }
 
 impl McpBridge {
-    fn new(user_data: &Path, forward: impl Fn(&Forwarded) + Send + Sync + 'static) -> Self {
+    fn new(
+        user_data: &Path,
+        forward: impl Fn(&Forwarded) + Send + Sync + 'static,
+        cancel: impl Fn(u64) + Send + Sync + 'static,
+    ) -> Self {
         Self {
-            hub: Arc::new(Hub::new(forward)),
+            hub: Arc::new(Hub::with_cancel(forward, cancel)),
             user_data: user_data.to_path_buf(),
             state: Mutex::new(BridgeState::default()),
         }
@@ -170,24 +178,38 @@ pub struct McpStatus {
 /// drops a request that ended in the meantime (closed, reloaded, timed out).
 pub fn manage<R: Runtime>(app: &AppHandle<R>, user_data: &Path) {
     let handle = app.clone();
-    app.manage(McpBridge::new(user_data, move |request| {
-        let (app, request) = (handle.clone(), request.clone());
-        let queued = handle.run_on_main_thread(move || {
-            let Some(bridge) = app.try_state::<McpBridge>() else { return };
-            if !bridge.hub.is_waiting(request.id) {
-                return;
-            }
-            if request.kind == ToolKind::Write
-                && let Some(window) = crate::main_window::main_window(&app)
-            {
-                crate::main_window::reveal(&window);
-            }
-            crate::events::emit_all(&app, MCP_REQUEST, request);
+    let cancel_handle = app.clone();
+    let cancel = move |id: u64| {
+        let app = cancel_handle.clone();
+        let queued = cancel_handle.run_on_main_thread(move || {
+            crate::events::emit_all(&app, MCP_CANCEL, serde_json::json!({ "id": id }));
         });
         if let Err(err) = queued {
-            log::error!("[mcp] failed to hand a request to the main thread: {err}");
+            log::error!("[mcp] failed to hand a cancel to the main thread: {err}");
         }
-    }));
+    };
+    app.manage(McpBridge::new(
+        user_data,
+        move |request| {
+            let (app, request) = (handle.clone(), request.clone());
+            let queued = handle.run_on_main_thread(move || {
+                let Some(bridge) = app.try_state::<McpBridge>() else { return };
+                if !bridge.hub.is_waiting(request.id) {
+                    return;
+                }
+                if request.kind == ToolKind::Write
+                    && let Some(window) = crate::main_window::main_window(&app)
+                {
+                    crate::main_window::reveal(&window);
+                }
+                crate::events::emit_all(&app, MCP_REQUEST, request);
+            });
+            if let Err(err) = queued {
+                log::error!("[mcp] failed to hand a request to the main thread: {err}");
+            }
+        },
+        cancel,
+    ));
 }
 
 /// [`McpBridge::set_enabled`] on the managed bridge, if any.

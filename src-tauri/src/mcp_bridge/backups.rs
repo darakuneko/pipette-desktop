@@ -4,6 +4,9 @@
 //! synced) and only the newest [`MAX_BACKUPS`] of a keyboard are kept. Turning
 //! the MCP integration off keeps them; Reset Local Data (keyboard data) and
 //! Reset Keyboard Data remove them (crates/pipette-sync/src/reset/local.rs).
+//! Saves, rotations and those removals all hold
+//! `pipette_mcp_wire::BACKUPS_LOCK`, so a reset never meets a half-done save
+//! nor has its directory made again by one already past its check.
 //!
 //! A file holds `{ id, label, savedAt, json }`: `json` is the page's
 //! serialized keyboard as text. An id is the save time in milliseconds,
@@ -15,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pipette_entry_store::is_safe_key;
+use pipette_mcp_wire::{BACKUPS_LOCK, backups_dir};
 use serde::{Deserialize, Serialize};
 
 use crate::command_error::CommandError;
@@ -38,7 +42,7 @@ struct BackupFile {
 }
 
 /// What a backup command answers.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupAnswer {
     pub success: bool,
@@ -54,12 +58,8 @@ pub struct BackupAnswer {
 
 impl BackupAnswer {
     fn failed(error: impl ToString) -> Self {
-        Self { success: false, entry: None, entries: None, data: None, error: Some(error.to_string()) }
+        Self { error: Some(error.to_string()), ..Self::default() }
     }
-}
-
-pub fn backups_dir(user_data: &Path) -> PathBuf {
-    pipette_mcp_wire::mcp_dir(user_data).join("backups")
 }
 
 fn keyboard_dir(user_data: &Path, uid: &str) -> io::Result<PathBuf> {
@@ -102,7 +102,8 @@ fn now_ms() -> u64 {
 /// Saves a backup and removes the oldest past [`MAX_BACKUPS`].
 pub fn save(user_data: &Path, uid: &str, json: &str, label: &str, now: u64) -> io::Result<BackupMeta> {
     let dir = keyboard_dir(user_data, uid)?;
-    fs::create_dir_all(&dir)?;
+    let _lock = BACKUPS_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    create_private_dirs(user_data, &dir)?;
     let existing = ids(&dir)?;
     let id = existing.last().map_or(now, |&newest| now.max(newest + 1));
     let meta = BackupMeta { id: id.to_string(), label: label.to_owned(), saved_at: now };
@@ -116,6 +117,25 @@ pub fn save(user_data: &Path, uid: &str, json: &str, label: &str, now: u64) -> i
         }
     }
     Ok(meta)
+}
+
+/// Makes `dir` and the directories above it up to `user_data`, private to
+/// this user on Unix (0700) like the bridge's `mcp/`.
+fn create_private_dirs(user_data: &Path, dir: &Path) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut at = dir;
+        while at != user_data {
+            fs::set_permissions(at, fs::Permissions::from_mode(0o700))?;
+            match at.parent() {
+                Some(parent) => at = parent,
+                None => break,
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The backups of `uid`, newest first. A file that cannot be read is left out.
@@ -142,26 +162,20 @@ pub fn load(user_data: &Path, uid: &str, id: &str) -> io::Result<String> {
     read(&dir, id).map(|file| file.json)
 }
 
-fn answer(
-    user_data: PathBuf,
-    run: impl FnOnce(&Path) -> io::Result<BackupAnswer> + Send + 'static,
-) -> BackupAnswer {
-    run(&user_data).unwrap_or_else(|err| {
-        if err.kind() == io::ErrorKind::NotFound {
-            BackupAnswer::failed("backup not found")
-        } else {
-            BackupAnswer::failed(err)
-        }
-    })
-}
-
+/// Runs `run` off the async runtime, a missing file answered as "backup
+/// not found" and any other failure with its message.
 async fn blocking(
     user_data: PathBuf,
     run: impl FnOnce(&Path) -> io::Result<BackupAnswer> + Send + 'static,
 ) -> BackupAnswer {
-    tauri::async_runtime::spawn_blocking(move || answer(user_data, run))
-        .await
-        .unwrap_or_else(BackupAnswer::failed)
+    tauri::async_runtime::spawn_blocking(move || {
+        run(&user_data).unwrap_or_else(|err| match err.kind() {
+            io::ErrorKind::NotFound => BackupAnswer::failed("backup not found"),
+            _ => BackupAnswer::failed(err),
+        })
+    })
+    .await
+    .unwrap_or_else(BackupAnswer::failed)
 }
 
 #[tauri::command]
@@ -173,7 +187,7 @@ pub async fn mcp_backup_save(
 ) -> Result<BackupAnswer, CommandError> {
     Ok(blocking(user_data.0.clone(), move |dir| {
         let entry = save(dir, &uid, &json, &label, now_ms())?;
-        Ok(BackupAnswer { success: true, entry: Some(entry), entries: None, data: None, error: None })
+        Ok(BackupAnswer { success: true, entry: Some(entry), ..BackupAnswer::default() })
     })
     .await)
 }
@@ -185,7 +199,7 @@ pub async fn mcp_backup_list(
 ) -> Result<BackupAnswer, CommandError> {
     Ok(blocking(user_data.0.clone(), move |dir| {
         let entries = list(dir, &uid)?;
-        Ok(BackupAnswer { success: true, entry: None, entries: Some(entries), data: None, error: None })
+        Ok(BackupAnswer { success: true, entries: Some(entries), ..BackupAnswer::default() })
     })
     .await)
 }
@@ -198,7 +212,7 @@ pub async fn mcp_backup_load(
 ) -> Result<BackupAnswer, CommandError> {
     Ok(blocking(user_data.0.clone(), move |dir| {
         let data = load(dir, &uid, &id)?;
-        Ok(BackupAnswer { success: true, entry: None, entries: None, data: Some(data), error: None })
+        Ok(BackupAnswer { success: true, data: Some(data), ..BackupAnswer::default() })
     })
     .await)
 }
@@ -233,6 +247,50 @@ mod tests {
         for id in ["../5", "5.json", "", "x"] {
             assert!(load(dir.path(), "abc", id).is_err(), "{id}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_directories_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tempdir");
+        save(dir.path(), "abc", "{}", "x", 1).expect("save");
+        for at in [backups_dir(dir.path()).join("abc"), backups_dir(dir.path()), dir.path().join("mcp")] {
+            assert_eq!(
+                fs::metadata(&at).expect("dir").permissions().mode() & 0o777,
+                0o700,
+                "{}",
+                at.display()
+            );
+        }
+    }
+
+    #[test]
+    fn concurrent_saves_keep_ten_with_distinct_ids() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let threads: Vec<_> = (0..16)
+            .map(|i| {
+                let root = dir.path().to_path_buf();
+                std::thread::spawn(move || save(&root, "abc", "{}", &format!("b{i}"), 7).expect("save"))
+            })
+            .collect();
+        let mut ids: Vec<String> = threads.into_iter().map(|t| t.join().expect("thread").id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), 16);
+        assert_eq!(list(dir.path(), "abc").expect("list").len(), MAX_BACKUPS);
+    }
+
+    #[test]
+    fn the_reset_removal_takes_one_keyboard_or_all() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        save(dir.path(), "abc", "{}", "x", 1).expect("save");
+        save(dir.path(), "def", "{}", "x", 1).expect("save");
+        pipette_mcp_wire::remove_backups(dir.path(), Some("abc")).expect("remove");
+        assert!(list(dir.path(), "abc").expect("list").is_empty());
+        assert_eq!(list(dir.path(), "def").expect("list").len(), 1);
+        pipette_mcp_wire::remove_backups(dir.path(), None).expect("remove");
+        assert!(!backups_dir(dir.path()).exists());
     }
 
     #[test]

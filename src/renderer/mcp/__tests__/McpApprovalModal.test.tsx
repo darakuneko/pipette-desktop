@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { McpApprovalModal } from '../McpApprovalModal'
-import { requestMcpApproval, type McpApprovalRequest } from '../approval-store'
+import { endMcpApproval, requestMcpApproval, type McpApprovalOutcome, type McpApprovalRequest } from '../approval-store'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
@@ -18,8 +18,8 @@ const REQUEST: McpApprovalRequest = {
 }
 
 /** Wrapped: an async function returning the answer would wait for it. */
-async function ask(request: McpApprovalRequest = REQUEST): Promise<{ answer: Promise<boolean> }> {
-  let answer!: Promise<boolean>
+async function ask(request: McpApprovalRequest = REQUEST): Promise<{ answer: Promise<McpApprovalOutcome> }> {
+  let answer!: Promise<McpApprovalOutcome>
   await act(async () => {
     answer = requestMcpApproval(request)
   })
@@ -40,7 +40,39 @@ describe('McpApprovalModal', () => {
     expect(screen.getByText('mcp.approval.none')).toBeInTheDocument()
     expect(screen.getByTestId('mcp-approval-backup-note')).toHaveTextContent('settings.mcpBackupNote')
     fireEvent.click(screen.getByTestId('mcp-approval-approve'))
-    await expect(answer).resolves.toBe(true)
+    await expect(answer).resolves.toBe('approved')
+    // Applying: still open, blocked, until the write ends.
+    expect(screen.getByTestId('mcp-approval-applying')).toBeInTheDocument()
+    expect(screen.getByTestId('mcp-approval-approve')).toBeDisabled()
+    expect(screen.queryByTestId('mcp-approval-close')).toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.getByTestId('mcp-approval-modal')).toBeInTheDocument()
+    act(() => endMcpApproval())
+    expect(screen.queryByTestId('mcp-approval-modal')).toBeNull()
+  })
+
+  it('takes Escape before another modal does', async () => {
+    const other = vi.fn()
+    window.addEventListener('keydown', other)
+    render(<McpApprovalModal />)
+    const { answer } = await ask()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    window.removeEventListener('keydown', other)
+    await expect(answer).resolves.toBe('rejected')
+    expect(other).not.toHaveBeenCalled()
+  })
+
+  it('ends a waiting request as superseded or cancelled', async () => {
+    render(<McpApprovalModal />)
+    const first = await ask()
+    const controller = new AbortController()
+    let second!: Promise<McpApprovalOutcome>
+    await act(async () => {
+      second = requestMcpApproval(REQUEST, controller.signal)
+    })
+    await expect(first.answer).resolves.toBe('superseded')
+    await act(async () => controller.abort())
+    await expect(second).resolves.toBe('cancelled')
     expect(screen.queryByTestId('mcp-approval-modal')).toBeNull()
   })
 
@@ -49,13 +81,13 @@ describe('McpApprovalModal', () => {
     const { answer } = await ask({ ...REQUEST, backup: false })
     expect(screen.queryByTestId('mcp-approval-backup-note')).toBeNull()
     fireEvent.click(screen.getByTestId(testid))
-    await expect(answer).resolves.toBe(false)
+    await expect(answer).resolves.toBe('rejected')
   })
 
   it('rejects the waiting write when it goes away', async () => {
     const { unmount } = render(<McpApprovalModal />)
     const { answer } = await ask()
     unmount()
-    await expect(answer).resolves.toBe(false)
+    await expect(answer).resolves.toBe('disconnected')
   })
 })

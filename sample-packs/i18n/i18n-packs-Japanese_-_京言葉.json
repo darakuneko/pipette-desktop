@@ -2269,7 +2269,8 @@
         "macros": "マクロ",
         "qmkSettings": "QMK 設定",
         "layoutOptions": "レイアウトオプション"
-      }
+      },
+      "applying": "書き込んでますえ…"
     }
   }
 }

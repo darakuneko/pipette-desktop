@@ -1,20 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The approval of an MCP write (approval-store.ts): what the client asks
 // to change, before and after, and the backup note. Approve writes;
-// Reject, the close button, Escape and the backdrop reject. AppModals
-// mounts it with the connected view, so a disconnect unmounts it and the
-// waiting request is rejected.
+// Reject, the close button, Escape and the backdrop reject. After Approve
+// it stays open as "applying", its buttons disabled, until the write ends,
+// so the window cannot be used meanwhile. AppModals mounts it with the
+// connected view, so a disconnect unmounts it and a waiting request ends
+// as disconnected.
+//
+// It renders into document.body, after every other modal: while waiting it
+// sits above them (z-60) and takes Escape in the capture phase, so another
+// open modal does not close with it. While applying it drops below the
+// unlock dialog (z-40 under its z-50), which a write may bring up.
 
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { useEscapeClose } from '../hooks/useEscapeClose'
+import { useEscapeCloseCapture } from '../hooks/useEscapeClose'
 import { ModalCloseButton } from '../components/editors/ModalCloseButton'
 import { BTN_PRIMARY, BTN_SECONDARY } from '../constants/ui-tokens'
 import {
   approveMcpRequest,
+  dropMcpRequest,
   rejectMcpRequest,
   usePendingMcpApproval,
-  type McpApprovalRequest,
+  type McpApprovalView,
   type McpValueChange,
 } from './approval-store'
 
@@ -53,9 +62,9 @@ function ChangeTable({ title, rows }: { title: string; rows: McpValueChange[] })
   )
 }
 
-function ApprovalDialog({ request }: { request: McpApprovalRequest }) {
+function ApprovalDialog({ view: { request, applying } }: { view: McpApprovalView }) {
   const { t } = useTranslation()
-  useEscapeClose(rejectMcpRequest)
+  useEscapeCloseCapture(rejectMcpRequest, !applying)
   const keyRows: McpValueChange[] = (request.keys ?? []).map((k) => ({
     label: t('mcp.approval.key', { layer: k.layer, row: k.row, col: k.col }),
     before: k.before,
@@ -63,12 +72,12 @@ function ApprovalDialog({ request }: { request: McpApprovalRequest }) {
   }))
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      className={`fixed inset-0 ${applying ? 'z-40' : 'z-60'} flex items-center justify-center bg-black/50`}
       data-testid="mcp-approval-backdrop"
-      onClick={rejectMcpRequest}
+      onClick={applying ? undefined : rejectMcpRequest}
     >
       <div
-        className="w-modal-md max-w-modal-vw max-h-modal-80vh overflow-y-auto rounded-lg bg-surface-alt p-6 shadow-xl"
+        className="w-modal-md max-w-modal-vw max-h-modal-80vh overflow-y-auto rounded-2xl border border-edge bg-surface-alt p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -76,7 +85,7 @@ function ApprovalDialog({ request }: { request: McpApprovalRequest }) {
       >
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-lg font-semibold">{t('mcp.approval.title')}</h3>
-          <ModalCloseButton testid="mcp-approval-close" onClick={rejectMcpRequest} />
+          {!applying && <ModalCloseButton testid="mcp-approval-close" onClick={rejectMcpRequest} />}
         </div>
         <p className="text-sm text-content-secondary">{t('mcp.approval.description', { tool: request.tool })}</p>
         {keyRows.length > 0 && <ChangeTable title={t('mcp.approval.section.keys')} rows={keyRows} />}
@@ -84,15 +93,20 @@ function ApprovalDialog({ request }: { request: McpApprovalRequest }) {
           <ChangeTable key={section.title} title={t(`mcp.approval.section.${section.title}`)} rows={section.changes} />
         ))}
         {request.backup && (
-          <p className="mt-4 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-content-secondary" data-testid="mcp-approval-backup-note">
+          <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-content-secondary" data-testid="mcp-approval-backup-note">
             {t('settings.mcpBackupNote')}
           </p>
         )}
-        <div className="mt-6 flex justify-end gap-2">
-          <button type="button" className={BTN_SECONDARY} onClick={rejectMcpRequest} data-testid="mcp-approval-reject">
+        <div className="mt-6 flex items-center justify-end gap-2">
+          {applying && (
+            <span className="mr-auto text-sm text-content-secondary" role="status" data-testid="mcp-approval-applying">
+              {t('mcp.approval.applying')}
+            </span>
+          )}
+          <button type="button" className={BTN_SECONDARY} onClick={rejectMcpRequest} disabled={applying} data-testid="mcp-approval-reject">
             {t('mcp.approval.reject')}
           </button>
-          <button type="button" className={BTN_PRIMARY} onClick={approveMcpRequest} data-testid="mcp-approval-approve">
+          <button type="button" className={BTN_PRIMARY} onClick={approveMcpRequest} disabled={applying} data-testid="mcp-approval-approve">
             {t('mcp.approval.approve')}
           </button>
         </div>
@@ -102,7 +116,7 @@ function ApprovalDialog({ request }: { request: McpApprovalRequest }) {
 }
 
 export function McpApprovalModal() {
-  const request = usePendingMcpApproval()
-  useEffect(() => rejectMcpRequest, [])
-  return request ? <ApprovalDialog request={request} /> : null
+  const view = usePendingMcpApproval()
+  useEffect(() => dropMcpRequest, [])
+  return view ? createPortal(<ApprovalDialog view={view} />, document.body) : null
 }

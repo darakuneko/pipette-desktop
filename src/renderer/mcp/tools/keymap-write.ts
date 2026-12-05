@@ -7,9 +7,10 @@ import { deserialize, isResetKeycode, serialize } from '../../../shared/keycodes
 import { withDeserializeProtocol, withSerializeProtocol } from '../../../shared/keycodes/with-protocol'
 import { FINGER_LIST, type FingerType } from '../../../shared/kle/kle-ergonomics'
 import { posKey } from '../../../shared/kle/pos-key'
-import type { BulkKeyEntry, KeyboardState } from '../../hooks/keyboard-types'
+import { BulkKeyWriteError, type BulkKeyEntry, type KeyboardState } from '../../hooks/keyboard-types'
+import { dispatchSyncUnitApplied } from '../../hooks/use-sync-unit-applied'
 import { runApprovedWrite } from '../run-approved-write'
-import { asArgs, optionalInt } from './args'
+import { asArgs, optionalInt, type Args } from './args'
 import { requireWriter, type McpToolContext } from './context'
 
 export const MAX_KEY_CHANGES = 1024
@@ -31,10 +32,9 @@ function qmkId(code: number, protocol: number): string {
   return withSerializeProtocol(protocol, () => serialize(code))
 }
 
-function int(value: unknown, what: string, max: number): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value >= max) {
-    throw new Error(`${what} must be an integer from 0 to ${max - 1}`)
-  }
+function requiredInt(args: Args, name: string, max: number, what = name): number {
+  const value = optionalInt(args, name, 0, max - 1)
+  if (value === undefined) throw new Error(`${what} is required`)
   return value
 }
 
@@ -44,13 +44,15 @@ function parseKeyChanges(raw: unknown, state: KeyboardState): BulkKeyEntry[] {
   }
   const seen = new Set<string>()
   return raw.map((entry: unknown, i) => {
-    const { layer, row, col, keycode } = (entry ?? {}) as Record<string, unknown>
     const at = `changes[${i}]`
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) throw new Error(`${at} must be {layer, row, col, keycode}`)
+    const fields = Object.fromEntries(Object.entries(entry).map(([k, v]) => [`${at}.${k}`, v]))
     const position = {
-      layer: int(layer, `${at}.layer`, state.layers),
-      row: int(row, `${at}.row`, state.rows),
-      col: int(col, `${at}.col`, state.cols),
+      layer: requiredInt(fields, `${at}.layer`, state.layers),
+      row: requiredInt(fields, `${at}.row`, state.rows),
+      col: requiredInt(fields, `${at}.col`, state.cols),
     }
+    const keycode = fields[`${at}.keycode`]
     const key = `${position.layer},${position.row},${position.col}`
     if (!state.keymap.has(key)) throw new Error(`${at}: the keyboard has no key at layer ${position.layer}, row ${position.row}, col ${position.col}`)
     if (seen.has(key)) throw new Error(`${at}: the same key is listed twice`)
@@ -81,9 +83,13 @@ export async function setKeys(args: unknown, context: McpToolContext): Promise<u
     readBefore: () => JSON.stringify(entries.map((e) => keyAt(context.keyboard()?.state, e) ?? null)),
     needsUnlock: () =>
       context.keyboard()?.state.unlockStatus.unlocked === false && entries.some((e) => isResetKeycode(e.keycode)),
-    write: async () => {
+    write: async (proceed) => {
       try {
-        await actions.setKeysBulk(entries)
+        await actions.setKeysBulk(entries, { shouldContinue: proceed })
+      } catch (err) {
+        if (!(err instanceof BulkKeyWriteError)) throw err
+        const reason = err.cause instanceof Error ? err.cause.message : String(err.cause)
+        throw new Error(`only ${err.appliedCount} of ${entries.length} keys were written (${reason}); see list_backups`)
       } finally {
         // A failed bulk write still commits the keys it wrote.
         writer.clearKeymapHistory()
@@ -97,8 +103,7 @@ export async function setLayerName(args: unknown, context: McpToolContext): Prom
   const { keyboard, writer, actions } = requireWriter(context)
   const { state } = keyboard
   const parsed = asArgs(args)
-  const layer = optionalInt(parsed, 'layer', 0, state.layers - 1)
-  if (layer === undefined) throw new Error('layer is required')
+  const layer = requiredInt(parsed, 'layer', state.layers)
   const name = parsed.name
   if (typeof name !== 'string' || name.length > MAX_LAYER_NAME) {
     throw new Error(`name must be a string of at most ${MAX_LAYER_NAME} characters`)
@@ -112,9 +117,27 @@ export async function setLayerName(args: unknown, context: McpToolContext): Prom
     hasChanges: before !== name,
     readBefore: current,
     needsUnlock: () => false,
-    write: async () => actions.setLayerName(layer, name),
+    write: async () => {
+      actions.setLayerName(layer, name)
+      await confirmLayerNameSaved(state.uid, layer, name)
+    },
     summary: { layer, name },
   })
+}
+
+/** How long set_layer_name waits for the name to reach the settings file
+ *  (useKeyboard's setLayerName saves it without waiting). */
+export const LAYER_NAME_SAVE_TIMEOUT_MS = 5000
+const LAYER_NAME_POLL_MS = 100
+
+async function confirmLayerNameSaved(uid: string, layer: number, name: string): Promise<void> {
+  const until = Date.now() + LAYER_NAME_SAVE_TIMEOUT_MS
+  for (;;) {
+    const saved = await window.vialAPI.pipetteSettingsGet(uid).catch(() => null)
+    if ((saved?.layerNames?.[layer] ?? '') === name) return
+    if (Date.now() >= until) throw new Error('the layer name is shown in Pipette but could not be confirmed saved')
+    await new Promise((resolve) => setTimeout(resolve, LAYER_NAME_POLL_MS))
+  }
 }
 
 const POS_KEY = /^(\d+),(\d+)$/
@@ -123,11 +146,12 @@ function parseAssignments(raw: unknown, state: KeyboardState): Map<string, Finge
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || Object.keys(raw).length === 0) {
     throw new Error('assignments must be an object of "row,col": finger or null')
   }
+  const positions = new Set((state.layout?.keys ?? []).filter((k) => k.encoderIdx < 0).map((k) => posKey(k.row, k.col)))
   const parsed = new Map<string, FingerType | null>()
   for (const [key, finger] of Object.entries(raw)) {
     const match = POS_KEY.exec(key)
-    if (!match || Number(match[1]) >= state.rows || Number(match[2]) >= state.cols) {
-      throw new Error(`assignments: ${key} is not a "row,col" of this keyboard`)
+    if (!match || !positions.has(posKey(Number(match[1]), Number(match[2])))) {
+      throw new Error(`assignments: ${key} is not the "row,col" of a key of this keyboard`)
     }
     if (finger !== null && !FINGER_LIST.includes(finger as FingerType)) {
       throw new Error(`assignments["${key}"] must be one of ${FINGER_LIST.join(', ')} or null`)
@@ -147,6 +171,7 @@ export async function setFingerAssignment(args: unknown, context: McpToolContext
   const { uid } = keyboard.state
   const wanted = parseAssignments(asArgs(args).assignments, keyboard.state)
   const current = await readFingerAssignments(uid)
+  const baseline = JSON.stringify(current)
   const next: Record<string, FingerType> = { ...current }
   const changes = []
   for (const [key, finger] of wanted) {
@@ -160,11 +185,17 @@ export async function setFingerAssignment(args: unknown, context: McpToolContext
     context, writer, actions, uid,
     request: { tool: 'set_finger_assignment', sections: [{ title: 'fingers', changes }], backup: false },
     hasChanges: changes.length > 0,
+    // The read `next` was built from is the one later reads compare with.
+    before: baseline,
     readBefore: async () => JSON.stringify(await readFingerAssignments(uid)),
     needsUnlock: () => false,
     write: async () => {
       const saved = await window.vialAPI.pipetteSettingsPatch(uid, { analyze: { fingerAssignments: next } })
       if (!saved.success) throw new Error(`the finger assignments could not be saved (${saved.error ?? 'unknown error'})`)
+      // The settings readers (useKeyboardSettingsReader) re-read on this, as
+      // after a sync merge, so an open Analyze page shows the new fingers and
+      // its next edit does not write the old ones back.
+      dispatchSyncUnitApplied(`keyboards/${uid}/settings`)
     },
     summary: { fingerAssignments: next },
   })

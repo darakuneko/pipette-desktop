@@ -2,12 +2,14 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import type { KeyboardState } from '../../hooks/keyboard-types'
-import type { McpApprovalRequest } from '../approval-store'
-import { REJECTED, STALE, SWITCHED } from '../run-approved-write'
+import { BulkKeyWriteError, type KeyboardState } from '../../hooks/keyboard-types'
+import type { McpApprovalOutcome, McpApprovalRequest } from '../approval-store'
+import { CANCELLED, DISCONNECTED, PAGE_DEADLINE_MS, REJECTED, STALE, SUPERSEDED, SWITCHED } from '../run-approved-write'
+import { MCP_UNLOCK_CLOSE_EVENT } from '../unlock-gate'
 import { setFingerAssignment, setKeys, setLayerName } from '../tools/keymap-write'
 import { listBackups, restoreSnapshot, saveSnapshot } from '../tools/restore'
 import type { McpKeyboard, McpKeyboardActions, McpToolContext } from '../tools/context'
+import { SYNC_UNIT_APPLIED_EVENT } from '../../hooks/use-sync-unit-applied'
 import { installApi, keyboardState, NOW, UID, type ApiMock } from './mcp-tools-fixtures'
 
 interface Harness {
@@ -21,16 +23,20 @@ interface Harness {
   state: () => KeyboardState | null
 }
 
-function harness(initial: KeyboardState = keyboardState(), approved = true): Harness {
+function harness(initial: KeyboardState = keyboardState(), outcome: McpApprovalOutcome = 'approved'): Harness {
   let current: KeyboardState | null = initial
   const order: string[] = []
   const actions = {
-    setKeysBulk: vi.fn(async (entries: { layer: number; row: number; col: number; keycode: number }[]) => {
+    setKeysBulk: vi.fn(async (
+      entries: { layer: number; row: number; col: number; keycode: number }[],
+      options?: { shouldContinue?: () => boolean },
+    ) => {
       order.push('write')
-      if (!current) return
-      const keymap = new Map(current.keymap)
-      for (const e of entries) keymap.set(`${e.layer},${e.row},${e.col}`, e.keycode)
-      current = { ...current, keymap }
+      for (const e of entries) {
+        if (options?.shouldContinue && !options.shouldContinue()) throw new BulkKeyWriteError(0, new Error('the write was stopped'))
+        if (!current) return
+        current = { ...current, keymap: new Map(current.keymap).set(`${e.layer},${e.row},${e.col}`, e.keycode) }
+      }
     }),
     setLayerName: vi.fn((layer: number, name: string) => {
       order.push('write')
@@ -46,21 +52,23 @@ function harness(initial: KeyboardState = keyboardState(), approved = true): Har
     serialize: vi.fn(() => ({
       version: 2, uid: UID, keymap: Object.fromEntries(current?.keymap ?? []), encoderLayout: {}, macros: [],
       layoutOptions: 0, tapDance: [], combo: [], keyOverride: [], altRepeatKey: [], qmkSettings: {}, vialProtocol: 6,
+      layerNames: current?.layerNames ?? [],
       definition: initial.definition ?? undefined,
     })),
     requestUnlock: vi.fn(() => order.push('unlock')),
     waitForUnlock: vi.fn(async () => {}),
     rejectPendingUnlock: vi.fn(),
   }
-  const approve = vi.fn(async (_request: McpApprovalRequest) => {
+  const approve = vi.fn(async (_request: McpApprovalRequest, _signal: AbortSignal): Promise<McpApprovalOutcome> => {
     order.push('approve')
-    return approved
+    return outcome
   })
+  const endApproval = vi.fn(() => order.push('end'))
   const clearKeymapHistory = vi.fn(() => order.push('clearHistory'))
   const context: McpToolContext = {
     keyboard: (): McpKeyboard | null => (current ? { state: current, deviceName: 'Test Board USB' } : null),
     now: () => NOW,
-    writer: { actions: () => actions, approve, clearKeymapHistory },
+    writer: { actions: () => actions, approve, endApproval, clearKeymapHistory },
   }
   return {
     context, actions: actions as unknown as Harness['actions'], approve, clearKeymapHistory, order,
@@ -100,7 +108,7 @@ describe('set_keys', () => {
     expect(h.approve.mock.calls[0][0]).toEqual({
       tool: 'set_keys', backup: true, keys: [{ layer: 0, row: 0, col: 0, before: 'KC_A', after: 'KC_Z' }],
     })
-    expect(h.order).toEqual(['approve', 'backup', 'write', 'clearHistory'])
+    expect(h.order).toEqual(['approve', 'backup', 'write', 'clearHistory', 'end'])
     expect(result).toMatchObject({ changed: true, backupId: '100' })
     expect(h.state()?.keymap.get('0,0,0')).toBe(0x1d)
     expect(api.mcpBackupSave.mock.calls[0][0]).toBe(UID)
@@ -114,7 +122,7 @@ describe('set_keys', () => {
   })
 
   it('fails as rejected and writes nothing when the user rejects', async () => {
-    const h = run(harness(keyboardState(), false))
+    const h = run(harness(keyboardState(), 'rejected'))
     await expect(setKeys({ changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }, h.context)).rejects.toThrow(REJECTED)
     expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
     expect(api.mcpBackupSave).not.toHaveBeenCalled()
@@ -125,7 +133,7 @@ describe('set_keys', () => {
     h.approve.mockImplementation(async () => {
       const state = h.state() as KeyboardState
       h.setState({ ...state, keymap: new Map(state.keymap).set('0,0,0', 0x10) })
-      return true
+      return 'approved' as const
     })
     await expect(setKeys({ changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }, h.context)).rejects.toThrow(STALE)
     expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
@@ -135,7 +143,7 @@ describe('set_keys', () => {
     const h = run(harness())
     h.approve.mockImplementation(async () => {
       h.setState({ ...keyboardState(), uid: '0xOTHER' })
-      return true
+      return 'approved' as const
     })
     await expect(setKeys({ changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }, h.context)).rejects.toThrow(SWITCHED)
     expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
@@ -144,7 +152,7 @@ describe('set_keys', () => {
   it('unlocks a locked keyboard for QK_BOOT after the backup, then writes', async () => {
     const h = run(harness())
     const result = await setKeys({ changes: [{ layer: 1, row: 1, col: 1, keycode: 'QK_BOOT' }] }, h.context)
-    expect(h.order).toEqual(['approve', 'backup', 'unlock', 'write', 'clearHistory'])
+    expect(h.order).toEqual(['approve', 'unlock', 'backup', 'write', 'clearHistory', 'end'])
     expect(result).toMatchObject({ changed: true })
   })
 
@@ -175,6 +183,76 @@ describe('set_keys', () => {
     expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
   })
 
+  it('stops waiting for the unlock when the bridge cancels, closing the dialog', async () => {
+    const h = run(harness())
+    const controller = new AbortController()
+    const closed = vi.fn()
+    window.addEventListener(MCP_UNLOCK_CLOSE_EVENT, closed)
+    h.actions.waitForUnlock.mockReturnValue(new Promise(() => {}))
+    h.actions.requestUnlock.mockImplementation(() => {
+      h.order.push('unlock')
+      controller.abort()
+    })
+    await expect(setKeys({ changes: [{ layer: 1, row: 1, col: 1, keycode: 'QK_BOOT' }] }, { ...h.context, signal: controller.signal }))
+      .rejects.toThrow('the unlock was cancelled')
+    window.removeEventListener(MCP_UNLOCK_CLOSE_EVENT, closed)
+    expect(closed).toHaveBeenCalled()
+    expect(h.actions.rejectPendingUnlock).toHaveBeenCalled()
+    expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
+    expect(h.order.at(-1)).toBe('end')
+  })
+
+  it('gives up on its own before the bridge does', async () => {
+    vi.useFakeTimers()
+    const h = run(harness())
+    h.approve.mockImplementation((_request, signal) => new Promise((resolve) => {
+      signal.addEventListener('abort', () => resolve('cancelled'))
+    }))
+    const pending = setKeys({ changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }, h.context)
+    const failed = expect(pending).rejects.toThrow(CANCELLED)
+    await vi.advanceTimersByTimeAsync(PAGE_DEADLINE_MS)
+    await failed
+    expect(PAGE_DEADLINE_MS).toBeLessThan(5 * 60 * 1000)
+    expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['superseded', SUPERSEDED],
+    ['disconnected', DISCONNECTED],
+    ['cancelled', CANCELLED],
+  ] as const)('reports an approval that ended %s', async (outcome, message) => {
+    const h = run(harness(keyboardState(), outcome))
+    await expect(setKeys({ changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }, h.context)).rejects.toThrow(message)
+  })
+
+  it('runs one write at a time', async () => {
+    const h = run(harness())
+    let release!: () => void
+    h.approve.mockImplementationOnce(async () => {
+      h.order.push('approve')
+      await new Promise<void>((resolve) => { release = resolve })
+      return 'approved'
+    })
+    const first = setKeys({ changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }, h.context)
+    const second = setKeys({ changes: [{ layer: 0, row: 0, col: 1, keycode: 'KC_Y' }] }, h.context)
+    await vi.waitFor(() => expect(h.approve).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(h.approve).toHaveBeenCalledTimes(1)
+    release()
+    await Promise.all([first, second])
+    expect(h.order.filter((step) => step === 'approve' || step === 'end')).toEqual(['approve', 'end', 'approve', 'end'])
+  })
+
+  it('stops between keys when another keyboard is connected', async () => {
+    const h = run(harness())
+    h.actions.setKeysBulk.mockImplementation(async (_entries, options) => {
+      h.setState({ ...keyboardState(), uid: '0xOTHER' })
+      if (options?.shouldContinue && !options.shouldContinue()) throw new BulkKeyWriteError(0, new Error('the write was stopped'))
+    })
+    await expect(setKeys({ changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }, h.context)).rejects.toThrow('only 0 of 1 keys were written')
+    expect(h.clearKeymapHistory).toHaveBeenCalled()
+  })
+
   it('does not write when the backup fails', async () => {
     const h = run(harness())
     api.mcpBackupSave.mockResolvedValue({ success: false, error: 'disk full' })
@@ -196,11 +274,22 @@ describe('set_keys', () => {
 describe('set_layer_name', () => {
   it('renames after approval without a backup', async () => {
     const h = run(harness())
+    api.pipetteSettingsGet.mockImplementation(async () => ({ layerNames: h.state()?.layerNames }))
     const result = await setLayerName({ layer: 1, name: 'Symbols' }, h.context)
     expect(h.approve.mock.calls[0][0]).toMatchObject({ backup: false, sections: [{ title: 'layerNames', changes: [{ label: '1', before: 'Num', after: 'Symbols' }] }] })
     expect(h.actions.setLayerName).toHaveBeenCalledWith(1, 'Symbols')
     expect(api.mcpBackupSave).not.toHaveBeenCalled()
     expect(result).toMatchObject({ changed: true })
+  })
+
+  it('fails when the name does not reach the settings file', async () => {
+    vi.useFakeTimers()
+    const h = run(harness())
+    api.pipetteSettingsGet.mockResolvedValue({ layerNames: ['Base', 'Num'] })
+    const pending = setLayerName({ layer: 1, name: 'Symbols' }, h.context)
+    const failed = expect(pending).rejects.toThrow('could not be confirmed saved')
+    await vi.advanceTimersByTimeAsync(6000)
+    await failed
   })
 
   it('does nothing for the same name', async () => {
@@ -218,6 +307,31 @@ describe('set_finger_assignment', () => {
     expect(api.pipetteSettingsPatch).toHaveBeenCalledWith(UID, {
       analyze: { fingerAssignments: { '0,1': 'left-ring', '1,1': 'right-thumb' } },
     })
+  })
+
+  it('tells the open settings readers to read again', async () => {
+    api.pipetteSettingsGet.mockResolvedValue({})
+    api.pipetteSettingsPatch.mockResolvedValue({ success: true })
+    const applied = vi.fn()
+    window.addEventListener(SYNC_UNIT_APPLIED_EVENT, applied)
+    const h = run(harness())
+    await setFingerAssignment({ assignments: { '0,0': 'left-pinky' } }, h.context)
+    window.removeEventListener(SYNC_UNIT_APPLIED_EVENT, applied)
+    expect((applied.mock.calls[0][0] as CustomEvent).detail).toEqual({ syncUnit: `keyboards/${UID}/settings` })
+  })
+
+  it('compares later reads with the read the change was built from', async () => {
+    api.pipetteSettingsGet.mockResolvedValueOnce({}).mockResolvedValue({ analyze: { fingerAssignments: { '0,1': 'left-ring' } } })
+    const h = run(harness())
+    await expect(setFingerAssignment({ assignments: { '0,0': 'left-pinky' } }, h.context)).rejects.toThrow(STALE)
+    expect(api.pipetteSettingsPatch).not.toHaveBeenCalled()
+  })
+
+  it('refuses a position that is not a key of the layout', async () => {
+    const h = run(harness())
+    const state = keyboardState()
+    h.setState({ ...state, layout: { keys: state.layout?.keys.slice(0, 3) ?? [] } })
+    await expect(setFingerAssignment({ assignments: { '1,1': 'left-pinky' } }, h.context)).rejects.toThrow('not the "row,col" of a key')
   })
 
   it('refuses a finger it does not know', async () => {
@@ -250,9 +364,20 @@ describe('snapshots and backups', () => {
     const request = h.approve.mock.calls[0][0] as McpApprovalRequest
     expect(request.keys).toEqual([{ layer: 0, row: 0, col: 0, before: 'KC_A', after: 'KC_Z' }])
     expect(request.sections?.map((s) => s.title)).toEqual(['combo'])
-    expect(h.order).toEqual(['approve', 'backup', 'unlock', 'write'])
+    expect(h.order).toEqual(['approve', 'unlock', 'backup', 'write', 'end'])
     expect(h.actions.applyVilFile).toHaveBeenCalledWith(target)
     expect(result).toMatchObject({ changed: true, source: 'backup' })
+  })
+
+  it('restores layer names alone', async () => {
+    const h = run(harness())
+    const target = { ...h.actions.serialize(), layerNames: ['Base', 'Nav'] }
+    api.snapshotStoreLoad.mockResolvedValue({ success: true, data: JSON.stringify(target) })
+    const result = await restoreSnapshot({ id: 's1' }, h.context)
+    expect((h.approve.mock.calls[0][0] as McpApprovalRequest).sections).toEqual([
+      { title: 'layerNames', changes: [{ label: '1', before: 'Num', after: 'Nav' }] },
+    ])
+    expect(result).toMatchObject({ changed: true })
   })
 
   it('reports a failed restore', async () => {

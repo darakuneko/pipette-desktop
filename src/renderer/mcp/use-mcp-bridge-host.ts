@@ -3,7 +3,8 @@
 // as long as the app runs, connected to a keyboard or not. useStartupPrompts
 // (use-startup-prompts.ts) calls it, and App calls that before its
 // disconnected view returns, so connecting does not drop the subscription.
-// Every request gets exactly one answer.
+// Every request gets exactly one answer; one the bridge cancels
+// (`mcp:cancel`) has its handler's signal aborted.
 // The keyboard App passes in is kept in a ref: the subscription stays
 // put while handlers read the latest state.
 
@@ -11,7 +12,7 @@ import { useEffect, useRef } from 'react'
 import type { McpRequest } from '../../shared/types/mcp'
 import { MCP_TOOLS, runMcpTool, type McpToolRegistry } from './mcp-tool-registry'
 import { connectedKeyboard, type McpKeyboardSource, type McpToolContext } from './tools/context'
-import { requestMcpApproval } from './approval-store'
+import { endMcpApproval, requestMcpApproval } from './approval-store'
 
 export async function answerMcpRequest(
   request: McpRequest,
@@ -27,7 +28,7 @@ export async function answerMcpRequest(
   }
 }
 
-export function useMcpBridgeHost(source: McpKeyboardSource): void {
+export function useMcpBridgeHost(source: McpKeyboardSource, tools: McpToolRegistry = MCP_TOOLS): void {
   const sourceRef = useRef(source)
   sourceRef.current = source
   useEffect(() => {
@@ -37,9 +38,24 @@ export function useMcpBridgeHost(source: McpKeyboardSource): void {
       writer: {
         actions: () => sourceRef.current.actions ?? null,
         approve: requestMcpApproval,
+        endApproval: endMcpApproval,
         clearKeymapHistory: () => sourceRef.current.keymapEditorRef?.current?.clearHistory(),
       },
     }
-    return window.vialAPI.mcpOnRequest((request) => void answerMcpRequest(request, context))
-  }, [])
+    // A request the bridge cancels (timed out, its client gone) aborts the
+    // signal its handler holds.
+    const running = new Map<number, AbortController>()
+    const stopCancels = window.vialAPI.mcpOnCancel((id) => running.get(id)?.abort())
+    const stopRequests = window.vialAPI.mcpOnRequest((request) => {
+      const controller = new AbortController()
+      running.set(request.id, controller)
+      void answerMcpRequest(request, { ...context, signal: controller.signal }, tools)
+        .finally(() => running.delete(request.id))
+    })
+    return () => {
+      stopRequests()
+      stopCancels()
+      for (const controller of running.values()) controller.abort()
+    }
+  }, [tools])
 }

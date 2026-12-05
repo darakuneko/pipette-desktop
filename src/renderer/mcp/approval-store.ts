@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The MCP write waiting for the user's approval. run-approved-write.ts asks
 // with requestMcpApproval; McpApprovalModal.tsx shows the request and
-// settles it. The bridge sends writes one at a time, so at most one request
-// waits; a new one settles the previous as rejected.
+// settles it. Once approved, the request stays shown as "applying" (the
+// modal blocks the window) until the runner calls endMcpApproval. At most
+// one request is shown: a new one supersedes the one still waiting.
 
 import { useSyncExternalStore } from 'react'
 
@@ -25,9 +26,22 @@ export type McpSectionTitle =
   | 'layerNames' | 'fingers' | 'encoders' | 'tapDance' | 'combo' | 'keyOverride'
   | 'altRepeatKey' | 'macros' | 'qmkSettings' | 'layoutOptions'
 
-interface Pending {
+/** How a request ended: approved by the user, rejected by them, replaced
+ *  by a newer request, dropped with the connected view (the keyboard
+ *  disconnected), or cancelled by the runner (the client stopped waiting
+ *  or the time ran out). */
+export type McpApprovalOutcome = 'approved' | 'rejected' | 'superseded' | 'disconnected' | 'cancelled'
+
+export interface McpApprovalView {
   request: McpApprovalRequest
-  settle: (approved: boolean) => void
+  /** Approved and being written. */
+  applying: boolean
+}
+
+interface Pending {
+  view: McpApprovalView
+  /** Null once settled (while applying). */
+  settle: ((outcome: McpApprovalOutcome) => void) | null
 }
 
 let pending: Pending | null = null
@@ -37,30 +51,50 @@ function emit(): void {
   for (const listener of listeners) listener()
 }
 
-function settle(approved: boolean): void {
+/** Settles the waiting request with `outcome`; `approved` keeps it shown
+ *  as applying, anything else removes it. */
+function settle(outcome: McpApprovalOutcome): void {
   const current = pending
-  if (!current) return
-  pending = null
+  if (!current?.settle) return
+  const resolve = current.settle
+  pending = outcome === 'approved' ? { view: { ...current.view, applying: true }, settle: null } : null
   emit()
-  current.settle(approved)
+  resolve(outcome)
 }
 
-/** Resolves true when the user approves, false when they reject, close the
- *  modal, or the modal goes away (the keyboard disconnected). */
-export function requestMcpApproval(request: McpApprovalRequest): Promise<boolean> {
-  settle(false)
-  return new Promise<boolean>((resolve) => {
-    pending = { request, settle: resolve }
+/** Shows `request` and resolves with how it ended. An aborted `signal`
+ *  ends it as cancelled. */
+export function requestMcpApproval(request: McpApprovalRequest, signal?: AbortSignal): Promise<McpApprovalOutcome> {
+  settle('superseded')
+  if (signal?.aborted) return Promise.resolve('cancelled')
+  return new Promise<McpApprovalOutcome>((resolve) => {
+    const entry: Pending = { view: { request, applying: false }, settle: resolve }
+    pending = entry
+    signal?.addEventListener('abort', () => {
+      if (pending === entry) settle('cancelled')
+    }, { once: true })
     emit()
   })
 }
 
+/** The approved request finished (written or failed): the modal closes. */
+export function endMcpApproval(): void {
+  if (!pending || pending.settle) return
+  pending = null
+  emit()
+}
+
 export function approveMcpRequest(): void {
-  settle(true)
+  settle('approved')
 }
 
 export function rejectMcpRequest(): void {
-  settle(false)
+  settle('rejected')
+}
+
+/** The connected view went away with the modal. */
+export function dropMcpRequest(): void {
+  settle('disconnected')
 }
 
 function subscribe(listener: () => void): () => void {
@@ -68,11 +102,11 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-function snapshot(): McpApprovalRequest | null {
-  return pending?.request ?? null
+function snapshot(): McpApprovalView | null {
+  return pending?.view ?? null
 }
 
-/** The request waiting for approval, or null. */
-export function usePendingMcpApproval(): McpApprovalRequest | null {
+/** The request waiting for approval or being applied, or null. */
+export function usePendingMcpApproval(): McpApprovalView | null {
   return useSyncExternalStore(subscribe, snapshot)
 }

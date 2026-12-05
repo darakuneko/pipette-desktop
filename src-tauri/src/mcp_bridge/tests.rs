@@ -118,6 +118,45 @@ async fn a_read_the_page_never_answers_times_out() {
     assert!(!hub.respond(ids[0], Ok(Value::Null)));
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_write_that_times_out_or_is_closed_is_cancelled_on_the_page_and_an_answer_is_not() {
+    let forwarded = Arc::new(Mutex::new(Vec::new()));
+    let cancelled = Arc::new(Mutex::new(Vec::new()));
+    let (record, record_cancel) = (Arc::clone(&forwarded), Arc::clone(&cancelled));
+    let hub = Arc::new(Hub::with_cancel(
+        move |request: &Forwarded| record.lock().unwrap().push(request.clone()),
+        move |id| record_cancel.lock().unwrap().push(id),
+    ));
+    hub.open();
+    hub.set_ready(true);
+    let request = tokio::spawn({
+        let hub = Arc::clone(&hub);
+        async move { hub.handle_line(&line(json!(1), TOKEN, "test_write"), TOKEN, GENERATION).await }
+    });
+    let ids = forwarded_ids(&forwarded, 1).await;
+    tokio::time::sleep(Duration::from_secs(5 * 60 + 1)).await;
+    assert_eq!(error_code(&parse(&request.await.unwrap())), json!("timeout"));
+    assert_eq!(*cancelled.lock().unwrap(), vec![ids[0]]);
+
+    let answered = tokio::spawn({
+        let hub = Arc::clone(&hub);
+        async move { hub.handle_line(&line(json!(2), TOKEN, "ping"), TOKEN, GENERATION).await }
+    });
+    let ids = forwarded_ids(&forwarded, 2).await;
+    assert!(hub.respond(ids[1], Ok(Value::Null)));
+    answered.await.unwrap();
+    assert_eq!(cancelled.lock().unwrap().len(), 1);
+
+    let closed = tokio::spawn({
+        let hub = Arc::clone(&hub);
+        async move { hub.handle_line(&line(json!(3), TOKEN, "ping"), TOKEN, GENERATION).await }
+    });
+    let ids = forwarded_ids(&forwarded, 3).await;
+    hub.close("off");
+    closed.await.unwrap();
+    assert_eq!(cancelled.lock().unwrap()[1], ids[2]);
+}
+
 #[tokio::test]
 async fn a_page_reload_ends_the_waiting_requests() {
     let (hub, forwarded) = hub();
@@ -280,7 +319,7 @@ async fn the_socket_and_token_exist_only_while_enabled() {
     use super::server::{socket_path, token_path};
 
     let user_data = tempfile::TempDir::new().unwrap();
-    let bridge = McpBridge::new(user_data.path(), |_| {});
+    let bridge = McpBridge::new(user_data.path(), |_| {}, |_| {});
     let socket = socket_path(user_data.path());
     let mode = |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
 
@@ -326,7 +365,7 @@ async fn turning_off_and_on_quickly_leaves_one_working_socket() {
     use super::server::socket_path;
 
     let user_data = tempfile::TempDir::new().unwrap();
-    let bridge = McpBridge::new(user_data.path(), |_| {});
+    let bridge = McpBridge::new(user_data.path(), |_| {}, |_| {});
     let socket = socket_path(user_data.path());
 
     // On then off before the listener ran: no socket is left behind.
@@ -357,7 +396,7 @@ async fn a_socket_that_cannot_be_bound_shows_its_error() {
     let user_data = tempfile::TempDir::new().unwrap();
     // A directory where the socket goes cannot be removed nor bound over.
     std::fs::create_dir_all(socket_path(user_data.path())).unwrap();
-    let bridge = McpBridge::new(user_data.path(), |_| {});
+    let bridge = McpBridge::new(user_data.path(), |_| {}, |_| {});
     bridge.set_enabled(true);
     assert!(wait_until(|| bridge.status().error.is_some()).await);
     assert!(!bridge.status().listening);

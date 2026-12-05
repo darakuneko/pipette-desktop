@@ -521,6 +521,9 @@ export interface VialAPI {
   /** The serialized keyboard a backup holds, as `data`. */
   mcpBackupLoad(uid: string, id: string): Promise<McpBackupResult>
   mcpOnRequest(callback: (request: McpRequest) => void): () => void
+  /** The bridge answered request `id` without the page (timed out, its
+   *  client gone, MCP turned off): the page stops working on it. */
+  mcpOnCancel(callback: (id: number) => void): () => void
 }
 
 /** Connected-keyboard name and REC keystroke-counter state reported by

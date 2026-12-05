@@ -1,20 +1,40 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The steps every MCP write takes: show what changes and wait for the
-// user's approval, check nothing moved meanwhile, save a backup, unlock
-// when needed, check the keyboard once more, write, and report.
+// user's approval, check nothing moved meanwhile, unlock when needed,
+// check again, save a backup, write, and report. The approval modal stays
+// open (applying) from the approval until the write ends, so the window
+// cannot be used meanwhile.
 //
 // A write whose request lists nothing returns { changed: false } without
-// asking. The "before" fingerprint is read again after the approval (and
-// after the unlock): a difference means the user edited the same values in
+// asking. The "before" fingerprint is read again after the approval and
+// after the unlock: a difference means the user edited the same values in
 // the window, and the write is refused rather than applied over that edit.
+//
+// Writes run one at a time on the page too. Each has PAGE_DEADLINE_MS from
+// the moment it arrives, shorter than the bridge's five minutes
+// (pipette_mcp_wire::ToolKind::timeout), and stops at once when the bridge
+// cancels it (context.signal): the page never writes after the bridge has
+// answered.
 
-import type { McpApprovalRequest } from './approval-store'
+import type { McpApprovalOutcome, McpApprovalRequest } from './approval-store'
 import { waitForMcpUnlock } from './unlock-gate'
 import type { McpKeyboardActions, McpToolContext, McpWriter } from './tools/context'
 
+export const PAGE_DEADLINE_MS = 4.5 * 60 * 1000
+
 export const REJECTED = 'rejected by the user'
+export const SUPERSEDED = 'replaced by a newer request before the user answered'
+export const DISCONNECTED = 'the keyboard was disconnected before the user answered'
+export const CANCELLED = 'cancelled: the client stopped waiting or the time ran out; nothing was written'
 export const STALE = 'the keyboard changed while the write waited for approval; read it again and retry'
 export const SWITCHED = 'the connected keyboard changed while the write waited; nothing was written'
+
+const OUTCOME_ERRORS: Readonly<Record<Exclude<McpApprovalOutcome, 'approved'>, string>> = {
+  rejected: REJECTED,
+  superseded: SUPERSEDED,
+  disconnected: DISCONNECTED,
+  cancelled: CANCELLED,
+}
 
 export interface ApprovedWrite {
   context: McpToolContext
@@ -27,38 +47,72 @@ export interface ApprovedWrite {
   /** The current values the request's "before" side shows, as one
    *  comparable string. */
   readBefore: () => string | Promise<string>
+  /** The "before" the request was built from, when the caller already read
+   *  it; otherwise the first readBefore. */
+  before?: string
   /** Whether the write needs the keyboard unlocked first. */
   needsUnlock: () => boolean
-  write: () => Promise<void>
+  /** Writes; `proceed` turns false once the keyboard switched or the
+   *  request was cancelled, and a write of many parts checks it between
+   *  them. */
+  write: (proceed: () => boolean) => Promise<void>
   /** What the tool returns besides `changed` and `backupId`. */
   summary: Record<string, unknown>
+}
+
+let queue: Promise<unknown> = Promise.resolve()
+
+export function runApprovedWrite(write: ApprovedWrite): Promise<Record<string, unknown>> {
+  const controller = new AbortController()
+  const deadline = setTimeout(() => controller.abort(), PAGE_DEADLINE_MS)
+  const cancel = () => controller.abort()
+  const outer = write.context.signal
+  if (outer?.aborted) controller.abort()
+  else outer?.addEventListener('abort', cancel, { once: true })
+  const run = queue.then(() => runOne(write, controller.signal)).finally(() => {
+    clearTimeout(deadline)
+    outer?.removeEventListener('abort', cancel)
+  })
+  queue = run.catch(() => undefined)
+  return run
 }
 
 function connectedUid(context: McpToolContext): string | null {
   return context.keyboard()?.state.uid ?? null
 }
 
-export async function runApprovedWrite(write: ApprovedWrite): Promise<Record<string, unknown>> {
+async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record<string, unknown>> {
   const { context, writer, actions, uid, request } = write
   if (!write.hasChanges) return { changed: false }
-  const before = await write.readBefore()
-  if (!(await writer.approve(request))) throw new Error(REJECTED)
+  const throwIfCancelled = () => {
+    if (signal.aborted) throw new Error(CANCELLED)
+  }
+  throwIfCancelled()
+  const before = write.before ?? await write.readBefore()
+  const outcome = await writer.approve(request, signal)
+  if (outcome !== 'approved') throw new Error(OUTCOME_ERRORS[outcome])
   const checkUnchanged = async () => {
+    throwIfCancelled()
     if (connectedUid(context) !== uid) throw new Error(SWITCHED)
     if ((await write.readBefore()) !== before) throw new Error(STALE)
   }
-  await checkUnchanged()
-  let backupId: string | null = null
-  if (request.backup) {
-    const json = JSON.stringify(actions.serialize())
-    const saved = await window.vialAPI.mcpBackupSave(uid, json, `MCP: ${request.tool}`)
-    if (!saved.success || !saved.entry) throw new Error(`the backup could not be saved (${saved.error ?? 'unknown error'}); nothing was written`)
-    backupId = saved.entry.id
+  try {
+    await checkUnchanged()
+    if (write.needsUnlock()) {
+      await waitForMcpUnlock({ actions, signal, stillConnected: () => connectedUid(context) === uid })
+    }
+    await checkUnchanged()
+    let backupId: string | null = null
+    if (request.backup) {
+      const json = JSON.stringify(actions.serialize())
+      const saved = await window.vialAPI.mcpBackupSave(uid, json, `MCP: ${request.tool}`)
+      if (!saved.success || !saved.entry) throw new Error(`the backup could not be saved (${saved.error ?? 'unknown error'}); nothing was written`)
+      backupId = saved.entry.id
+      await checkUnchanged()
+    }
+    await write.write(() => !signal.aborted && connectedUid(context) === uid)
+    return { changed: true, ...write.summary, ...(backupId ? { backupId } : {}) }
+  } finally {
+    writer.endApproval()
   }
-  if (write.needsUnlock()) {
-    await waitForMcpUnlock({ actions, stillConnected: () => connectedUid(context) === uid })
-  }
-  await checkUnchanged()
-  await write.write()
-  return { changed: true, ...write.summary, ...(backupId ? { backupId } : {}) }
 }

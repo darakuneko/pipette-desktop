@@ -25,15 +25,16 @@ const CALL_TIMEOUT_MS = 60_000
  *  line each way. */
 class McpClient {
   private nextId = 1
-  private readonly waiting = new Map<number, (message: Record<string, unknown>) => void>()
+  private readonly waiting = new Map<number, { resolve: (message: Record<string, unknown>) => void; reject: (err: Error) => void }>()
 
   constructor(private readonly child: ChildProcessWithoutNullStreams) {
+    child.on('exit', () => this.failAll(new Error('the sidecar exited')))
     createInterface({ input: child.stdout }).on('line', (line) => {
       const message = JSON.parse(line) as Record<string, unknown>
       const answer = typeof message.id === 'number' ? this.waiting.get(message.id) : undefined
       if (answer) {
         this.waiting.delete(message.id as number)
-        answer(message)
+        answer.resolve(message)
       }
     })
   }
@@ -41,13 +42,28 @@ class McpClient {
   request(method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> {
     const id = this.nextId++
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`${method} got no answer`)), CALL_TIMEOUT_MS)
-      this.waiting.set(id, (message) => {
-        clearTimeout(timer)
-        resolve(message)
+      const timer = setTimeout(() => {
+        this.waiting.delete(id)
+        reject(new Error(`${method} got no answer`))
+      }, CALL_TIMEOUT_MS)
+      this.waiting.set(id, {
+        resolve: (message) => {
+          clearTimeout(timer)
+          resolve(message)
+        },
+        reject: (err) => {
+          clearTimeout(timer)
+          reject(err)
+        },
       })
       this.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
     })
+  }
+
+  /** Settles every call still waiting with `err`. */
+  failAll(err: Error): void {
+    for (const { reject } of this.waiting.values()) reject(err)
+    this.waiting.clear()
   }
 
   notify(method: string): void {
@@ -64,9 +80,22 @@ class McpClient {
 }
 
 let sidecar: ChildProcessWithoutNullStreams | undefined
-let client: McpClient
+let started: McpClient | undefined
+
+function mcp(): McpClient {
+  if (!started) throw new Error('the sidecar was not started')
+  return started
+}
 let target: { row: number; col: number; before: string }
 let backupId: string
+
+/** Starts a tool call whose failure is observed at once (so it is never an
+ *  unhandled rejection while the test drives the modal) and awaited later. */
+function startCall<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const call = mcp().call<T>(name, args)
+  call.catch(() => undefined)
+  return call
+}
 
 async function approveInModal(): Promise<void> {
   await $(tid('mcp-approval-modal')).waitForDisplayed({ timeout: CALL_TIMEOUT_MS })
@@ -74,13 +103,14 @@ async function approveInModal(): Promise<void> {
 }
 
 async function keycodeAt(row: number, col: number): Promise<string> {
-  const keymap = await client.call<Keymap>('get_keymap', { layer: 0 })
+  const keymap = await mcp().call<Keymap>('get_keymap', { layer: 0 })
   const index = keymap.keys.findIndex((key) => key.row === row && key.col === col)
   return keymap.layers[0].keycodes[index]
 }
 
 describe('MCP writes', () => {
   after(() => {
+    started?.failAll(new Error('the spec ended'))
     sidecar?.kill()
   })
 
@@ -97,26 +127,26 @@ describe('MCP writes', () => {
     )
     if (!status.sidecarPath) throw new Error('the debug build has no pipette-mcp sidecar next to it')
     sidecar = spawn(status.sidecarPath, ['--user-data', status.userData], { stdio: 'pipe' })
-    client = new McpClient(sidecar)
-    const init = await client.request('initialize', {
+    started = new McpClient(sidecar)
+    const init = await mcp().request('initialize', {
       protocolVersion: '2025-06-18',
       capabilities: {},
       clientInfo: { name: 'e2e', version: '0' },
     })
     expect(init.result).toBeDefined()
-    client.notify('notifications/initialized')
+    mcp().notify('notifications/initialized')
     // The keyboard counts as connected once its keymap has loaded.
-    await browser.waitUntil(async () => (await client.call<{ connected: boolean }>('get_status')).connected, {
+    await browser.waitUntil(async () => (await mcp().call<{ connected: boolean }>('get_status')).connected, {
       timeoutMsg: 'get_status did not report the virtual keyboard',
     })
   })
 
   it('changes a key after the user approves it', async () => {
-    const keymap = await client.call<Keymap>('get_keymap', { layer: 0 })
+    const keymap = await mcp().call<Keymap>('get_keymap', { layer: 0 })
     const { row, col } = keymap.keys[0]
     target = { row, col, before: keymap.layers[0].keycodes[0] }
     expect(target.before).not.toBe(NEW_KEYCODE)
-    const written = client.call<{ changed: boolean; backupId: string }>('set_keys', {
+    const written = startCall<{ changed: boolean; backupId: string }>('set_keys', {
       changes: [{ layer: 0, row, col, keycode: NEW_KEYCODE }],
     })
     await approveInModal()
@@ -124,12 +154,12 @@ describe('MCP writes', () => {
     expect(result.changed).toBe(true)
     backupId = result.backupId
     expect(await keycodeAt(row, col)).toBe(NEW_KEYCODE)
-    const backups = await client.call<{ backups: { id: string }[] }>('list_backups')
+    const backups = await mcp().call<{ backups: { id: string }[] }>('list_backups')
     expect(backups.backups[0].id).toBe(backupId)
   })
 
   it('restores the backup the write saved', async () => {
-    const restored = client.call<{ changed: boolean }>('restore_snapshot', { id: backupId, source: 'backup' })
+    const restored = startCall<{ changed: boolean }>('restore_snapshot', { id: backupId, source: 'backup' })
     await approveInModal()
     await unlockIfAsked()
     expect((await restored).changed).toBe(true)

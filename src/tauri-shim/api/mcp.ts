@@ -6,7 +6,7 @@
 import { IpcChannels } from '../../shared/ipc/channels'
 import type { McpBackupResult, McpInstallResult, McpRequest, McpStatus } from '../../shared/types/mcp'
 import type { VialAPI } from '../../shared/types/vial-api'
-import { call, subscribeListening } from '../ipc'
+import { call, subscribe, subscribeListening } from '../ipc'
 
 /** Tells the bridge the page listens to its requests. Until then it
  *  answers them "not ready". */
@@ -23,6 +23,7 @@ export const mcpApi = {
   mcpBackupSave: (uid, json, label) => call<McpBackupResult>('mcp_backup_save', { uid, json, label }),
   mcpBackupList: (uid) => call<McpBackupResult>('mcp_backup_list', { uid }),
   mcpBackupLoad: (uid, id) => call<McpBackupResult>('mcp_backup_load', { uid, id }),
+  mcpOnCancel: (callback) => subscribe<{ id: number }>(IpcChannels.MCP_CANCEL, ({ id }) => callback(id)),
   // `mcp_ready` goes only once listening has finished and only while this
   // subscription is still live, so no request is emitted before the
   // listener exists nor to one already removed.

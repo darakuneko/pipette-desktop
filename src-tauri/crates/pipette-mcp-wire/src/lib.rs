@@ -46,22 +46,56 @@ pub fn endpoint(user_data: &Path) -> String {
     if cfg!(windows) { pipe_name(user_data) } else { socket_path(user_data).to_string_lossy().into_owned() }
 }
 
-/// Whether a tool only reads or may change the keyboard or the stores.
-/// Writes wait for the user's approval in the window, one at a time.
+/// Whether a tool only reads, changes a store without asking, or changes
+/// the keyboard or its settings after the user's approval in the window.
+/// Saves and writes run one at a time; only a write shows the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolKind {
     Read,
+    Save,
     Write,
 }
 
 impl ToolKind {
     /// How long a request may wait for the page's answer; a write includes
-    /// the user's approval.
+    /// the user's approval. The page gives up on a write sooner
+    /// (src/renderer/mcp/run-approved-write.ts), so it never writes after
+    /// the bridge has answered.
     pub fn timeout(self) -> Duration {
         match self {
             Self::Read => Duration::from_secs(30),
-            Self::Write => Duration::from_secs(5 * 60),
+            Self::Save | Self::Write => Duration::from_secs(5 * 60),
         }
+    }
+
+    /// Whether requests of this kind run one at a time.
+    pub fn is_serialized(self) -> bool {
+        self != Self::Read
+    }
+}
+
+/// The backups MCP writes save, one directory per keyboard (the app's
+/// src/mcp_bridge/backups.rs; the keyboard resets of pipette-sync remove
+/// them).
+pub fn backups_dir(user_data: &Path) -> PathBuf {
+    mcp_dir(user_data).join("backups")
+}
+
+/// Held while the backups are saved, rotated or removed, so a reset never
+/// races a save.
+pub static BACKUPS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Removes the backups of `uid`, or of every keyboard, under
+/// [`BACKUPS_LOCK`]. A missing directory is no error.
+pub fn remove_backups(user_data: &Path, uid: Option<&str>) -> std::io::Result<()> {
+    let _lock = BACKUPS_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = match uid {
+        Some(uid) => backups_dir(user_data).join(uid),
+        None => backups_dir(user_data),
+    };
+    match std::fs::remove_dir_all(dir) {
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
     }
 }
 
@@ -95,7 +129,7 @@ pub const TOOLS: &[(&str, ToolKind)] = &[
     ("diff_snapshot", ToolKind::Read),
     ("list_backups", ToolKind::Read),
     ("set_keys", ToolKind::Write),
-    ("save_snapshot", ToolKind::Write),
+    ("save_snapshot", ToolKind::Save),
     ("restore_snapshot", ToolKind::Write),
     ("set_layer_name", ToolKind::Write),
     ("set_finger_assignment", ToolKind::Write),

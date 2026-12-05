@@ -8,7 +8,7 @@ import type { RefObject } from 'react'
 import type { ApplyVilResult, BulkKeyEntry, KeyboardState } from '../../hooks/keyboard-types'
 import type { VilFile } from '../../../shared/types/protocol'
 import { EMPTY_UID } from '../../../shared/constants/protocol'
-import type { McpApprovalRequest } from '../approval-store'
+import type { McpApprovalOutcome, McpApprovalRequest } from '../approval-store'
 
 /** The connected keyboard. */
 export interface McpKeyboard {
@@ -20,7 +20,7 @@ export interface McpKeyboard {
 /** The useKeyboard writers the write tools use; each writes the device
  *  and App's state together. */
 export interface McpKeyboardActions {
-  setKeysBulk: (entries: BulkKeyEntry[]) => Promise<void>
+  setKeysBulk: (entries: BulkKeyEntry[], options?: { shouldContinue?: () => boolean }) => Promise<void>
   setLayerName: (layer: number, name: string) => void
   applyVilFile: (vil: VilFile) => Promise<ApplyVilResult>
   serialize: () => VilFile
@@ -36,8 +36,10 @@ export interface McpKeyboardActions {
 export interface McpWriter {
   /** The writers, or null while App has not passed them. */
   actions: () => McpKeyboardActions | null
-  /** Asks the user in the approval modal; true when approved. */
-  approve: (request: McpApprovalRequest) => Promise<boolean>
+  /** Asks the user in the approval modal; an aborted `signal` cancels. */
+  approve: (request: McpApprovalRequest, signal: AbortSignal) => Promise<McpApprovalOutcome>
+  /** Closes the modal an approved request kept open while it was written. */
+  endApproval: () => void
   /** Drops the keymap editor's undo history, which would write the old
    *  keycodes back after a write it did not record. */
   clearKeymapHistory: () => void
@@ -49,6 +51,8 @@ export interface McpToolContext {
   now: () => number
   /** Absent where only the read tools run. */
   writer?: McpWriter
+  /** Aborted when the bridge answered the request without the page. */
+  signal?: AbortSignal
 }
 
 export type McpToolHandler = (args: unknown, context: McpToolContext) => unknown

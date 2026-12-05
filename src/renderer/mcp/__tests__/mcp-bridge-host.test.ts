@@ -10,6 +10,7 @@ import type { McpToolContext } from '../tools/context'
 import { emptyState } from '../../hooks/keyboard-types'
 
 const context: McpToolContext = { keyboard: () => null, now: () => 0 }
+const MCP_TOOLS_OVERRIDE: Record<string, (args: unknown, ctx: McpToolContext) => unknown> = { ...MCP_TOOLS }
 
 const mcpRespond = vi.fn()
 const unsubscribe = vi.fn()
@@ -19,12 +20,20 @@ const mcpOnRequest = vi.fn((callback: (request: McpRequest) => void) => {
   return unsubscribe
 })
 
+let cancelListener: ((id: number) => void) | undefined
+const stopCancels = vi.fn()
+const mcpOnCancel = vi.fn((callback: (id: number) => void) => {
+  cancelListener = callback
+  return stopCancels
+})
+
 beforeEach(() => {
   mcpRespond.mockReset().mockResolvedValue(undefined)
+  stopCancels.mockReset()
   unsubscribe.mockReset()
   listener = undefined
   Object.defineProperty(window, 'vialAPI', {
-    value: { mcpRespond, mcpOnRequest },
+    value: { mcpRespond, mcpOnRequest, mcpOnCancel },
     configurable: true,
     writable: true,
   })
@@ -80,6 +89,21 @@ describe('useMcpBridgeHost', () => {
     expect(mcpRespond).toHaveBeenCalledWith(6, { error: 'unknown tool missing' })
     unmount()
     expect(unsubscribe).toHaveBeenCalledTimes(1)
+    expect(stopCancels).toHaveBeenCalledTimes(1)
+  })
+
+  it('aborts the signal of a request the bridge cancels', async () => {
+    let seen: AbortSignal | undefined
+    const waits = vi.fn((_args: unknown, ctx: McpToolContext) => {
+      seen = ctx.signal
+      return new Promise((resolve) => ctx.signal?.addEventListener('abort', () => resolve('stopped')))
+    })
+    MCP_TOOLS_OVERRIDE.waits = waits
+    renderHook(() => useMcpBridgeHost({ keyboard: emptyState(), deviceName: null }, MCP_TOOLS_OVERRIDE))
+    listener?.({ id: 9, tool: 'waits', args: null })
+    await vi.waitFor(() => expect(seen).toBeDefined())
+    cancelListener?.(9)
+    await vi.waitFor(() => expect(mcpRespond).toHaveBeenCalledWith(9, { result: 'stopped' }))
   })
 
   it('logs a failed answer instead of throwing', async () => {

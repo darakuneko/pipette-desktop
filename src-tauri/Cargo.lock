@@ -3486,6 +3486,7 @@ dependencies = [
  "pipette-google-auth",
  "pipette-js-json",
  "pipette-keyboard-stores",
+ "pipette-mcp-wire",
  "pipette-net",
  "pipette-pack-stores",
  "pipette-secret-store",

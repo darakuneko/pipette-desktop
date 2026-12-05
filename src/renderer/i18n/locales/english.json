@@ -2645,7 +2645,8 @@
         "macros": "Macros",
         "qmkSettings": "QMK Settings",
         "layoutOptions": "Layout options"
-      }
+      },
+      "applying": "Applying…"
     }
   }
 }

@@ -399,6 +399,7 @@ export const VIAL_API_MEMBER_KINDS = {
   mcpBackupList: 'request',
   mcpBackupLoad: 'request',
   mcpOnRequest: 'listener',
+  mcpOnCancel: 'listener',
 } as const satisfies MemberKinds
 
 export type VialApiMemberName = keyof VialAPI

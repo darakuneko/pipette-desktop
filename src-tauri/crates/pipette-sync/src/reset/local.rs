@@ -21,18 +21,23 @@ use pipette_sync_runtime::ResetKeyboards;
 use pipette_sync_runtime::runtime::RESET_BUSY_MESSAGE;
 
 use super::targets::LocalResetTargets;
-use super::{I18N_SYNC_UNIT_PREFIX, Resets, THEME_SYNC_UNIT_PREFIX, remove_all};
+use super::{I18N_SYNC_UNIT_PREFIX, Resets, THEME_SYNC_UNIT_PREFIX, blocking, remove_all};
 use crate::data_error::DataError;
 use crate::password::guard::SyncBlockReason;
 use crate::preflight::PreflightError;
 use crate::scope::list_local_keyboard_uids;
 use pipette_keyboard_stores::{KEY_LABEL_SYNC_UNIT, TYPING_TEXT_SYNC_UNIT};
 
-/// The backups MCP writes take, per keyboard (`backups_dir` in the app's
-/// src/mcp_bridge/backups.rs). They are keyboard data on this machine only:
-/// the keyboard resets remove them.
-fn mcp_backups_dir(user_data: &std::path::Path) -> std::path::PathBuf {
-    user_data.join("mcp").join("backups")
+/// Removes the backups MCP writes take (of `uid`, or of every keyboard),
+/// under the lock their saves hold (`pipette_mcp_wire::remove_backups`).
+/// They are keyboard data on this machine only: the keyboard resets remove
+/// them.
+async fn remove_mcp_backups(user_data: &std::path::Path, uid: Option<&str>) -> Result<(), DataError> {
+    let (user_data, uid) = (user_data.to_path_buf(), uid.map(str::to_owned));
+    blocking(move || {
+        pipette_mcp_wire::remove_backups(&user_data, uid.as_deref()).map_err(|err| err.to_string())
+    })
+    .await
 }
 
 impl Resets {
@@ -86,7 +91,7 @@ impl Resets {
             }
             self.cancel(Some(&units), false)?;
             remove_all(self.ctx.sync_dir().join("keyboards").join(uid)).await?;
-            remove_all(mcp_backups_dir(self.ctx.user_data()).join(uid)).await?;
+            remove_mcp_backups(self.ctx.user_data(), Some(uid)).await?;
             if remote_delete_allowed {
                 // Best effort: a failure leaves the files for another reset.
                 let _ = self.drive().delete_files_by_prefix(&format!("keyboards_{uid}_")).await;
@@ -140,7 +145,7 @@ impl Resets {
                 self.delete_typing_for_all_keyboards().await;
                 self.cancel(cancelled.as_deref(), false)?;
                 remove_all(self.ctx.sync_dir().join("keyboards")).await?;
-                remove_all(mcp_backups_dir(self.ctx.user_data())).await?;
+                remove_mcp_backups(self.ctx.user_data(), None).await?;
             }
             let sync_dir = self.ctx.sync_dir();
             if targets.favorites {

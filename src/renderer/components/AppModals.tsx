@@ -4,6 +4,7 @@
 // missing-key-label dialog, the ja-removed banner, and the approval of
 // MCP writes.
 
+import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { UnlockDialog } from './editors/UnlockDialog'
 import { ModalCloseButton } from './editors/ModalCloseButton'
@@ -16,6 +17,7 @@ import { StartupUpdateModal } from './UpdateAvailableModal'
 import { MissingKeyLabelDialog } from './key-labels/MissingKeyLabelDialog'
 import { JaRemovedBanner } from './i18n-packs/JaRemovedBanner'
 import { McpApprovalModal } from '../mcp/McpApprovalModal'
+import { MCP_UNLOCK_CLOSE_EVENT } from '../mcp/unlock-gate'
 import type { decodeLayoutOptions } from '../../shared/kle/layout-options'
 import type { deserializeAllMacros } from '../../shared/macro'
 import type { useDeviceConnection } from '../hooks/useDeviceConnection'
@@ -54,6 +56,23 @@ export function AppModals({
 }: Props) {
   const { t } = useTranslation()
   const api = window.vialAPI
+  const { setPollSuspended } = device
+  const { setShowUnlockDialog, setUnlockMacroWarning } = editorUI
+  const { rejectPendingUnlock } = keyboard
+
+  // Closes the unlock dialog without an unlock: its disconnect path, and an
+  // MCP write that stopped waiting for the unlock (unlock-gate.ts).
+  const closeUnlockDialog = useCallback(() => {
+    setPollSuspended(false)
+    setShowUnlockDialog(false)
+    setUnlockMacroWarning(false)
+    rejectPendingUnlock()
+  }, [setPollSuspended, setShowUnlockDialog, setUnlockMacroWarning, rejectPendingUnlock])
+
+  useEffect(() => {
+    window.addEventListener(MCP_UNLOCK_CLOSE_EVENT, closeUnlockDialog)
+    return () => window.removeEventListener(MCP_UNLOCK_CLOSE_EVENT, closeUnlockDialog)
+  }, [closeUnlockDialog])
 
   return (
     <>
@@ -71,12 +90,7 @@ export function AppModals({
             editorUI.setUnlockMacroWarning(false)
             await keyboard.refreshUnlockStatus()
           }}
-          onDisconnect={() => {
-            device.setPollSuspended(false)
-            editorUI.setShowUnlockDialog(false)
-            editorUI.setUnlockMacroWarning(false)
-            keyboard.rejectPendingUnlock()
-          }}
+          onDisconnect={closeUnlockDialog}
           macroWarning={editorUI.unlockMacroWarning}
         />
       )}
