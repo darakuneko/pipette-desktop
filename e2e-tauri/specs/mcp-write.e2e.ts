@@ -139,7 +139,7 @@ describe('MCP writes', () => {
     expect(init.result).toBeDefined()
     mcp().notify('notifications/initialized')
     // The keyboard counts as connected once its keymap has loaded.
-    await browser.waitUntil(async () => (await mcp().call<{ open: boolean }>('get_status')).open, {
+    await browser.waitUntil(async () => (await mcp().call<{ shown: boolean }>('get_status')).shown, {
       timeoutMsg: 'get_status did not report the virtual keyboard',
     })
   })

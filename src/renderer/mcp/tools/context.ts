@@ -20,7 +20,7 @@ import type { McpApprovalOutcome, McpApprovalRequest } from '../approval-store'
 /** The keyboard whose keymap Pipette is showing. */
 export interface McpKeyboard {
   state: KeyboardState
-  /** The USB product name of the open device. */
+  /** The USB product name of the device whose keymap is shown. */
   deviceName: string
 }
 
@@ -90,18 +90,18 @@ export type McpToolHandler = (args: unknown, context: McpToolContext) => unknown
 /** What App passes to the bridge host on every render. */
 export interface McpKeyboardSource {
   keyboard: KeyboardState
-  /** Null until a device is opened from the device list (a loaded file
-   *  or the dummy keyboard does not count). */
+  /** Null until a device is selected from the device list and its keymap
+   *  shown (a loaded file or the dummy keyboard does not count). */
   deviceName: string | null
   actions?: McpKeyboardActions
   /** The keymap editor, whose undo history a keymap write clears. */
   keymapEditorRef?: RefObject<{ clearHistory: () => void } | null>
 }
 
-/** The source's keyboard when its keymap is shown: a device is open
+/** The source's keyboard when its keymap is shown: a device is selected
  *  and loaded. A device only listed on the device selection screen has no
  *  deviceName. A loaded `.vil` / `.pipette` file or the dummy keyboard
- *  is `isDummy` and does not count, even while a device stays open. */
+ *  is `isDummy` and does not count, even while a device stays selected. */
 export function shownKeyboard(source: McpKeyboardSource | null): McpKeyboard | null {
   if (!source || source.deviceName === null) return null
   const { keyboard } = source

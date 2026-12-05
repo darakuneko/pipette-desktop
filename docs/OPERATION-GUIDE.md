@@ -2439,7 +2439,7 @@ Turning the toggle OFF stops the connection at once; the client's calls fail unt
 | Change Pipette's settings for the keyboard | `set_layer_name`, `set_finger_assignment` | Every time |
 | Save | `save_snapshot` (a named snapshot in the snapshot list, synced like yours), `save_practice_text` (a Typing Test text), `export_keymap` (opens the save dialog: `.vil`, PDF or `keymap.c`; you pick where to save) | No |
 
-The keyboard tools act on the keyboard whose keymap Pipette is showing. A keyboard that is only listed on the device selection screen does not count, so select a keyboard from the device list in Pipette to show its keymap first. While no keymap is shown, `get_status` returns `{ open: false }`, the other keyboard tools return an error, and the typing statistics tools need a keyboard's `uid` (from `list_keyboards`).
+The keyboard tools act on the keyboard whose keymap Pipette is showing. A keyboard that is only listed on the device selection screen does not count, so select a keyboard from the device list in Pipette to show its keymap first. While no keymap is shown, `get_status` returns `{ shown: false }`, the other keyboard tools return an error, and the typing statistics tools need a keyboard's `uid` (from `list_keyboards`).
 
 The client also gets two prompts — **optimize-keymap** (suggest keymap changes from your typing data, compare them, and apply the ones you approve) and **typing-advice** (read the statistics and give practical advice) — and this operation guide as reference text.
 

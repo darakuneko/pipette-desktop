@@ -23,10 +23,10 @@ export async function listKeyboards(): Promise<unknown> {
 
 export function getStatus(_args: unknown, context: McpToolContext): unknown {
   const keyboard = context.keyboard()
-  if (!keyboard) return { open: false }
+  if (!keyboard) return { shown: false }
   const { state } = keyboard
   return {
-    open: true,
+    shown: true,
     name: state.definition?.name ?? keyboard.deviceName,
     deviceName: keyboard.deviceName,
     uid: state.uid,

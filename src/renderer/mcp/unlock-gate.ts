@@ -35,7 +35,7 @@ export async function waitForMcpUnlock({ actions, stillShown, signal }: UnlockWa
     if (signal.aborted) onAbort()
     else signal.addEventListener('abort', onAbort, { once: true })
     poll = setInterval(() => {
-      if (!stillShown()) fail('the keyboard was disconnected')
+      if (!stillShown()) fail('the keyboard shown in Pipette changed while the write waited for the unlock; nothing was written')
     }, CONNECTION_POLL_MS)
   })
   try {

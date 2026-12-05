@@ -86,7 +86,7 @@ pub const TOOLS: &[ToolDef] = &[
     },
     ToolDef {
         name: "get_status",
-        description: "The keyboard whose keymap Pipette is showing (selected from Pipette's device list): name, uid, Vial protocol, layer count, matrix size, and whether it is locked (null while unknown). The other keyboard tools act on this keyboard. Returns { open: false } when no keyboard's keymap is shown; a keyboard only listed on the device selection screen is not included.",
+        description: "The keyboard whose keymap Pipette is showing (selected from Pipette's device list): name, uid, Vial protocol, layer count, matrix size, and whether it is locked (null while unknown). The other keyboard tools act on this keyboard. Returns { shown: false } when no keyboard's keymap is shown; a keyboard only listed on the device selection screen is not included.",
         input_schema: NO_ARGUMENTS,
     },
     ToolDef {

@@ -22,7 +22,7 @@ beforeEach(() => {
 })
 
 describe('shownKeyboard', () => {
-  it('needs an open device and a loaded keyboard', () => {
+  it('needs a selected device and a loaded keyboard', () => {
     const keyboard = keyboardState()
     expect(shownKeyboard({ keyboard, deviceName: null })).toBeNull()
     expect(shownKeyboard({ keyboard: { ...keyboard, loading: true }, deviceName: 'x' })).toBeNull()
@@ -36,10 +36,10 @@ describe('device tools', () => {
     expect(await listKeyboards()).toEqual({ keyboards: [{ uid: UID, name: 'Test Board' }] })
   })
 
-  it('reports the status, open or not', () => {
-    expect(getStatus({}, testContext(null))).toEqual({ open: false })
+  it('reports the status, shown or not', () => {
+    expect(getStatus({}, testContext(null))).toEqual({ shown: false })
     expect(getStatus({}, testContext())).toMatchObject({
-      open: true, name: 'Test Board', uid: UID, vialProtocol: 6, layers: 2, locked: true,
+      shown: true, name: 'Test Board', uid: UID, vialProtocol: 6, layers: 2, locked: true,
     })
   })
 

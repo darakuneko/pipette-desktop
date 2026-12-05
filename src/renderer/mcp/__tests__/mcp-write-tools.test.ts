@@ -175,7 +175,7 @@ describe('set_keys', () => {
     const h = run(harness())
     h.actions.waitForUnlock.mockReturnValue(new Promise(() => {}))
     const pending = setKeys({ changes: [{ layer: 1, row: 1, col: 1, keycode: 'QK_BOOT' }] }, h.context)
-    const failed = expect(pending).rejects.toThrow('disconnected')
+    const failed = expect(pending).rejects.toThrow('the keyboard shown in Pipette changed while the write waited for the unlock')
     await vi.advanceTimersByTimeAsync(0)
     h.setState(null)
     await vi.advanceTimersByTimeAsync(1000)
