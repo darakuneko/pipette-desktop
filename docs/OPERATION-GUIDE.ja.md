@@ -2425,7 +2425,7 @@ Tools タブの **MCP 連携** を使うと、MCP クライアント（Claude De
 #### クライアントの設定
 
 1. **MCP 連携** を ON にします。トグルの下に **MCP クライアントの接続を待っています（接続中 N）** と、クライアントの接続先（Linux / macOS はソケットファイル、Windows は named pipe）が表示されます。**起動できませんでした** と表示された場合は、トグルを OFF にしてからもう一度 ON にすると再試行します。
-2. その下の **MCP クライアントの設定** の枠に、データフォルダを指定して Pipette の MCP コマンド `pipette-mcp` を起動する JSON のエントリ（`mcpServers` → `pipette`）が表示されます。**コピー** を押し、MCP クライアントの設定（例: `claude_desktop_config.json`、Claude Code の MCP 設定）に追加して、クライアントを再起動または再読み込みします。
+2. その下の **MCP クライアントの設定** の枠に、データフォルダを指定して Pipette の MCP コマンド `pipette-mcp` を起動する JSON のエントリ（`mcpServers` → `pipette`）が表示されます。**コピー** を押し、MCP クライアントの設定（例: `claude_desktop_config.json`、Claude Code の MCP 設定）に追加します。追加する場所と方法はクライアントごとに違うので、使うクライアントの手順に従ってください。その後、クライアントを再起動または再読み込みします。
 3. **AppImage（Linux）:** AppImage 自身のパスは起動のたびに変わるため、枠はまず **コマンドをインストール** を求めます。押すと `pipette-mcp` を `~/.local/bin/pipette-mcp` にコピーし、コピーされる JSON はそこを指します。新しい Pipette に新しいコマンドが入っている場合は枠にその旨が表示されるので、もう一度 **コマンドをインストール** を押して更新します。Pipette はこのコピーを削除しません。その他のビルド（deb・Windows・macOS）は Pipette の実行ファイルの隣のコマンドを使うので、インストールは不要です。
 
 トグルを OFF にすると接続はすぐに止まり、もう一度 ON にするまでクライアントの呼び出しは失敗します。

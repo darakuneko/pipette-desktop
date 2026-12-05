@@ -2423,7 +2423,7 @@ A pre-release (beta) of Pipette is offered both betas and releases; a release is
 #### Setting Up a Client
 
 1. Turn **MCP Integration** ON. The line under the toggle shows **Waiting for MCP clients (N connected)** with the address clients connect to (a socket file on Linux and macOS, a named pipe on Windows). If it shows **Could not start**, turn the toggle OFF and ON again to retry.
-2. The **MCP Client Configuration** box below shows the JSON entry (`mcpServers` → `pipette`) that starts Pipette's MCP command, `pipette-mcp`, with your data folder. Click **Copy** and add it to your MCP client's configuration (for example `claude_desktop_config.json`, or a Claude Code MCP configuration). Then restart or reload the client.
+2. The **MCP Client Configuration** box below shows the JSON entry (`mcpServers` → `pipette`) that starts Pipette's MCP command, `pipette-mcp`, with your data folder. Click **Copy** and add it to your MCP client's configuration (for example `claude_desktop_config.json`, or a Claude Code MCP configuration). Where and how to add the entry differs by client, so follow that client's own instructions. Then restart or reload the client.
 3. **AppImage (Linux):** the AppImage's own path changes every time it starts, so the box first asks you to **Install Command**. It copies `pipette-mcp` to `~/.local/bin/pipette-mcp`, and the copied JSON points there. When a newer Pipette carries a newer command, the box says so: click **Install Command** again to update it. Pipette never deletes this copy. Other builds (deb, Windows, macOS) use the command next to Pipette's executable, so there is nothing to install.
 
 Turning the toggle OFF stops the connection at once; the client's calls fail until you turn it ON again.
