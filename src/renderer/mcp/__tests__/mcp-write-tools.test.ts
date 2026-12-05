@@ -68,7 +68,8 @@ function harness(initial: KeyboardState = keyboardState(), outcome: McpApprovalO
   const context: McpToolContext = {
     keyboard: (): McpKeyboard | null => (current ? { state: current, deviceName: 'Test Board USB' } : null),
     now: () => NOW,
-    writer: { actions: () => actions, approve, endApproval, clearKeymapHistory },
+    // Only the keymap writers; mcp-device-write-tools.test.ts covers the others.
+    writer: { actions: () => actions as unknown as McpKeyboardActions, approve, endApproval, clearKeymapHistory },
   }
   return {
     context, actions: actions as unknown as Harness['actions'], approve, clearKeymapHistory, order,

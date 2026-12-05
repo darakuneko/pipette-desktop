@@ -133,6 +133,18 @@ pub const TOOLS: &[(&str, ToolKind)] = &[
     ("restore_snapshot", ToolKind::Write),
     ("set_layer_name", ToolKind::Write),
     ("set_finger_assignment", ToolKind::Write),
+    ("set_combo", ToolKind::Write),
+    ("set_tap_dance", ToolKind::Write),
+    ("set_key_override", ToolKind::Write),
+    ("set_alt_repeat_key", ToolKind::Write),
+    ("set_macro", ToolKind::Write),
+    ("set_qmk_setting", ToolKind::Write),
+    ("set_lighting", ToolKind::Write),
+    ("set_encoder", ToolKind::Write),
+    ("set_layout_options", ToolKind::Write),
+    ("save_practice_text", ToolKind::Save),
+    // The native save dialog asks the user; a write so the window shows.
+    ("export_keymap", ToolKind::Write),
 ];
 
 pub fn tool_kind(tool: &str) -> Option<ToolKind> {

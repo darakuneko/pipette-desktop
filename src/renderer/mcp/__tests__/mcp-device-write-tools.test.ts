@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// @vitest-environment jsdom
+
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import type { KeyboardState } from '../../hooks/keyboard-types'
+import { serializeAllMacros } from '../../../shared/macro'
+import type { McpApprovalOutcome, McpApprovalRequest } from '../approval-store'
+import { REJECTED } from '../run-approved-write'
+import { setAltRepeatKey, setCombo, setKeyOverride, setTapDance } from '../tools/entries-write'
+import { setMacro } from '../tools/macro-write'
+import { setQmkSetting } from '../tools/qmk-settings-write'
+import { setLighting } from '../tools/lighting-write'
+import { setEncoder, setLayoutOptions } from '../tools/layout-write'
+import { exportKeymap, savePracticeText } from '../tools/files'
+import { MCP_TOOLS } from '../mcp-tool-registry'
+import type { McpKeyboard, McpKeyboardActions, McpToolContext } from '../tools/context'
+import { installApi, key, keyboardState, NOW, UID, type ApiMock } from './mcp-tools-fixtures'
+
+const MACROS = [[{ type: 'text' as const, text: 'Hi' }], []]
+
+/** The fixture keyboard with entries, macros, QMK settings, VialRGB, an
+ *  encoder and a layout option ("Split Space": key (1,1) or keys (1,0)+(1,1)
+ *  of block 0). */
+function deviceState(): KeyboardState {
+  const base = keyboardState()
+  return {
+    ...base,
+    definition: { ...base.definition!, lighting: 'vialrgb', layouts: { keymap: [], labels: ['Split Space'] } },
+    layout: {
+      keys: [
+        key(0, 0), key(0, 1),
+        key(1, 0, { layoutIndex: 0, layoutOption: 1 }),
+        key(1, 1, { layoutIndex: 0, layoutOption: 1 }),
+        key(1, 1, { layoutIndex: 0, layoutOption: 0, width: 2 }),
+      ],
+    },
+    dynamicCounts: { tapDance: 1, combo: 2, keyOverride: 1, altRepeatKey: 1, featureFlags: 0 },
+    comboEntries: [{ key1: 0x04, key2: 0x05, key3: 0, key4: 0, output: 0x06 }, { key1: 0, key2: 0, key3: 0, key4: 0, output: 0 }],
+    tapDanceEntries: [{ onTap: 0x04, onHold: 0xe0, onDoubleTap: 0, onTapHold: 0, tappingTerm: 200 }],
+    keyOverrideEntries: [{ triggerKey: 0x2a, replacementKey: 0x4c, layers: 0xffff, triggerMods: 2, negativeMods: 0, suppressedMods: 2, options: 7, enabled: true }],
+    altRepeatKeyEntries: [{ lastKey: 0x04, altKey: 0x05, allowedMods: 0, options: 0, enabled: false }],
+    macroCount: 2,
+    macroBufferSize: 16,
+    macroBuffer: serializeAllMacros(MACROS, 6),
+    parsedMacros: MACROS,
+    supportedQsids: new Set([7, 8]),
+    qmkSettingsValues: { 7: [200, 0], 8: [1] },
+    encoderCount: 1,
+    encoderLayout: new Map([['0,0,0', 0x80], ['0,0,1', 0x81]]),
+    layoutOptions: 0,
+    vialRGBVersion: 1,
+    vialRGBSupported: [0, 1, 2],
+    vialRGBMaxBrightness: 200,
+    vialRGBMode: 1,
+    vialRGBSpeed: 10,
+    vialRGBHue: 20,
+    vialRGBSat: 30,
+    vialRGBVal: 40,
+  }
+}
+
+type Actions = { [K in keyof McpKeyboardActions]: Mock<McpKeyboardActions[K]> }
+
+interface Harness {
+  context: McpToolContext
+  actions: Actions
+  approve: Mock<(request: McpApprovalRequest, signal: AbortSignal) => Promise<McpApprovalOutcome>>
+  order: string[]
+  state: () => KeyboardState
+}
+
+function harness(initial: KeyboardState = deviceState(), outcome: McpApprovalOutcome = 'approved'): Harness {
+  let current = initial
+  const order: string[] = []
+  const update = (patch: Partial<KeyboardState>) => {
+    order.push('write')
+    current = { ...current, ...patch }
+  }
+  const list = <T>(items: readonly T[], index: number, item: T) => items.map((e, i) => (i === index ? item : e))
+  const fake: Partial<McpKeyboardActions> = {
+    serialize: vi.fn(() => ({ version: 2, uid: UID, keymap: {} }) as unknown as ReturnType<McpKeyboardActions['serialize']>),
+    serializeVialGui: vi.fn(() => '{"vil":true}'),
+    setComboEntry: vi.fn(async (i, e) => update({ comboEntries: list(current.comboEntries, i, e) })),
+    setTapDanceEntry: vi.fn(async (i, e) => update({ tapDanceEntries: list(current.tapDanceEntries, i, e) })),
+    setKeyOverrideEntry: vi.fn(async (i, e) => update({ keyOverrideEntries: list(current.keyOverrideEntries, i, e) })),
+    setAltRepeatKeyEntry: vi.fn(async (i, e) => update({ altRepeatKeyEntries: list(current.altRepeatKeyEntries, i, e) })),
+    setMacroBuffer: vi.fn(async (buffer, parsedMacros) => update({ macroBuffer: buffer, parsedMacros: parsedMacros ?? null })),
+    updateQmkSettingsValue: vi.fn((qsid, data) => update({ qmkSettingsValues: { ...current.qmkSettingsValues, [qsid]: data } })),
+    setEncoder: vi.fn(async (layer, idx, dir, code) => update({ encoderLayout: new Map(current.encoderLayout).set(`${layer},${idx},${dir}`, code) })),
+    setLayoutOptions: vi.fn(async (options) => update({ layoutOptions: options })),
+    setBacklightBrightness: vi.fn(async (v) => update({ backlightBrightness: v })),
+    setBacklightEffect: vi.fn(async (v) => update({ backlightEffect: v })),
+    setRgblightBrightness: vi.fn(async (v) => update({ rgblightBrightness: v })),
+    setRgblightEffect: vi.fn(async (v) => update({ rgblightEffect: v })),
+    setRgblightEffectSpeed: vi.fn(async (v) => update({ rgblightEffectSpeed: v })),
+    setRgblightColor: vi.fn(async (h, s) => update({ rgblightHue: h, rgblightSat: s })),
+    setVialRGBMode: vi.fn(async (mode) => update({ vialRGBMode: mode })),
+    setVialRGBSpeed: vi.fn(async (speed) => update({ vialRGBSpeed: speed })),
+    setVialRGBHSV: vi.fn(async (h, s, v) => update({ vialRGBHue: h, vialRGBSat: s, vialRGBVal: v })),
+    requestUnlock: vi.fn(() => order.push('unlock')),
+    waitForUnlock: vi.fn(async () => {}),
+    rejectPendingUnlock: vi.fn(),
+  }
+  const actions = fake as unknown as Actions
+  const approve = vi.fn(async (_request: McpApprovalRequest, _signal: AbortSignal): Promise<McpApprovalOutcome> => {
+    order.push('approve')
+    return outcome
+  })
+  const context: McpToolContext = {
+    keyboard: (): McpKeyboard => ({ state: current, deviceName: 'Test Board USB' }),
+    now: () => NOW,
+    writer: { actions: () => actions, approve, endApproval: vi.fn(), clearKeymapHistory: vi.fn() },
+  }
+  return { context, actions, approve, order, state: () => current }
+}
+
+let api: ApiMock
+
+beforeEach(() => {
+  installApi()
+  api = window.vialAPI as unknown as ApiMock
+  api.mcpBackupSave.mockResolvedValue({ success: true, entry: { id: '100', label: 'MCP', savedAt: NOW } })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+const unlocked = (state: KeyboardState): KeyboardState => ({ ...state, unlockStatus: { unlocked: true, inProgress: false, keys: [] } })
+const firstRequest = (h: Harness) => h.approve.mock.calls[0][0]
+
+describe('set_combo', () => {
+  it('shows the entry before and after, backs up and writes', async () => {
+    const h = harness()
+    const result = await setCombo({ index: 1, keys: ['KC_J', 'KC_K'], output: 'KC_ESC' }, h.context)
+    expect(firstRequest(h)).toEqual({
+      tool: 'set_combo',
+      backup: true,
+      sections: [{ title: 'combo', changes: [{ label: '1', before: '{"keys":[],"output":"KC_NO"}', after: '{"keys":["KC_J","KC_K"],"output":"KC_ESCAPE"}' }] }],
+    })
+    expect(result).toMatchObject({ changed: true, backupId: '100', index: 1 })
+    expect(h.state().comboEntries[1]).toEqual({ key1: 0x0d, key2: 0x0e, key3: 0, key4: 0, output: 0x29 })
+    expect(h.actions.requestUnlock).not.toHaveBeenCalled()
+  })
+
+  it('returns changed: false without asking for the same entry', async () => {
+    const h = harness()
+    expect(await setCombo({ index: 0, keys: ['KC_A', 'KC_B'], output: 'KC_C' }, h.context)).toEqual({ changed: false })
+    expect(h.approve).not.toHaveBeenCalled()
+  })
+
+  it('refuses an index past the entry count, too many keys and an unknown id', async () => {
+    const h = harness()
+    await expect(setCombo({ index: 2, keys: [], output: 'KC_NO' }, h.context)).rejects.toThrow('index must be an integer from 0 to 1')
+    await expect(setCombo({ index: 0, keys: ['KC_A', 'KC_B', 'KC_C', 'KC_D', 'KC_E'], output: 'KC_NO' }, h.context)).rejects.toThrow('at most 4')
+    await expect(setCombo({ index: 0, keys: ['KC_NOPE'], output: 'KC_NO' }, h.context)).rejects.toThrow('keys[0]: KC_NOPE')
+    expect(h.approve).not.toHaveBeenCalled()
+  })
+
+  it('asks for the unlock when the output is QK_BOOT on a locked keyboard', async () => {
+    const h = harness()
+    await setCombo({ index: 1, keys: ['KC_Q', 'KC_W'], output: 'QK_BOOT' }, h.context)
+    expect(h.order).toEqual(['approve', 'unlock', 'write'])
+  })
+
+  it('writes nothing when rejected', async () => {
+    const h = harness(deviceState(), 'rejected')
+    await expect(setCombo({ index: 1, keys: ['KC_J'], output: 'KC_K' }, h.context)).rejects.toThrow(REJECTED)
+    expect(h.actions.setComboEntry).not.toHaveBeenCalled()
+  })
+})
+
+describe('the other entries', () => {
+  it('set_tap_dance checks the tapping term and writes the entry', async () => {
+    const h = harness()
+    const args = { index: 0, on_tap: 'KC_A', on_hold: 'KC_LCTL', on_double_tap: 'KC_B', on_tap_hold: 'KC_NO', tapping_term: 180 }
+    await expect(setTapDance({ ...args, tapping_term: 10001 }, h.context)).rejects.toThrow('tapping_term must be an integer from 0 to 10000')
+    await setTapDance(args, h.context)
+    expect(h.state().tapDanceEntries[0]).toEqual({ onTap: 0x04, onHold: 0xe0, onDoubleTap: 0x05, onTapHold: 0, tappingTerm: 180 })
+    expect(firstRequest(h).sections?.[0].title).toBe('tapDance')
+  })
+
+  it('set_key_override takes every field the editor has and keeps the option bits in range', async () => {
+    const h = harness()
+    const args = {
+      index: 0, trigger_key: 'KC_BSPC', replacement_key: 'KC_DEL', layers: 1,
+      trigger_mods: 2, negative_mods: 0, suppressed_mods: 2, options: 7, enabled: false,
+    }
+    await expect(setKeyOverride({ ...args, options: 64 }, h.context)).rejects.toThrow('options must be an integer from 0 to 63')
+    await expect(setKeyOverride({ ...args, enabled: 1 }, h.context)).rejects.toThrow('enabled must be true or false')
+    await setKeyOverride(args, h.context)
+    expect(h.state().keyOverrideEntries[0]).toMatchObject({ layers: 1, enabled: false })
+  })
+
+  it('set_alt_repeat_key writes the entry', async () => {
+    const h = harness()
+    await setAltRepeatKey({ index: 0, last_key: 'KC_A', alt_key: 'KC_C', allowed_mods: 1, options: 2, enabled: true }, h.context)
+    expect(h.state().altRepeatKeyEntries[0]).toEqual({ lastKey: 0x04, altKey: 0x06, allowedMods: 1, options: 2, enabled: true })
+  })
+})
+
+describe('set_macro', () => {
+  it('shows the old and new macro and always unlocks a locked keyboard', async () => {
+    const h = harness()
+    const result = await setMacro({ index: 1, actions: [['tap', 'KC_A', 'KC_B'], ['delay', 100], ['text', 'ok']] }, h.context)
+    expect(firstRequest(h).sections).toEqual([{
+      title: 'macros',
+      changes: [{ label: '1', before: '[]', after: '[["tap","KC_A","KC_B"],["delay",100],["text","ok"]]' }],
+    }])
+    expect(h.order).toEqual(['approve', 'unlock', 'write'])
+    expect(result).toMatchObject({ changed: true, index: 1 })
+    expect(h.state().parsedMacros?.[1]).toEqual([{ type: 'tap', keycodes: [4, 5] }, { type: 'delay', delay: 100 }, { type: 'text', text: 'ok' }])
+    expect(h.state().parsedMacros?.[0]).toEqual(MACROS[0])
+  })
+
+  it('does not ask for the unlock when the keyboard is unlocked', async () => {
+    const h = harness(unlocked(deviceState()))
+    await setMacro({ index: 1, actions: [['text', 'x']] }, h.context)
+    expect(h.actions.requestUnlock).not.toHaveBeenCalled()
+  })
+
+  it('refuses macros over the buffer size, bad text and long delays', async () => {
+    const h = harness()
+    await expect(setMacro({ index: 1, actions: [['text', 'x'.repeat(20)]] }, h.context)).rejects.toThrow('this keyboard has 16')
+    await expect(setMacro({ index: 1, actions: [['text', 'é']] }, h.context)).rejects.toThrow('printable ASCII')
+    await expect(setMacro({ index: 1, actions: [['delay', 64001]] }, h.context)).rejects.toThrow('0 to 64000')
+    await expect(setMacro({ index: 2, actions: [] }, h.context)).rejects.toThrow('index must be an integer from 0 to 1')
+    expect(h.approve).not.toHaveBeenCalled()
+  })
+
+  it('returns changed: false for the same macro', async () => {
+    const h = harness()
+    expect(await setMacro({ index: 0, actions: [['text', 'Hi']] }, h.context)).toEqual({ changed: false })
+  })
+})
+
+describe('set_qmk_setting', () => {
+  it('shows the tapping term caution and writes the bytes the keyboard holds', async () => {
+    const h = harness()
+    await setQmkSetting({ name: 'Tapping Term', value: 180 }, h.context)
+    expect(firstRequest(h)).toMatchObject({
+      caution: 'tappingTerm',
+      sections: [{ title: 'qmkSettings', changes: [{ label: 'Tap-Hold/Tapping Term', before: '200', after: '180' }] }],
+    })
+    expect(api.qmkSettingsSet).toHaveBeenCalledWith(7, [180, 0])
+    expect(h.state().qmkSettingsValues[7]).toEqual([180, 0])
+  })
+
+  it('sets one flag of a shared qsid without the caution', async () => {
+    const h = harness()
+    await setQmkSetting({ qsid: 8, bit: 1, value: true }, h.context)
+    expect(firstRequest(h).caution).toBeUndefined()
+    expect(api.qmkSettingsSet).toHaveBeenCalledWith(8, [3])
+  })
+
+  it('refuses ambiguous names, unsupported settings and values out of range', async () => {
+    const h = harness()
+    await expect(setQmkSetting({ qsid: 8, value: true }, h.context)).rejects.toThrow('more than one setting matches')
+    await expect(setQmkSetting({ name: 'Combo/Time out period', value: 1 }, h.context)).rejects.toThrow('no such QMK setting')
+    await expect(setQmkSetting({ qsid: 7, value: 10001 }, h.context)).rejects.toThrow('from 0 to 10000')
+    await expect(setQmkSetting({ qsid: 7, value: true }, h.context)).rejects.toThrow('integer')
+    expect(h.approve).not.toHaveBeenCalled()
+  })
+
+  it('returns changed: false for the current value', async () => {
+    const h = harness()
+    expect(await setQmkSetting({ qsid: 8, bit: 0, value: true }, h.context)).toEqual({ changed: false })
+  })
+})
+
+describe('set_lighting', () => {
+  it('writes VialRGB values one step at a time and saves them on the keyboard', async () => {
+    const h = harness()
+    await setLighting({ vialrgb: { mode: 2, brightness: 100 } }, h.context)
+    expect(firstRequest(h)).toEqual({
+      tool: 'set_lighting',
+      backup: false,
+      sections: [{ title: 'lighting', changes: [
+        { label: 'vialrgb.mode', before: '1', after: '2' },
+        { label: 'vialrgb.brightness', before: '40', after: '100' },
+      ] }],
+    })
+    expect(h.actions.setVialRGBMode).toHaveBeenCalledWith(2)
+    expect(h.actions.setVialRGBHSV).toHaveBeenCalledWith(20, 30, 100)
+    expect(api.saveLighting).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses groups the keyboard does not have, unsupported modes and brightness over the maximum', async () => {
+    const h = harness()
+    await expect(setLighting({ backlight: { brightness: 1 } }, h.context)).rejects.toThrow('no backlight')
+    await expect(setLighting({ vialrgb: { mode: 9 } }, h.context)).rejects.toThrow("not one of this keyboard's modes")
+    await expect(setLighting({ vialrgb: { brightness: 201 } }, h.context)).rejects.toThrow('from 0 to 200')
+    await expect(setLighting({}, h.context)).rejects.toThrow('at least one')
+  })
+
+  it('returns changed: false for the current values', async () => {
+    const h = harness()
+    expect(await setLighting({ vialrgb: { speed: 10 } }, h.context)).toEqual({ changed: false })
+    expect(api.saveLighting).not.toHaveBeenCalled()
+  })
+})
+
+describe('set_encoder and set_layout_options', () => {
+  it('set_encoder writes one direction and unlocks for QK_BOOT', async () => {
+    const h = harness()
+    await setEncoder({ layer: 0, index: 0, direction: 'ccw', keycode: 'QK_BOOT' }, h.context)
+    expect(firstRequest(h).sections?.[0]).toEqual({ title: 'encoders', changes: [{ label: '0,0,ccw', before: 'KC__VOLDOWN', after: 'QK_BOOT' }] })
+    expect(h.order).toEqual(['approve', 'unlock', 'write'])
+    expect(h.state().encoderLayout.get('0,0,1')).toBe(0x7c00)
+    await expect(setEncoder({ layer: 0, index: 1, direction: 'cw', keycode: 'KC_A' }, h.context)).rejects.toThrow('index must be an integer from 0 to 0')
+    await expect(setEncoder({ layer: 0, index: 0, direction: 'up', keycode: 'KC_A' }, h.context)).rejects.toThrow('cw or ccw')
+  })
+
+  it('set_layout_options lists the keys that appear and go away', async () => {
+    const h = harness()
+    await setLayoutOptions({ option: 'split space', value: true }, h.context)
+    expect(firstRequest(h).sections).toEqual([
+      { title: 'layoutOptions', changes: [{ label: 'Split Space', before: 'false', after: 'true' }] },
+      { title: 'layoutKeys', changes: [{ label: '1,0', before: '', after: 'KC_C' }] },
+    ])
+    expect(h.state().layoutOptions).toBe(1)
+    await expect(setLayoutOptions({ option: 3, value: true }, h.context)).rejects.toThrow('get_layout_options')
+    await expect(setLayoutOptions({ option: 0, value: 1 }, h.context)).rejects.toThrow('true or false')
+  })
+
+  it('set_layout_options returns changed: false for the chosen value', async () => {
+    const h = harness()
+    expect(await setLayoutOptions({ option: 0, value: false }, h.context)).toEqual({ changed: false })
+  })
+})
+
+describe('save_practice_text', () => {
+  it('saves without approval and tells the open lists', async () => {
+    api.typingTestTextStoreSave.mockResolvedValue({ success: true, data: { id: 't1', name: 'Drill', wordCount: 3 } })
+    const changed = vi.fn()
+    window.addEventListener('pipette:typing-test-texts-changed', changed)
+    expect(await savePracticeText({ name: 'Drill', text: 'one two three' })).toEqual({ saved: true, id: 't1', name: 'Drill', wordCount: 3 })
+    window.removeEventListener('pipette:typing-test-texts-changed', changed)
+    expect(api.typingTestTextStoreSave).toHaveBeenCalledWith('Drill', 'one two three')
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a text over 5 MB before sending it, and explains the store errors', async () => {
+    await expect(savePracticeText({ name: 'Big', text: 'a'.repeat(5 * 1024 * 1024 + 1) })).rejects.toThrow('larger than 5 MB')
+    expect(api.typingTestTextStoreSave).not.toHaveBeenCalled()
+    api.typingTestTextStoreSave.mockResolvedValue({ success: false, errorCode: 'DUPLICATE_NAME', error: 'x' })
+    await expect(savePracticeText({ name: 'Drill', text: 'x' })).rejects.toThrow('already exists')
+    await expect(savePracticeText({ name: '', text: 'x' })).rejects.toThrow('name must')
+  })
+
+  it('notes when the word limit cut the text', async () => {
+    api.typingTestTextStoreSave.mockResolvedValue({ success: true, data: { id: 't2', name: 'Long', wordCount: 5000 } })
+    expect(await savePracticeText({ name: 'Long', text: 'w '.repeat(6000) })).toMatchObject({ note: 'only the first 5000 words were kept' })
+  })
+})
+
+describe('export_keymap', () => {
+  it('opens the save dialog with the editor export and reports the path or a cancel', async () => {
+    const h = harness()
+    api.saveLayout.mockResolvedValue({ success: true, filePath: '/home/u/board.vil' })
+    expect(await exportKeymap({ format: 'vil' }, h.context)).toEqual({ saved: true, format: 'vil', path: '/home/u/board.vil' })
+    expect(api.saveLayout).toHaveBeenCalledWith('{"vil":true}', 'Test Board USB_current')
+    api.exportKeymapC.mockResolvedValue({ success: false, error: 'cancelled' })
+    expect(await exportKeymap({ format: 'c' }, h.context)).toEqual({ saved: false, format: 'c', reason: 'cancelled' })
+    expect(api.exportKeymapC.mock.calls[0][0]).toContain('LAYOUT')
+    expect(h.approve).not.toHaveBeenCalled()
+    await expect(exportKeymap({ format: 'doc' }, h.context)).rejects.toThrow('vil, pdf or c')
+  })
+})
+
+it('registers every write tool', () => {
+  for (const name of ['set_combo', 'set_tap_dance', 'set_key_override', 'set_alt_repeat_key', 'set_macro', 'set_qmk_setting',
+    'set_lighting', 'set_encoder', 'set_layout_options', 'save_practice_text', 'export_keymap']) {
+    expect(MCP_TOOLS[name]).toBeTypeOf('function')
+  }
+})

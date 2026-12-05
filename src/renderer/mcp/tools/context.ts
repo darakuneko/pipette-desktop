@@ -6,7 +6,14 @@
 
 import type { RefObject } from 'react'
 import type { ApplyVilResult, BulkKeyEntry, KeyboardState } from '../../hooks/keyboard-types'
-import type { VilFile } from '../../../shared/types/protocol'
+import type { MacroAction } from '../../../shared/macro'
+import type {
+  AltRepeatKeyEntry,
+  ComboEntry,
+  KeyOverrideEntry,
+  TapDanceEntry,
+  VilFile,
+} from '../../../shared/types/protocol'
 import { EMPTY_UID } from '../../../shared/constants/protocol'
 import type { McpApprovalOutcome, McpApprovalRequest } from '../approval-store'
 
@@ -24,6 +31,28 @@ export interface McpKeyboardActions {
   setLayerName: (layer: number, name: string) => void
   applyVilFile: (vil: VilFile) => Promise<ApplyVilResult>
   serialize: () => VilFile
+  /** The `.vil` text the editor's Save writes. */
+  serializeVialGui: () => string
+  setComboEntry: (index: number, entry: ComboEntry) => Promise<void>
+  setTapDanceEntry: (index: number, entry: TapDanceEntry) => Promise<void>
+  setKeyOverrideEntry: (index: number, entry: KeyOverrideEntry) => Promise<void>
+  setAltRepeatKeyEntry: (index: number, entry: AltRepeatKeyEntry) => Promise<void>
+  setMacroBuffer: (buffer: number[], parsedMacros?: MacroAction[][]) => Promise<void>
+  /** Records a QMK setting the caller wrote to the device. */
+  updateQmkSettingsValue: (qsid: number, data: number[]) => void
+  setEncoder: (layer: number, idx: number, direction: number, keycode: number) => Promise<void>
+  setLayoutOptions: (options: number) => Promise<void>
+  setBacklightBrightness: (value: number) => Promise<void>
+  setBacklightEffect: (value: number) => Promise<void>
+  setRgblightBrightness: (value: number) => Promise<void>
+  setRgblightEffect: (index: number) => Promise<void>
+  setRgblightEffectSpeed: (value: number) => Promise<void>
+  setRgblightColor: (hue: number, saturation: number) => Promise<void>
+  /** Writes mode, speed, hue, saturation and value at once from the state,
+   *  with the mode given. */
+  setVialRGBMode: (mode: number) => Promise<void>
+  setVialRGBSpeed: (speed: number) => Promise<void>
+  setVialRGBHSV: (hue: number, saturation: number, value: number) => Promise<void>
   /** Shows the unlock dialog. */
   requestUnlock: () => void
   /** Resolves once the keyboard is unlocked; rejects when the dialog is

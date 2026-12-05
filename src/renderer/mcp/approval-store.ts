@@ -19,12 +19,17 @@ export interface McpApprovalRequest {
   sections?: { title: McpSectionTitle; changes: McpValueChange[] }[]
   /** A backup is saved before the write: the modal shows where it lives. */
   backup: boolean
+  /** A caution the modal shows above the buttons. */
+  caution?: McpCaution
 }
+
+/** The i18n keys of the cautions under `mcp.approval.caution`. */
+export type McpCaution = 'tappingTerm'
 
 /** The i18n keys of the section titles under `mcp.approval.section`. */
 export type McpSectionTitle =
   | 'layerNames' | 'fingers' | 'encoders' | 'tapDance' | 'combo' | 'keyOverride'
-  | 'altRepeatKey' | 'macros' | 'qmkSettings' | 'layoutOptions'
+  | 'altRepeatKey' | 'macros' | 'qmkSettings' | 'layoutOptions' | 'layoutKeys' | 'lighting'
 
 /** How a request ended: approved by the user, rejected by them, replaced
  *  by a newer request, dropped with the connected view (the keyboard

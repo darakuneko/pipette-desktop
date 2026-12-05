@@ -1,5 +1,5 @@
 {
-  "version": "0.1.131",
+  "version": "0.1.132",
   "name": "English",
   "common": {
     "save": "Save",
@@ -2644,7 +2644,12 @@
         "altRepeatKey": "Alt Repeat Keys",
         "macros": "Macros",
         "qmkSettings": "QMK Settings",
-        "layoutOptions": "Layout options"
+        "layoutOptions": "Layout options",
+        "layoutKeys": "Keys shown on layer 0",
+        "lighting": "Lighting"
+      },
+      "caution": {
+        "tappingTerm": "This value is an estimate from typing data, not a safety guarantee. Try it, and change it back if taps or holds feel wrong."
       },
       "applying": "Applying…"
     }

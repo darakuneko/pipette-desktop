@@ -92,6 +92,11 @@ function ApprovalDialog({ view: { request, applying } }: { view: McpApprovalView
         {(request.sections ?? []).map((section) => (
           <ChangeTable key={section.title} title={t(`mcp.approval.section.${section.title}`)} rows={section.changes} />
         ))}
+        {request.caution && (
+          <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-content-secondary" data-testid="mcp-approval-caution">
+            {t(`mcp.approval.caution.${request.caution}`)}
+          </p>
+        )}
         {request.backup && (
           <p className="mt-4 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-content-secondary" data-testid="mcp-approval-backup-note">
             {t('settings.mcpBackupNote')}

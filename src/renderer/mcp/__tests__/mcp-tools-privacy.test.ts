@@ -23,8 +23,13 @@ const FORBIDDEN_KEYS = new Set([
 ])
 
 /** The write tools need a keyboard writer and the user's approval; their
- *  answers are covered in mcp-write-tools.test.ts. */
-const WRITE_TOOLS = new Set(['set_keys', 'save_snapshot', 'restore_snapshot', 'set_layer_name', 'set_finger_assignment'])
+ *  answers are covered in mcp-write-tools.test.ts and
+ *  mcp-device-write-tools.test.ts. */
+const WRITE_TOOLS = new Set([
+  'set_keys', 'save_snapshot', 'restore_snapshot', 'set_layer_name', 'set_finger_assignment',
+  'set_combo', 'set_tap_dance', 'set_key_override', 'set_alt_repeat_key', 'set_macro', 'set_qmk_setting',
+  'set_lighting', 'set_encoder', 'set_layout_options', 'save_practice_text', 'export_keymap',
+])
 
 /** Example arguments for the tools that need some. */
 const ARGS: Record<string, unknown> = {

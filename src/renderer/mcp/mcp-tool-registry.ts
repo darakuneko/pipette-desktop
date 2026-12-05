@@ -35,6 +35,12 @@ import { compareLayouts } from './tools/analytics-compare'
 import { diffSnapshot, listSnapshots } from './tools/snapshots'
 import { setFingerAssignment, setKeys, setLayerName } from './tools/keymap-write'
 import { listBackups, restoreSnapshot, saveSnapshot } from './tools/restore'
+import { setAltRepeatKey, setCombo, setKeyOverride, setTapDance } from './tools/entries-write'
+import { setMacro } from './tools/macro-write'
+import { setQmkSetting } from './tools/qmk-settings-write'
+import { setLighting } from './tools/lighting-write'
+import { setEncoder, setLayoutOptions } from './tools/layout-write'
+import { exportKeymap, savePracticeText } from './tools/files'
 
 export type { McpToolHandler }
 
@@ -71,6 +77,17 @@ export const MCP_TOOLS: McpToolRegistry = {
   restore_snapshot: restoreSnapshot,
   set_layer_name: setLayerName,
   set_finger_assignment: setFingerAssignment,
+  set_combo: setCombo,
+  set_tap_dance: setTapDance,
+  set_key_override: setKeyOverride,
+  set_alt_repeat_key: setAltRepeatKey,
+  set_macro: setMacro,
+  set_qmk_setting: setQmkSetting,
+  set_lighting: setLighting,
+  set_encoder: setEncoder,
+  set_layout_options: setLayoutOptions,
+  save_practice_text: savePracticeText,
+  export_keymap: exportKeymap,
 }
 
 /** Runs `tool` with `args`: its result, or its failure as an error. */

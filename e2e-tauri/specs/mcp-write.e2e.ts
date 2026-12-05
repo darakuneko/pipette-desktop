@@ -5,6 +5,8 @@
 // as an MCP client would, calls set_keys, approves it in the app's
 // approval modal, reads the key back with get_keymap, and restores the
 // backup the write saved with restore_snapshot (approved, then unlocked).
+// It then sets a combo (approved, read back with get_dynamic_entries) and
+// saves a practice text, which needs no approval.
 // The tests share one app session and run in order.
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -15,6 +17,7 @@ import { waitForPage } from '../helpers/resident'
 
 interface McpStatus { listening: boolean; userData: string; sidecarPath: string | null }
 interface ToolResult { content: { type: string; text: string }[]; isError?: boolean }
+interface Combo { index: number; keys: string[]; output: string }
 interface Keymap { keys: { row: number; col: number }[]; layers: { layer: number; keycodes: string[] }[] }
 
 /** A keycode no key of the virtual keyboard holds. */
@@ -167,5 +170,27 @@ describe('MCP writes', () => {
     // From the approval to the answer: the time a full restore takes.
     console.log(`[mcp-write] restore after approval took ${Date.now() - restoreStarted} ms`)
     expect(await keycodeAt(target.row, target.col)).toBe(target.before)
+  })
+
+  it('sets a combo after the user approves it', async () => {
+    const entries = await mcp().call<{ combo: Combo[] }>('get_dynamic_entries')
+    const index = entries.combo.length - 1
+    expect(entries.combo[index].output).not.toBe(NEW_KEYCODE)
+    const written = startCall<{ changed: boolean }>('set_combo', { index, keys: ['KC_J', 'KC_K'], output: NEW_KEYCODE })
+    await approveInModal()
+    expect((await written).changed).toBe(true)
+    const after = await mcp().call<{ combo: Combo[] }>('get_dynamic_entries')
+    expect(after.combo[index]).toEqual({ index, keys: ['KC_J', 'KC_K'], output: NEW_KEYCODE })
+  })
+
+  it('saves a practice text without asking', async () => {
+    const name = `MCP drill ${Date.now()}`
+    const saved = await mcp().call<{ saved: boolean; name: string; wordCount: number }>('save_practice_text', {
+      name,
+      text: 'the quick brown fox',
+    })
+    expect(saved).toMatchObject({ saved: true, name, wordCount: 4 })
+    const texts = await vialApi<{ success: boolean; data?: { name: string }[] }>('typingTestTextStoreList')
+    expect(texts.data?.some((text) => text.name === name)).toBe(true)
   })
 })

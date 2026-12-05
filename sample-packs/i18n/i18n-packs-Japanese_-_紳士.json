@@ -1,5 +1,5 @@
 {
-  "version": "0.1.131",
+  "version": "0.1.132",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -2268,7 +2268,12 @@
         "altRepeatKey": "Alt Repeat Key",
         "macros": "マクロ",
         "qmkSettings": "QMK 設定",
-        "layoutOptions": "レイアウトオプション"
+        "layoutOptions": "レイアウトオプション",
+        "layoutKeys": "表示されるキー（レイヤー 0）",
+        "lighting": "ライティング"
+      },
+      "caution": {
+        "tappingTerm": "この値は打鍵データからの推測値にございまして、安全を保証するものではございません。お試しいただき、タップやホールドに違和感がございましたら元にお戻しくださいませ。"
       },
       "applying": "適用しております…"
     }

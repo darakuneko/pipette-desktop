@@ -1,5 +1,5 @@
 {
-  "version": "0.1.131",
+  "version": "0.1.132",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -2268,7 +2268,12 @@
         "altRepeatKey": "Alt Repeat Key",
         "macros": "マクロ",
         "qmkSettings": "QMK 設定",
-        "layoutOptions": "レイアウトオプション"
+        "layoutOptions": "レイアウトオプション",
+        "layoutKeys": "表示されるキー（レイヤー 0）",
+        "lighting": "ライティング"
+      },
+      "caution": {
+        "tappingTerm": "この値は打鍵データからの推測値で、安全を保証するものではありません。試してみて、タップやホールドに違和感があれば元に戻してください。"
       },
       "applying": "適用中…"
     }

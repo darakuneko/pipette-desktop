@@ -34,7 +34,9 @@ const PROMPTS: &[PromptDef] = &[
 2. Call get_key_heatmap, get_bigram_stats, get_ergonomics and get_layer_usage to see how I type.\n\
 3. Propose a few concrete changes (layer, row, col, new keycode) with the reason for each.\n\
 4. Call compare_layouts with the proposed base-layer changes and show me the difference.\n\
-5. Only after I agree, call set_keys with the changes.\n\n\
+5. Only after I agree, call set_keys with the changes. For a key that would do better as a combo, tap dance, \
+key override or macro, use set_combo, set_tap_dance, set_key_override or set_macro; set_layout_options changes \
+which physical keys exist.\n\n\
 {caveat}\n\n{approval}",
     },
     PromptDef {
@@ -48,8 +50,10 @@ const PROMPTS: &[PromptDef] = &[
 1. Call get_typing_summary and get_wpm_trend for speed and its trend.\n\
 2. Call get_typing_profile and get_weekly_report for habits and recent changes.\n\
 3. Call get_bigram_stats and get_ergonomics for slow pairs and finger load.\n\
-4. Call get_tapping_term_analysis if I use tap-hold keys.\n\
-5. Summarize what stands out and give a few concrete things to practice.\n\n\
+4. Call get_tapping_term_analysis if I use tap-hold keys; only if I ask, apply a suggested term with \
+set_qmk_setting (the Tapping Term setting).\n\
+5. Summarize what stands out and give a few concrete things to practice. If I want a drill, save it with \
+save_practice_text so I can type it in Pipette's typing test.\n\n\
 {caveat}\n\n{approval}",
     },
 ];
@@ -132,6 +136,8 @@ mod tests {
         let optimize = text(&get("optimize-keymap", None).expect("the prompt"));
         assert!(optimize.contains("Goal: not given."));
         assert!(optimize.contains("set_keys") && optimize.contains("approval"));
+        assert!(optimize.contains("set_combo") && optimize.contains("set_layout_options"));
+        assert!(advice.contains("set_qmk_setting") && advice.contains("save_practice_text"));
         assert!(!optimize.contains('{'));
         assert!(get("no-such-prompt", None).is_none());
     }

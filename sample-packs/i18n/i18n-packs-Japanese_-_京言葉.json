@@ -1,5 +1,5 @@
 {
-  "version": "0.1.131",
+  "version": "0.1.132",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -2268,7 +2268,12 @@
         "altRepeatKey": "Alt Repeat Key",
         "macros": "マクロ",
         "qmkSettings": "QMK 設定",
-        "layoutOptions": "レイアウトオプション"
+        "layoutOptions": "レイアウトオプション",
+        "layoutKeys": "出てくるキー（レイヤー 0）",
+        "lighting": "ライティング"
+      },
+      "caution": {
+        "tappingTerm": "この値は打鍵データからの推測値どすさかい、安全を保証するもんやおへん。試してみはって、タップやホールドがおかしいようやったら元に戻しとくれやす。"
       },
       "applying": "書き込んでますえ…"
     }

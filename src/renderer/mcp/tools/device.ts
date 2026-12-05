@@ -14,6 +14,7 @@ import { splitMacroBuffer, deserializeMacro, macroActionsToJson } from '../../..
 import { buildKeymapSnapshot } from '../../components/analyze/keymap-snapshot-builder'
 import { asArgs, optionalInt, round } from './args'
 import { requireKeyboard, type McpToolContext } from './context'
+import { altRepeatKeyView, comboView, keyOverrideView, tapDanceView } from './entry-views'
 
 export async function listKeyboards(): Promise<unknown> {
   const keyboards = await window.vialAPI.typingAnalyticsListKeyboards()
@@ -70,6 +71,7 @@ export function getKeymap(args: unknown, context: McpToolContext): unknown {
 
 export function getDynamicEntries(_args: unknown, context: McpToolContext): unknown {
   const { state } = requireKeyboard(context)
+  const protocol = state.vialProtocol
   return {
     counts: {
       tapDance: state.dynamicCounts.tapDance,
@@ -77,38 +79,10 @@ export function getDynamicEntries(_args: unknown, context: McpToolContext): unkn
       keyOverride: state.dynamicCounts.keyOverride,
       altRepeatKey: state.dynamicCounts.altRepeatKey,
     },
-    tapDance: state.tapDanceEntries.map((e, index) => ({
-      index,
-      onTap: serialize(e.onTap),
-      onHold: serialize(e.onHold),
-      onDoubleTap: serialize(e.onDoubleTap),
-      onTapHold: serialize(e.onTapHold),
-      tappingTerm: e.tappingTerm,
-    })),
-    combo: state.comboEntries.map((e, index) => ({
-      index,
-      keys: [e.key1, e.key2, e.key3, e.key4].filter((k) => k !== 0).map(serialize),
-      output: serialize(e.output),
-    })),
-    keyOverride: state.keyOverrideEntries.map((e, index) => ({
-      index,
-      enabled: e.enabled,
-      triggerKey: serialize(e.triggerKey),
-      replacementKey: serialize(e.replacementKey),
-      layers: e.layers,
-      triggerMods: e.triggerMods,
-      negativeMods: e.negativeMods,
-      suppressedMods: e.suppressedMods,
-      options: e.options,
-    })),
-    altRepeatKey: state.altRepeatKeyEntries.map((e, index) => ({
-      index,
-      enabled: e.enabled,
-      lastKey: serialize(e.lastKey),
-      altKey: serialize(e.altKey),
-      allowedMods: e.allowedMods,
-      options: e.options,
-    })),
+    tapDance: state.tapDanceEntries.map((e, index) => ({ index, ...tapDanceView(e, protocol) })),
+    combo: state.comboEntries.map((e, index) => ({ index, ...comboView(e, protocol) })),
+    keyOverride: state.keyOverrideEntries.map((e, index) => ({ index, ...keyOverrideView(e, protocol) })),
+    altRepeatKey: state.altRepeatKeyEntries.map((e, index) => ({ index, ...altRepeatKeyView(e, protocol) })),
   }
 }
 
@@ -126,10 +100,10 @@ export function getMacros(_args: unknown, context: McpToolContext): unknown {
   }
 }
 
-const QMK_SETTINGS_TABS = (settingsDefs as { tabs: QmkSettingsTab[] }).tabs
+export const QMK_SETTINGS_TABS = (settingsDefs as { tabs: QmkSettingsTab[] }).tabs
 
 /** The little-endian value of a setting's bytes. */
-function settingValue(bytes: readonly number[], width: number): number {
+export function settingValue(bytes: readonly number[], width: number): number {
   let value = 0
   for (let i = 0; i < width && i < bytes.length; i++) value += (bytes[i] & 0xff) * 2 ** (8 * i)
   return value

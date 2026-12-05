@@ -32,6 +32,34 @@ export function optionalInt(args: Args, name: string, min: number, max: number):
   return value
 }
 
+/** `name` as an integer from 0 to `max - 1`; missing is an error naming
+ *  `what`. */
+export function requiredInt(args: Args, name: string, max: number, what = name): number {
+  const value = optionalInt(args, name, 0, max - 1)
+  if (value === undefined) throw new Error(`${what} is required`)
+  return value
+}
+
+/** `name` as an integer from `min` to `max`; missing is an error. */
+export function requiredIntIn(args: Args, name: string, min: number, max: number): number {
+  const value = optionalInt(args, name, min, max)
+  if (value === undefined) throw new Error(`${name} is required`)
+  return value
+}
+
+export function optionalBool(args: Args, name: string): boolean | undefined {
+  const value = args[name]
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'boolean') throw new Error(`${name} must be true or false`)
+  return value
+}
+
+export function requiredBool(args: Args, name: string): boolean {
+  const value = optionalBool(args, name)
+  if (value === undefined) throw new Error(`${name} is required`)
+  return value
+}
+
 /** The keyboard the analytics are read for: `uid`, else the connected
  *  keyboard's. */
 export function resolveUid(args: Args, context: McpToolContext): string {

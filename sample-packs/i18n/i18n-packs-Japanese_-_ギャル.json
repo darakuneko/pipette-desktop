@@ -1,5 +1,5 @@
 {
-  "version": "0.1.131",
+  "version": "0.1.132",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -2268,7 +2268,12 @@
         "altRepeatKey": "Alt Repeat Key",
         "macros": "マクロ",
         "qmkSettings": "QMK 設定",
-        "layoutOptions": "レイアウトオプション"
+        "layoutOptions": "レイアウトオプション",
+        "layoutKeys": "出てくるキー（レイヤー 0）",
+        "lighting": "ライティング"
+      },
+      "caution": {
+        "tappingTerm": "この値は打鍵データからの推測値だよ！安全の保証はないから気をつけてね☆ 試してタップとかホールドが変な感じしたら戻しちゃお"
       },
       "applying": "いま書き込み中だよ…"
     }

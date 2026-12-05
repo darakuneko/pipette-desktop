@@ -57,6 +57,17 @@ macro_rules! object_schema {
     ($first:expr $(, $rest:expr)* $(,)?) => {
         concat!(r#"{"type":"object","properties":{"#, $first, $(",", $rest,)* r#"},"additionalProperties":false}"#)
     };
+    ($first:expr $(, $rest:expr)* ; $required:expr) => {
+        concat!(
+            r#"{"type":"object","properties":{"#, $first, $(",", $rest,)*
+            r#"},"required":["#, $required, r#"],"additionalProperties":false}"#
+        )
+    };
+}
+macro_rules! index_prop {
+    () => {
+        r#""index":{"type":"integer","minimum":0,"description":"The entry's index (see get_dynamic_entries)."}"#
+    };
 }
 
 const UID_ONLY: &str = object_schema!(uid_prop!());
@@ -234,6 +245,113 @@ pub const TOOLS: &[ToolDef] = &[
         description: "Sets which finger types a key of the connected keyboard, for the ergonomics analytics. Keys are \"row,col\"; null puts a key back to the finger Pipette estimates. Fingers: left-pinky, left-ring, left-middle, left-index, left-thumb, right-thumb, right-index, right-middle, right-ring, right-pinky. Waits for the user's approval.",
         input_schema: r#"{"type":"object","properties":{"assignments":{"type":"object","minProperties":1,"propertyNames":{"pattern":"^\\d+,\\d+$"},"additionalProperties":{"oneOf":[{"type":"null"},{"type":"string","enum":["left-pinky","left-ring","left-middle","left-index","left-thumb","right-thumb","right-index","right-middle","right-ring","right-pinky"]}]}}},"required":["assignments"],"additionalProperties":false}"#,
     },
+    ToolDef {
+        name: "set_combo",
+        description: "Sets a combo entry of the connected keyboard: up to 4 keys pressed together give output. An empty keys list with output KC_NO clears it. Pipette shows the entry before and after and waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked, which Pipette asks the user to do. See get_dynamic_entries for the entry count.",
+        input_schema: object_schema!(
+            index_prop!(),
+            r#""keys":{"type":"array","maxItems":4,"items":{"type":"string"},"description":"QMK ids such as KC_J."}"#,
+            r#""output":{"type":"string","description":"A QMK id."}"#;
+            r#""index","keys","output""#
+        ),
+    },
+    ToolDef {
+        name: "set_tap_dance",
+        description: "Sets a tap dance entry of the connected keyboard: the keycodes for tap, hold, double tap and tap then hold (KC_NO for none) and its tapping term in ms. Pipette shows the entry before and after and waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        input_schema: object_schema!(
+            index_prop!(),
+            r#""on_tap":{"type":"string"},"on_hold":{"type":"string"},"on_double_tap":{"type":"string"},"on_tap_hold":{"type":"string"}"#,
+            r#""tapping_term":{"type":"integer","minimum":0,"maximum":10000}"#;
+            r#""index","on_tap","on_hold","on_double_tap","on_tap_hold","tapping_term""#
+        ),
+    },
+    ToolDef {
+        name: "set_key_override",
+        description: "Sets a key override entry of the connected keyboard, with the fields get_dynamic_entries returns: trigger_key and replacement_key (QMK ids), layers (bit mask, bit n = layer n), trigger_mods, negative_mods and suppressed_mods (8-bit mod masks), options (the firmware's bits: 1 activation on trigger down, 2 on required mod down, 4 on negative mod up, 8 one shot, 16 no reregister, 32 no unregister on other key down) and enabled. Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        input_schema: object_schema!(
+            index_prop!(),
+            r#""trigger_key":{"type":"string"},"replacement_key":{"type":"string"}"#,
+            r#""layers":{"type":"integer","minimum":0,"maximum":65535}"#,
+            r#""trigger_mods":{"type":"integer","minimum":0,"maximum":255},"negative_mods":{"type":"integer","minimum":0,"maximum":255},"suppressed_mods":{"type":"integer","minimum":0,"maximum":255}"#,
+            r#""options":{"type":"integer","minimum":0,"maximum":63},"enabled":{"type":"boolean"}"#;
+            r#""index","trigger_key","replacement_key","layers","trigger_mods","negative_mods","suppressed_mods","options","enabled""#
+        ),
+    },
+    ToolDef {
+        name: "set_alt_repeat_key",
+        description: "Sets an alt repeat key entry of the connected keyboard: after last_key, the Alt Repeat key sends alt_key. allowed_mods is an 8-bit mod mask; options are the firmware's bits (1 default to this alt key, 2 bidirectional, 4 ignore mod handedness). Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        input_schema: object_schema!(
+            index_prop!(),
+            r#""last_key":{"type":"string"},"alt_key":{"type":"string"}"#,
+            r#""allowed_mods":{"type":"integer","minimum":0,"maximum":255},"options":{"type":"integer","minimum":0,"maximum":7},"enabled":{"type":"boolean"}"#;
+            r#""index","last_key","alt_key","allowed_mods","options","enabled""#
+        ),
+    },
+    ToolDef {
+        name: "set_macro",
+        description: "Replaces one macro of the connected keyboard. actions uses the form get_macros returns: [\"text\", \"...\"] (printable ASCII), [\"tap\"|\"down\"|\"up\", \"KC_...\", ...] or [\"delay\", ms] (0 to 64000). All macros together must fit the keyboard's macro memory (get_macros gives bufferSize). Pipette shows the old and new macro and waits for the user's approval, then always asks the user to unlock the keyboard, as Vial requires for macros. A backup is saved first.",
+        input_schema: object_schema!(
+            r#""index":{"type":"integer","minimum":0,"description":"The macro's index (see get_macros)."}"#,
+            r#""actions":{"type":"array","maxItems":256,"items":{"type":"array","minItems":1}}"#;
+            r#""index","actions""#
+        ),
+    },
+    ToolDef {
+        name: "set_qmk_setting",
+        description: "Sets one QMK setting the connected keyboard supports (see get_qmk_settings), named by qsid (with bit for a flag that shares its qsid with others) or by its title. value is true or false for a flag, or an integer within the setting's min and max. Waits for the user's approval; a backup is saved first. A tapping term value from get_tapping_term_analysis is an estimate from typing data, not a safety guarantee: say so to the user.",
+        input_schema: object_schema!(
+            r#""qsid":{"type":"integer","minimum":0},"bit":{"type":"integer","minimum":0,"maximum":31}"#,
+            r#""name":{"type":"string","description":"The setting's title, or tab/title when titles repeat (for example Tap-Hold/Permissive Hold)."}"#,
+            r#""value":{"oneOf":[{"type":"boolean"},{"type":"integer","minimum":0}]}"#;
+            r#""value""#
+        ),
+    },
+    ToolDef {
+        name: "set_lighting",
+        description: "Sets lighting values of the connected keyboard and saves them on it. Give only the group its lighting type has (get_lighting): backlight {brightness 0-255, breathing}, rgblight {brightness, effect, effect_speed, hue, saturation, each 0-255} or vialrgb {mode (one of its supported modes), speed, hue, saturation 0-255, brightness up to its maxBrightness}; leave out the fields to keep. Waits for the user's approval.",
+        input_schema: object_schema!(
+            r#""backlight":{"type":"object","properties":{"brightness":{"type":"integer","minimum":0,"maximum":255},"breathing":{"type":"boolean"}},"additionalProperties":false}"#,
+            r#""rgblight":{"type":"object","properties":{"brightness":{"type":"integer","minimum":0,"maximum":255},"effect":{"type":"integer","minimum":0,"maximum":255},"effect_speed":{"type":"integer","minimum":0,"maximum":255},"hue":{"type":"integer","minimum":0,"maximum":255},"saturation":{"type":"integer","minimum":0,"maximum":255}},"additionalProperties":false}"#,
+            r#""vialrgb":{"type":"object","properties":{"mode":{"type":"integer","minimum":0,"maximum":65535},"speed":{"type":"integer","minimum":0,"maximum":255},"hue":{"type":"integer","minimum":0,"maximum":255},"saturation":{"type":"integer","minimum":0,"maximum":255},"brightness":{"type":"integer","minimum":0,"maximum":255}},"additionalProperties":false}"#,
+        ),
+    },
+    ToolDef {
+        name: "set_encoder",
+        description: "Sets the keycode an encoder of the connected keyboard sends on a layer when turned cw or ccw (see get_encoders). Waits for the user's approval; a backup is saved first. QK_BOOT needs the keyboard unlocked.",
+        input_schema: object_schema!(
+            layer_prop!("The layer."),
+            r#""index":{"type":"integer","minimum":0,"description":"The encoder's index."}"#,
+            r#""direction":{"type":"string","enum":["cw","ccw"]}"#,
+            r#""keycode":{"type":"string","description":"A QMK id such as KC_VOLU."}"#;
+            r#""layer","index","direction","keycode""#
+        ),
+    },
+    ToolDef {
+        name: "set_layout_options",
+        description: "Chooses a layout option of the connected keyboard (see get_layout_options): value true or false for an on/off option, or the index of a choice. This changes which physical keys the keymap shows; Pipette lists the keys that appear or go away and waits for the user's approval. A backup is saved first.",
+        input_schema: object_schema!(
+            r#""option":{"description":"The option's index or name.","oneOf":[{"type":"integer","minimum":0},{"type":"string"}]}"#,
+            r#""value":{"oneOf":[{"type":"boolean"},{"type":"integer","minimum":0}]}"#;
+            r#""option","value""#
+        ),
+    },
+    ToolDef {
+        name: "save_practice_text",
+        description: "Saves a text for Pipette's typing test (Typing Test > Text), synced like the texts the user imports. No approval is asked. The same limits as an imported file apply: at most 5 MB, and only the first 5000 words are kept. A name another text already has is refused.",
+        input_schema: object_schema!(
+            r#""name":{"type":"string","minLength":1,"maxLength":200}"#,
+            r#""text":{"type":"string","minLength":1}"#;
+            r#""name","text""#
+        ),
+    },
+    ToolDef {
+        name: "export_keymap",
+        description: "Opens Pipette's save dialog to export the connected keyboard: vil (Pipette's keyboard file), pdf (a printable keymap) or c (QMK keymap.c). The user picks where to save. Returns { saved: true, path } or { saved: false } when the user cancels.",
+        input_schema: object_schema!(
+            r#""format":{"type":"string","enum":["vil","pdf","c"]}"#;
+            r#""format""#
+        ),
+    },
 ];
 
 pub fn find(name: &str) -> Option<&'static ToolDef> {
@@ -278,6 +396,15 @@ mod tests {
     fn the_tapping_term_tool_states_its_caveat() {
         let tool = find("get_tapping_term_analysis").expect("declared");
         assert!(tool.description.contains("not a safety guarantee"));
+    }
+
+    #[test]
+    fn the_tapping_term_writer_states_the_caveat_and_writes_name_their_required_fields() {
+        let tool = find("set_qmk_setting").expect("declared");
+        assert!(tool.description.contains("not a safety guarantee"));
+        let schema: serde_json::Value =
+            serde_json::from_str(find("set_combo").expect("declared").input_schema).unwrap();
+        assert_eq!(schema["required"], serde_json::json!(["index", "keys", "output"]));
     }
 
     #[test]

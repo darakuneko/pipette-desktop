@@ -3,40 +3,18 @@
 // settings: set_keys, set_layer_name and set_finger_assignment. Each goes
 // through runApprovedWrite (run-approved-write.ts).
 
-import { deserialize, isResetKeycode, serialize } from '../../../shared/keycodes/keycodes'
-import { withDeserializeProtocol, withSerializeProtocol } from '../../../shared/keycodes/with-protocol'
+import { isResetKeycode } from '../../../shared/keycodes/keycodes'
 import { FINGER_LIST, type FingerType } from '../../../shared/kle/kle-ergonomics'
 import { posKey } from '../../../shared/kle/pos-key'
 import { BulkKeyWriteError, type BulkKeyEntry, type KeyboardState } from '../../hooks/keyboard-types'
 import { dispatchSyncUnitApplied } from '../../hooks/use-sync-unit-applied'
 import { runApprovedWrite } from '../run-approved-write'
-import { asArgs, optionalInt, type Args } from './args'
+import { asArgs, requiredInt } from './args'
 import { requireWriter, type McpToolContext } from './context'
+import { parseKeycode, qmkId } from './keycode-ids'
 
 export const MAX_KEY_CHANGES = 1024
 export const MAX_LAYER_NAME = 64
-const NO_KEY_IDS = new Set(['KC_NO', 'XXXXXXX'])
-
-/** The keycode of QMK id `id` under the keyboard's protocol. An id the
- *  keycode tables cannot read is refused (the any-keycode parser would
- *  read it as KC_NO). */
-export function parseKeycode(id: unknown, protocol: number, what: string): number {
-  if (typeof id !== 'string' || id.trim() === '') throw new Error(`${what} must be a QMK id such as KC_A`)
-  const code = withDeserializeProtocol(protocol, () => deserialize(id.trim()))
-  const valid = Number.isInteger(code) && code >= 0 && code <= 0xffff && (code !== 0 || NO_KEY_IDS.has(id.trim()))
-  if (!valid) throw new Error(`${what}: ${id} is not a keycode Pipette knows`)
-  return code
-}
-
-function qmkId(code: number, protocol: number): string {
-  return withSerializeProtocol(protocol, () => serialize(code))
-}
-
-function requiredInt(args: Args, name: string, max: number, what = name): number {
-  const value = optionalInt(args, name, 0, max - 1)
-  if (value === undefined) throw new Error(`${what} is required`)
-  return value
-}
 
 function parseKeyChanges(raw: unknown, state: KeyboardState): BulkKeyEntry[] {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_KEY_CHANGES) {

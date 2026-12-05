@@ -51,6 +51,17 @@ describe('McpApprovalModal', () => {
     expect(screen.queryByTestId('mcp-approval-modal')).toBeNull()
   })
 
+  it('shows the tapping term caution only on a request that carries it', async () => {
+    render(<McpApprovalModal />)
+    const { answer } = await ask({ tool: 'set_qmk_setting', sections: [{ title: 'qmkSettings', changes: [{ label: 'Tap-Hold/Tapping Term', before: '200', after: '180' }] }], backup: true, caution: 'tappingTerm' })
+    expect(screen.getByTestId('mcp-approval-caution')).toHaveTextContent('mcp.approval.caution.tappingTerm')
+    fireEvent.click(screen.getByTestId('mcp-approval-reject'))
+    await expect(answer).resolves.toBe('rejected')
+    await ask()
+    expect(screen.queryByTestId('mcp-approval-caution')).toBeNull()
+    fireEvent.click(screen.getByTestId('mcp-approval-reject'))
+  })
+
   it('takes Escape before another modal does', async () => {
     const other = vi.fn()
     window.addEventListener('keydown', other)
