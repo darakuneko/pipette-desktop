@@ -10,7 +10,7 @@ import { QMK_RGBLIGHT_EFFECTS } from '../../../shared/constants/lighting'
 import type { KeyboardState } from '../../hooks/keyboard-types'
 import { runApprovedWrite } from '../run-approved-write'
 import { asArgs, optionalBool, optionalInt, type Args } from './args'
-import { LIGHTING_SAVED_EVENT } from '../../components/editors/use-lighting-saved-snapshot'
+import { lightingSavedEvent } from '../../components/editors/use-lighting-saved-snapshot'
 import { requireWriter, type McpKeyboardActions, type McpToolContext } from './context'
 
 /** Every lighting value of useKeyboard's state: a request is refused when
@@ -127,7 +127,9 @@ export async function setLighting(args: unknown, context: McpToolContext): Promi
       await writeFields(actions, changed, state)
       await window.vialAPI.saveLighting()
       // An open lighting editor takes the saved values as its baseline.
-      window.dispatchEvent(new Event(LIGHTING_SAVED_EVENT))
+      const values = Object.fromEntries(LIGHTING_KEYS.map((key) => [key, valueOf(state, key) as number]))
+      for (const f of changed) values[f.key] = f.value
+      window.dispatchEvent(lightingSavedEvent(values))
     },
     summary: {
       lighting: Object.fromEntries(fields.map((f) => [f.label, f.value])),

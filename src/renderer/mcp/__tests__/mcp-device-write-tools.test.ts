@@ -290,6 +290,7 @@ describe('set_lighting', () => {
     expect(api.saveLighting).toHaveBeenCalledTimes(1)
     window.removeEventListener(LIGHTING_SAVED_EVENT, saved)
     expect(saved).toHaveBeenCalledTimes(1)
+    expect((saved.mock.calls[0][0] as CustomEvent).detail).toMatchObject({ vialRGBMode: 2, vialRGBVal: 100, vialRGBHue: 20 })
     expect(result).toMatchObject({ previous: { 'vialrgb.mode': 1, 'vialrgb.brightness': 40 } })
   })
 
@@ -400,6 +401,16 @@ describe('export_keymap', () => {
     expect(api.exportKeymapC.mock.calls[0][0]).toContain('LAYOUT')
     expect(h.approve).not.toHaveBeenCalled()
     await expect(exportKeymap({ format: 'doc' }, h.context)).rejects.toThrow('vil, pdf or c')
+  })
+
+  it('exports the keyboard as it is when its queued turn comes', async () => {
+    const h = harness()
+    api.exportKeymapC.mockResolvedValue({ success: true, filePath: '/x.c' })
+    const pending = exportKeymap({ format: 'c' }, h.context)
+    // A write queued ahead lands before the export's turn.
+    h.setState({ ...h.state(), keymap: new Map(h.state().keymap).set('0,0,0', 0x1d) })
+    await pending
+    expect(api.exportKeymapC.mock.calls[0][0]).toContain('KC_Z')
   })
 
   it('does not open the dialog once cancelled, and does not report a dialog the client stopped waiting for', async () => {

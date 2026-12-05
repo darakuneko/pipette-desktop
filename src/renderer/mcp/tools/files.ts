@@ -13,7 +13,7 @@ import { decodeLayoutOptions } from '../../../shared/kle/layout-options'
 import { keyboardMacros } from '../../hooks/keyboard-macros'
 import { buildKeymapC, buildKeymapPdf } from '../../hooks/keymap-file-builders'
 import { emitTypingTestTextsChanged } from '../../hooks/useTypingTestTexts'
-import { CANCELLED, runSerializedWrite } from '../run-approved-write'
+import { CANCELLED, runSerializedWrite, SWITCHED } from '../run-approved-write'
 import { asArgs, optionalString } from './args'
 import { requireWriter, type McpToolContext } from './context'
 
@@ -61,12 +61,15 @@ type Format = typeof FORMATS[number]
 export const EXPORT_ABANDONED = 'the client stopped waiting or the time ran out while the save dialog was open; whatever the user chose there was not reported'
 
 export async function exportKeymap(args: unknown, context: McpToolContext): Promise<unknown> {
-  const { keyboard, actions } = requireWriter(context)
+  const { keyboard: requested, actions } = requireWriter(context)
   const format = asArgs(args).format
   if (!FORMATS.includes(format as Format)) throw new Error('format must be vil, pdf or c')
   // Queued with the writes, so the dialog never opens over an approval.
   return runSerializedWrite(context, async (signal) => {
     if (signal.aborted) throw new Error(CANCELLED)
+    // Read again: a write queued before this one may have changed it.
+    const keyboard = context.keyboard()
+    if (keyboard?.state.uid !== requested.state.uid) throw new Error(SWITCHED)
     const { state } = keyboard
     // The editor's exports name the file after the device (useFileIO in App).
     const fileName = `${keyboard.deviceName}_current`
