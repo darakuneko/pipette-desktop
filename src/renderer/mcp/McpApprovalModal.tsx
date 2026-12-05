@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The approval of an MCP write (approval-store.ts): what the client asks
 // to change, before and after, and the backup note. Approve writes;
-// Reject, the close button, Escape and the backdrop reject. After Approve
+// Reject, the close button and Escape reject. A click outside it does
+// nothing, so a stray click cannot reject a write. After Approve
 // it stays open as "applying", its buttons disabled, until the write ends,
 // so the window cannot be used meanwhile. AppModals mounts it with the
 // connected view, so a disconnect unmounts it and a waiting request ends
@@ -74,11 +75,12 @@ function ApprovalDialog({ view: { request, applying } }: { view: McpApprovalView
     <div
       className={`fixed inset-0 ${applying ? 'z-40' : 'z-60'} flex items-center justify-center bg-black/50`}
       data-testid="mcp-approval-backdrop"
-      onClick={applying ? undefined : rejectMcpRequest}
+      // Clicks in or around the modal must not reach click-outside handlers
+      // of the page underneath (such as the macro editor's window listener).
+      onClick={(e) => e.stopPropagation()}
     >
       <div
         className="w-modal-md max-w-modal-vw max-h-modal-80vh overflow-y-auto rounded-2xl border border-edge bg-surface-alt p-6 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         data-testid="mcp-approval-modal"
