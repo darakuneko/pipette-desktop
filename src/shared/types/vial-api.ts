@@ -208,6 +208,8 @@ export interface VialAPI {
   typingTestTextStoreDelete(id: string): Promise<TypingTestTextStoreResult<void>>
   typingTestTextStoreImport(): Promise<TypingTestTextStoreResult<TypingTestTextMeta>>
   typingTestTextStoreImportConfirm(): Promise<TypingTestTextStoreResult<TypingTestTextMeta>>
+  /** Saves `text` as a new text named `name`, with a file import's limits. */
+  typingTestTextStoreSave(name: string, text: string): Promise<TypingTestTextStoreResult<TypingTestTextMeta>>
 
   // Key Label Hub
   keyLabelHubList(params?: HubKeyLabelListParams): Promise<KeyLabelStoreResult<HubKeyLabelListResponse>>

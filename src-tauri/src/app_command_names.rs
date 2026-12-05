@@ -92,6 +92,7 @@ pub const APP_COMMANDS: &[&str] = &[
     "typing_test_text_store_delete",
     "typing_test_text_store_import",
     "typing_test_text_store_import_confirm",
+    "typing_test_text_store_save",
     // src/store_commands/snapshots.rs
     "snapshot_store_list",
     "snapshot_store_save",

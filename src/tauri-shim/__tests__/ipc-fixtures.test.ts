@@ -414,6 +414,9 @@ const CALLERS: Record<string, Caller> = {
   typingTestTextStoreImportConfirm: {
     run: ({ typingTexts }) => typingTexts.typingTextsApi.typingTestTextStoreImportConfirm(),
   },
+  typingTestTextStoreSave: {
+    run: ({ typingTexts }, [name, text]) => typingTexts.typingTextsApi.typingTestTextStoreSave(name as string, text as string),
+  },
   snapshotStoreList: { run: ({ snapshots }, [uid]) => snapshots.snapshotsApi.snapshotStoreList(uid as string) },
   snapshotStoreSave: {
     run: ({ snapshots }, [uid, json, deviceName, label, vilVersion]) =>

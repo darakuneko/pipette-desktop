@@ -5,7 +5,7 @@
 
 [[set]]
 identifier = "typing-texts"
-description = "Lists, reads, renames and deletes the typing test texts, and imports one through a file dialog, confirming the overwrite of a text of the same name."
+description = "Lists, reads, renames and deletes the typing test texts, and imports one through a file dialog, confirming the overwrite of a text of the same name, and saves a text given as a string."
 permissions = [
   "allow-typing-test-text-store-list",
   "allow-typing-test-text-store-get",
@@ -13,4 +13,5 @@ permissions = [
   "allow-typing-test-text-store-delete",
   "allow-typing-test-text-store-import",
   "allow-typing-test-text-store-import-confirm",
+  "allow-typing-test-text-store-save",
 ]

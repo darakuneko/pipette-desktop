@@ -147,6 +147,7 @@ export const VIAL_API_MEMBER_KINDS = {
   typingTestTextStoreDelete: 'request',
   typingTestTextStoreImport: 'request',
   typingTestTextStoreImportConfirm: 'request',
+  typingTestTextStoreSave: 'request',
 
   // Key Label Hub
   keyLabelHubList: 'request',

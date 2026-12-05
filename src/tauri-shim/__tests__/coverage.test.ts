@@ -213,6 +213,7 @@ const TYPING_TEXT_MEMBERS = [
   'typingTestTextStoreDelete',
   'typingTestTextStoreImport',
   'typingTestTextStoreImportConfirm',
+  'typingTestTextStoreSave',
 ]
 
 /** The Typing Test word list, dataset and Aozora Bunko import members, all
@@ -356,7 +357,7 @@ describe('shim coverage', () => {
       ...THEME_PACK_MEMBERS,
       ...TYPING_DATASET_MEMBERS,
     ]
-    expect(new Set(members).size).toBe(47)
+    expect(new Set(members).size).toBe(48)
     expect(members.filter((name) => !(name in real))).toEqual([])
     expect(members.filter((name) => name in fakes)).toEqual([])
     // Every key label and typing test text store member is in the list.
