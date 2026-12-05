@@ -45,6 +45,14 @@ struct Connection {
     /// reaches the bridge after its caller was told it failed; the task then
     /// shuts the stream down, which the bridge sees as a hang-up.
     stop: Arc<tokio::sync::Notify>,
+    /// Only watched (tests check it ends on close); stopping goes through
+    /// `stop` so the task can shut the stream down first.
+    #[cfg_attr(not(test), allow(dead_code))]
+    writer_task: tokio::task::AbortHandle,
+    /// Aborted on close, so the read half drops too: a named pipe has no
+    /// write-side shutdown, and the bridge sees the hang-up only once both
+    /// halves are gone.
+    reader_task: Mutex<Option<tokio::task::AbortHandle>>,
     pending: Pending,
     open: Arc<AtomicBool>,
 }
@@ -62,7 +70,7 @@ impl Connection {
         let (task_pending, task_open) = (Arc::clone(&pending), Arc::clone(&open));
         let stop = Arc::new(tokio::sync::Notify::new());
         let task_stop = Arc::clone(&stop);
-        tokio::spawn(async move {
+        let writer_task = tokio::spawn(async move {
             loop {
                 let line = tokio::select! {
                     biased;
@@ -84,8 +92,16 @@ impl Connection {
                 }
             }
             let _ = writer.shutdown().await;
-        });
-        Self { token, lines, stop, pending, open }
+        })
+        .abort_handle();
+        Self { token, lines, stop, writer_task, reader_task: Mutex::new(None), pending, open }
+    }
+
+    /// Hands the replies read from `read` to their calls, on a task of its
+    /// own that [`close`](Self::close) aborts.
+    fn read_replies_from<R: AsyncRead + Send + Unpin + 'static>(self: &Arc<Self>, read: R) {
+        let reader = tokio::spawn(read_replies(read, Arc::clone(self))).abort_handle();
+        *lock(&self.reader_task) = Some(reader);
     }
 
     /// Queues `line` and its newline.
@@ -106,6 +122,9 @@ impl Connection {
         self.open.store(false, Ordering::SeqCst);
         // A stored permit, so the task stops even if it is not waiting yet.
         self.stop.notify_one();
+        if let Some(reader) = lock(&self.reader_task).take() {
+            reader.abort();
+        }
         lock(&self.pending).clear();
     }
 
@@ -177,7 +196,7 @@ impl BridgeClient {
         let pending: Pending = Arc::default();
         let open = Arc::new(AtomicBool::new(true));
         let connection = Arc::new(Connection::new(token, writer, pending, open));
-        tokio::spawn(read_replies(read, Arc::clone(&connection)));
+        connection.read_replies_from(read);
         *slot = Some(Arc::clone(&connection));
         Ok(connection)
     }
@@ -403,6 +422,28 @@ mod tests {
         let mut other = other;
         tokio::time::timeout(Duration::from_secs(5), other.read_to_end(&mut written)).await.unwrap().unwrap();
         assert!(written.len() <= 8);
+    }
+
+    #[tokio::test]
+    async fn closing_stops_the_reader_and_the_writer() {
+        let (stream, _other) = tokio::io::duplex(8);
+        let (read, write) = tokio::io::split(stream);
+        let connection = Arc::new(Connection::new(
+            "t".to_owned(),
+            write,
+            Pending::default(),
+            Arc::new(AtomicBool::new(true)),
+        ));
+        connection.read_replies_from(read);
+        let reader = lock(&connection.reader_task).clone().unwrap();
+        connection.close();
+        for _ in 0..100 {
+            if reader.is_finished() && connection.writer_task.is_finished() {
+                return;
+            }
+            tokio::task::yield_now().await;
+        }
+        panic!("a task still runs after close");
     }
 
     #[tokio::test]
