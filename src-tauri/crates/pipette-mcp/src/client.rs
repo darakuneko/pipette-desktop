@@ -41,9 +41,10 @@ struct Connection {
     /// Complete lines for the writer task, so a dropped call never leaves
     /// half a line on the stream, and a cancel follows its request.
     lines: mpsc::Sender<String>,
-    /// The writer task, aborted when the connection ends so no queued line
-    /// reaches the bridge after its caller was told it failed.
-    writer_task: tokio::task::AbortHandle,
+    /// Stops the writer task when the connection ends, so no queued line
+    /// reaches the bridge after its caller was told it failed; the task then
+    /// shuts the stream down, which the bridge sees as a hang-up.
+    stop: Arc<tokio::sync::Notify>,
     pending: Pending,
     open: Arc<AtomicBool>,
 }
@@ -59,20 +60,32 @@ impl Connection {
     ) -> Self {
         let (lines, mut queued) = mpsc::channel::<String>(MAX_QUEUED_LINES);
         let (task_pending, task_open) = (Arc::clone(&pending), Arc::clone(&open));
-        let writer_task = tokio::spawn(async move {
-            while let Some(line) = queued.recv().await {
-                if !task_open.load(Ordering::SeqCst) {
-                    return;
-                }
-                if writer.write_all(line.as_bytes()).await.is_err() {
+        let stop = Arc::new(tokio::sync::Notify::new());
+        let task_stop = Arc::clone(&stop);
+        tokio::spawn(async move {
+            loop {
+                let line = tokio::select! {
+                    biased;
+                    () = task_stop.notified() => break,
+                    line = queued.recv() => match line {
+                        Some(line) => line,
+                        None => break,
+                    },
+                };
+                let written = tokio::select! {
+                    biased;
+                    () = task_stop.notified() => break,
+                    written = writer.write_all(line.as_bytes()) => written,
+                };
+                if written.is_err() {
                     task_open.store(false, Ordering::SeqCst);
                     lock(&task_pending).clear();
                     return;
                 }
             }
-        })
-        .abort_handle();
-        Self { token, lines, writer_task, pending, open }
+            let _ = writer.shutdown().await;
+        });
+        Self { token, lines, stop, pending, open }
     }
 
     /// Queues `line` and its newline.
@@ -91,7 +104,8 @@ impl Connection {
     /// Ends the connection: no queued line is written after this.
     fn close(&self) {
         self.open.store(false, Ordering::SeqCst);
-        self.writer_task.abort();
+        // A stored permit, so the task stops even if it is not waiting yet.
+        self.stop.notify_one();
         lock(&self.pending).clear();
     }
 
@@ -181,7 +195,14 @@ async fn call_on(
     let _unanswered = CancelOnDrop { connection: Arc::clone(connection), id };
     let request =
         ClientRequest { id: Value::from(id), token: connection.token.clone(), tool: tool.to_owned(), args };
-    let line = serde_json::to_string(&request).map_err(|err| bridge_error(err.to_string()))?;
+    let line = match serde_json::to_string(&request) {
+        Ok(line) => line,
+        Err(err) => {
+            // Taken out first, so no cancel is sent for a request never sent.
+            lock(&connection.pending).remove(&id);
+            return Err(bridge_error(err.to_string()));
+        }
+    };
     if let Err(error) = connection.send(line) {
         lock(&connection.pending).remove(&id);
         return Err(error);
@@ -213,7 +234,11 @@ impl Drop for CancelOnDrop {
         let cancel = ClientCancel { cancel: Value::from(self.id), token: self.connection.token.clone() };
         // Best effort: a connection that is gone has ended the request already.
         if let Ok(line) = serde_json::to_string(&cancel) {
-            let _ = self.connection.send(line);
+            // A cancel that cannot be queued ends the connection instead:
+            // the bridge cancels every request of a client that hangs up.
+            if self.connection.send(line).is_err() {
+                self.connection.close();
+            }
         }
     }
 }
@@ -355,6 +380,29 @@ mod tests {
         let outcome = call_on(&connection, 1, "ping", ToolKind::Read, Value::Null).await;
         assert!(matches!(outcome, Err(CallError::Bridge(ref e)) if e.code == ErrorCode::BadRequest));
         assert!(!lock(&connection.pending).contains_key(&1));
+    }
+
+    #[tokio::test]
+    async fn a_cancel_that_cannot_be_queued_closes_the_connection() {
+        let (stream, other) = tokio::io::duplex(8);
+        let connection = Arc::new(Connection::new(
+            "t".to_owned(),
+            stream,
+            Pending::default(),
+            Arc::new(AtomicBool::new(true)),
+        ));
+        let _waiting = connection.register(1).unwrap();
+        while connection.send("x".repeat(100)).is_ok() {
+            tokio::task::yield_now().await;
+        }
+        drop(CancelOnDrop { connection: Arc::clone(&connection), id: 1 });
+        assert!(!connection.open.load(Ordering::SeqCst));
+        // The stream is shut down: the bridge reads to its end.
+        let mut written = Vec::new();
+        use tokio::io::AsyncReadExt;
+        let mut other = other;
+        tokio::time::timeout(Duration::from_secs(5), other.read_to_end(&mut written)).await.unwrap().unwrap();
+        assert!(written.len() <= 8);
     }
 
     #[tokio::test]
