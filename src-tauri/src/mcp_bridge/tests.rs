@@ -267,6 +267,33 @@ async fn a_dropped_connection_ends_its_requests_and_closes_the_stream() {
 }
 
 #[tokio::test]
+async fn a_client_that_hangs_up_has_its_waiting_write_cancelled_on_the_page() {
+    let forwarded = Arc::new(Mutex::new(Vec::new()));
+    let cancelled = Arc::new(Mutex::new(Vec::new()));
+    let (record, record_cancel) = (Arc::clone(&forwarded), Arc::clone(&cancelled));
+    let hub = Arc::new(Hub::with_cancel(
+        move |request: &Forwarded| record.lock().unwrap().push(request.clone()),
+        move |id| record_cancel.lock().unwrap().push(id),
+    ));
+    hub.open();
+    hub.set_ready(true);
+    let (client, server) = tokio::io::duplex(4096);
+    let served = tokio::spawn(serve_connection(server, Arc::clone(&hub), Arc::from(TOKEN), GENERATION));
+    let (_read, mut write) = tokio::io::split(client);
+    write.write_all(format!("{}\n", line(json!(1), TOKEN, "test_write")).as_bytes()).await.unwrap();
+    let ids = forwarded_ids(&forwarded, 1).await;
+    write.shutdown().await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), served)
+        .await
+        .expect("the connection ends")
+        .unwrap()
+        .unwrap();
+    assert_eq!(*cancelled.lock().unwrap(), vec![ids[0]]);
+    assert_eq!(hub.pending_count(), 0);
+    assert!(!hub.respond(ids[0], Ok(Value::Null)));
+}
+
+#[tokio::test]
 async fn a_connection_answers_at_most_a_bounded_number_of_lines_at_once() {
     let (hub, forwarded) = hub();
     let (client, server) = tokio::io::duplex(1 << 16);

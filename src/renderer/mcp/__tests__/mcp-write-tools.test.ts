@@ -320,6 +320,31 @@ describe('set_finger_assignment', () => {
     expect((applied.mock.calls[0][0] as CustomEvent).detail).toEqual({ syncUnit: `keyboards/${UID}/settings` })
   })
 
+  it('does not save after the bridge cancels during the last check', async () => {
+    const controller = new AbortController()
+    let reads = 0
+    api.pipetteSettingsGet.mockImplementation(async () => {
+      reads++
+      if (reads === 3) controller.abort()
+      return {}
+    })
+    const h = run(harness())
+    await expect(setFingerAssignment({ assignments: { '0,0': 'left-pinky' } }, { ...h.context, signal: controller.signal }))
+      .rejects.toThrow(CANCELLED)
+    expect(api.pipetteSettingsPatch).not.toHaveBeenCalled()
+  })
+
+  it('finishes a started write when the bridge cancels during it', async () => {
+    const controller = new AbortController()
+    const h = run(harness())
+    h.actions.setKeysBulk.mockImplementation(async (_entries, options) => {
+      controller.abort()
+      expect(options?.shouldContinue?.()).toBe(true)
+    })
+    await expect(setKeys({ changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }, { ...h.context, signal: controller.signal }))
+      .resolves.toMatchObject({ changed: true })
+  })
+
   it('compares later reads with the read the change was built from', async () => {
     api.pipetteSettingsGet.mockResolvedValueOnce({}).mockResolvedValue({ analyze: { fingerAssignments: { '0,1': 'left-ring' } } })
     const h = run(harness())

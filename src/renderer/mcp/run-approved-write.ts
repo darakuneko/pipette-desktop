@@ -11,16 +11,21 @@
 // the window, and the write is refused rather than applied over that edit.
 //
 // Writes run one at a time on the page too. Each has PAGE_DEADLINE_MS from
-// the moment it arrives, shorter than the bridge's five minutes
-// (pipette_mcp_wire::ToolKind::timeout), and stops at once when the bridge
-// cancels it (context.signal): the page never writes after the bridge has
-// answered.
+// the moment it arrives, and stops when the bridge cancels it
+// (context.signal). Cancellation is honoured until the write starts: it is
+// checked after every await up to the call of `write`. A started write runs
+// to completion (a half-applied restore is worse than a late one) and its
+// result is reported if the bridge still waits. The deadline is a minute
+// under the bridge's five minutes (pipette_mcp_wire::ToolKind::timeout) so a
+// write started just before it still answers in time: a full restore of the
+// virtual keyboard, its unlock included, takes about ten seconds, and the
+// margin leaves room for a slower real keyboard.
 
 import type { McpApprovalOutcome, McpApprovalRequest } from './approval-store'
 import { waitForMcpUnlock } from './unlock-gate'
 import type { McpKeyboardActions, McpToolContext, McpWriter } from './tools/context'
 
-export const PAGE_DEADLINE_MS = 4.5 * 60 * 1000
+export const PAGE_DEADLINE_MS = 4 * 60 * 1000
 
 export const REJECTED = 'rejected by the user'
 export const SUPERSEDED = 'replaced by a newer request before the user answered'
@@ -52,9 +57,8 @@ export interface ApprovedWrite {
   before?: string
   /** Whether the write needs the keyboard unlocked first. */
   needsUnlock: () => boolean
-  /** Writes; `proceed` turns false once the keyboard switched or the
-   *  request was cancelled, and a write of many parts checks it between
-   *  them. */
+  /** Writes; `proceed` turns false once the keyboard switched, and a write
+   *  of many parts checks it between them. */
   write: (proceed: () => boolean) => Promise<void>
   /** What the tool returns besides `changed` and `backupId`. */
   summary: Record<string, unknown>
@@ -95,6 +99,7 @@ async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record
     throwIfCancelled()
     if (connectedUid(context) !== uid) throw new Error(SWITCHED)
     if ((await write.readBefore()) !== before) throw new Error(STALE)
+    throwIfCancelled()
   }
   try {
     await checkUnchanged()
@@ -110,7 +115,8 @@ async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record
       backupId = saved.entry.id
       await checkUnchanged()
     }
-    await write.write(() => !signal.aborted && connectedUid(context) === uid)
+    throwIfCancelled()
+    await write.write(() => connectedUid(context) === uid)
     return { changed: true, ...write.summary, ...(backupId ? { backupId } : {}) }
   } finally {
     writer.endApproval()

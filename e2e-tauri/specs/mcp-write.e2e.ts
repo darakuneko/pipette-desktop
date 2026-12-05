@@ -161,8 +161,11 @@ describe('MCP writes', () => {
   it('restores the backup the write saved', async () => {
     const restored = startCall<{ changed: boolean }>('restore_snapshot', { id: backupId, source: 'backup' })
     await approveInModal()
+    const restoreStarted = Date.now()
     await unlockIfAsked()
     expect((await restored).changed).toBe(true)
+    // From the approval to the answer: the time a full restore takes.
+    console.log(`[mcp-write] restore after approval took ${Date.now() - restoreStarted} ms`)
     expect(await keycodeAt(target.row, target.col)).toBe(target.before)
   })
 })

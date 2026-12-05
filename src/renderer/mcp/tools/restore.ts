@@ -81,7 +81,7 @@ export async function restoreSnapshot(args: unknown, context: McpToolContext): P
     write: async (proceed) => {
       // applyVilFile cannot stop part way: the keyboard is checked once more
       // right before it.
-      if (!proceed()) throw new Error('the connected keyboard changed or the request was cancelled; nothing was written')
+      if (!proceed()) throw new Error('the connected keyboard changed; nothing was written')
       const result = await actions.applyVilFile(target)
       if (!result.ok) {
         throw new Error(result.rolledBack

@@ -212,7 +212,11 @@ where
         read = reading => read?,
         written = &mut writer => return written,
     }
-    // The writer ends once every in-flight request has answered.
+    // The client is gone: its requests still in flight are dropped, which
+    // drops their pending entries and cancels them on the page (`mcp:cancel`)
+    // so nothing is approved or written for a client no longer listening.
+    tasks.abort_all();
+    while tasks.join_next().await.is_some() {}
     writer.await
 }
 
