@@ -16,8 +16,8 @@ use pipette_mcp_wire::{
     BridgeError, ClientCancel, ClientRequest, ErrorCode, Outcome, Reply, ToolKind, token_path,
 };
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader, WriteHalf};
-use tokio::sync::oneshot;
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::sync::{mpsc, oneshot};
 
 /// What a call reports when it cannot reach the bridge.
 pub const NOT_RUNNING: &str = "Pipette is not running, or its MCP integration is off. \
@@ -34,12 +34,42 @@ impl<S: AsyncRead + AsyncWrite + Send + 'static> Stream for S {}
 
 struct Connection {
     token: String,
-    writer: tokio::sync::Mutex<WriteHalf<Box<dyn Stream + Unpin>>>,
+    /// Complete lines for the writer task, so a dropped call never leaves
+    /// half a line on the stream, and a cancel follows its request.
+    lines: mpsc::UnboundedSender<String>,
     pending: Pending,
     open: Arc<AtomicBool>,
 }
 
 impl Connection {
+    /// A connection writing to `writer` through a task of its own. A write
+    /// that fails marks it closed and ends the calls still waiting.
+    fn new<W: AsyncWrite + Send + Unpin + 'static>(
+        token: String,
+        mut writer: W,
+        pending: Pending,
+        open: Arc<AtomicBool>,
+    ) -> Self {
+        let (lines, mut queued) = mpsc::unbounded_channel::<String>();
+        let (task_pending, task_open) = (Arc::clone(&pending), Arc::clone(&open));
+        tokio::spawn(async move {
+            while let Some(line) = queued.recv().await {
+                if writer.write_all(line.as_bytes()).await.is_err() {
+                    task_open.store(false, Ordering::SeqCst);
+                    lock(&task_pending).clear();
+                    return;
+                }
+            }
+        });
+        Self { token, lines, pending, open }
+    }
+
+    /// Queues `line` and its newline; false when the writer has stopped.
+    fn send(&self, mut line: String) -> bool {
+        line.push('\n');
+        self.lines.send(line).is_ok()
+    }
+
     /// Waits for the reply to `id`. The reader clears the pending calls after
     /// it marks the connection closed, so a call registered after that
     /// clearing sees the mark here and ends now instead of at its timeout.
@@ -93,33 +123,7 @@ impl BridgeClient {
     pub async fn call(&self, tool: &str, kind: ToolKind, args: Value) -> Result<Value, CallError> {
         let connection = self.connection().await.map_err(|_| CallError::NotRunning)?;
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let receive = connection.register(id)?;
-        let _unanswered = CancelOnDrop { connection: Arc::clone(&connection), id };
-        let request = ClientRequest {
-            id: Value::from(id),
-            token: connection.token.clone(),
-            tool: tool.to_owned(),
-            args,
-        };
-        let mut line = serde_json::to_string(&request).map_err(|err| bridge_error(err.to_string()))?;
-        line.push('\n');
-        if connection.writer.lock().await.write_all(line.as_bytes()).await.is_err() {
-            lock(&connection.pending).remove(&id);
-            connection.open.store(false, Ordering::SeqCst);
-            return Err(CallError::NotRunning);
-        }
-        match tokio::time::timeout(kind.timeout() + REPLY_GRACE, receive).await {
-            Ok(Ok(outcome)) => outcome.map_err(CallError::Bridge),
-            // The connection ended before the reply.
-            Ok(Err(_)) => Err(CallError::NotRunning),
-            Err(_) => {
-                lock(&connection.pending).remove(&id);
-                Err(CallError::Bridge(BridgeError::new(
-                    ErrorCode::Timeout,
-                    "Pipette did not answer in time.",
-                )))
-            }
-        }
+        call_on(&connection, id, tool, kind, args).await
     }
 
     /// The open connection, or a new one.
@@ -134,10 +138,38 @@ impl BridgeClient {
         let pending: Pending = Arc::default();
         let open = Arc::new(AtomicBool::new(true));
         tokio::spawn(read_replies(read, Arc::clone(&pending), Arc::clone(&open)));
-        let connection =
-            Arc::new(Connection { token, writer: tokio::sync::Mutex::new(writer), pending, open });
+        let connection = Arc::new(Connection::new(token, writer, pending, open));
         *slot = Some(Arc::clone(&connection));
         Ok(connection)
+    }
+}
+
+/// Sends request `id` on `connection` and waits for its reply.
+async fn call_on(
+    connection: &Arc<Connection>,
+    id: u64,
+    tool: &str,
+    kind: ToolKind,
+    args: Value,
+) -> Result<Value, CallError> {
+    let receive = connection.register(id)?;
+    let _unanswered = CancelOnDrop { connection: Arc::clone(connection), id };
+    let request =
+        ClientRequest { id: Value::from(id), token: connection.token.clone(), tool: tool.to_owned(), args };
+    let line = serde_json::to_string(&request).map_err(|err| bridge_error(err.to_string()))?;
+    if !connection.send(line) {
+        lock(&connection.pending).remove(&id);
+        connection.open.store(false, Ordering::SeqCst);
+        return Err(CallError::NotRunning);
+    }
+    match tokio::time::timeout(kind.timeout() + REPLY_GRACE, receive).await {
+        Ok(Ok(outcome)) => outcome.map_err(CallError::Bridge),
+        // The connection ended before the reply.
+        Ok(Err(_)) => Err(CallError::NotRunning),
+        Err(_) => {
+            lock(&connection.pending).remove(&id);
+            Err(CallError::Bridge(BridgeError::new(ErrorCode::Timeout, "Pipette did not answer in time.")))
+        }
     }
 }
 
@@ -154,15 +186,11 @@ impl Drop for CancelOnDrop {
         if lock(&self.connection.pending).remove(&self.id).is_none() {
             return;
         }
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
         let cancel = ClientCancel { cancel: Value::from(self.id), token: self.connection.token.clone() };
-        let Ok(mut line) = serde_json::to_string(&cancel) else { return };
-        line.push('\n');
-        let connection = Arc::clone(&self.connection);
         // Best effort: a connection that is gone has ended the request already.
-        runtime.spawn(async move {
-            let _ = connection.writer.lock().await.write_all(line.as_bytes()).await;
-        });
+        if let Ok(line) = serde_json::to_string(&cancel) {
+            self.connection.send(line);
+        }
     }
 }
 
@@ -222,27 +250,18 @@ mod tests {
 
     fn connection(open: bool) -> Connection {
         let (stream, _other) = tokio::io::duplex(64);
-        let stream: Box<dyn Stream + Unpin> = Box::new(stream);
-        let (_, writer) = tokio::io::split(stream);
-        Connection {
-            token: String::new(),
-            writer: tokio::sync::Mutex::new(writer),
-            pending: Pending::default(),
-            open: Arc::new(AtomicBool::new(open)),
-        }
+        Connection::new(String::new(), stream, Pending::default(), Arc::new(AtomicBool::new(open)))
     }
 
     #[tokio::test]
     async fn a_dropped_call_sends_a_cancel_line_and_an_answered_one_does_not() {
         let (stream, other) = tokio::io::duplex(4096);
-        let stream: Box<dyn Stream + Unpin> = Box::new(stream);
-        let (_, writer) = tokio::io::split(stream);
-        let connection = Arc::new(Connection {
-            token: "t".to_owned(),
-            writer: tokio::sync::Mutex::new(writer),
-            pending: Pending::default(),
-            open: Arc::new(AtomicBool::new(true)),
-        });
+        let connection = Arc::new(Connection::new(
+            "t".to_owned(),
+            stream,
+            Pending::default(),
+            Arc::new(AtomicBool::new(true)),
+        ));
         let _answered = connection.register(1).unwrap();
         lock(&connection.pending).remove(&1);
         drop(CancelOnDrop { connection: Arc::clone(&connection), id: 1 });
@@ -252,6 +271,26 @@ mod tests {
         let mut lines = BufReader::new(other).lines();
         let line = tokio::time::timeout(Duration::from_secs(5), lines.next_line()).await.unwrap().unwrap();
         assert_eq!(line.as_deref(), Some(r#"{"cancel":2,"token":"t"}"#));
+    }
+
+    #[tokio::test]
+    async fn a_call_dropped_while_its_line_is_blocked_still_sends_whole_lines() {
+        // A buffer far smaller than the request, so its write waits for the reader.
+        let (stream, other) = tokio::io::duplex(8);
+        let connection = Arc::new(Connection::new(
+            "t".to_owned(),
+            stream,
+            Pending::default(),
+            Arc::new(AtomicBool::new(true)),
+        ));
+        let args = serde_json::json!({ "text": "x".repeat(1000) });
+        let call = call_on(&connection, 5, "ping", ToolKind::Read, args);
+        assert!(tokio::time::timeout(Duration::from_millis(50), call).await.is_err());
+        let mut lines = BufReader::new(other).lines();
+        let request: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+        assert_eq!(request["id"], 5);
+        assert_eq!(request["tool"], "ping");
+        assert_eq!(lines.next_line().await.unwrap().as_deref(), Some(r#"{"cancel":5,"token":"t"}"#));
     }
 
     #[tokio::test]
