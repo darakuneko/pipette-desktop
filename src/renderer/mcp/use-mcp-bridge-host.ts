@@ -28,9 +28,21 @@ export async function answerMcpRequest(
   }
 }
 
+/** The longest a queued write waits for the page to render the one before
+ *  it; a write that changed nothing App renders does not hold it longer. */
+export const RENDER_WAIT_MS = 1000
+
 export function useMcpBridgeHost(source: McpKeyboardSource, tools: McpToolRegistry = MCP_TOOLS): void {
   const sourceRef = useRef(source)
   sourceRef.current = source
+  // Waiters of context.rendered, released after the next commit (sourceRef
+  // holds that render's keyboard by then).
+  const renderWaitersRef = useRef(new Set<() => void>())
+  useEffect(() => {
+    const waiters = [...renderWaitersRef.current]
+    renderWaitersRef.current.clear()
+    for (const release of waiters) release()
+  })
   useEffect(() => {
     const context: McpToolContext = {
       keyboard: () => connectedKeyboard(sourceRef.current),
@@ -41,6 +53,16 @@ export function useMcpBridgeHost(source: McpKeyboardSource, tools: McpToolRegist
         endApproval: endMcpApproval,
         clearKeymapHistory: () => sourceRef.current.keymapEditorRef?.current?.clearHistory(),
       },
+      rendered: () => new Promise<void>((resolve) => {
+        const waiters = renderWaitersRef.current
+        const release = () => {
+          clearTimeout(timer)
+          waiters.delete(release)
+          resolve()
+        }
+        const timer = setTimeout(release, RENDER_WAIT_MS)
+        waiters.add(release)
+      }),
     }
     // A request the bridge cancels (timed out, its client gone) aborts the
     // signal its handler holds.

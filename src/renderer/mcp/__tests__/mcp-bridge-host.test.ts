@@ -2,10 +2,11 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import type { McpRequest } from '../../../shared/types/mcp'
 import { MCP_TOOLS, runMcpTool } from '../mcp-tool-registry'
 import { answerMcpRequest, useMcpBridgeHost } from '../use-mcp-bridge-host'
+import { runSerializedWrite } from '../run-approved-write'
 import type { McpToolContext } from '../tools/context'
 import { emptyState } from '../../hooks/keyboard-types'
 
@@ -104,6 +105,24 @@ describe('useMcpBridgeHost', () => {
     await vi.waitFor(() => expect(seen).toBeDefined())
     cancelListener?.(9)
     await vi.waitFor(() => expect(mcpRespond).toHaveBeenCalledWith(9, { result: 'stopped' }))
+  })
+
+  it('starts a queued write only once the page rendered the one before it', async () => {
+    const source = (layers: number) => ({ keyboard: { ...emptyState(), uid: '0x1', layers }, deviceName: 'Board' })
+    let rerender: ((props: { layers: number }) => void) | undefined
+    const tools = {
+      ...MCP_TOOLS_OVERRIDE,
+      // Its state reaches the page in a render after its promise resolved.
+      write: (_args: unknown, ctx: McpToolContext) => runSerializedWrite(ctx, async () => {
+        setTimeout(() => rerender?.({ layers: 2 }), 50)
+      }),
+      read: (_args: unknown, ctx: McpToolContext) => runSerializedWrite(ctx, async () => ctx.keyboard()?.state.layers),
+    }
+    const hook = renderHook(({ layers }) => useMcpBridgeHost(source(layers), tools), { initialProps: { layers: 1 } })
+    rerender = (props) => act(() => hook.rerender(props))
+    listener?.({ id: 1, tool: 'write', args: null })
+    listener?.({ id: 2, tool: 'read', args: null })
+    await vi.waitFor(() => expect(mcpRespond).toHaveBeenCalledWith(2, { result: 2 }))
   })
 
   it('logs a failed answer instead of throwing', async () => {

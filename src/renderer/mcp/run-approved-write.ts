@@ -66,7 +66,8 @@ export interface ApprovedWrite {
 
 let queue: Promise<unknown> = Promise.resolve()
 
-/** Runs `task` after every write queued before it, with a signal that
+/** Runs `task` after every write queued before it has finished and been
+ *  rendered (McpToolContext.rendered), with a signal that
  *  aborts at PAGE_DEADLINE_MS from now or when the bridge cancels the
  *  request (context.signal). */
 export function runSerializedWrite<T>(context: McpToolContext, task: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -80,7 +81,10 @@ export function runSerializedWrite<T>(context: McpToolContext, task: (signal: Ab
     clearTimeout(deadline)
     outer?.removeEventListener('abort', cancel)
   })
-  queue = run.catch(() => undefined)
+  // The next write starts once the page has rendered this one, so its reads
+  // of context.keyboard() see what this one wrote.
+  const settled = () => context.rendered?.()
+  queue = run.then(settled, settled).catch(() => undefined)
   return run
 }
 

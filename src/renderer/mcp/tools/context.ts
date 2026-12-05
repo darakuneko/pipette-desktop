@@ -79,6 +79,10 @@ export interface McpToolContext {
   writer?: McpWriter
   /** Aborted when the bridge answered the request without the page. */
   signal?: AbortSignal
+  /** Resolves once the page has rendered after the call (so `keyboard`
+   *  shows what a write just changed), or after a short bound when nothing
+   *  renders. Absent outside the bridge host. */
+  rendered?: () => Promise<void>
 }
 
 export type McpToolHandler = (args: unknown, context: McpToolContext) => unknown
