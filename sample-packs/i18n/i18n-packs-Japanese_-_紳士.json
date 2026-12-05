@@ -1,5 +1,5 @@
 {
-  "version": "0.1.132",
+  "version": "0.1.133",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -1047,7 +1047,7 @@
     "mcpStatusFailed": "起動できませんでした: {{error}}。一度オフにし、再度オンにしていただければ再試行いたします。",
     "mcpBackupNote": "MCP のバックアップはこの PC のみに保存され、同期はされません。直近 10 件のみを保持し、古いものから削除いたします。",
     "mcpClientConfig": "MCP クライアントの設定",
-    "mcpClientConfigDescription": "こちらを MCP クライアントの設定（例: claude_desktop_config.json）にお加えください",
+    "mcpClientConfigDescription": "こちらを MCP クライアントの設定にお加えください。加える場所と方法はクライアントごとに異なりますゆえ（例: Claude Desktop では claude_desktop_config.json）、お使いのクライアントの手順に従ってくださいませ。",
     "mcpInstallFirst": "まずはコマンドをインストールなさってください。AppImage 自身のパスは起動のたびに変わりますゆえ",
     "mcpSidecarOutdated": "本アプリには新しいコマンドがございます。どうぞ今一度インストールして更新なさってください",
     "mcpSidecarMissing": "Pipette の隣に MCP コマンド（pipette-mcp）が見当たりません",

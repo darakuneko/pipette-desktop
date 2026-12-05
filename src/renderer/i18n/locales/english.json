@@ -1,5 +1,5 @@
 {
-  "version": "0.1.132",
+  "version": "0.1.133",
   "name": "English",
   "common": {
     "save": "Save",
@@ -1057,7 +1057,7 @@
     "mcpStatusFailed": "Could not start: {{error}}. Turn it off and on again to retry.",
     "mcpBackupNote": "MCP backups are stored only on this PC and are not synced. Only the last 10 are kept; older ones are deleted.",
     "mcpClientConfig": "MCP Client Configuration",
-    "mcpClientConfigDescription": "Add this to your MCP client's configuration (for example claude_desktop_config.json)",
+    "mcpClientConfigDescription": "Add this to your MCP client's configuration. Where and how to add it differs by client (for example claude_desktop_config.json for Claude Desktop), so follow that client's own instructions.",
     "mcpInstallFirst": "Install the command first: the AppImage's own path changes every time it starts",
     "mcpSidecarOutdated": "A newer version of the command is in this app: install it again to update it",
     "mcpSidecarMissing": "The MCP command (pipette-mcp) was not found next to Pipette",

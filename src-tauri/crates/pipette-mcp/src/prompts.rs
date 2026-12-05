@@ -18,6 +18,9 @@ const WRITES_NEED_APPROVAL: &str = "Every change you make to the keyboard waits 
 Pipette's window; tell the user to look there, and never claim a change was applied before the tool says so. \
 Pipette saves a backup before each change (list_backups); restore_snapshot with source backup puts one back.";
 
+const TARGET_KEYBOARD: &str = "The keyboard tools act on the keyboard whose keymap Pipette is showing; if none \
+is shown, ask me to select a keyboard from the device list in Pipette to show its keymap.";
+
 const TAPPING_TERM_CAVEAT: &str = "A tapping term suggestion is an estimate from typing data, not a safety \
 guarantee: say so, and suggest small steps the user can try and undo.";
 
@@ -37,7 +40,7 @@ const PROMPTS: &[PromptDef] = &[
 5. Only after I agree, call set_keys with the changes. For a key that would do better as a combo, tap dance, \
 key override or macro, use set_combo, set_tap_dance, set_key_override or set_macro; set_layout_options changes \
 which physical keys exist.\n\n\
-{caveat}\n\n{approval}",
+{target}\n\n{caveat}\n\n{approval}",
     },
     PromptDef {
         name: "typing-advice",
@@ -54,7 +57,7 @@ which physical keys exist.\n\n\
 set_qmk_setting (the Tapping Term setting).\n\
 5. Summarize what stands out and give a few concrete things to practice. If I want a drill, save it with \
 save_practice_text so I can type it in Pipette's typing test.\n\n\
-{caveat}\n\n{approval}",
+{target}\n\n{caveat}\n\n{approval}",
     },
 ];
 
@@ -79,7 +82,12 @@ pub fn get(name: &str, arguments: Option<&JsonObject>) -> Option<GetPromptResult
         .unwrap_or("not given");
     let text = fill(
         def.template,
-        &[("argument", value), ("approval", WRITES_NEED_APPROVAL), ("caveat", TAPPING_TERM_CAVEAT)],
+        &[
+            ("argument", value),
+            ("approval", WRITES_NEED_APPROVAL),
+            ("caveat", TAPPING_TERM_CAVEAT),
+            ("target", TARGET_KEYBOARD),
+        ],
     );
     Some(
         GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)])
@@ -133,6 +141,7 @@ mod tests {
         assert!(advice.contains("period: 30d."));
         assert!(advice.contains("not a safety guarantee"));
         assert!(advice.contains("approval"));
+        assert!(advice.contains("whose keymap Pipette is showing"));
         let optimize = text(&get("optimize-keymap", None).expect("the prompt"));
         assert!(optimize.contains("Goal: not given."));
         assert!(optimize.contains("set_keys") && optimize.contains("approval"));

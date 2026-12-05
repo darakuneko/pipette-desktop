@@ -73,7 +73,7 @@ describe('typing tools', () => {
     await expect(getTypingSummary({ device_scope: 'other' }, testContext())).rejects.toThrow('device_scope')
   })
 
-  it('needs a uid when nothing is connected', async () => {
+  it('needs a uid when no keymap is shown', async () => {
     await expect(getTypingSummary({}, testContext(null))).rejects.toThrow('uid is required')
     await expect(getTypingSummary({ uid: 'other' }, testContext(null))).resolves.toMatchObject({ uid: 'other' })
   })

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What restoring a snapshot or a backup changes on the connected keyboard:
+// What restoring a snapshot or a backup changes on the keyboard whose
+// keymap Pipette is showing:
 // the approval request of restore_snapshot. It covers what applyVilFile
 // (useKeyboardPersistence.ts) writes: keymap, encoders, macros, layout
 // options, the dynamic entries, the QMK settings the keyboard supports, and

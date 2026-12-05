@@ -87,12 +87,37 @@ describe('McpApprovalModal', () => {
     expect(screen.queryByTestId('mcp-approval-modal')).toBeNull()
   })
 
-  it.each(['mcp-approval-reject', 'mcp-approval-close', 'mcp-approval-backdrop'])('rejects with %s', async (testid) => {
+  it.each(['mcp-approval-reject', 'mcp-approval-close'])('rejects with %s', async (testid) => {
     render(<McpApprovalModal />)
     const { answer } = await ask({ ...REQUEST, backup: false })
     expect(screen.queryByTestId('mcp-approval-backup-note')).toBeNull()
     fireEvent.click(screen.getByTestId(testid))
     await expect(answer).resolves.toBe('rejected')
+  })
+
+  it('keeps waiting on a click outside the modal', async () => {
+    render(<McpApprovalModal />)
+    const { answer } = await ask()
+    let settled = false
+    void answer.then(() => { settled = true })
+    fireEvent.click(screen.getByTestId('mcp-approval-backdrop'))
+    await act(async () => {})
+    expect(settled).toBe(false)
+    expect(screen.getByTestId('mcp-approval-modal')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('mcp-approval-reject'))
+    await expect(answer).resolves.toBe('rejected')
+  })
+
+  it('keeps its clicks from window listeners of the page underneath', async () => {
+    const onWindowClick = vi.fn()
+    window.addEventListener('click', onWindowClick)
+    render(<McpApprovalModal />)
+    const { answer } = await ask()
+    fireEvent.click(screen.getByTestId('mcp-approval-backdrop'))
+    fireEvent.click(screen.getByTestId('mcp-approval-reject'))
+    window.removeEventListener('click', onWindowClick)
+    await expect(answer).resolves.toBe('rejected')
+    expect(onWindowClick).not.toHaveBeenCalled()
   })
 
   it('rejects the waiting write when it goes away', async () => {

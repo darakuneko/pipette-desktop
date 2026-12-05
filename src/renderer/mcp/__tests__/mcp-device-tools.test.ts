@@ -13,7 +13,7 @@ import {
   getStatus,
   listKeyboards,
 } from '../tools/device'
-import { NO_KEYBOARD, connectedKeyboard } from '../tools/context'
+import { NO_KEYBOARD, shownKeyboard } from '../tools/context'
 import { diffSnapshot, listSnapshots } from '../tools/snapshots'
 import { installApi, key, keyboardState, testContext, testKeyboard, UID } from './mcp-tools-fixtures'
 
@@ -21,13 +21,13 @@ beforeEach(() => {
   installApi()
 })
 
-describe('connectedKeyboard', () => {
-  it('needs a connected device and a loaded keyboard', () => {
+describe('shownKeyboard', () => {
+  it('needs a selected device and a loaded keyboard', () => {
     const keyboard = keyboardState()
-    expect(connectedKeyboard({ keyboard, deviceName: null })).toBeNull()
-    expect(connectedKeyboard({ keyboard: { ...keyboard, loading: true }, deviceName: 'x' })).toBeNull()
-    expect(connectedKeyboard({ keyboard: { ...keyboard, isDummy: true }, deviceName: 'x' })).toBeNull()
-    expect(connectedKeyboard({ keyboard, deviceName: 'x' })?.state.uid).toBe(UID)
+    expect(shownKeyboard({ keyboard, deviceName: null })).toBeNull()
+    expect(shownKeyboard({ keyboard: { ...keyboard, loading: true }, deviceName: 'x' })).toBeNull()
+    expect(shownKeyboard({ keyboard: { ...keyboard, isDummy: true }, deviceName: 'x' })).toBeNull()
+    expect(shownKeyboard({ keyboard, deviceName: 'x' })?.state.uid).toBe(UID)
   })
 })
 
@@ -36,14 +36,14 @@ describe('device tools', () => {
     expect(await listKeyboards()).toEqual({ keyboards: [{ uid: UID, name: 'Test Board' }] })
   })
 
-  it('reports the status, connected or not', () => {
-    expect(getStatus({}, testContext(null))).toEqual({ connected: false })
+  it('reports the status, shown or not', () => {
+    expect(getStatus({}, testContext(null))).toEqual({ shown: false })
     expect(getStatus({}, testContext())).toMatchObject({
-      connected: true, name: 'Test Board', uid: UID, vialProtocol: 6, layers: 2, locked: true,
+      shown: true, name: 'Test Board', uid: UID, vialProtocol: 6, layers: 2, locked: true,
     })
   })
 
-  it('refuses keyboard reads while nothing is connected', () => {
+  it('refuses keyboard reads while no keymap is shown', () => {
     for (const tool of [getKeymap, getDynamicEntries, getMacros, getQmkSettings, getLighting, getEncoders, getLayoutOptions]) {
       expect(() => tool({}, testContext(null))).toThrow(NO_KEYBOARD)
     }
@@ -128,7 +128,7 @@ describe('snapshot tools', () => {
     })
   })
 
-  it('needs a uid when nothing is connected', async () => {
+  it('needs a uid when no keymap is shown', async () => {
     await expect(listSnapshots({}, testContext(null))).rejects.toThrow('uid is required')
   })
 

@@ -18,7 +18,7 @@ interface Harness {
   approve: ReturnType<typeof vi.fn>
   clearKeymapHistory: ReturnType<typeof vi.fn>
   order: string[]
-  /** Replaces the connected keyboard (null: disconnected). */
+  /** Replaces the shown keyboard (null: disconnected). */
   setState: (state: KeyboardState | null) => void
   state: () => KeyboardState | null
 }
@@ -140,7 +140,7 @@ describe('set_keys', () => {
     expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
   })
 
-  it('refuses when another keyboard is connected after the approval', async () => {
+  it('refuses when another keyboard is shown after the approval', async () => {
     const h = run(harness())
     h.approve.mockImplementation(async () => {
       h.setState({ ...keyboardState(), uid: '0xOTHER' })
@@ -175,7 +175,7 @@ describe('set_keys', () => {
     const h = run(harness())
     h.actions.waitForUnlock.mockReturnValue(new Promise(() => {}))
     const pending = setKeys({ changes: [{ layer: 1, row: 1, col: 1, keycode: 'QK_BOOT' }] }, h.context)
-    const failed = expect(pending).rejects.toThrow('disconnected')
+    const failed = expect(pending).rejects.toThrow('the keyboard shown in Pipette changed while the write waited for the unlock')
     await vi.advanceTimersByTimeAsync(0)
     h.setState(null)
     await vi.advanceTimersByTimeAsync(1000)
@@ -244,7 +244,7 @@ describe('set_keys', () => {
     expect(h.order.filter((step) => step === 'approve' || step === 'end')).toEqual(['approve', 'end', 'approve', 'end'])
   })
 
-  it('stops between keys when another keyboard is connected', async () => {
+  it('stops between keys when another keyboard is shown', async () => {
     const h = run(harness())
     h.actions.setKeysBulk.mockImplementation(async (_entries, options) => {
       h.setState({ ...keyboardState(), uid: '0xOTHER' })

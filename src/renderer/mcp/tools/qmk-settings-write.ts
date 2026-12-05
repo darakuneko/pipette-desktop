@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The MCP set_qmk_setting tool: one QMK setting the connected keyboard
-// supports, named by qsid (and bit, for a flag sharing its qsid) or by its
+// The MCP set_qmk_setting tool: one QMK setting that the keyboard whose
+// keymap Pipette is showing supports, named by qsid (and bit, for a flag sharing its qsid) or by its
 // title, checked against the setting's type and range as the QMK settings
 // editor (QmkSettings.tsx) offers them. The value is written to the device
 // and recorded in useKeyboard's state, as the editor's Save does.

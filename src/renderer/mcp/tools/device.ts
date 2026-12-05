@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// MCP read tools for the connected keyboard: its status, keymap, dynamic
+// MCP read tools for the keyboard whose keymap Pipette is showing: its status, keymap, dynamic
 // entries, macros, QMK settings, lighting, encoders and layout options,
 // read from the state App's useKeyboard holds (no extra device round
 // trips). Keycodes come out as QMK ids under the device's own protocol.
@@ -23,10 +23,10 @@ export async function listKeyboards(): Promise<unknown> {
 
 export function getStatus(_args: unknown, context: McpToolContext): unknown {
   const keyboard = context.keyboard()
-  if (!keyboard) return { connected: false }
+  if (!keyboard) return { shown: false }
   const { state } = keyboard
   return {
-    connected: true,
+    shown: true,
     name: state.definition?.name ?? keyboard.deviceName,
     deviceName: keyboard.deviceName,
     uid: state.uid,

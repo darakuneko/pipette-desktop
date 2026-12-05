@@ -2423,7 +2423,7 @@ A pre-release (beta) of Pipette is offered both betas and releases; a release is
 #### Setting Up a Client
 
 1. Turn **MCP Integration** ON. The line under the toggle shows **Waiting for MCP clients (N connected)** with the address clients connect to (a socket file on Linux and macOS, a named pipe on Windows). If it shows **Could not start**, turn the toggle OFF and ON again to retry.
-2. The **MCP Client Configuration** box below shows the JSON entry (`mcpServers` → `pipette`) that starts Pipette's MCP command, `pipette-mcp`, with your data folder. Click **Copy** and add it to your MCP client's configuration (for example `claude_desktop_config.json`, or a Claude Code MCP configuration). Then restart or reload the client.
+2. The **MCP Client Configuration** box below shows the JSON entry (`mcpServers` → `pipette`) that starts Pipette's MCP command, `pipette-mcp`, with your data folder. Click **Copy** and add it to your MCP client's configuration (for example `claude_desktop_config.json`, or a Claude Code MCP configuration). Where and how to add the entry differs by client, so follow that client's own instructions. Then restart or reload the client.
 3. **AppImage (Linux):** the AppImage's own path changes every time it starts, so the box first asks you to **Install Command**. It copies `pipette-mcp` to `~/.local/bin/pipette-mcp`, and the copied JSON points there. When a newer Pipette carries a newer command, the box says so: click **Install Command** again to update it. Pipette never deletes this copy. Other builds (deb, Windows, macOS) use the command next to Pipette's executable, so there is nothing to install.
 
 Turning the toggle OFF stops the connection at once; the client's calls fail until you turn it ON again.
@@ -2439,6 +2439,8 @@ Turning the toggle OFF stops the connection at once; the client's calls fail unt
 | Change Pipette's settings for the keyboard | `set_layer_name`, `set_finger_assignment` | Every time |
 | Save | `save_snapshot` (a named snapshot in the snapshot list, synced like yours), `save_practice_text` (a Typing Test text), `export_keymap` (opens the save dialog: `.vil`, PDF or `keymap.c`; you pick where to save) | No |
 
+The keyboard tools act on the keyboard whose keymap Pipette is showing. A keyboard that is only listed on the device selection screen does not count, so select a keyboard from the device list in Pipette to show its keymap first. While no keymap is shown, `get_status` returns `{ shown: false }`, the other keyboard tools return an error, and the typing statistics tools need a keyboard's `uid` (from `list_keyboards`).
+
 The client also gets two prompts — **optimize-keymap** (suggest keymap changes from your typing data, compare them, and apply the ones you approve) and **typing-advice** (read the statistics and give practical advice) — and this operation guide as reference text.
 
 **Privacy:** the typing tools return aggregated statistics only (counts, intervals, rankings and the like). No tool returns the raw keystroke log or the text you typed. What the client sends on to its AI service is up to that client.
@@ -2450,7 +2452,7 @@ Nothing is written to the keyboard until you approve it in Pipette's window. A c
 ![MCP approval](screenshots/mcp-approval.png)
 
 - **Approve** writes the change. The modal stays open showing **Applying…** until the write ends, and the window cannot be used meanwhile.
-- **Reject** writes nothing; the client is told you rejected it. Closing the modal (the close button, Escape, or a click outside it) rejects the change the same way.
+- **Reject** writes nothing; the client is told you rejected it. Closing the modal (the close button or Escape) rejects the change the same way; a click outside the modal does nothing.
 - A request that changes nothing (every value already matches) returns without asking.
 - Changes are queued and run one at a time: the next request is shown after the current one ends. If the keyboard is disconnected or switched while a request waits, it ends without writing anything.
 - If you edit the same values in the window while the request waits, the request is refused rather than written over your edit; the client has to read again and retry.

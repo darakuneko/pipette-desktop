@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// MCP write tools on the connected keyboard's layout: set_encoder (the
-// keycode an encoder sends on a layer) and set_layout_options (one layout
+// MCP write tools on the layout of the keyboard whose keymap Pipette is
+// showing: set_encoder (the keycode an encoder sends on a layer) and set_layout_options (one layout
 // option's value). A layout option decides which physical keys exist, so its
 // approval also lists the keys that appear or go away, with their layer 0
 // keycode on the side where they exist.

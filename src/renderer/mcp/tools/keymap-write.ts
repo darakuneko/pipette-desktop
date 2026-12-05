@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// MCP write tools on the connected keyboard's keymap and its per-keyboard
-// settings: set_keys, set_layer_name and set_finger_assignment. Each goes
+// MCP write tools on the keymap and the per-keyboard settings of the
+// keyboard whose keymap Pipette is showing: set_keys, set_layer_name and set_finger_assignment. Each goes
 // through runApprovedWrite (run-approved-write.ts).
 
 import { isResetKeycode } from '../../../shared/keycodes/keycodes'

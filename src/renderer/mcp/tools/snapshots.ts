@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // MCP read tools over the keymap snapshots the user saved (the snapshot
 // store): their list, and the keymap difference between one of them and
-// the connected keyboard.
+// the keyboard whose keymap Pipette is showing.
 
 import { serialize } from '../../../shared/keycodes/keycodes'
 import { withSerializeProtocol } from '../../../shared/keycodes/with-protocol'
