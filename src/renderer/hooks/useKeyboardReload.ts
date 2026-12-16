@@ -109,7 +109,12 @@ export function useKeyboardReload(
             newState.vialRGBSpeed = mode.speed
             newState.vialRGBHue = mode.hue
             newState.vialRGBSat = mode.sat
-            newState.vialRGBVal = mode.val
+            // The keyboard can report a brightness above its maximum (a value
+            // from EEPROM or the build's default, not capped until it is next
+            // set); a write in a lit mode is capped to the maximum, so Pipette
+            // keeps the capped value. The VialRGB setters in
+            // useKeyboardLighting.ts cap the same way.
+            newState.vialRGBVal = Math.min(mode.val, info.maxBrightness)
           } else {
             console.warn(
               `[KB] Unsupported VialRGB protocol version ${info.version}, expected 1. VialRGB controls disabled.`,
