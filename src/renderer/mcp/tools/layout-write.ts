@@ -89,11 +89,16 @@ function visibleKeys(state: KeyboardState, values: Map<number, number>): Set<str
   return new Set(keys.filter((k) => k.encoderIdx < 0).map((k) => posKey(k.row, k.col)))
 }
 
+/** The layer 0 keycode at `key` ("row,col"). */
+function layer0Keycode(state: KeyboardState | undefined, key: string): number | undefined {
+  return state?.keymap.get(`0,${key}`)
+}
+
 /** The keys shown on one side only, by row and col. */
 export function layoutKeyChanges(state: KeyboardState, before: Map<number, number>, after: Map<number, number>): McpValueChange[] {
   const then = visibleKeys(state, before)
   const now = visibleKeys(state, after)
-  const id = (key: string) => qmkId(state.keymap.get(`0,${key}`) ?? 0, state.vialProtocol)
+  const id = (key: string) => qmkId(layer0Keycode(state, key) ?? 0, state.vialProtocol)
   return [...new Set([...then, ...now])]
     .filter((key) => then.has(key) !== now.has(key))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
@@ -113,10 +118,15 @@ export async function setLayoutOptions(args: unknown, context: McpToolContext): 
   const next = new Map(current).set(option.index, value)
   const packed = packLayoutOptions(next, options)
   const previous = current.get(option.index) ?? 0
+  const keyChanges = layoutKeyChanges(state, current, next)
   const sections: { title: McpSectionTitle; changes: McpValueChange[] }[] = [
     { title: 'layoutOptions', changes: [{ label: optionName(option), before: optionText(option, previous), after: optionText(option, value) }] },
-    { title: 'layoutKeys', changes: layoutKeyChanges(state, current, next) },
+    { title: 'layoutKeys', changes: keyChanges },
   ]
+  // The request shows the listed keys' layer 0 keycodes, so they are
+  // compared with the options; which keys are listed follows from the options.
+  const read = (s: KeyboardState | undefined) =>
+    JSON.stringify([s?.layoutOptions ?? null, keyChanges.map((k) => layer0Keycode(s, k.label) ?? null)])
   return runApprovedWrite({
     context, writer, actions,
     uid: state.uid,
@@ -126,8 +136,8 @@ export async function setLayoutOptions(args: unknown, context: McpToolContext): 
       backup: true,
     },
     hasChanges: packed !== state.layoutOptions,
-    before: String(state.layoutOptions),
-    readBefore: () => String(context.keyboard()?.state.layoutOptions ?? null),
+    before: read(state),
+    readBefore: () => read(context.keyboard()?.state),
     needsUnlock: () => false,
     write: () => actions.setLayoutOptions(packed),
     summary: { option: optionName(option), value: optionText(option, value), layoutOptions: packed },
