@@ -96,6 +96,7 @@ What you can do depends on whether you connect a Google account. Editing and mos
 | Offline editing (`.pipette` without a keyboard) | ✅ | ✅ |
 | Typing Test & Typing View | ✅ | ✅ |
 | Analyze — typing analytics (heatmaps · ergonomics · bigrams · layout comparison · per-app) | ✅ | ✅ |
+| MCP Integration — an AI assistant reads the keyboard and typing statistics, and changes the keyboard with your approval each time | ✅ | ✅ |
 | Download community language / theme / key-label packs from Hub | ✅ | ✅ |
 | Cloud Sync — snapshots / favorites / settings across devices | ❌ | ✅ |
 | Download remote-only keyboards on demand | ❌ | ✅ |
@@ -1269,9 +1270,9 @@ The keymap editor automatically records a history of keycode changes. You can na
 | **Popover buttons** | Last single change only (must match the open key) | Undo / Redo buttons in the popover footer (see §2.4) |
 | **Middle click on the selected key / encoder** | Last single change only (must be that key) | Select the key or encoder, then middle-click it — middle-clicking an unselected key does nothing |
 
-- History is cleared when switching keyboards, disconnecting, restoring a snapshot / loading a saved layout / importing a `.vil` file, or rewriting the keymap from a Key Label (see **Applying a Key Label to the Keymap** in §6.2) — each of these replaces some or all of the keymap, so there is nothing left in the old history that still applies. A keymap Rewrite is the one case where nothing is pushed back onto the (now-empty) stack afterward — see **Limitations** there
+- History is cleared when switching keyboards, disconnecting, restoring a snapshot / loading a saved layout / importing a `.vil` file, rewriting the keymap from a Key Label (see **Applying a Key Label to the Keymap** in §6.2), or attempting to write a key change from an MCP client (`set_keys`, see §6.8) — each of these replaces some or all of the keymap, so there is nothing left in the old history that still applies. Neither a keymap Rewrite nor an MCP `set_keys` write is recorded as an undo step, so nothing is pushed back onto the (now-empty) stack afterward — for the Rewrite, see **Limitations** there
 - The maximum history size can be configured in Settings → Defaults → **Max Keymap History** (see §6.1)
-- All keymap mutation paths are tracked: single key edits, popover selections, mod-mask changes, paste, and copy-layer operations
+- Tracked: single key and encoder edits, popover selections, mod-mask changes, and pastes of keycodes selected in the keycode palette or the Keyboard tab (a multi-key paste is undone as one step)
 
 ### 4.3 Typing Test
 
