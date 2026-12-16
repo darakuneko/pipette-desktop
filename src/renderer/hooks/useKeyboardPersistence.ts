@@ -231,6 +231,8 @@ export function useKeyboardPersistence(
           return { ok: false, rolledBack: true }
         } catch (rollbackErr) {
           console.error('[Persistence] rollback failed:', rollbackErr)
+          // The keyboard may be partly changed (keyboard-types.ts).
+          setState((s) => ({ ...s, keymapRestoreSeq: s.keymapRestoreSeq + 1 }))
           return { ok: false, rolledBack: false }
         }
       }
@@ -280,9 +282,8 @@ export function useKeyboardPersistence(
   }, [setState, stateRef, saveLayerNamesRef, serializeDeviceFields])
 
   const reset = useCallback(() => {
-    // `keymapRestoreSeq` is monotonic for the whole session (see
-    // keyboard-types.ts) so a disconnect must not zero it back out from
-    // under a consumer that is only watching for changes.
+    // A disconnect carries `keymapRestoreSeq` forward (keyboard-types.ts), so
+    // a consumer watching for a change does not see one here.
     setState((s) => ({ ...emptyState(), keymapRestoreSeq: s.keymapRestoreSeq }))
     qmkSettingsBaselineRef.current = {}
   }, [setState, qmkSettingsBaselineRef])

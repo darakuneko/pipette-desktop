@@ -235,7 +235,7 @@ describe('applyVilFile HID backup and rollback', () => {
     expect(result.current.state.keymapRestoreSeq).toBe(0)
   })
 
-  it('B3: a failure during rollback itself reports rolledBack: false and still leaves state unchanged', async () => {
+  it('B3: a failure during rollback itself reports rolledBack: false, bumps keymapRestoreSeq and leaves the rest of state unchanged', async () => {
     const setKeycode = vi.fn(async () => { throw new Error('apply failed') })
     const setLayoutOptions = vi.fn(async () => { throw new Error('rollback failed') })
     window.vialAPI = stubVialAPI({ setKeycode, setLayoutOptions })
@@ -250,7 +250,8 @@ describe('applyVilFile HID backup and rollback', () => {
     })
 
     expect(applyResult).toEqual({ ok: false, rolledBack: false })
-    expect(result.current.state.keymapRestoreSeq).toBe(0)
+    expect(result.current.state.keymapRestoreSeq).toBe(1)
+    expect(result.current.state.keymap.size).toBe(0)
   })
 
   it('B4: rollback pads a shorter backup macro buffer with zeros up to macroBufferSize', async () => {

@@ -211,6 +211,7 @@ On macOS 13 and later, **Launch at Login** registers Pipette as a login item and
 | Offline editing (`.pipette` without a keyboard) | ✅ | ✅ |
 | Typing Test & Typing View | ✅ | ✅ |
 | Analyze — typing analytics (heatmaps · ergonomics · bigrams · layout comparison · per-app) | ✅ | ✅ |
+| MCP Integration — an AI assistant reads the keyboard and typing statistics, and changes the keyboard with your approval each time | ✅ | ✅ |
 | Download community language / theme / key-label packs from Hub | ✅ | ✅ |
 | Cloud Sync — snapshots / favorites / settings across devices | ❌ | ✅ |
 | Download remote-only keyboards on demand | ❌ | ✅ |

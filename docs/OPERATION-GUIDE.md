@@ -96,6 +96,7 @@ What you can do depends on whether you connect a Google account. Editing and mos
 | Offline editing (`.pipette` without a keyboard) | ✅ | ✅ |
 | Typing Test & Typing View | ✅ | ✅ |
 | Analyze — typing analytics (heatmaps · ergonomics · bigrams · layout comparison · per-app) | ✅ | ✅ |
+| MCP Integration — an AI assistant reads the keyboard and typing statistics, and changes the keyboard with your approval each time | ✅ | ✅ |
 | Download community language / theme / key-label packs from Hub | ✅ | ✅ |
 | Cloud Sync — snapshots / favorites / settings across devices | ❌ | ✅ |
 | Download remote-only keyboards on demand | ❌ | ✅ |
@@ -1269,9 +1270,9 @@ The keymap editor automatically records a history of keycode changes. You can na
 | **Popover buttons** | Last single change only (must match the open key) | Undo / Redo buttons in the popover footer (see §2.4) |
 | **Middle click on the selected key / encoder** | Last single change only (must be that key) | Select the key or encoder, then middle-click it — middle-clicking an unselected key does nothing |
 
-- History is cleared when switching keyboards, disconnecting, restoring a snapshot / loading a saved layout / importing a `.vil` file, or rewriting the keymap from a Key Label (see **Applying a Key Label to the Keymap** in §6.2) — each of these replaces some or all of the keymap, so there is nothing left in the old history that still applies. A keymap Rewrite is the one case where nothing is pushed back onto the (now-empty) stack afterward — see **Limitations** there
+- History is cleared when switching keyboards, disconnecting, restoring a snapshot / loading a saved layout / importing a `.vil` file, rewriting the keymap from a Key Label (see **Applying a Key Label to the Keymap** in §6.2), or attempting to write a key or encoder change from an MCP client (`set_keys` / `set_encoder`, see §6.8) — each of these replaces some or all of the keymap, so there is nothing left in the old history that still applies. Neither a keymap Rewrite nor an MCP `set_keys` / `set_encoder` write is recorded as an undo step, so nothing is pushed back onto the (now-empty) stack afterward — for the Rewrite, see **Limitations** there
 - The maximum history size can be configured in Settings → Defaults → **Max Keymap History** (see §6.1)
-- All keymap mutation paths are tracked: single key edits, popover selections, mod-mask changes, paste, and copy-layer operations
+- Tracked: single key and encoder edits, popover selections, mod-mask changes, and pastes of keycodes selected in the keycode palette or the Keyboard tab (a multi-key paste is undone as one step)
 
 ### 4.3 Typing Test
 
@@ -2453,6 +2454,7 @@ Nothing is written to the keyboard until you approve it in Pipette's window. A c
 
 - **Approve** writes the change. The modal stays open showing **Applying…** until the write ends, and the window cannot be used meanwhile.
 - **Reject** writes nothing; the client is told you rejected it. Closing the modal (the close button or Escape) rejects the change the same way; a click outside the modal does nothing.
+- Before asking, Pipette checks that the values the request was built from still match. If they no longer match (for example after an earlier request or an edit in the window), or the keyboard was switched or disconnected, the request ends without asking and without writing anything; the client has to read again and retry.
 - A request that changes nothing (every value already matches) returns without asking.
 - Changes are queued and run one at a time: the next request is shown after the current one ends. If the keyboard is disconnected or switched while a request waits, it ends without writing anything.
 - If you edit the same values in the window while the request waits, the request is refused rather than written over your edit; the client has to read again and retry.
@@ -2465,6 +2467,8 @@ Nothing is written to the keyboard until you approve it in Pipette's window. A c
 Before writing the keyboard, Pipette saves a backup of the keyboard's current state. A client can list them with `list_backups` and put one back with `restore_snapshot` (which asks for your approval again).
 
 > **Note**: MCP backups are stored only on this PC, in the `mcp/backups/` folder of the data folder, and are not synced. Only the last 10 per keyboard are kept; older ones are deleted. They are not your snapshots: they do not appear in the snapshot list and do not use up its slots. To keep a state for good, or on other devices, ask for `save_snapshot`, or save a snapshot yourself. Turning MCP Integration OFF keeps the backups; Reset Keyboard Data (for that keyboard) and Reset Local Data with keyboard data selected delete them (see the [Data Guide](Data.md#mcp-integration)).
+
+Once a `set_keys` or `set_encoder` write starts (even if it then fails), or a `restore_snapshot` is applied (or fails and cannot be rolled back), the keymap editor's Undo / Redo history is cleared (§4.2), including your own earlier edits, so Undo cannot take the change back. You can go back to the state before the change by restoring the backup. A request that stops before its write starts (rejected, refused or cancelled) writes nothing and leaves the history as it is.
 
 Lighting changes (`set_lighting`) are not in the backups. The answer to the client gives the previous values so it can set them back; the lighting editor (§5.1) changes them too. Layer names and finger assignments (`set_layer_name`, `set_finger_assignment`) are Pipette settings, not keyboard data, and are not backed up either.
 

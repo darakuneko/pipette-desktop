@@ -67,6 +67,7 @@ interface Harness {
   context: McpToolContext
   actions: Actions
   approve: Mock<(request: McpApprovalRequest, signal: AbortSignal) => Promise<McpApprovalOutcome>>
+  clearKeymapHistory: Mock<() => void>
   order: string[]
   state: () => KeyboardState
   setState: (state: KeyboardState) => void
@@ -107,12 +108,13 @@ function harness(initial: KeyboardState = deviceState(), outcome: McpApprovalOut
     order.push('approve')
     return outcome
   })
+  const clearKeymapHistory = vi.fn(() => { order.push('clearHistory') })
   const context: McpToolContext = {
     keyboard: (): McpKeyboard => ({ state: current, deviceName: 'Test Board USB' }),
     now: () => NOW,
-    writer: { actions: () => actions, approve, endApproval: vi.fn(), clearKeymapHistory: vi.fn() },
+    writer: { actions: () => actions, approve, endApproval: vi.fn(), clearKeymapHistory },
   }
-  return { context, actions, approve, order, state: () => current, setState: (state) => { current = state } }
+  return { context, actions, approve, clearKeymapHistory, order, state: () => current, setState: (state) => { current = state } }
 }
 
 let api: ApiMock
@@ -324,7 +326,7 @@ describe('set_encoder and set_layout_options', () => {
     const h = harness()
     await setEncoder({ layer: 0, index: 0, direction: 'ccw', keycode: 'QK_BOOT' }, h.context)
     expect(firstRequest(h).sections?.[0]).toEqual({ title: 'encoders', changes: [{ label: '0,0,ccw', before: 'KC__VOLDOWN', after: 'QK_BOOT' }] })
-    expect(h.order).toEqual(['approve', 'unlock', 'write'])
+    expect(h.order).toEqual(['approve', 'unlock', 'write', 'clearHistory'])
     expect(h.state().encoderLayout.get('0,0,1')).toBe(0x7c00)
     await expect(setEncoder({ layer: 0, index: 1, direction: 'cw', keycode: 'KC_A' }, h.context)).rejects.toThrow('index must be an integer from 0 to 0')
     await expect(setEncoder({ layer: 0, index: 0, direction: 'up', keycode: 'KC_A' }, h.context)).rejects.toThrow('cw or ccw')
@@ -343,7 +345,24 @@ describe('set_encoder and set_layout_options', () => {
         return 'approved'
       })
       await expect(run(h)).rejects.toThrow(STALE)
+      expect(h.clearKeymapHistory).not.toHaveBeenCalled()
     }
+  })
+
+  it('set_encoder refuses without asking when the value changed before its turn', async () => {
+    const h = harness()
+    const pending = setEncoder({ layer: 0, index: 0, direction: 'cw', keycode: 'KC_A' }, h.context)
+    h.setState({ ...h.state(), encoderLayout: new Map(h.state().encoderLayout).set('0,0,0', 0x05) })
+    await expect(pending).rejects.toThrow(STALE)
+    expect(h.approve).not.toHaveBeenCalled()
+    expect(h.actions.setEncoder).not.toHaveBeenCalled()
+  })
+
+  it('set_encoder clears the keymap history when the write throws', async () => {
+    const h = harness()
+    h.actions.setEncoder.mockRejectedValue(new Error('device gone'))
+    await expect(setEncoder({ layer: 0, index: 0, direction: 'cw', keycode: 'KC_A' }, h.context)).rejects.toThrow('device gone')
+    expect(h.clearKeymapHistory).toHaveBeenCalledTimes(1)
   })
 
   it('set_layout_options lists the keys that appear and go away', async () => {
@@ -356,6 +375,24 @@ describe('set_encoder and set_layout_options', () => {
     expect(h.state().layoutOptions).toBe(1)
     await expect(setLayoutOptions({ option: 3, value: true }, h.context)).rejects.toThrow('get_layout_options')
     await expect(setLayoutOptions({ option: 0, value: 1 }, h.context)).rejects.toThrow('true or false')
+  })
+
+  it('set_layout_options refuses without asking when a listed key changed before its turn', async () => {
+    const h = harness()
+    const pending = setLayoutOptions({ option: 0, value: true }, h.context)
+    // Key (1,0) appears with the option on; its layer 0 keycode is in the request.
+    h.setState({ ...h.state(), keymap: new Map(h.state().keymap).set('0,1,0', 0x1d) })
+    await expect(pending).rejects.toThrow(STALE)
+    expect(h.approve).not.toHaveBeenCalled()
+    expect(h.actions.setLayoutOptions).not.toHaveBeenCalled()
+  })
+
+  it('set_layout_options goes ahead when a key it does not list changed', async () => {
+    const h = harness()
+    const pending = setLayoutOptions({ option: 0, value: true }, h.context)
+    h.setState({ ...h.state(), keymap: new Map(h.state().keymap).set('0,0,0', 0x1d).set('1,1,0', 0x1d) })
+    await expect(pending).resolves.toMatchObject({ changed: true })
+    expect(h.state().layoutOptions).toBe(1)
   })
 
   it('set_layout_options returns changed: false for the chosen value', async () => {

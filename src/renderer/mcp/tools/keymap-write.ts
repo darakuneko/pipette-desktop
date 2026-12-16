@@ -46,7 +46,11 @@ function keyAt(state: KeyboardState | undefined, { layer, row, col }: BulkKeyEnt
 export async function setKeys(args: unknown, context: McpToolContext): Promise<unknown> {
   const { keyboard, writer, actions } = requireWriter(context)
   const { state } = keyboard
-  const entries = parseKeyChanges(asArgs(args).changes, state).filter((e) => keyAt(state, e) !== e.keycode)
+  const listed = parseKeyChanges(asArgs(args).changes, state)
+  const entries = listed.filter((e) => keyAt(state, e) !== e.keycode)
+  // Every listed key, also those already holding their keycode: the request
+  // stands only while none of them has moved.
+  const read = (s: KeyboardState | undefined) => JSON.stringify(listed.map((e) => keyAt(s, e) ?? null))
   const protocol = state.vialProtocol
   const keys = entries.map((e) => ({
     layer: e.layer, row: e.row, col: e.col,
@@ -58,7 +62,8 @@ export async function setKeys(args: unknown, context: McpToolContext): Promise<u
     uid: state.uid,
     request: { tool: 'set_keys', keys, backup: true },
     hasChanges: entries.length > 0,
-    readBefore: () => JSON.stringify(entries.map((e) => keyAt(context.keyboard()?.state, e) ?? null)),
+    before: read(state),
+    readBefore: () => read(context.keyboard()?.state),
     needsUnlock: () =>
       context.keyboard()?.state.unlockStatus.unlocked === false && entries.some((e) => isResetKeycode(e.keycode)),
     write: async (proceed) => {
@@ -68,12 +73,10 @@ export async function setKeys(args: unknown, context: McpToolContext): Promise<u
         if (!(err instanceof BulkKeyWriteError)) throw err
         const reason = err.cause instanceof Error ? err.cause.message : String(err.cause)
         throw new Error(`only ${err.appliedCount} of ${entries.length} keys were written (${reason}); see list_backups`)
-      } finally {
-        // A failed bulk write still commits the keys it wrote.
-        writer.clearKeymapHistory()
       }
     },
     summary: { keys },
+    clearsKeymapHistory: true,
   })
 }
 
@@ -93,6 +96,7 @@ export async function setLayerName(args: unknown, context: McpToolContext): Prom
     uid: state.uid,
     request: { tool: 'set_layer_name', sections: [{ title: 'layerNames', changes: [{ label: String(layer), before, after: name }] }], backup: false },
     hasChanges: before !== name,
+    before,
     readBefore: current,
     needsUnlock: () => false,
     write: async () => {
