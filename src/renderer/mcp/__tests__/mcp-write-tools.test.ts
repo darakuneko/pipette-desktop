@@ -465,4 +465,13 @@ describe('snapshots and backups', () => {
     h.actions.applyVilFile.mockResolvedValue({ ok: false, rolledBack: true })
     await expect(restoreSnapshot({ id: 's1' }, h.context)).rejects.toThrow('put back')
   })
+
+  it('reports a failed restore that could not be rolled back', async () => {
+    const h = run(harness())
+    const target = { ...h.actions.serialize(), layoutOptions: 3 }
+    api.snapshotStoreLoad.mockResolvedValue({ success: true, data: JSON.stringify(target) })
+    h.actions.applyVilFile.mockResolvedValue({ ok: false, rolledBack: false })
+    await expect(restoreSnapshot({ id: 's1' }, h.context))
+      .rejects.toThrow('the restore failed part way; the keyboard may be partly changed (see list_backups)')
+  })
 })

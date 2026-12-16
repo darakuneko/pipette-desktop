@@ -49,11 +49,11 @@ export interface UseKeymapApplyPromptOptions {
   onUserLayoutChange?: (layout: string) => void
   /** Bulk-rewrite the live keymap via `KeymapEditorHandle.applyKeymapRewrite`. */
   onApplyKeymapRewrite?: (table: KeymapRewriteTable) => Promise<KeymapApplyResult>
-  /** `KeyboardState.keymapRestoreSeq` — bumped by `applyVilFile` on every
-   *  successful snapshot/layout-store restore or `.vil` import. An
-   *  increase closes an open confirm modal defensively: the restore just
-   *  replaced the whole keymap this modal's pending Apply would otherwise
-   *  act against. */
+  /** `KeyboardState.keymapRestoreSeq` — bumped by `applyVilFile` after a
+   *  snapshot/layout-store restore or `.vil` import (when: keyboard-types.ts).
+   *  A change closes an open confirm modal defensively: the restore may have
+   *  changed the keymap this modal's pending Apply would otherwise act
+   *  against. */
   keymapRestoreSeq?: number
   /** `useDevicePrefs.activeRewriteTable` — the CURRENT `keyboardLayout`'s
    *  own rewrite table, already resolved and validated by `useDevicePrefs`
@@ -172,9 +172,10 @@ export function useKeymapApplyPrompt({
     setPendingApply(null)
   }, [activeRewriteTable])
 
-  // Defensive close: the counter is monotonic for the session (disconnect
-  // carries it forward rather than zeroing it, see keyboard-types.ts), so
-  // any change here means a new restore landed.
+  // Defensive close: the counter changes after a restore that applied or
+  // that failed without a rollback, and on a reload when it was not 0 (a
+  // reload sets it back to 0; keyboard-types.ts). Each may have changed the
+  // keymap a pending Apply would act against.
   //
   // Deliberately does NOT touch `applyInFlightRef`/`isApplying`: if a
   // restore lands while a Confirm apply is still awaiting
@@ -256,22 +257,21 @@ export function useKeymapApplyPrompt({
     setIsApplying(true)
     const { table } = pendingApply
     // Restore race: snapshot the restore counter now. If a snapshot/.vil
-    // restore lands while this apply is in flight (replacing the keymap
-    // this apply is still writing against), the restore's own cleanup —
-    // closing the modal — must win. Comparing the ref again after the
-    // await below is what detects that and discards this call's result
-    // entirely, rather than resetting the select on top of a keymap the
-    // restore already replaced.
+    // restore applies, or fails without a rollback, while this apply is in
+    // flight (changing the keymap this apply is still writing against), the
+    // restore's own cleanup — closing the modal — must win. Comparing the
+    // ref again after the await below is what detects that and discards
+    // this call's result entirely, rather than resetting the select on top
+    // of a keymap the restore already changed.
     const restoreSeqAtStart = keymapRestoreSeqRef.current
     // Layout race: the select is not locked while this apply is in
     // flight — the user can pick a DIFFERENT pack (or QWERTY) before this
     // Confirm's own `onApplyKeymapRewrite` settles. `requestSeqRef` is
     // bumped by the layout-watch effect on every OBSERVED `keyboardLayout`
-    // change (and by the restore effect too, so this single snapshot
-    // doubles as a second, redundant-but-harmless restore-race check) —
-    // comparing it after the await is what stops a stale apply for the
-    // OLD pack from clobbering the NEW selection back to QWERTY on a
-    // clean success.
+    // change (the restore effect does not bump it; `restoreSeqAtStart`
+    // above covers restores) — comparing it after the await is what stops
+    // a stale apply for the OLD pack from clobbering the NEW selection back
+    // to QWERTY on a clean success.
     const requestSeqAtStart = requestSeqRef.current
     void (async () => {
       try {
