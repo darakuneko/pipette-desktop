@@ -349,6 +349,15 @@ describe('set_encoder and set_layout_options', () => {
     }
   })
 
+  it('set_encoder refuses without asking when the value changed before its turn', async () => {
+    const h = harness()
+    const pending = setEncoder({ layer: 0, index: 0, direction: 'cw', keycode: 'KC_A' }, h.context)
+    h.setState({ ...h.state(), encoderLayout: new Map(h.state().encoderLayout).set('0,0,0', 0x05) })
+    await expect(pending).rejects.toThrow(STALE)
+    expect(h.approve).not.toHaveBeenCalled()
+    expect(h.actions.setEncoder).not.toHaveBeenCalled()
+  })
+
   it('set_encoder clears the keymap history when the write throws', async () => {
     const h = harness()
     h.actions.setEncoder.mockRejectedValue(new Error('device gone'))
