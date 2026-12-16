@@ -411,4 +411,34 @@ describe('useKeyboardReload', () => {
       expect(getState().supportedQsids).toEqual(new Set([1]))
     })
   })
+
+  describe('VialRGB brightness', () => {
+    const VIALRGB_DEFINITION: KeyboardDefinition = { ...BASE_DEFINITION, lighting: 'vialrgb' }
+
+    async function loadVialRGB(maxBrightness: number, val: number) {
+      const { getState } = await runReload({
+        getDefinition: vi.fn().mockResolvedValue(VIALRGB_DEFINITION),
+        getVialRGBInfo: vi.fn().mockResolvedValue({ version: 1, maxBrightness }),
+        getVialRGBMode: vi.fn().mockResolvedValue({ mode: 2, speed: 10, hue: 20, sat: 30, val }),
+      })
+      return getState()
+    }
+
+    it('keeps a reported brightness above the maximum as the maximum', async () => {
+      const state = await loadVialRGB(200, 255)
+      expect(state.vialRGBMaxBrightness).toBe(200)
+      expect(state.vialRGBVal).toBe(200)
+    })
+
+    it('keeps brightness 0 when the reported maximum is 0', async () => {
+      const state = await loadVialRGB(0, 128)
+      expect(state.vialRGBMaxBrightness).toBe(0)
+      expect(state.vialRGBVal).toBe(0)
+    })
+
+    it('keeps a brightness at or below the maximum as read', async () => {
+      expect((await loadVialRGB(200, 150)).vialRGBVal).toBe(150)
+      expect((await loadVialRGB(200, 200)).vialRGBVal).toBe(200)
+    })
+  })
 })

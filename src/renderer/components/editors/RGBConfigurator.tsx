@@ -121,31 +121,6 @@ function RGBLightingColorCode({
   )
 }
 
-function VialRGBColorCode({
-  hue,
-  saturation,
-  brightness,
-  maxBrightness,
-  onSetHSV,
-}: {
-  hue: number
-  saturation: number
-  brightness: number
-  maxBrightness: number
-  onSetHSV: (h: number, s: number, v: number) => Promise<void>
-}) {
-  return (
-    <ColorCodeFields
-      hue={hue}
-      saturation={saturation}
-      brightness={brightness}
-      onApplyHsv={async (h, s, v) => {
-        await onSetHSV(h, s, Math.min(v, maxBrightness))
-      }}
-    />
-  )
-}
-
 export function RGBConfigurator({
   lightingType,
   backlightBrightness,
@@ -429,10 +404,10 @@ export function RGBConfigurator({
                 await onSetVialRGBColor(vialRGBHue, s)
               }}
               onValueChange={async (v) => {
-                await onSetVialRGBBrightness(Math.min(v, vialRGBMaxBrightness))
+                await onSetVialRGBBrightness(v)
               }}
               onColorChange={async (h, s, v) => {
-                await onSetVialRGBHSV(h, s, Math.min(v, vialRGBMaxBrightness))
+                await onSetVialRGBHSV(h, s, v)
               }}
             />
           </div>
@@ -454,12 +429,11 @@ export function RGBConfigurator({
             <span className="w-10 text-right text-sm">{vialRGBVal}</span>
           </div>
 
-          <VialRGBColorCode
+          <ColorCodeFields
             hue={vialRGBHue}
             saturation={vialRGBSat}
             brightness={vialRGBVal}
-            maxBrightness={vialRGBMaxBrightness}
-            onSetHSV={onSetVialRGBHSV}
+            onApplyHsv={onSetVialRGBHSV}
           />
         </section>
       )}
