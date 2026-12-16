@@ -62,6 +62,11 @@ export interface ApprovedWrite {
   write: (proceed: () => boolean) => Promise<void>
   /** What the tool returns besides `changed` and `backupId`. */
   summary: Record<string, unknown>
+  /** Whether the write changes keycodes the keymap editor's undo history
+   *  holds. Its undo writes an entry's old value without reading the
+   *  keyboard, so the history is dropped when such a write ends, also when
+   *  it throws: a failed write may still have reached the keyboard. */
+  clearsKeymapHistory?: boolean
 }
 
 let queue: Promise<unknown> = Promise.resolve()
@@ -127,7 +132,11 @@ async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record
       await checkUnchanged()
     }
     throwIfCancelled()
-    await write.write(() => shownUid(context) === uid)
+    try {
+      await write.write(() => shownUid(context) === uid)
+    } finally {
+      if (write.clearsKeymapHistory) writer.clearKeymapHistory()
+    }
     return { changed: true, ...write.summary, ...(backupId ? { backupId } : {}) }
   } finally {
     writer.endApproval()

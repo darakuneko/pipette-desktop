@@ -77,15 +77,17 @@ export interface KeyboardState {
   qmkSettingsValues: Record<string, number[]>
   // Layer names (persisted per-UID, synced)
   layerNames: string[]
-  // Bumped by `applyVilFile` on every successful restore (snapshot / layout
-  // store / .vil import all converge there). App.tsx watches this counter to
-  // clear the keymap undo/redo history and close a stray Keyboard Layout
-  // apply-confirm modal — both things that KeymapEditor's own uid/keymap-size
-  // clear effect misses because a restore keeps the same uid and never
-  // empties the keymap.
-  // Monotonic for the whole app session: `reset()` (disconnect) carries
-  // the current value forward instead of zeroing it via `emptyState()`,
-  // so consumers can watch for a plain change rather than an increase.
+  // Bumped by `applyVilFile` after a restore that applied, or that failed
+  // and could not be rolled back (the keyboard may be partly changed);
+  // snapshot / layout store / .vil import all converge there. App.tsx
+  // watches it to clear the keymap undo/redo history, and
+  // `useKeymapApplyPrompt` to close a stray Keyboard Layout apply-confirm
+  // modal — both things that KeymapEditor's own uid/keymap-size clear effect
+  // misses when a restore keeps the same uid and leaves the keymap non-empty.
+  // `reset()` (disconnect) carries the current value forward instead of
+  // zeroing it via `emptyState()`; a reload (`useKeyboardReload.ts`) starts
+  // from `emptyState()`, so the value can go back to 0. Consumers watch for
+  // a plain change rather than an increase.
   keymapRestoreSeq: number
 }
 

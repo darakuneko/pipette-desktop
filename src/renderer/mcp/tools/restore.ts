@@ -77,7 +77,7 @@ export async function restoreSnapshot(args: unknown, context: McpToolContext): P
     readBefore: () => deviceFingerprint(actions.serialize()),
     needsUnlock: () => context.keyboard()?.state.unlockStatus.unlocked === false,
     // applyVilFile bumps keymapRestoreSeq, on which App clears the keymap
-    // editor's history.
+    // editor's history; a failed restore it could not roll back bumps it too.
     write: async (proceed) => {
       // applyVilFile cannot stop part way: the keyboard is checked once more
       // right before it.

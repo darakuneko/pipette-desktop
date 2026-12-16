@@ -361,13 +361,10 @@ export function App() {
   })
 
   // Restore cleanup: snapshot/layout-store restore and .vil import both
-  // converge on `applyVilFile`, which bumps `keymapRestoreSeq` on success.
-  // Reacting here (rather than inside KeymapEditor) is what reaches the
-  // Keyboard Layout select's confirm modal in QuickSettingsSelects (see its
-  // own `keymapRestoreSeq` prop below), which lives outside KeymapEditor.
-  // The counter is monotonic for the session (disconnect carries it forward
-  // instead of zeroing it, see keyboard-types.ts), so any change here means
-  // a restore landed.
+  // converge on `applyVilFile`, which bumps `keymapRestoreSeq` (when:
+  // keyboard-types.ts). This clears the keymap editor's history;
+  // `useKeymapApplyPrompt` (given the counter above) closes its own
+  // confirm modal. A reload can also change the counter (keyboard-types.ts).
   const prevKeymapRestoreSeqRef = useRef(keyboard.keymapRestoreSeq)
   useEffect(() => {
     const prev = prevKeymapRestoreSeqRef.current

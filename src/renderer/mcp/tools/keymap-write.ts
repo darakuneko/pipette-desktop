@@ -68,12 +68,10 @@ export async function setKeys(args: unknown, context: McpToolContext): Promise<u
         if (!(err instanceof BulkKeyWriteError)) throw err
         const reason = err.cause instanceof Error ? err.cause.message : String(err.cause)
         throw new Error(`only ${err.appliedCount} of ${entries.length} keys were written (${reason}); see list_backups`)
-      } finally {
-        // A failed bulk write still commits the keys it wrote.
-        writer.clearKeymapHistory()
       }
     },
     summary: { keys },
+    clearsKeymapHistory: true,
   })
 }
 
