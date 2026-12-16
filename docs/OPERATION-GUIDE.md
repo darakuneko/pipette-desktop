@@ -2454,6 +2454,7 @@ Nothing is written to the keyboard until you approve it in Pipette's window. A c
 
 - **Approve** writes the change. The modal stays open showing **Applying…** until the write ends, and the window cannot be used meanwhile.
 - **Reject** writes nothing; the client is told you rejected it. Closing the modal (the close button or Escape) rejects the change the same way; a click outside the modal does nothing.
+- Before asking, Pipette checks that the values the request was built from still match. If they no longer match (for example after an earlier request or an edit in the window), or the keyboard was switched or disconnected, the request ends without asking and without writing anything; the client has to read again and retry.
 - A request that changes nothing (every value already matches) returns without asking.
 - Changes are queued and run one at a time: the next request is shown after the current one ends. If the keyboard is disconnected or switched while a request waits, it ends without writing anything.
 - If you edit the same values in the window while the request waits, the request is refused rather than written over your edit; the client has to read again and retry.

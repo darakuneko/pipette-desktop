@@ -5,10 +5,12 @@
 // open (applying) from the approval until the write ends, so the window
 // cannot be used meanwhile.
 //
-// A write whose request lists nothing returns { changed: false } without
-// asking. The "before" fingerprint is read again after the approval and
-// after the unlock: a difference means the user edited the same values in
-// the window, and the write is refused rather than applied over that edit.
+// The "before" fingerprint the tool read when it was called is compared
+// with a fresh read when the write's turn comes, after the approval and
+// after the unlock; a difference refuses the write. An earlier queued write
+// or an edit in the window can change those values, and the request would
+// then show a stale "before" or report no change against it. A write whose
+// request lists nothing returns { changed: false } without asking.
 //
 // Writes run one at a time on the page too. Each has PAGE_DEADLINE_MS from
 // the moment it arrives, and stops when the bridge cancels it
@@ -31,7 +33,7 @@ export const REJECTED = 'rejected by the user'
 export const SUPERSEDED = 'replaced by a newer request before the user answered'
 export const DISCONNECTED = 'the keyboard was disconnected before the user answered'
 export const CANCELLED = 'cancelled: the client stopped waiting or the time ran out; nothing was written'
-export const STALE = 'the keyboard changed while the write waited for approval; read it again and retry'
+export const STALE = 'the values changed after the request was made; nothing was written. Read them again and retry'
 export const SWITCHED = 'the keyboard shown in Pipette changed while the write waited; nothing was written'
 
 const OUTCOME_ERRORS: Readonly<Record<Exclude<McpApprovalOutcome, 'approved'>, string>> = {
@@ -52,9 +54,9 @@ export interface ApprovedWrite {
   /** The current values the request's "before" side shows, as one
    *  comparable string. */
   readBefore: () => string | Promise<string>
-  /** The "before" the request was built from, when the caller already read
-   *  it; otherwise the first readBefore. */
-  before?: string
+  /** The "before" the request was built from, read when the tool was
+   *  called. */
+  before: string
   /** Whether the write needs the keyboard unlocked first. */
   needsUnlock: () => boolean
   /** Writes; `proceed` turns false once the keyboard switched, and a write
@@ -103,20 +105,25 @@ function shownUid(context: McpToolContext): string | null {
 
 async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record<string, unknown>> {
   const { context, writer, actions, uid, request } = write
-  if (!write.hasChanges) return { changed: false }
   const throwIfCancelled = () => {
     if (signal.aborted) throw new Error(CANCELLED)
   }
-  throwIfCancelled()
-  const before = write.before ?? await write.readBefore()
-  const outcome = await writer.approve(request, signal)
-  if (outcome !== 'approved') throw new Error(OUTCOME_ERRORS[outcome])
-  const checkUnchanged = async () => {
+  const checkShown = () => {
     throwIfCancelled()
     if (shownUid(context) !== uid) throw new Error(SWITCHED)
-    if ((await write.readBefore()) !== before) throw new Error(STALE)
-    throwIfCancelled()
   }
+  const checkUnchanged = async () => {
+    checkShown()
+    const current = await write.readBefore()
+    // The read may wait (settings over IPC): a switch or a cancel meanwhile
+    // is reported as such, not as a change of the values.
+    checkShown()
+    if (current !== write.before) throw new Error(STALE)
+  }
+  await checkUnchanged()
+  if (!write.hasChanges) return { changed: false }
+  const outcome = await writer.approve(request, signal)
+  if (outcome !== 'approved') throw new Error(OUTCOME_ERRORS[outcome])
   try {
     await checkUnchanged()
     if (write.needsUnlock()) {
