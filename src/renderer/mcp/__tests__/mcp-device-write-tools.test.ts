@@ -377,6 +377,24 @@ describe('set_encoder and set_layout_options', () => {
     await expect(setLayoutOptions({ option: 0, value: 1 }, h.context)).rejects.toThrow('true or false')
   })
 
+  it('set_layout_options refuses without asking when a listed key changed before its turn', async () => {
+    const h = harness()
+    const pending = setLayoutOptions({ option: 0, value: true }, h.context)
+    // Key (1,0) appears with the option on; its layer 0 keycode is in the request.
+    h.setState({ ...h.state(), keymap: new Map(h.state().keymap).set('0,1,0', 0x1d) })
+    await expect(pending).rejects.toThrow(STALE)
+    expect(h.approve).not.toHaveBeenCalled()
+    expect(h.actions.setLayoutOptions).not.toHaveBeenCalled()
+  })
+
+  it('set_layout_options goes ahead when a key it does not list changed', async () => {
+    const h = harness()
+    const pending = setLayoutOptions({ option: 0, value: true }, h.context)
+    h.setState({ ...h.state(), keymap: new Map(h.state().keymap).set('0,0,0', 0x1d).set('1,1,0', 0x1d) })
+    await expect(pending).resolves.toMatchObject({ changed: true })
+    expect(h.state().layoutOptions).toBe(1)
+  })
+
   it('set_layout_options returns changed: false for the chosen value', async () => {
     const h = harness()
     expect(await setLayoutOptions({ option: 0, value: false }, h.context)).toEqual({ changed: false })
