@@ -2468,6 +2468,8 @@ Before writing the keyboard, Pipette saves a backup of the keyboard's current st
 
 > **Note**: MCP backups are stored only on this PC, in the `mcp/backups/` folder of the data folder, and are not synced. Only the last 10 per keyboard are kept; older ones are deleted. They are not your snapshots: they do not appear in the snapshot list and do not use up its slots. To keep a state for good, or on other devices, ask for `save_snapshot`, or save a snapshot yourself. Turning MCP Integration OFF keeps the backups; Reset Keyboard Data (for that keyboard) and Reset Local Data with keyboard data selected delete them (see the [Data Guide](Data.md#mcp-integration)).
 
+Once a `set_keys` or `set_encoder` write starts (even if it then fails), or a `restore_snapshot` is applied (or fails and cannot be rolled back), the keymap editor's Undo / Redo history is cleared (§4.2), including your own earlier edits, so Undo cannot take the change back. You can go back to the state before the change by restoring the backup. A request that stops before its write starts (rejected, refused or cancelled) writes nothing and leaves the history as it is.
+
 Lighting changes (`set_lighting`) are not in the backups. The answer to the client gives the previous values so it can set them back; the lighting editor (§5.1) changes them too. Layer names and finger assignments (`set_layer_name`, `set_finger_assignment`) are Pipette settings, not keyboard data, and are not backed up either.
 
 #### Tapping Term Suggestions
