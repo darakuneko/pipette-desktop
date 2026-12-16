@@ -66,8 +66,8 @@ export interface McpWriter {
   approve: (request: McpApprovalRequest, signal: AbortSignal) => Promise<McpApprovalOutcome>
   /** Closes the modal an approved request kept open while it was written. */
   endApproval: () => void
-  /** Drops the keymap editor's undo history, which would write the old
-   *  keycodes back after a write it did not record. */
+  /** Drops the keymap editor's undo history (why and when:
+   *  `ApprovedWrite.clearsKeymapHistory` in run-approved-write.ts). */
   clearKeymapHistory: () => void
 }
 

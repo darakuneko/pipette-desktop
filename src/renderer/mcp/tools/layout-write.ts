@@ -48,6 +48,7 @@ export async function setEncoder(args: unknown, context: McpToolContext): Promis
     needsUnlock: () => context.keyboard()?.state.unlockStatus.unlocked === false && isResetKeycode(keycode),
     write: () => actions.setEncoder(layer, index, direction, keycode),
     summary: { layer, index, direction: parsed.direction, keycode: qmkId(keycode, protocol) },
+    clearsKeymapHistory: true,
   })
 }
 
