@@ -15,6 +15,7 @@ import {
   HEX_INPUT_SELECTOR,
   VIRTUAL_DEVICE_NAME,
   closeKeyPopover,
+  closeKeycodesOverlay,
   openKeycodeHexInput,
   openOverlayTab,
   openToolsOverlay,
@@ -204,6 +205,8 @@ describe('Tauri build keyboard data', () => {
     expect(readSettingsFile(uid)?.autoAdvance).toBe(!before)
     // Nothing was uploaded, so the restart keeps every unit pending.
     expect(readPendingUnits()).toEqual(expect.arrayContaining(expectedUnits))
+    // The open panel covers the right end of the keycode tab bar.
+    await closeKeycodesOverlay()
   })
 
   it('lists the keyboard under its name in the saved files of the layout picker', async () => {

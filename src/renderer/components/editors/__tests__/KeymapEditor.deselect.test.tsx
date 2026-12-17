@@ -235,6 +235,142 @@ describe('KeymapEditor — click-outside deselect', () => {
   })
 })
 
+describe('KeymapEditor — overlay panel button in the top-right corner', () => {
+  const defaultProps = {
+    layout: makeLayout(),
+    layers: 2,
+    currentLayer: 0,
+    onLayerChange: vi.fn(),
+    keymap: new Map([['0,0,0', 4], ['0,0,1', 5]]),
+    encoderLayout: new Map<string, number>(),
+    encoderCount: 0,
+    layoutOptions: new Map<number, number>(),
+    onSetKey: vi.fn().mockResolvedValue(undefined),
+    onSetKeysBulk: vi.fn().mockResolvedValue(undefined),
+    onSetEncoder: vi.fn().mockResolvedValue(undefined),
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    capturedOnKeyClick = undefined
+  })
+
+  it('sits after the keymap surface, outside the left rail, and controls the overlay panel', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    const button = screen.getByRole('button', { name: 'editorSettings.title' })
+    expect(button).toHaveAttribute('aria-controls', 'keycodes-overlay-panel')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    const surface = screen.getByTestId('keymap-surface')
+    expect(surface.contains(button)).toBe(false)
+    expect(surface.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const rail = surface.parentElement?.firstElementChild
+    expect(rail?.contains(screen.getByTestId('undo-button'))).toBe(true)
+    expect(rail?.contains(button)).toBe(false)
+  })
+
+  it('toggles the panel and reports only the opening', () => {
+    const onOverlayOpen = vi.fn()
+    render(<KeymapEditor {...defaultProps} onOverlayOpen={onOverlayOpen} />)
+    const button = screen.getByRole('button', { name: 'editorSettings.title' })
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(onOverlayOpen).toHaveBeenCalledTimes(1)
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(onOverlayOpen).toHaveBeenCalledTimes(1)
+  })
+
+  // A real press is mousedown then click. The panel's click-outside close
+  // listens for mousedown and skips the button; without that, the mousedown
+  // would close the panel and the click would open it again.
+  it('closes the open panel on a real press (mousedown + click)', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    const button = screen.getByRole('button', { name: 'editorSettings.title' })
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.mouseDown(button)
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('keeps the selected key when it opens the panel', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    act(() => capturedOnKeyClick?.({ row: 0, col: 0 }))
+    expect(screen.getByText('[0,0]')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'editorSettings.title' }))
+    expect(screen.getByText('[0,0]')).toBeInTheDocument()
+  })
+
+  function openPanel(): { button: HTMLElement; panel: HTMLElement } {
+    const button = screen.getByRole('button', { name: 'editorSettings.title' })
+    fireEvent.click(button)
+    const panel = document.getElementById('keycodes-overlay-panel')
+    if (!panel) throw new Error('overlay panel not rendered')
+    return { button, panel }
+  }
+
+  it('renders the panel at the document root, below the button, its right and bottom edges on the palette\'s', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    const button = screen.getByRole('button', { name: 'editorSettings.title' })
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+      { top: 12, bottom: 40, left: 972, right: 1000, width: 28, height: 28, x: 972, y: 12, toJSON: () => ({}) } as DOMRect,
+    )
+    vi.spyOn(screen.getByTestId('keymap-picker-region'), 'getBoundingClientRect').mockReturnValue(
+      { top: 300, bottom: 700, left: 40, right: 990, width: 950, height: 400, x: 40, y: 300, toJSON: () => ({}) } as DOMRect,
+    )
+    const panel = document.getElementById('keycodes-overlay-panel')
+    expect(panel?.parentElement).toBe(document.body)
+    expect(panel).toHaveAttribute('inert')
+    expect(panel).toHaveClass('invisible')
+    fireEvent.click(button)
+    expect(panel).not.toHaveAttribute('inert')
+    expect(panel).not.toHaveClass('invisible')
+    expect(panel).toHaveClass('fixed')
+    expect(panel?.style.top).toBe('44px')
+    expect(panel?.style.right).toBe(`${window.innerWidth - 990}px`)
+    expect(panel?.style.bottom).toBe(`${window.innerHeight - 700}px`)
+    expect(panel?.style.left).toBe('')
+    expect(panel).toHaveClass('shadow-xl')
+  })
+
+  it('closes on a mousedown outside the panel and on Escape', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    const { button } = openPanel()
+    fireEvent.mouseDown(document.body)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('stays open, keeping the selected key, when pressed inside', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    act(() => capturedOnKeyClick?.({ row: 0, col: 0 }))
+    const { button, panel } = openPanel()
+    const row = within(panel).getByTestId('overlay-auto-advance-row')
+    fireEvent.mouseDown(row)
+    fireEvent.click(row)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('[0,0]')).toBeInTheDocument()
+  })
+
+  it('stays open while a modal dialog is open', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    const { button } = openPanel()
+    const dialog = document.createElement('div')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.appendChild(dialog)
+    try {
+      fireEvent.mouseDown(dialog)
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(button).toHaveAttribute('aria-expanded', 'true')
+    } finally {
+      dialog.remove()
+    }
+  })
+})
+
 describe('KeymapEditor — TD/Macro single-click modal', () => {
   const onSetKey = vi.fn().mockResolvedValue(undefined)
   const onSetEncoder = vi.fn().mockResolvedValue(undefined)

@@ -119,3 +119,29 @@ describe('KeymapEditor — typing test layer note', () => {
     expect(screen.queryByTestId('typing-test-layer-note')).not.toBeInTheDocument()
   })
 })
+
+describe('KeymapEditor — overlay panel button in typing test mode', () => {
+  const props = {
+    layout: makeLayout(),
+    layers: 2,
+    currentLayer: 0,
+    onLayerChange: vi.fn(),
+    keymap: new Map([['0,0,0', 4], ['1,0,0', 5]]),
+    encoderLayout: new Map<string, number>(),
+    encoderCount: 0,
+    layoutOptions: new Map<number, number>(),
+    onSetKey: vi.fn().mockResolvedValue(undefined),
+    onSetKeysBulk: vi.fn().mockResolvedValue(undefined),
+    onSetEncoder: vi.fn().mockResolvedValue(undefined),
+  }
+
+  it('hides the overlay panel button in typing test mode', () => {
+    render(<KeymapEditor {...props} typingTestMode />)
+    expect(screen.queryByRole('button', { name: 'editorSettings.title' })).not.toBeInTheDocument()
+  })
+
+  it('shows the overlay panel button outside typing test mode', () => {
+    render(<KeymapEditor {...props} />)
+    expect(screen.getByRole('button', { name: 'editorSettings.title' })).toBeInTheDocument()
+  })
+})

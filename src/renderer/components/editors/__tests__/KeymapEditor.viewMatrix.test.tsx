@@ -3,7 +3,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import type { ReactNode } from 'react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -58,14 +57,12 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
   },
 }))
 
-// Renders the real overlay (panelOverlay) so the View Matrix card and the
-// Reset panel can be interacted with, unlike the lighter
-// TabbedKeycodes stub used by the autoAdvance test suite.
+// A picker stub with one tile; the overlay panel (View Matrix card, Reset
+// panel) renders beside the picker (`KeymapPickerRegion.tsx`).
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
-  TabbedKeycodes: (props: { panelOverlay?: ReactNode; onKeycodeSelect?: (kc: { qmkId: string }) => void }) => (
+  TabbedKeycodes: (props: { onKeycodeSelect?: (kc: { qmkId: string }) => void }) => (
     <div data-testid="tabbed-keycodes">
       <button data-testid="kc-a" onClick={() => props.onKeycodeSelect?.({ qmkId: 'KC_A' })}>A</button>
-      {props.panelOverlay}
     </div>
   ),
 }))
@@ -279,6 +276,15 @@ describe('KeymapEditor — View Matrix mode', () => {
 
     expect(screen.getByTestId('undo-button')).toBeInTheDocument()
     expect(screen.getByTestId('redo-button')).toBeInTheDocument()
+  })
+
+  it('hides the overlay panel button while the mode is active and restores it on exit', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    expect(screen.getByRole('button', { name: 'editorSettings.title' })).toBeInTheDocument()
+    enterViewMatrixModeFromCard()
+    expect(screen.queryByRole('button', { name: 'editorSettings.title' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('view-matrix-mode-toggle'))
+    expect(screen.getByRole('button', { name: 'editorSettings.title' })).toBeInTheDocument()
   })
 
   it('selects are disabled with a blank value when no key is selected', () => {

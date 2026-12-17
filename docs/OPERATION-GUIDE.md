@@ -725,9 +725,10 @@ The keymap editor consists of two main areas: the keyboard layout display and th
 ![Keymap Editor Overview](screenshots/02-keymap-editor-overview.png)
 
 - Top area: Physical keyboard layout (shows the current keycode assigned to each key)
-- Left side: Toolbar (zoom, undo/redo, etc.)
-- Bottom area: Keycode palette (tabbed interface) with overlay panel toggle
-- Right side (when open): Keycodes Overlay Panel (tools, save, layout options)
+- Left side: Toolbar (undo/redo, zoom)
+- Top-right corner: Keycodes Overlay Panel button
+- Bottom area: Keycode palette (tabbed interface)
+- Below the panel button (when open): Keycodes Overlay Panel (tools, save, layout options)
 - Bottom bar: Status bar
 
 ### 2.2 Changing Keys
@@ -855,11 +856,11 @@ Select a key (or encoder), then middle-click it to undo its last single change, 
 
 ### 2.5 Layout Options
 
-Some keyboards support multiple physical layouts (e.g., split backspace, ISO enter, different bottom row configurations). When a keyboard has layout options, a Layout Options button (grid icon) appears at the right end of the keycode palette tab bar.
+Some keyboards support multiple physical layouts (e.g., split backspace, ISO enter, different bottom row configurations). When a keyboard has layout options, the Keycodes Overlay Panel (§3.14) has a **Layout** tab; open the panel with the panel button in the editor's top-right corner.
 
 ![Layout Options Panel](screenshots/layout-options-open.png)
 
-- Click the grid icon to open the Layout Options panel
+- Open the panel and select the **Layout** tab
 - **Checkbox options**: Toggle a layout variant on or off (e.g., "Macro Pad", "Split Backspace", "ISO Enter")
 - **Dropdown options**: Select from multiple layout variants (e.g., "Bottom Section" with Full Grid / Macro Pad / Arrow Keys choices)
 - Changes are applied immediately — the keyboard layout display updates in real time to reflect the selected options
@@ -870,7 +871,7 @@ Some keyboards support multiple physical layouts (e.g., split backspace, ISO ent
 - Layout options are saved to the keyboard and persist across sessions
 - Click outside the panel or press Escape to close it
 
-> **Note**: The Layout Options button only appears for keyboards that define multiple layout variants. Most keyboards with a single fixed layout do not show this button. Screenshots in this section were taken using a dummy JSON definition loaded via "Load from JSON file".
+> **Note**: The **Layout** tab only appears for keyboards that define multiple layout variants. Most keyboards with a single fixed layout do not show this tab. Screenshots in this section were taken using a dummy JSON definition loaded via "Load from JSON file".
 
 ### 2.6 View Matrix
 
@@ -906,7 +907,7 @@ Only keys you change are stored — every other key keeps its physical matrix po
 
 **Wires**
 
-The **Wires** switch in the top row of the View Matrix panel, next to **Done**, turns the wiring overlay on or off, and the View Matrix row (§3.14) shows whether it is **On** or **Off**. Turning it on draws the keyboard's matrix wiring over the keymap: a hollow dot at the center of every key, one line per matrix row joining that row's keys in column order, and one line per matrix column joining that column's keys in row order, with row numbers in a gutter on the left and column numbers along the top. Column numbers are shown above the keys of the top row, so on a split keyboard whose halves share matrix columns the same numbers appear above both halves; different numbers that would overlap stack in ascending order. Row and column wires are drawn in distinct colors that follow the active theme pack (§6.4).
+The **Wires** switch in the top row of the View Matrix panel, next to **Done**, turns the wiring overlay on or off, and the **Edit** button of the View Matrix row (§3.14) is highlighted while it is on. Turning it on draws the keyboard's matrix wiring over the keymap: a hollow dot at the center of every key, one line per matrix row joining that row's keys in column order, and one line per matrix column joining that column's keys in row order, with row numbers in a gutter on the left and column numbers along the top. Column numbers are shown above the keys of the top row, so on a split keyboard whose halves share matrix columns the same numbers appear above both halves; different numbers that would overlap stack in ascending order. Row and column wires are drawn in distinct colors that follow the active theme pack (§6.4).
 
 ![View Matrix Wires](screenshots/view-matrix-wires.png)
 
@@ -1181,23 +1182,23 @@ When clicking a composite key (e.g., `LT1(KC_SPC)`) in the picker, the full keyc
 
 ### 3.14 Keycodes Overlay Panel
 
-The Keycodes Overlay Panel provides quick access to editor tools and save functions. Toggle it with the panel button at the right end of the keycode tab bar.
+The Keycodes Overlay Panel provides quick access to editor tools and save functions. Toggle it with the panel button in the editor's top-right corner. The panel opens just below the button, and its right and bottom edges line up with the keycode palette's; its contents scroll when they don't fit.
 
 **Settings / Import Tab**
 
 ![Overlay Panel — Settings / Import](screenshots/overlay-tools.png)
 
-Three rows hold two settings side by side: Auto Move and Auto Layer Preview, Instant Key Selection and Key Tester, then View Matrix and Security. When only one of a pair is available (for example, Security is absent for a definition loaded from a JSON file), it stays in the left half. The other settings take a full row each.
+Each setting takes a row of its own.
 
 - **Key Editor Zoom**: Set the UI zoom level (50–200%) applied while in key editor mode. Defaults to the global UI zoom (§6.5) when not configured. Saved and synced per keyboard
 - **Auto Move**: Toggle automatic advancement to the next key after assigning a keycode
-- **Auto Layer Preview**: Shows whether the layer preview (shown while the pointer rests on a layer key or a layer number in the layer panel, see §2.3) is **On** or **Off**. **Edit** opens a dialog with **Preview on Hover** (on / off), **Delay Before Preview**, **Switch to Previewed Layer** and **Time Before Switching**. A number is saved when you leave its field or press Enter; a value outside the range is set to the nearest limit. Saved and synced per keyboard; the preview is on and switching is off by default
+- **Auto Layer Preview**: The layer preview shown while the pointer rests on a layer key or a layer number in the layer panel (see §2.3); its **Edit** button is highlighted while the preview is on. **Edit** opens a dialog with **Preview on Hover** (on / off), **Delay Before Preview**, **Switch to Previewed Layer** and **Time Before Switching**. A number is saved when you leave its field or press Enter; a value outside the range is set to the nearest limit. Saved and synced per keyboard; the preview is on and switching is off by default
 
   ![Auto Layer Preview dialog](screenshots/layer-preview-settings.png)
 - **Instant Key Selection**: Toggle instant key selection mode (see §2.2 for behavior details)
 - **Key Tester**: Toggle Matrix Tester mode (supported keyboards only)
-- **View Matrix**: Shows whether the matrix wiring overlay (**Wires**) is **On** or **Off**. **Edit** enters View Matrix mode to customize the Auto Move key order; the **Wires** switch and **Done** sit together in the top row of the View Matrix panel (see §2.6)
-- **Security**: Shows lock status (Locked/Unlocked) with a button that follows it — **Unlock** while locked, **Lock** while unlocked. Unlock opens the Unlock dialog (stays disabled until the lock status has been confirmed, to avoid opening it against a stale placeholder state). Lock locks immediately if Typing Record (§4.3) is off; if Typing Record is on, it instead asks for confirmation ("Turn off Record and lock?") and, once confirmed, turns Record off before locking
+- **View Matrix**: Its **Edit** button is highlighted while the matrix wiring overlay (**Wires**) is on. **Edit** enters View Matrix mode to customize the Auto Move key order; the **Wires** switch and **Done** sit together in the top row of the View Matrix panel (see §2.6)
+- **Security**: A button that follows the lock status shown in the status bar — **Unlock** while locked, **Lock** while unlocked. Unlock opens the Unlock dialog (stays disabled until the lock status has been confirmed, to avoid opening it against a stale placeholder state). Lock locks immediately if Typing Record (§4.3) is off; if Typing Record is on, it instead asks for confirmation ("Turn off Record and lock?") and, once confirmed, turns Record off before locking
 - **Separate Shift in Key Picker**: Toggle split display for combined keycodes (e.g., show Mod-Tap as two halves)
 - **Fav Hover Details**: Toggle the tooltip that shows an entry in full while the pointer rests on a macro or Tap Dance key / encoder direction, or on a Tap Dance, Macro, Combo, Key Override or Alt Repeat Key tile (see §2.3 and §3.6–§3.10). Saved and synced per keyboard; on by default
 - **Import**: Restore from `.vil` files or sideload custom JSON definitions. Restoring a `.vil` file writes it to the keyboard field by field; if a write fails partway through, Pipette writes back the keyboard state it was holding just before the restore started — the state shown in the editor, not a fresh read from the device (this assumes the keyboard's shape hasn't changed — it is not a guaranteed byte-exact restore) and shows one of two messages depending on whether that write-back itself succeeded: **"Writing to the keyboard failed. The previous settings were restored."**, or, if the write-back also failed, **"Writing to the keyboard failed and the previous settings could not be restored. Reconnect the keyboard and load a saved snapshot."** This and every other error shown in the bar below the editor (failed save, failed load, failed sideload) clears itself after about 10 seconds, or immediately via its own × button. The red error boxes on the device selection screen (failed device connection, failed file load) and in the Keyboard tab's File source (§3.13) behave the same way, clearing after about 10 seconds or immediately via their own × button
@@ -1210,7 +1211,7 @@ Three rows hold two settings side by side: Auto Move and Auto Layer Preview, Ins
 - **Export Current State**: Download keymap as `.vil`, `keymap.c`, PDF keymap cheat sheet, or PDF layout export (key outlines with summary pages for Tap Dance, Macro, Combo, Key Override, and Alt Repeat Key entries)
 - **Save Current State**: Save a snapshot of the current keyboard state with a label
 - **Synced Data**: List of saved snapshots with Load, Rename, Delete, and Export actions. A Load that fails partway through is handled the same way as `.vil` Import above — the same pre-load write-back, and the same two possible messages
-- This is the same Save panel as the standalone editor settings (§6)
+- This is the Save panel that §6 describes
 
 **Layout Tab** (when available)
 
@@ -1238,7 +1239,7 @@ Each move is saved right away.
 
 **Leaving reorder mode**
 
-- Press **Enter** or **Esc**, click **Done**, or click anywhere outside the tabs and the hint row (the click still does what it normally does). Opening a dialog also leaves the mode. When a button in the tab bar (such as **Reset**, **Done** or the panel button) has the focus, Enter presses that button instead
+- Press **Enter** or **Esc**, click **Done**, or click anywhere outside the tabs and the hint row (the click still does what it normally does). Opening a dialog also leaves the mode. When a button in the tab bar (such as **Reset** or **Done**) has the focus, Enter presses that button instead. Moving the focus out of the tab bar also leaves the mode, and so does clicking the panel button, which sits outside the tab bar
 - Moves already made are kept
 
 **Reset** puts the tabs back in the default order.
@@ -1783,7 +1784,7 @@ For Macros, a warning is displayed indicating that keyboard unlock is required t
 
 ## 6. Editor Settings Panel
 
-Open the editor settings panel from the save button (floppy disk icon) in the keycode tab bar, or use the Save tab in the Keycodes Overlay Panel (§3.14).
+Open it from the Save tab of the Keycodes Overlay Panel (§3.14), which the panel button in the editor's top-right corner opens.
 
 ![Editor Settings — Save](screenshots/editor-settings-save.png)
 

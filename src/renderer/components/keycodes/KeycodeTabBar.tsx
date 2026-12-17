@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useId, useMemo, useRef, type ReactNode } from 'react'
+import { useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { ICON_MD } from '../../constants/ui-tokens'
@@ -15,7 +15,6 @@ export interface KeycodeTabBarProps {
   effectiveTab: string
   selectTab: (id: string) => void
   keyboardTabAvailable: boolean
-  tabBarRight?: ReactNode
   onClose?: () => void
   /** Lets the user reorder the tabs (long-press, Shift+F10 or ContextMenu
    *  on a tab). Every bar shows the saved order either way. */
@@ -34,7 +33,7 @@ const TAB_REORDERING = 'cursor-grab outline outline-1 outline-dashed -outline-of
 const MODE_BUTTON = `${IMPORT_BTN} min-w-16 disabled:opacity-50`
 
 /** The tab bar at the top of `TabbedKeycodes`: one tab per category, the
- *  optional "Keyboard" tab, the right-hand slot (`tabBarRight` + close) and,
+ *  optional "Keyboard" tab, the close button on the right and,
  *  in reorder mode, the hint / Reset / Done row below the tabs.
  *  Tabs are shown in the per-keyboard saved order; `TabbedKeycodes` keeps
  *  using the canonical order for selection and content. */
@@ -43,7 +42,6 @@ export function KeycodeTabBar({
   effectiveTab,
   selectTab,
   keyboardTabAvailable,
-  tabBarRight,
   onClose,
   reorderable = false,
 }: KeycodeTabBarProps) {
@@ -94,20 +92,17 @@ export function KeycodeTabBar({
             </button>
           ))}
         </div>
-        {(tabBarRight || onClose) && (
+        {onClose && (
           <div className="ml-auto flex shrink-0 items-center gap-2 border-b-2 border-b-transparent py-1.5">
-            {tabBarRight}
-            {onClose && (
-              <button
-                type="button"
-                data-testid="tabbed-keycodes-close"
-                className="rounded p-1 text-content-secondary hover:bg-surface-dim hover:text-content"
-                onClick={onClose}
-                aria-label={t('common.close')}
-              >
-                <X size={ICON_MD} aria-hidden="true" />
-              </button>
-            )}
+            <button
+              type="button"
+              data-testid="tabbed-keycodes-close"
+              className="rounded p-1 text-content-secondary hover:bg-surface-dim hover:text-content"
+              onClick={onClose}
+              aria-label={t('common.close')}
+            >
+              <X size={ICON_MD} aria-hidden="true" />
+            </button>
           </div>
         )}
       </div>

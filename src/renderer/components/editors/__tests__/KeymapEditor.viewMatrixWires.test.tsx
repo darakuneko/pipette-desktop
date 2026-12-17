@@ -3,7 +3,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import type { ReactNode } from 'react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -41,12 +40,10 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
   ),
 }))
 
-// Renders the real overlay (panelOverlay) so the View Matrix card is
-// reachable, same as `KeymapEditor.viewMatrix.test.tsx`.
+// The overlay panel renders beside the picker (`KeymapPickerRegion.tsx`),
+// so the View Matrix card is reachable with the picker stubbed.
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
-  TabbedKeycodes: (props: { panelOverlay?: ReactNode }) => (
-    <div data-testid="tabbed-keycodes">{props.panelOverlay}</div>
-  ),
+  TabbedKeycodes: () => <div data-testid="tabbed-keycodes" />,
 }))
 
 vi.mock('../../keycodes/KeyPopover', () => ({

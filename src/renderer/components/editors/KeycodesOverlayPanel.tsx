@@ -7,7 +7,7 @@ import { ZOOM_FACTOR_MIN, ZOOM_FACTOR_MAX, clampZoomFactor } from '../../../shar
 import type { LayoutOption } from '../../../shared/layout-options'
 import { LayoutOptionsPanel } from './LayoutOptionsPanel'
 import { IMPORT_BTN } from './layout-store-types'
-import { ROW_CLASS, toggleTrackClass, toggleKnobClass } from './modal-controls'
+import { ROW_CLASS, SettingsToggleRow } from './modal-controls'
 import { LockRecOffConfirmModal } from './LockRecOffConfirmModal'
 import { OverlaySettingsCard } from './OverlaySettingsCard'
 import { LayerPreviewSettingsModal, type LayerPreviewSettings } from './LayerPreviewSettingsModal'
@@ -16,37 +16,6 @@ type OverlayTab = 'layout' | 'tools' | 'data'
 
 const TAB_BASE = 'flex-1 py-1.5 text-xs font-medium transition-colors border-b-2'
 const FOOTER_BTN = 'rounded border border-edge px-2.5 py-1 text-xs text-content-secondary hover:text-content hover:bg-surface-dim transition-colors'
-
-// `contain-inline-size`: a half's label wraps inside its card instead of
-// widening the panel.
-const HALF_ROW_CLASS = 'grid grid-cols-2 gap-2 contain-inline-size'
-
-/** Switch card for one half of a two-column row. The label may wrap
- *  (`min-w-0`) while the switch keeps its size (`shrink-0`). Test ids are
- *  `${testId}-row` on the card and `${testId}-toggle` on the switch. */
-function HalfToggle({ label, checked, onToggle, testId }: {
-  label: string
-  checked: boolean
-  onToggle: () => void
-  testId: string
-}): JSX.Element {
-  return (
-    <div className={`${ROW_CLASS} min-w-0`} data-testid={`${testId}-row`}>
-      <span className="min-w-0 text-sm font-medium text-content">{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        className={`${toggleTrackClass(checked)} shrink-0`}
-        onClick={onToggle}
-        data-testid={`${testId}-toggle`}
-      >
-        <span className={toggleKnobClass(checked)} />
-      </button>
-    </div>
-  )
-}
 
 function tabClass(active: boolean): string {
   if (active) return `${TAB_BASE} border-b-accent text-content`
@@ -280,132 +249,87 @@ export function KeycodesOverlayPanel({
               </div>
             )}
 
-            {/* Two toggles per row, each in its own half-width card. A row
-                with a single toggle keeps it in the left half. */}
-            <div className={HALF_ROW_CLASS}>
-              <HalfToggle
-                label={t('editor.autoAdvance')} checked={autoAdvance}
-                onToggle={() => onAutoAdvanceChange?.(!autoAdvance)}
-                testId="overlay-auto-advance"
+            <SettingsToggleRow
+              label={t('editor.autoAdvance')} labelTone="content" on={autoAdvance}
+              onToggle={() => onAutoAdvanceChange?.(!autoAdvance)}
+              rowTestId="overlay-auto-advance-row" toggleTestId="overlay-auto-advance-toggle"
+            />
+            {layerPreviewSettings && (
+              <OverlaySettingsCard
+                label={t('editorSettings.layerHoverPreview')} on={layerPreviewSettings.enabled}
+                testId="overlay-layer-hover-preview"
+                renderModal={(open, onClose) => (
+                  <LayerPreviewSettingsModal open={open} onClose={onClose} settings={layerPreviewSettings} />
+                )}
               />
-              {layerPreviewSettings && (
-                <OverlaySettingsCard
-                  label={t('editorSettings.layerHoverPreview')} on={layerPreviewSettings.enabled}
-                  testId="overlay-layer-hover-preview"
-                  renderModal={(open, onClose) => (
-                    <LayerPreviewSettingsModal open={open} onClose={onClose} settings={layerPreviewSettings} />
-                  )}
-                />
-              )}
-            </div>
-
-            {(showQuickSelect || showKeyTester) && (
-              <div className={HALF_ROW_CLASS}>
-                {showQuickSelect && (
-                  <HalfToggle
-                    label={t('editorSettings.quickSelect')} checked={quickSelect}
-                    onToggle={() => onQuickSelectChange(!quickSelect)}
-                    testId="overlay-quick-select"
-                  />
-                )}
-                {showKeyTester && (
-                  <HalfToggle
-                    label={t('editor.keyTester.title')} checked={matrixMode}
-                    onToggle={onToggleMatrix}
-                    testId="overlay-matrix"
-                  />
-                )}
-              </div>
+            )}
+            {showQuickSelect && (
+              <SettingsToggleRow
+                label={t('editorSettings.quickSelect')} labelTone="content" on={quickSelect}
+                onToggle={() => onQuickSelectChange(!quickSelect)}
+                rowTestId="overlay-quick-select-row" toggleTestId="overlay-quick-select-toggle"
+              />
+            )}
+            {showKeyTester && (
+              <SettingsToggleRow
+                label={t('editor.keyTester.title')} labelTone="content" on={matrixMode}
+                onToggle={onToggleMatrix}
+                rowTestId="overlay-matrix-row" toggleTestId="overlay-matrix-toggle"
+              />
             )}
 
-            {(onToggleViewMatrixMode || !isDummy) && (
-              <div className={HALF_ROW_CLASS}>
-                {/* View Matrix card: the Wires state, and Edit enters the mode,
-                    whose panel (`ViewMatrixPanel.tsx`) switches Wires. */}
-                {onToggleViewMatrixMode && (
-                  <OverlaySettingsCard
-                    label={t('editor.viewMatrix.label')} on={!!viewMatrixWires}
-                    testId="overlay-view-matrix" onEdit={onToggleViewMatrixMode}
-                  />
-                )}
-                {/* Lock button + status */}
-                {!isDummy && (
-                  <div className={`${ROW_CLASS} min-w-0`} data-testid="overlay-lock-row">
-                    {/* Laid out like `OverlaySettingsCard.tsx`: the state
-                        sits with the button, and only the label gives way. */}
-                    <span className="min-w-0 truncate text-sm font-medium text-content">
-                      {t('settings.security')}
-                    </span>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span
-                        className={`text-xs ${unlocked ? 'text-warning' : 'text-accent'}`}
-                        data-testid="overlay-lock-status"
-                      >
-                        {unlocked ? t('statusBar.unlocked') : t('statusBar.locked')}
-                      </span>
-                      <button
-                        type="button"
-                        // Before unlockStatusKnown, the device's unlock state is
-                        // a locked-looking placeholder with no unlock-combo keys
-                        // read yet — opening the non-cancelable UnlockDialog
-                        // (`UnlockDialog.tsx`) at that point would strand the
-                        // user, so the Unlock side stays disabled until the real
-                        // status has landed.
-                        disabled={!unlocked && !unlockStatusKnown}
-                        className={`${IMPORT_BTN} disabled:opacity-50`}
-                        onClick={() => {
-                          if (!unlocked) onUnlock?.()
-                          else if (typingRecordEnabled) setShowLockConfirm(true)
-                          else onLock?.()
-                        }}
-                        data-testid="overlay-lock-button"
-                      >
-                        {unlocked ? t('security.lock') : t('security.unlock')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+            {/* View Matrix card: the Wires state, and Edit enters the mode,
+                whose panel (`ViewMatrixPanel.tsx`) switches Wires. */}
+            {onToggleViewMatrixMode && (
+              <OverlaySettingsCard
+                label={t('editor.viewMatrix.label')} on={!!viewMatrixWires}
+                testId="overlay-view-matrix" onEdit={onToggleViewMatrixMode}
+              />
             )}
-
-            {/* Split key toggle */}
-            {splitKeyMode != null && onSplitKeyModeChange && (
-              <div className={ROW_CLASS} data-testid="overlay-split-key-mode-row">
-                <span className="text-sm font-medium text-content">
-                  {t('editorSettings.splitKeyMode')}
+            {/* Lock / Unlock button */}
+            {!isDummy && (
+              <div className={ROW_CLASS} data-testid="overlay-lock-row">
+                {/* The lock state itself shows in the status bar; this row
+                    only offers the button. */}
+                <span className="min-w-0 truncate text-sm font-medium text-content">
+                  {t('settings.security')}
                 </span>
                 <button
                   type="button"
-                  role="switch"
-                  aria-checked={splitKeyMode === 'split'}
-                  aria-label={t('editorSettings.splitKeyMode')}
-                  className={toggleTrackClass(splitKeyMode === 'split')}
-                  onClick={() => onSplitKeyModeChange(splitKeyMode === 'split' ? 'flat' : 'split')}
-                  data-testid="overlay-split-key-mode-toggle"
+                  // Before unlockStatusKnown, the device's unlock state is
+                  // a locked-looking placeholder with no unlock-combo keys
+                  // read yet — opening the non-cancelable UnlockDialog
+                  // (`UnlockDialog.tsx`) at that point would strand the
+                  // user, so the Unlock side stays disabled until the real
+                  // status has landed.
+                  disabled={!unlocked && !unlockStatusKnown}
+                  className={`${IMPORT_BTN} shrink-0 disabled:opacity-50`}
+                  onClick={() => {
+                    if (!unlocked) onUnlock?.()
+                    else if (typingRecordEnabled) setShowLockConfirm(true)
+                    else onLock?.()
+                  }}
+                  data-testid="overlay-lock-button"
                 >
-                  <span className={toggleKnobClass(splitKeyMode === 'split')} />
+                  {unlocked ? t('security.lock') : t('security.unlock')}
                 </button>
               </div>
             )}
 
+            {splitKeyMode != null && onSplitKeyModeChange && (
+              <SettingsToggleRow
+                label={t('editorSettings.splitKeyMode')} labelTone="content" on={splitKeyMode === 'split'}
+                onToggle={() => onSplitKeyModeChange(splitKeyMode === 'split' ? 'flat' : 'split')}
+                rowTestId="overlay-split-key-mode-row" toggleTestId="overlay-split-key-mode-toggle"
+              />
+            )}
             {/* Entry hover bubble toggle */}
             {onEntryHoverPreviewChange && (
-              <div className={ROW_CLASS} data-testid="overlay-entry-hover-preview-row">
-                <span className="text-sm font-medium text-content">
-                  {t('editorSettings.entryHoverPreview')}
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={entryHoverPreview}
-                  aria-label={t('editorSettings.entryHoverPreview')}
-                  className={toggleTrackClass(entryHoverPreview)}
-                  onClick={() => onEntryHoverPreviewChange(!entryHoverPreview)}
-                  data-testid="overlay-entry-hover-preview-toggle"
-                >
-                  <span className={toggleKnobClass(entryHoverPreview)} />
-                </button>
-              </div>
+              <SettingsToggleRow
+                label={t('editorSettings.entryHoverPreview')} labelTone="content" on={entryHoverPreview}
+                onToggle={() => onEntryHoverPreviewChange(!entryHoverPreview)}
+                rowTestId="overlay-entry-hover-preview-row" toggleTestId="overlay-entry-hover-preview-toggle"
+              />
             )}
 
             <LockRecOffConfirmModal

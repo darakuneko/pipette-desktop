@@ -3,7 +3,6 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import type { ReactNode } from 'react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -46,12 +45,8 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
   },
 }))
 
-// Renders the real overlay (panelOverlay) so the Settings / Import
-// toggle is reachable.
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
-  TabbedKeycodes: (props: { panelOverlay?: ReactNode }) => (
-    <div data-testid="tabbed-keycodes">{props.panelOverlay}</div>
-  ),
+  TabbedKeycodes: () => <div data-testid="tabbed-keycodes" />,
 }))
 
 vi.mock('../../keycodes/KeyPopover', () => ({

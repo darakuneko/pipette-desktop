@@ -33,8 +33,6 @@ export function TabbedKeycodes({
   maskOnly = false,
   lmMode = false,
   tabFooterContent,
-  tabBarRight,
-  panelOverlay,
   showHint = false,
   keyboardPickerContent,
   tabContentOverride,
@@ -383,7 +381,6 @@ export function TabbedKeycodes({
         effectiveTab={effectiveTab}
         selectTab={selectTab}
         keyboardTabAvailable={keyboardTabAvailable}
-        tabBarRight={tabBarRight}
         onClose={onClose}
         reorderable={tabReorder}
       />
@@ -433,8 +430,6 @@ export function TabbedKeycodes({
             )}
           </div>
         )}
-
-        {panelOverlay}
       </div>
 
       {/* Tooltip — rendered outside the scroll container to avoid clipping.

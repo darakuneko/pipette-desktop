@@ -3,7 +3,6 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
-import type { ReactNode } from 'react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -42,12 +41,11 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
   },
 }))
 
-// Renders the real overlay (panelOverlay) and its open button
-// (tabBarRight) so the Settings / Import card is reachable.
+// The overlay panel renders beside the picker (`KeymapPickerRegion.tsx`);
+// its open button is in the editor's real top-right column
+// (`OverlayMenuColumn`, `keymap-editor-toolbar.tsx`).
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
-  TabbedKeycodes: (props: { panelOverlay?: ReactNode; tabBarRight?: ReactNode }) => (
-    <div data-testid="tabbed-keycodes">{props.tabBarRight}{props.panelOverlay}</div>
-  ),
+  TabbedKeycodes: () => <div data-testid="tabbed-keycodes" />,
 }))
 
 vi.mock('../../keycodes/KeyPopover', () => ({

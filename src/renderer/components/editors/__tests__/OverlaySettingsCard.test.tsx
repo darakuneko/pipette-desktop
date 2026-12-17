@@ -27,19 +27,20 @@ function renderCard(on: boolean) {
 }
 
 describe('OverlaySettingsCard', () => {
-  it('shows the label, the state and the Edit button under the test-id prefix', () => {
+  it('colours Edit while on and keeps the state for screen readers only', () => {
     const { rerender, renderModal } = renderCard(true)
     expect(screen.getByTestId('card-row')).toHaveTextContent('Thing')
+    const edit = screen.getByTestId('card-edit')
     const status = screen.getByTestId('card-status')
+    expect(edit).toHaveTextContent('Edit')
+    expect(edit.className).toContain('text-accent')
+    expect(edit.className).toContain('shrink-0')
     expect(status).toHaveTextContent('On')
-    expect(status.className).toContain('text-accent')
-    expect(screen.getByTestId('card-edit')).toHaveTextContent('Edit')
-    // The state sits with Edit, so the label is the only part that gives way.
-    expect(screen.getByTestId('card-edit').parentElement).toBe(status.parentElement)
-    expect(status.parentElement?.className).toContain('shrink-0')
+    expect(status.className).toContain('sr-only')
+    expect(edit).toContainElement(status)
     rerender(<OverlaySettingsCard label="Thing" on={false} testId="card" renderModal={renderModal} />)
+    expect(edit.className).not.toContain('text-accent')
     expect(status).toHaveTextContent('Off')
-    expect(status.className).toContain('text-content-muted')
   })
 
   it('opens the modal from Edit and closes it through the given onClose', () => {

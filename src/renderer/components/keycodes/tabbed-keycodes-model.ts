@@ -127,8 +127,6 @@ export interface TabbedKeycodesProps {
   maskOnly?: boolean // When true, only show keycodes with value < 0xFF (for mask inner byte editing)
   lmMode?: boolean  // When true, show MOD_* keycodes for LM inner editing
   tabFooterContent?: Record<string, ReactNode> // Tab-specific footer content keyed by tab ID
-  tabBarRight?: ReactNode // Content rendered at the right end of the tab bar
-  panelOverlay?: ReactNode // Content rendered as a right-side overlay over the keycodes grid
   showHint?: boolean // Show multi-select usage hint at the bottom
   keyboardPickerContent?: ReactNode // Keyboard layout picker shown in a "Keyboard" tab
   tabContentOverride?: TabContentOverride

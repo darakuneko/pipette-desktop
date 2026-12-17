@@ -1029,7 +1029,7 @@
       "licenseValue": "GPL-3.0-or-later"
     },
     "zoomLevel": "ズーム☆",
-    "zoomLevelWarning": "表示崩れてもウチらは知らないっしょ！自己責任で変えてね☆",
+    "zoomLevelWarning": "表示崩れちゃうかもっしょ☆",
     "autoLaunch": "自動起動っしょ☆",
     "autoLaunchDescription": "サインインしたら自動で Pipette 起きるよ☆",
     "trayResident": "トレイ常駐っしょ",

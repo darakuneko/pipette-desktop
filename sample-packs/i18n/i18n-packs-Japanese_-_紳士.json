@@ -1029,7 +1029,7 @@
       "licenseValue": "GPL-3.0-or-later"
     },
     "zoomLevel": "拡大縮小",
-    "zoomLevelWarning": "表示が乱れることがございます。ご自身の責においてお変えくださいませ。",
+    "zoomLevelWarning": "表示が乱れることがございます。",
     "autoLaunch": "自動起動",
     "autoLaunchDescription": "サインインの際に Pipette を自動で起動いたします",
     "trayResident": "システムトレイに常駐",
