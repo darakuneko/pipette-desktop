@@ -56,4 +56,13 @@ describe('useSharedHoverBubble', () => {
     act(() => vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS))
     expect(result.current.target).toBeNull()
   })
+
+  it('showNow sets the target right away and drops a pending show', () => {
+    const { result } = renderHook(() => useSharedHoverBubble<string>())
+    act(() => result.current.show('a'))
+    act(() => result.current.showNow('b'))
+    expect(result.current.target).toBe('b')
+    act(() => vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS))
+    expect(result.current.target).toBe('b')
+  })
 })

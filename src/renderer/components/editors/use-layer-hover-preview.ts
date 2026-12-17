@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Layer hover preview: dwelling on a layer key (MO / LT / TG / ... — anything
-// `getLayerOpTarget` recognizes) on a key or an encoder direction redraws the
+// `getLayerOpTarget` (`keycodes-classify.ts`) recognizes) on a key or an
+// encoder direction, or on a layer number in the layer panel, redraws the
 // whole keyboard with the target layer's contents without touching
-// `currentLayer`, the selection or the undo history. Leaving it restores the
-// real layer immediately.
+// `currentLayer`, the selection or the undo history. A key or encoder
+// preview ends as soon as the pointer leaves it; a panel preview ends when
+// the panel calls `onHoverEnd`.
 
-import { useCallback, useMemo } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { serialize } from '../../../shared/keycodes/keycodes'
 import { getLayerOpTarget } from '../../../shared/keycodes/keycodes-classify'
 import type { KleKey } from '../../../shared/kle/types'
@@ -64,7 +66,12 @@ export interface UseLayerHoverPreviewReturn {
   remappedEncoders: Set<string>
   onKeyHover: (key: KleKey) => void
   onEncoderHover: (encoderIdx: number, dir: number) => void
-  /** Ends a key or encoder hover. */
+  /** Previews `layer` itself, for the layer panel's number buttons. The
+   *  first one waits for the dwell; once a panel preview has shown, the
+   *  next numbers switch right away until `onHoverEnd`, a key or encoder
+   *  hover, or a change that drops the preview. */
+  onLayerHover: (layer: number) => void
+  /** Ends a key, encoder or panel hover. */
   onHoverEnd: () => void
   /** Drops a pending or visible preview. */
   cancel: () => void
@@ -75,6 +82,7 @@ export interface UseLayerHoverPreviewReturn {
 export type LayerHoverSource =
   | { kind: 'key'; row: number; col: number }
   | { kind: 'encoder'; idx: number; dir: number }
+  | { kind: 'panel'; layer: number }
 
 /** The inputs a preview was started under. A preview is only shown while
  *  every field still matches, so an edit, a layer switch or a device
@@ -97,7 +105,23 @@ function layerOfCode(code: number | undefined, currentLayer: number, layers: num
   if (code === undefined) return null
   const target = getLayerOpTarget(serialize(code))
   if (!target) return null
-  const { layer } = target
+  return previewableLayer(target.layer, currentLayer, layers)
+}
+
+/** Target layer of `source` on `currentLayer`, or null. */
+function resolveSourceLayer(
+  source: LayerHoverSource,
+  s: { keymap: Map<string, number>; encoderLayout: Map<string, number>; currentLayer: number; layers: number },
+): number | null {
+  switch (source.kind) {
+    case 'key': return resolveLayerHoverTarget(s.keymap, s.currentLayer, s.layers, source.row, source.col)
+    case 'encoder': return resolveEncoderLayerHoverTarget(s.encoderLayout, s.currentLayer, s.layers, source.idx, source.dir)
+    case 'panel': return previewableLayer(source.layer, s.currentLayer, s.layers)
+  }
+}
+
+/** `layer` when the keyboard has it and it isn't `currentLayer`, else null. */
+function previewableLayer(layer: number, currentLayer: number, layers: number): number | null {
   if (layer < 0 || layer >= layers || layer === currentLayer) return null
   return layer
 }
@@ -144,37 +168,7 @@ export function useLayerHoverPreview({
   layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, remapLabel,
   deviceKey, raw, disabled, surfaceKey, realKeycodes, realRemappedKeys, realEncoderKeycodes, realRemappedEncoders,
 }: UseLayerHoverPreviewOptions): UseLayerHoverPreviewReturn {
-  const { target, show, hide } = useSharedHoverBubble<PreviewTarget>()
-
-  // Read through a ref so the hover callbacks stay referentially stable —
-  // they reach every memoized key and encoder widget, and a new function on each
-  // keymap edit or layer switch would re-render the whole board.
-  const latestRef = useLatestRef({ layers, currentLayer, keymap, encoderLayout, deviceKey, surfaceKey, disabled })
-
-  const showFrom = useCallback((source: LayerHoverSource) => {
-    const s = latestRef.current
-    const layer = s.disabled ? null
-      : source.kind === 'key' ? resolveLayerHoverTarget(s.keymap, s.currentLayer, s.layers, source.row, source.col)
-        : resolveEncoderLayerHoverTarget(s.encoderLayout, s.currentLayer, s.layers, source.idx, source.dir)
-    if (layer === null) {
-      hide()
-      return
-    }
-    show({
-      layer, source, currentLayer: s.currentLayer, keymap: s.keymap, encoderLayout: s.encoderLayout,
-      deviceKey: s.deviceKey, surfaceKey: s.surfaceKey,
-    })
-  }, [latestRef, show, hide])
-
-  const onKeyHover = useCallback((key: KleKey) => {
-    showFrom({ kind: 'key', row: key.row, col: key.col })
-  }, [showFrom])
-
-  const onEncoderHover = useCallback((idx: number, dir: number) => {
-    showFrom({ kind: 'encoder', idx, dir })
-  }, [showFrom])
-
-  useHideOnChange(hide, [currentLayer, keymap, encoderLayout, deviceKey, surfaceKey, disabled])
+  const { target, show, showNow, hide } = useSharedHoverBubble<PreviewTarget>()
 
   const previewLayer = target
     && !disabled
@@ -185,6 +179,59 @@ export function useLayerHoverPreview({
     && target.surfaceKey === surfaceKey
     ? target.layer
     : null
+  const panelPreviewShown = previewLayer !== null && target?.source.kind === 'panel'
+
+  // Read through a ref so the hover callbacks stay referentially stable —
+  // they reach every memoized key and encoder widget, and a new function on each
+  // keymap edit or layer switch would re-render the whole board.
+  const latestRef = useLatestRef({
+    layers, currentLayer, keymap, encoderLayout, deviceKey, surfaceKey, disabled,
+  })
+
+  // True from the first visible panel preview until `end` or a key /
+  // encoder hover, so the next number switches without a dwell, also after
+  // the current layer's number hid the preview. It is set in a layout
+  // effect, inside the commit, so no pointer event can run `end` between
+  // the commit and the set.
+  const panelSweepRef = useRef(false)
+  useLayoutEffect(() => {
+    if (panelPreviewShown) panelSweepRef.current = true
+  }, [panelPreviewShown])
+
+  const end = useCallback(() => {
+    panelSweepRef.current = false
+    hide()
+  }, [hide])
+
+  const showFrom = useCallback((source: LayerHoverSource) => {
+    const s = latestRef.current
+    const fast = source.kind === 'panel' && panelSweepRef.current
+    if (source.kind !== 'panel') panelSweepRef.current = false
+    const layer = s.disabled ? null : resolveSourceLayer(source, s)
+    if (layer === null) {
+      hide()
+      return
+    }
+    const open = fast ? showNow : show
+    open({
+      layer, source, currentLayer: s.currentLayer, keymap: s.keymap, encoderLayout: s.encoderLayout,
+      deviceKey: s.deviceKey, surfaceKey: s.surfaceKey,
+    })
+  }, [latestRef, show, showNow, hide])
+
+  const onKeyHover = useCallback((key: KleKey) => {
+    showFrom({ kind: 'key', row: key.row, col: key.col })
+  }, [showFrom])
+
+  const onEncoderHover = useCallback((idx: number, dir: number) => {
+    showFrom({ kind: 'encoder', idx, dir })
+  }, [showFrom])
+
+  const onLayerHover = useCallback((layer: number) => {
+    showFrom({ kind: 'panel', layer })
+  }, [showFrom])
+
+  useHideOnChange(end, [currentLayer, keymap, encoderLayout, deviceKey, surfaceKey, disabled])
 
   // Built once per shown preview (the builders are memoized on the
   // keymap / encoder layout / remap inputs), never per hover event.
@@ -245,7 +292,8 @@ export function useLayerHoverPreview({
     remappedEncoders,
     onKeyHover,
     onEncoderHover,
-    onHoverEnd: hide,
-    cancel: hide,
+    onLayerHover,
+    onHoverEnd: end,
+    cancel: end,
   }
 }

@@ -6,6 +6,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import { TabbedKeycodes } from '../keycodes/TabbedKeycodes'
 import { KeycodesOverlayPanel } from './KeycodesOverlayPanel'
 import { LayerListPanel } from './LayerListPanel'
+import { hoverLayerPanel, endLayerPanelHover } from './layer-panel-hover'
 import { Tooltip } from '../ui/Tooltip'
 import { ICON_MD } from '../../constants/ui-tokens'
 import type { KeymapEditorProps } from './keymap-editor-types'
@@ -92,7 +93,8 @@ export function KeymapPickerRegion(props: KeymapPickerRegionProps): JSX.Element 
     <div className="flex min-h-0 flex-1 gap-2">
       {onLayerChange && layers > 1 && (
         <LayerListPanel layers={layers} currentLayer={currentLayer} onLayerChange={onLayerChange}
-          layerNames={layerNames} onSetLayerName={onSetLayerName} collapsed={layerPanelCollapsed} onToggleCollapse={toggleLayerPanel} />
+          layerNames={layerNames} onSetLayerName={onSetLayerName} collapsed={layerPanelCollapsed} onToggleCollapse={toggleLayerPanel}
+          onLayerHover={hoverLayerPanel} onLayerHoverEnd={endLayerPanelHover} />
       )}
       <TabbedKeycodes
         keyboardPickerContent={layoutPickerContent}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { ICON_SM } from '../../constants/ui-tokens'
@@ -31,30 +32,52 @@ export interface LayerListPanelProps {
   onSetLayerName?: (layer: number, name: string) => void
   collapsed?: boolean
   onToggleCollapse?: () => void
+  /** Pointer entered layer `layer`'s number button. */
+  onLayerHover?: (layer: number) => void
+  /** Pointer left the list or entered a name box, a rename started, or
+   *  the panel unmounted. Gaps between number buttons keep the hover. */
+  onLayerHoverEnd?: () => void
 }
 
-function LayerNumButton({ index, active, onLayerChange }: {
+function LayerNumButton({ index, active, onLayerChange, onHover }: {
   index: number
   active: boolean
   onLayerChange: (layer: number) => void
+  onHover: (layer: number) => void
 }) {
   return (
     <div
       className={layerNumClass(active)}
       data-testid={`layer-panel-layer-num-${index}`}
       onClick={() => onLayerChange(index)}
+      onMouseEnter={() => onHover(index)}
     >
       {index}
     </div>
   )
 }
 
-export function LayerListPanel({ layers, currentLayer, onLayerChange, layerNames, onSetLayerName, collapsed, onToggleCollapse }: LayerListPanelProps) {
+export function LayerListPanel({
+  layers, currentLayer, onLayerChange, layerNames, onSetLayerName, collapsed, onToggleCollapse, onLayerHover, onLayerHoverEnd,
+}: LayerListPanelProps) {
   const { t } = useTranslation()
   // Layer names fall back to a computed "Layer N" label when empty, so
   // clearing the field is a valid rename (unlike stored layouts/packs/
   // favorites, which require a non-empty name).
   const layerRename = useInlineRename<number>({ allowEmpty: true })
+  const renaming = !collapsed && layerRename.editingId !== null
+
+  // An unmount sends no mouseleave, so end the hover here.
+  useEffect(() => () => onLayerHoverEnd?.(), [onLayerHoverEnd])
+
+  function handleNumHover(layerIndex: number): void {
+    if (!renaming) onLayerHover?.(layerIndex)
+  }
+
+  function startLayerRename(layerIndex: number, name: string): void {
+    onLayerHoverEnd?.()
+    layerRename.startRename(layerIndex, name)
+  }
 
   function commitLayerRename(layerIndex: number): void {
     const trimmed = layerRename.commitRename(layerIndex)
@@ -86,7 +109,7 @@ export function LayerListPanel({ layers, currentLayer, onLayerChange, layerNames
     >
       <div className="flex h-full w-44 flex-col p-2">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="flex flex-col gap-1 pb-1">
+          <div className="flex flex-col gap-1 pb-1" onMouseLeave={onLayerHoverEnd}>
             {Array.from({ length: layers }, (_, i) => {
               const name = layerNames?.[i] ?? ''
               const defaultLabel = t('editor.keymap.layerN', { n: i })
@@ -99,11 +122,12 @@ export function LayerListPanel({ layers, currentLayer, onLayerChange, layerNames
                   className="flex shrink-0 items-center gap-1.5"
                   data-testid={`layer-panel-layer-${i}`}
                 >
-                  <LayerNumButton index={i} active={isActive} onLayerChange={onLayerChange} />
+                  <LayerNumButton index={i} active={isActive} onLayerChange={onLayerChange} onHover={handleNumHover} />
                   <div
                     className={`${collapsed ? 'hidden' : layerNameClass(isActive, !!onSetLayerName)}${layerRename.confirmedId === i ? ' confirm-flash' : ''}`}
                     data-testid={`layer-panel-layer-name-box-${i}`}
-                    onClick={!collapsed && onSetLayerName ? () => { if (!isEditing) layerRename.startRename(i, name) } : undefined}
+                    onMouseEnter={onLayerHoverEnd}
+                    onClick={!collapsed && onSetLayerName ? () => { if (!isEditing) startLayerRename(i, name) } : undefined}
                   >
                     {isEditing && onSetLayerName ? (
                       <input
