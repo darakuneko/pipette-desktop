@@ -12,7 +12,6 @@ vi.mock('react-i18next', () => ({
         'common.loading': 'Loading...',
         'editor.keymap.selectKey': 'Click a key to edit',
         'editor.viewMatrix.label': 'View Matrix',
-        'editor.viewMatrix.edit': 'Edit',
         'editor.viewMatrix.done': 'Done',
         'keyLabels.qwertyDefaultName': 'QWERTY (Default)',
         'keyLabels.qwertyDefaultShort': 'Default',

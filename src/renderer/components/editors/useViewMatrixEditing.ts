@@ -22,8 +22,10 @@ export interface UseViewMatrixEditingOptions {
   viewMatrix?: Record<string, ViewMatrixCell>
   onViewMatrixChange?: (next: Record<string, ViewMatrixCell> | undefined) => void
   /** Persisted wiring-overlay toggle (`PipetteSettings.viewMatrixWires`) —
-   *  purely a display switch, independent of `viewMatrixMode.active`. */
+   *  purely a display switch, independent of `viewMatrixMode.active`;
+   *  the mode's panel switches it. */
   viewMatrixWires?: boolean
+  onViewMatrixWiresChange?: (next: boolean) => void
   rows?: number
   cols?: number
   selectableKeys: KleKey[]
@@ -57,8 +59,8 @@ export interface UseViewMatrixEditingReturn {
 }
 
 export function useViewMatrixEditing({
-  layout, viewMatrix, onViewMatrixChange, viewMatrixWires, rows, cols, selectableKeys,
-  matrixMode, handleMatrixToggle, handleDeselect, handleKeycodeSelect,
+  layout, viewMatrix, onViewMatrixChange, viewMatrixWires, onViewMatrixWiresChange, rows, cols,
+  selectableKeys, matrixMode, handleMatrixToggle, handleDeselect, handleKeycodeSelect,
 }: UseViewMatrixEditingOptions): UseViewMatrixEditingReturn {
   const viewMatrixMode = useViewMatrixMode()
 
@@ -194,10 +196,12 @@ export function useViewMatrixEditing({
   const gatedHandleKeycodeSelect = viewMatrixMode.active ? noopKeycodeSelect : handleKeycodeSelect
 
   // Grouped so KeymapEditor spreads one object onto `ViewMatrixPanel`
-  // instead of wiring 6 individual props — `onReset` is deliberately left
+  // instead of wiring 9 individual props — `onReset` is deliberately left
   // out (KeymapEditor builds it inline from its own `onViewMatrixChange`).
   const panelProps: ViewMatrixEditingPanelProps = {
     onToggle: handleToggleViewMatrixMode,
+    wires: !!viewMatrixWires,
+    onWiresChange: (next) => onViewMatrixWiresChange?.(next),
     selectionCount: viewMatrixSelectedPositions.length,
     effectiveRow: viewMatrixEffectiveSingle?.row ?? 0,
     effectiveCol: viewMatrixEffectiveSingle?.col ?? 0,

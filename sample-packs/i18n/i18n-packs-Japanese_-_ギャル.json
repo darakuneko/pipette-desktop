@@ -1,5 +1,5 @@
 {
-  "version": "0.1.134",
+  "version": "0.1.135",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -37,6 +37,8 @@
     "searchPlaceholder": "Pipette Hub で検索っしょ（2文字以上で♡）…",
     "done": "完了っしょ☆",
     "edit": "編集っしょ",
+    "on": "オン☆",
+    "off": "オフ",
     "sortByName": "名前っ♡",
     "importing": "インポートちう…",
     "importedNamed": "{{name}} 入れたよん☆",
@@ -81,7 +83,6 @@
     "autoAdvance": "自動移動☆",
     "viewMatrix": {
       "label": "ビューマトリクスっしょ☆",
-      "edit": "編集っしょ",
       "done": "完了っしょ☆",
       "rowLabel": "行",
       "colLabel": "列",
@@ -1977,9 +1978,6 @@
     "entryHoverPreview": "お気に入り♡ホバーで中身チラ見せ☆",
     "keyEditorZoom": "エディタズーム☆",
     "layerPreview": {
-      "on": "オン☆",
-      "off": "オフ",
-      "edit": "いじる☆",
       "enabled": "ホバーでチラ見せ☆",
       "delay": "チラ見せまでの時間",
       "autoSwitch": "チラ見せ中のレイヤーに飛ぶ☆",

@@ -16,7 +16,7 @@ vi.mock('react-i18next', () => ({
         'common.reset': 'Reset',
         'editor.keymap.selectKey': 'Click a key to edit',
         'editor.viewMatrix.label': 'View Matrix',
-        'editor.viewMatrix.edit': 'Edit',
+        'common.edit': 'Edit',
         'editor.viewMatrix.done': 'Done',
         'editor.viewMatrix.rowLabel': 'Row',
         'editor.viewMatrix.colLabel': 'Col',
@@ -58,8 +58,8 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
   },
 }))
 
-// Renders the real overlay (panelOverlay) so the View Matrix Edit/Done
-// button and Reset panel can be interacted with, unlike the lighter
+// Renders the real overlay (panelOverlay) so the View Matrix card and the
+// Reset panel can be interacted with, unlike the lighter
 // TabbedKeycodes stub used by the autoAdvance test suite.
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
   TabbedKeycodes: (props: { panelOverlay?: ReactNode; onKeycodeSelect?: (kc: { qmkId: string }) => void }) => (
@@ -108,6 +108,12 @@ vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 import { KeymapEditor } from '../KeymapEditor'
 import { KEY_DUPLICATE_COLOR } from '../../keyboard/constants'
 import type { KleKey } from '../../../../shared/kle/types'
+
+/** Enters View Matrix mode the way a user does: the View Matrix card's
+ *  Edit button. */
+function enterViewMatrixModeFromCard(): void {
+  fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
+}
 
 const KEY_DEFAULTS: KleKey = {
   x: 0, y: 0, width: 1, height: 1, row: 0, col: 0,
@@ -164,31 +170,40 @@ describe('KeymapEditor — View Matrix mode', () => {
     render(<KeymapEditor {...defaultProps} />)
     expect(capturedOnKeyAuxClick).toBeInstanceOf(Function)
 
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
     expect(capturedOnKeyAuxClick).toBeUndefined()
   })
 
   function enterMode() {
     render(<KeymapEditor {...defaultProps} />)
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
   }
 
-  it('starts with normal editing: layer list and keycode picker shown, Edit button present', () => {
+  it('starts with normal editing: layer list and keycode picker shown, View Matrix card present', () => {
     render(<KeymapEditor {...defaultProps} />)
 
     expect(screen.getByTestId('layer-list-panel')).toBeInTheDocument()
     expect(screen.getByTestId('tabbed-keycodes')).toBeInTheDocument()
     expect(screen.queryByTestId('view-matrix-reset-panel')).not.toBeInTheDocument()
-    expect(screen.getByTestId('overlay-view-matrix-edit-button')).toHaveTextContent('Edit')
+    expect(screen.getByTestId('overlay-view-matrix-edit')).toHaveTextContent('Edit')
+  })
+
+  it('enters the mode straight from the View Matrix card\'s Edit, with no modal', () => {
+    render(<KeymapEditor {...defaultProps} />)
+    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
+
+    expect(screen.getByTestId('view-matrix-reset-panel')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(onViewMatrixChange).not.toHaveBeenCalled()
   })
 
   it('entering the mode hides the layer selector and the entire keycode picker, and shows the panel', () => {
     enterMode()
 
-    // The picker (tabs, tiles, overlay panel incl. its own Edit/Done button)
+    // The picker (tabs, tiles, overlay panel incl. the View Matrix card)
     // is unmounted entirely — nothing of it should remain in the DOM.
     expect(screen.queryByTestId('tabbed-keycodes')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('overlay-view-matrix-edit-button')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('overlay-view-matrix-edit')).not.toBeInTheDocument()
     expect(screen.queryByTestId('layer-list-panel')).not.toBeInTheDocument()
 
     // The left pane shows the ON-state toggle + the keyboard is still shown.
@@ -201,7 +216,7 @@ describe('KeymapEditor — View Matrix mode', () => {
     render(<KeymapEditor {...defaultProps} />)
     expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
 
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
     expect(screen.queryByTestId('layer-label')).not.toBeInTheDocument()
   })
 
@@ -214,14 +229,14 @@ describe('KeymapEditor — View Matrix mode', () => {
     expect(screen.queryByTestId('view-matrix-reset-panel')).not.toBeInTheDocument()
     expect(screen.getByTestId('tabbed-keycodes')).toBeInTheDocument()
     expect(screen.getByTestId('layer-list-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('overlay-view-matrix-edit-button')).toHaveTextContent('Edit')
+    expect(screen.getByTestId('overlay-view-matrix-edit')).toHaveTextContent('Edit')
   })
 
   it('relocates the zoom controls under the keymap pane and keeps them functional while the mode is active', () => {
     const onScaleChange = vi.fn()
     render(<KeymapEditor {...defaultProps} scale={1} onScaleChange={onScaleChange} />)
 
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
 
     const zoomInButton = screen.getByTestId('zoom-in-button')
     expect(zoomInButton).toBeInTheDocument()
@@ -245,7 +260,7 @@ describe('KeymapEditor — View Matrix mode', () => {
     render(<KeymapEditor {...defaultProps} />)
     expect(screen.queryByTestId('view-matrix-notice')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
     expect(screen.getByTestId('view-matrix-notice')).toBeInTheDocument()
   })
 
@@ -255,7 +270,7 @@ describe('KeymapEditor — View Matrix mode', () => {
     expect(screen.getByTestId('undo-button')).toBeInTheDocument()
     expect(screen.getByTestId('redo-button')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
 
     expect(screen.queryByTestId('undo-button')).not.toBeInTheDocument()
     expect(screen.queryByTestId('redo-button')).not.toBeInTheDocument()
@@ -289,7 +304,7 @@ describe('KeymapEditor — View Matrix mode', () => {
 
   it('direct-pin keyboards with a degenerate physical matrix (rows=1) still get a full 2D option range on both axes', () => {
     render(<KeymapEditor {...defaultProps} rows={1} cols={6} />)
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
     act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
 
     const rowOptions = screen.getByTestId('view-matrix-row-select').querySelectorAll('option')
@@ -322,7 +337,7 @@ describe('KeymapEditor — View Matrix mode', () => {
 
   it('reflects the override value, not the physical position, when a key with a saved override is selected', () => {
     render(<KeymapEditor {...defaultProps} viewMatrix={{ '0,0': { row: 2, col: 4 } }} />)
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
     act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
 
     expect(screen.getByTestId('view-matrix-row-select')).toHaveValue('2')
@@ -333,7 +348,7 @@ describe('KeymapEditor — View Matrix mode', () => {
     // Col already matches the key's physical col — only Row carries an
     // override, so setting Row back to its physical value drops it.
     render(<KeymapEditor {...defaultProps} viewMatrix={{ '0,0': { row: 2, col: 0 } }} />)
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
     act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
 
     fireEvent.change(screen.getByTestId('view-matrix-row-select'), { target: { value: '0' } })
@@ -353,11 +368,11 @@ describe('KeymapEditor — View Matrix mode', () => {
 
   it('exiting the mode restores the layer selector and normal key click selection', () => {
     enterMode()
-    // The overlay's own toggle is hidden along with the rest of the picker
-    // once the mode is active — exit through the left pane's toggle instead.
+    // The overlay panel is hidden along with the rest of the picker once
+    // the mode is active — exit through the left pane's toggle.
     fireEvent.click(screen.getByTestId('view-matrix-mode-toggle'))
 
-    expect(screen.getByTestId('overlay-view-matrix-edit-button')).toHaveTextContent('Edit')
+    expect(screen.getByTestId('overlay-view-matrix-edit')).toHaveTextContent('Edit')
     expect(screen.getByTestId('layer-list-panel')).toBeInTheDocument()
     expect(screen.queryByTestId('view-matrix-reset-panel')).not.toBeInTheDocument()
 
@@ -432,7 +447,7 @@ describe('KeymapEditor — View Matrix mode', () => {
     // (0,1)'s override collides with (0,0)'s physical position; (0,2) is
     // unaffected.
     render(<KeymapEditor {...defaultProps} viewMatrix={{ '0,1': { row: 0, col: 0 } }} />)
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
 
     expect(capturedKeyColors?.get('0,0')).toBe(KEY_DUPLICATE_COLOR)
     expect(capturedKeyColors?.get('0,1')).toBe(KEY_DUPLICATE_COLOR)
@@ -441,7 +456,7 @@ describe('KeymapEditor — View Matrix mode', () => {
 
   it('clears the duplicate fill once the collision is resolved', () => {
     const { rerender } = render(<KeymapEditor {...defaultProps} viewMatrix={{ '0,1': { row: 0, col: 0 } }} />)
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
     expect(capturedKeyColors?.size).toBe(2)
 
     rerender(<KeymapEditor {...defaultProps} viewMatrix={undefined} />)
@@ -462,7 +477,7 @@ describe('KeymapEditor — View Matrix mode', () => {
       ],
     }
     render(<KeymapEditor {...defaultProps} layout={layout} />)
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
 
     expect(capturedKeyColors).toBeUndefined()
   })

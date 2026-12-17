@@ -65,7 +65,7 @@ export interface KeymapPickerRegionProps extends KeymapEditorProps {
 }
 
 /** The entire keycode picker area — layer list, tabs/tiles, and the overlay
- *  settings panel (incl. its own View Matrix Edit/Done button) — rendered as
+ *  settings panel (incl. its View Matrix card) — rendered as
  *  a SIBLING of `keymap-surface`, never inside it (the picker's "actual"
  *  tint must never inherit the simulation tab's `remap-simulated` CSS
  *  override). Hidden entirely by the caller while View Matrix mode is
@@ -81,7 +81,7 @@ export function KeymapPickerRegion(props: KeymapPickerRegionProps): JSX.Element 
     layoutButtonRef, layoutPanelOpen, setLayoutPanelOpen, layoutPanelRef, onOverlayOpen,
     hasLayoutOptions, parsedLayoutOptions, layoutValues, handleLayoutOptionChange,
     autoAdvance, onAutoAdvanceChange, viewMatrixActive, onToggleViewMatrixMode,
-    viewMatrixWires, onViewMatrixWiresChange, layerPreviewSettings,
+    viewMatrixWires, layerPreviewSettings,
     entryHoverPreview, onEntryHoverPreviewChange,
     quickSelect, onQuickSelectChange, matrixMode, hasMatrixTester, handleMatrixToggle,
     unlocked, onLock, onUnlock, onTypingRecordDisarm, unlockStatusKnown, typingRecordEnabled, isDummy, toolsExtra, dataPanel, keyEditorZoom, onKeyEditorZoomChange,
@@ -132,8 +132,7 @@ export function KeymapPickerRegion(props: KeymapPickerRegionProps): JSX.Element 
             <KeycodesOverlayPanel
               hasLayoutOptions={hasLayoutOptions} layoutOptions={parsedLayoutOptions} layoutValues={layoutValues}
               onLayoutOptionChange={handleLayoutOptionChange} autoAdvance={autoAdvance} onAutoAdvanceChange={onAutoAdvanceChange}
-              viewMatrixActive={viewMatrixActive} onToggleViewMatrixMode={onToggleViewMatrixMode}
-              viewMatrixWires={viewMatrixWires} onViewMatrixWiresChange={onViewMatrixWiresChange}
+              onToggleViewMatrixMode={onToggleViewMatrixMode} viewMatrixWires={viewMatrixWires}
               layerPreviewSettings={layerPreviewSettings}
               entryHoverPreview={entryHoverPreview !== false} onEntryHoverPreviewChange={onEntryHoverPreviewChange}
               splitKeyMode={splitKeyMode} onSplitKeyModeChange={onSplitKeyModeChange}

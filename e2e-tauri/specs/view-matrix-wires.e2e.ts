@@ -13,7 +13,7 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { $, browser, expect } from '@wdio/globals'
-import { clickIntoFileDialog, EDITOR_SELECTOR, setToolsToggle, tid } from '../helpers/app'
+import { clickIntoFileDialog, EDITOR_SELECTOR, setViewMatrixWires, tid } from '../helpers/app'
 
 const FIXTURE_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures/e2e_test_split_thumb.json')
 const LOAD_TIMEOUT_MS = 20_000
@@ -78,7 +78,7 @@ describe('View Matrix Wires on a split keyboard', () => {
   })
 
   it('keeps every colliding row label in ascending index order in the gutter', async () => {
-    await setToolsToggle('overlay-view-matrix-wires-toggle', true)
+    await setViewMatrixWires(true)
     const labels = await readWireLabels('var(--wire-row)', 8)
 
     // Vertical centres closer than a label's height stand in for the
@@ -103,7 +103,7 @@ describe('View Matrix Wires on a split keyboard', () => {
   })
 
   it('shows a column number above every top-row key on both halves', async () => {
-    await setToolsToggle('overlay-view-matrix-wires-toggle', true)
+    await setViewMatrixWires(true)
     const labels = await readWireLabels('var(--wire-col)', 10)
 
     for (let col = 0; col <= 4; col++) {

@@ -29,36 +29,36 @@ import { Page } from '../page'
 
 const DIRECT_PIN_FIXTURE = resolve(dirname(fileURLToPath(import.meta.url)), '../../fixtures/e2e_direct_pin.json')
 
-/** Open the Keycodes Overlay Panel and click the View Matrix row's Edit
- *  button, then wait for the mode's left pane to mount. Entering the mode
- *  unmounts the whole keycode picker (overlay included), so there is no
- *  panel to close afterwards. The View Matrix row lives on the Tools tab;
- *  openOverlayTab already handles the case where Tools is the panel's only
- *  tab (tab bar absent, content already active). */
+/** Enter View Matrix mode through the View Matrix card's Edit button (the
+ *  Keycodes Overlay Panel's Tools tab), then wait for the mode's left pane
+ *  to mount. openOverlayTab (`common.ts`) already handles the case where
+ *  Tools is the panel's only tab (tab bar absent, content already active).
+ *  Entering the mode unmounts the whole keycode picker (overlay included),
+ *  so there is nothing to close afterwards. */
 async function enterViewMatrixMode(page: Page): Promise<void> {
   if (!(await openOverlayTab(page, 'tools'))) {
     throw new Error(overlayTabNotFoundMessage('tools'))
   }
-  await page.locator('[data-testid="overlay-view-matrix-edit-button"]').click()
+  await page.locator('[data-testid="overlay-view-matrix-edit"]').click()
   await page.locator('[data-testid="view-matrix-reset-panel"]').waitFor({ state: 'visible', timeout: 10_000 })
   await page.waitForTimeout(500)
 }
 
-/** Open the Tools tab and set the View Matrix Wires toggle to `on`,
- *  idempotently (reads `aria-checked` first so a call that finds it already
- *  in the target state is a no-op click-wise). Closes the overlay panel
- *  again before returning — it opened it, so callers don't need their own
- *  `closeKeycodesOverlay` afterwards. */
+/** Set the View Matrix Wires switch to `on` in the mode's panel (next to
+ *  Done), idempotently (reads `aria-checked` first so a call that finds it
+ *  already in the target state is a no-op click-wise). Leaves the mode with
+ *  Done and closes the overlay panel if it is open again, so the next shot
+ *  is of normal editing. */
 async function setViewMatrixWires(page: Page, on: boolean): Promise<void> {
-  if (!(await openOverlayTab(page, 'tools'))) {
-    throw new Error(overlayTabNotFoundMessage('tools'))
-  }
-  const toggle = page.locator('[data-testid="overlay-view-matrix-wires-toggle"]')
+  await enterViewMatrixMode(page)
+  const toggle = page.locator('[data-testid="view-matrix-wires-toggle"]')
   const checked = (await toggle.getAttribute('aria-checked')) === 'true'
   if (checked !== on) {
     await toggle.click()
     await page.waitForTimeout(300)
   }
+  await page.locator('[data-testid="view-matrix-mode-toggle"]').click()
+  await page.locator('[data-testid="view-matrix-reset-panel"]').waitFor({ state: 'hidden', timeout: 10_000 })
   await closeKeycodesOverlay(page)
 }
 
@@ -86,9 +86,9 @@ async function captureVirtualDeviceScene(page: Page): Promise<void> {
 
   // Wires overlay — captured during normal editing (Wires stays in effect
   // through View Matrix Edit mode too, but this shot is meant to show it
-  // over an ordinary keymap, not the Edit mode's R/C legends). Close the
-  // overlay panel first so it doesn't obstruct the keymap in the shot,
-  // then turn the toggle back off before entering Edit mode below — the
+  // over an ordinary keymap, not the Edit mode's R/C legends). The switch
+  // is in the mode's panel, so the helper leaves the mode and closes the
+  // overlay panel before the shot, then turns Wires back off below — the
   // view-matrix-mode/selected/duplicate shots are taken without the
   // overlay.
   await setViewMatrixWires(page, true)

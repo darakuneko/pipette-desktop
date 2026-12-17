@@ -1,5 +1,5 @@
 {
-  "version": "0.1.134",
+  "version": "0.1.135",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -37,6 +37,8 @@
     "searchPlaceholder": "Pipette Hub を探索いたします（2文字以上にて）…",
     "done": "完了",
     "edit": "推敲",
+    "on": "有効",
+    "off": "無効",
     "sortByName": "御名前",
     "importing": "ただいまお取り込み中でございます…",
     "importedNamed": "{{name}} をお受け取りいたしました",
@@ -81,7 +83,6 @@
     "autoAdvance": "自動巡回",
     "viewMatrix": {
       "label": "座標表",
-      "edit": "推敲",
       "done": "完了",
       "rowLabel": "行",
       "colLabel": "列",
@@ -1977,9 +1978,6 @@
     "entryHoverPreview": "お気に入りの詳細内覧",
     "keyEditorZoom": "エディタ表示倍率",
     "layerPreview": {
-      "on": "有効",
-      "off": "無効",
-      "edit": "推敲",
       "enabled": "ホバーにて内覧",
       "delay": "内覧までの猶予",
       "autoSwitch": "内覧中の階層へ移動",

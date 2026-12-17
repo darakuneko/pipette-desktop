@@ -28,8 +28,8 @@ const TAB_INACTIVE = 'border-b-transparent text-content-secondary hover:text-con
 // Outline only: an outline takes no layout space, so entering the mode
 // under a held pointer never moves the tabs.
 const TAB_REORDERING = 'cursor-grab outline outline-1 outline-dashed -outline-offset-1'
-// Same button as the overlay panel's View Matrix Edit / Done
-// (`KeycodesOverlayPanel.tsx`); the shared minimum width gives Reset and Done
+// Same base button as the Edit button of the overlay panel's setting cards
+// (`OverlaySettingsCard.tsx`); the shared minimum width gives Reset and Done
 // one size whatever the label length.
 const MODE_BUTTON = `${IMPORT_BTN} min-w-16 disabled:opacity-50`
 

@@ -9,8 +9,8 @@ import { LayoutOptionsPanel } from './LayoutOptionsPanel'
 import { IMPORT_BTN } from './layout-store-types'
 import { ROW_CLASS, toggleTrackClass, toggleKnobClass } from './modal-controls'
 import { LockRecOffConfirmModal } from './LockRecOffConfirmModal'
-import { LayerPreviewSettingsCard } from './LayerPreviewSettingsCard'
-import type { LayerPreviewSettings } from './LayerPreviewSettingsModal'
+import { OverlaySettingsCard } from './OverlaySettingsCard'
+import { LayerPreviewSettingsModal, type LayerPreviewSettings } from './LayerPreviewSettingsModal'
 
 type OverlayTab = 'layout' | 'tools' | 'data'
 
@@ -63,13 +63,11 @@ interface Props {
   // Tools
   autoAdvance: boolean
   onAutoAdvanceChange?: (enabled: boolean) => void
-  // View Matrix mode toggle (Edit / Done)
-  viewMatrixActive?: boolean
+  // Enters View Matrix mode (the View Matrix card's Edit)
   onToggleViewMatrixMode?: () => void
-  // View Matrix wiring overlay — persisted display toggle, independent of
-  // Edit/Done mode above (it stays in effect through the mode too).
+  // View Matrix wiring overlay — persisted display toggle, shown as the View
+  // Matrix card's state (switched in the mode's panel, `ViewMatrixPanel.tsx`).
   viewMatrixWires?: boolean
-  onViewMatrixWiresChange?: (next: boolean) => void
   // Layer hover preview on the keymap editor (persisted per keyboard).
   layerPreviewSettings?: LayerPreviewSettings
   // Fav Hover Details: entry hover bubble on the keymap and picker tiles (persisted per keyboard).
@@ -112,10 +110,8 @@ export function KeycodesOverlayPanel({
   onLayoutOptionChange,
   autoAdvance,
   onAutoAdvanceChange,
-  viewMatrixActive,
   onToggleViewMatrixMode,
   viewMatrixWires,
-  onViewMatrixWiresChange,
   layerPreviewSettings,
   entryHoverPreview = true,
   onEntryHoverPreviewChange,
@@ -293,7 +289,13 @@ export function KeycodesOverlayPanel({
                 testId="overlay-auto-advance"
               />
               {layerPreviewSettings && (
-                <LayerPreviewSettingsCard settings={layerPreviewSettings} />
+                <OverlaySettingsCard
+                  label={t('editorSettings.layerHoverPreview')} on={layerPreviewSettings.enabled}
+                  testId="overlay-layer-hover-preview"
+                  renderModal={(open, onClose) => (
+                    <LayerPreviewSettingsModal open={open} onClose={onClose} settings={layerPreviewSettings} />
+                  )}
+                />
               )}
             </div>
 
@@ -316,38 +318,13 @@ export function KeycodesOverlayPanel({
               </div>
             )}
 
-            {/* View Matrix row: label + Edit/Done button on the left, the
-                persisted wiring-overlay toggle on the right — independent
-                of each other (the toggle stays in effect through Edit
-                mode, and Edit mode doesn't touch the toggle). */}
+            {/* View Matrix card: the Wires state, and Edit enters the mode,
+                whose panel (`ViewMatrixPanel.tsx`) switches Wires. */}
             {onToggleViewMatrixMode && (
-              <div className={ROW_CLASS} data-testid="overlay-view-matrix-row">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-content">
-                    {t('editor.viewMatrix.label')}
-                  </span>
-                  <button
-                    type="button"
-                    aria-pressed={!!viewMatrixActive}
-                    className={IMPORT_BTN}
-                    onClick={onToggleViewMatrixMode}
-                    data-testid="overlay-view-matrix-edit-button"
-                  >
-                    {viewMatrixActive ? t('editor.viewMatrix.done') : t('editor.viewMatrix.edit')}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={!!viewMatrixWires}
-                  aria-label={t('editor.viewMatrix.wires')}
-                  className={toggleTrackClass(!!viewMatrixWires)}
-                  onClick={() => onViewMatrixWiresChange?.(!viewMatrixWires)}
-                  data-testid="overlay-view-matrix-wires-toggle"
-                >
-                  <span className={toggleKnobClass(!!viewMatrixWires)} />
-                </button>
-              </div>
+              <OverlaySettingsCard
+                label={t('editor.viewMatrix.label')} on={!!viewMatrixWires}
+                testId="overlay-view-matrix" onEdit={onToggleViewMatrixMode}
+              />
             )}
 
             {/* Split key toggle */}

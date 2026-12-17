@@ -1,5 +1,5 @@
 {
-  "version": "0.1.134",
+  "version": "0.1.135",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -37,6 +37,8 @@
     "searchPlaceholder": "Pipette Hub を検索しますえ（2文字以上で）…",
     "done": "完了しましたえ",
     "edit": "編集しますえ",
+    "on": "オン",
+    "off": "オフ",
     "sortByName": "お名前どすえ",
     "importing": "インポートしてますえ…",
     "importedNamed": "{{name}} を入れましたえ",
@@ -81,7 +83,6 @@
     "autoAdvance": "自動移動",
     "viewMatrix": {
       "label": "ビューマトリクス",
-      "edit": "編集しますえ",
       "done": "完了しましたえ",
       "rowLabel": "行",
       "colLabel": "列",
@@ -1977,9 +1978,6 @@
     "entryHoverPreview": "お気に入りの中身をホバーでお披露目",
     "keyEditorZoom": "エディタズーム",
     "layerPreview": {
-      "on": "オン",
-      "off": "オフ",
-      "edit": "編集しますえ",
       "enabled": "ホバーでお披露目",
       "delay": "お披露目までの間",
       "autoSwitch": "お披露目中のレイヤーへお移りやす",

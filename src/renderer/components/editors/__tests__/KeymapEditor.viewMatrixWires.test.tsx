@@ -12,7 +12,7 @@ vi.mock('react-i18next', () => ({
         'common.loading': 'Loading...',
         'editor.keymap.selectKey': 'Click a key to edit',
         'editor.viewMatrix.label': 'View Matrix',
-        'editor.viewMatrix.edit': 'Edit',
+        'common.edit': 'Edit',
         'editor.viewMatrix.done': 'Done',
         'keyLabels.qwertyDefaultName': 'QWERTY (Default)',
         'keyLabels.qwertyDefaultShort': 'Default',
@@ -41,8 +41,8 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
   ),
 }))
 
-// Renders the real overlay (panelOverlay) so the View Matrix Edit/Done
-// button is reachable, same as `KeymapEditor.viewMatrix.test.tsx`.
+// Renders the real overlay (panelOverlay) so the View Matrix card is
+// reachable, same as `KeymapEditor.viewMatrix.test.tsx`.
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
   TabbedKeycodes: (props: { panelOverlay?: ReactNode }) => (
     <div data-testid="tabbed-keycodes">{props.panelOverlay}</div>
@@ -87,6 +87,11 @@ vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 
 import { KeymapEditor } from '../KeymapEditor'
 import type { KleKey } from '../../../../shared/kle/types'
+
+/** Same entry as `KeymapEditor.viewMatrix.test.tsx`. */
+function enterViewMatrixModeFromCard(): void {
+  fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
+}
 
 const KEY_DEFAULTS: KleKey = {
   x: 0, y: 0, width: 1, height: 1, row: 0, col: 0,
@@ -149,9 +154,42 @@ describe('KeymapEditor — View Matrix wiring overlay toggle', () => {
   it('stays visible while View Matrix Edit mode is active — the toggle is independent of the mode', () => {
     render(<KeymapEditor {...defaultProps({ viewMatrixWires: true })} />)
 
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
+    enterViewMatrixModeFromCard()
 
     expect(screen.getByTestId('view-matrix-mode-toggle')).toHaveTextContent('Done')
+    expect(screen.getByTestId('matrix-wires')).toBeInTheDocument()
+  })
+
+  it('toggles Wires both ways from the mode\'s panel, and the card shows the state after Done', () => {
+    const onViewMatrixWiresChange = vi.fn()
+    const { rerender } = render(<KeymapEditor {...defaultProps({ viewMatrixWires: false, onViewMatrixWiresChange })} />)
+    expect(screen.getByTestId('overlay-view-matrix-status')).toHaveTextContent('common.off')
+    expect(screen.queryByTestId('view-matrix-wires-toggle')).not.toBeInTheDocument()
+
+    enterViewMatrixModeFromCard()
+    const toggle = screen.getByTestId('view-matrix-wires-toggle')
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByTestId('matrix-wires')).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(onViewMatrixWiresChange).toHaveBeenLastCalledWith(true)
+
+    rerender(<KeymapEditor {...defaultProps({ viewMatrixWires: true, onViewMatrixWiresChange })} />)
+    expect(screen.getByTestId('view-matrix-wires-toggle')).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByTestId('matrix-wires')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('view-matrix-wires-toggle'))
+    expect(onViewMatrixWiresChange).toHaveBeenLastCalledWith(false)
+
+    rerender(<KeymapEditor {...defaultProps({ viewMatrixWires: false, onViewMatrixWiresChange })} />)
+    expect(screen.getByTestId('view-matrix-wires-toggle')).toHaveAttribute('aria-checked', 'false')
+    expect(screen.queryByTestId('matrix-wires')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('view-matrix-wires-toggle'))
+    expect(onViewMatrixWiresChange).toHaveBeenLastCalledWith(true)
+    rerender(<KeymapEditor {...defaultProps({ viewMatrixWires: true, onViewMatrixWiresChange })} />)
+    expect(onViewMatrixWiresChange).toHaveBeenCalledTimes(3)
+
+    fireEvent.click(screen.getByTestId('view-matrix-mode-toggle'))
+    expect(screen.queryByTestId('view-matrix-reset-panel')).not.toBeInTheDocument()
+    expect(screen.getByTestId('overlay-view-matrix-status')).toHaveTextContent('common.on')
     expect(screen.getByTestId('matrix-wires')).toBeInTheDocument()
   })
 

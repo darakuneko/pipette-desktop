@@ -362,18 +362,38 @@ export async function closeKeycodesOverlay(): Promise<void> {
   )
 }
 
-/** Turns the switch `toggle` of the overlay's Tools tab to `on`, then
- *  closes the overlay. */
-export async function setToolsToggle(toggle: string, on: boolean): Promise<void> {
-  await openToolsOverlay()
-  const element = $(tid(toggle))
+/** Turns the switch `testId` to `on`, waiting until it reports the state. */
+async function setSwitch(testId: string, on: boolean): Promise<void> {
+  const element = $(tid(testId))
   await element.waitForDisplayed()
   if ((await element.getAttribute('aria-checked')) !== String(on)) {
     await element.click()
     await browser.waitUntil(async () => (await element.getAttribute('aria-checked')) === String(on), {
-      timeoutMsg: `${toggle} did not turn ${on ? 'on' : 'off'}`,
+      timeoutMsg: `${testId} did not turn ${on ? 'on' : 'off'}`,
     })
   }
+}
+
+/** Turns the switch `toggle` of the overlay's Tools tab to `on`, then
+ *  closes the overlay. */
+export async function setToolsToggle(toggle: string, on: boolean): Promise<void> {
+  await openToolsOverlay()
+  await setSwitch(toggle, on)
+  await closeKeycodesOverlay()
+}
+
+/** Turns the View Matrix Wires switch to `on` in View Matrix mode's panel:
+ *  enters the mode with the View Matrix card's Edit (the overlay's Tools
+ *  tab), sets the switch next to Done, leaves the mode with Done, then
+ *  closes the overlay if it is open again. */
+export async function setViewMatrixWires(on: boolean): Promise<void> {
+  await openToolsOverlay()
+  await $(tid('overlay-view-matrix-edit')).click()
+  const panel = $(tid('view-matrix-reset-panel'))
+  await panel.waitForDisplayed()
+  await setSwitch('view-matrix-wires-toggle', on)
+  await $(tid('view-matrix-mode-toggle')).click()
+  await panel.waitForDisplayed({ reverse: true })
   await closeKeycodesOverlay()
 }
 
