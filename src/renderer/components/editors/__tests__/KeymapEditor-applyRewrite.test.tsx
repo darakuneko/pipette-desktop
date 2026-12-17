@@ -50,8 +50,7 @@ vi.mock('../keymap-editor-toolbar', async (importOriginal) => {
   }
 })
 
-// Captures `onKeycodeSelect` (== `gatedHandleKeycodeSelect`, which just
-// forwards to `handleKeycodeSelect` outside View Matrix mode) fresh on every
+// Captures `onKeycodeSelect` (== `handleKeycodeSelect`) fresh on every
 // render — needed by the one-revert history tests below to push ordinary
 // (non-rewrite) history entries by driving the real selection handlers
 // directly, the same way `capturedOnUndo`/`capturedOnRedo` above drive

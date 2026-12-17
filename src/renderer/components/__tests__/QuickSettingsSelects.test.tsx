@@ -103,7 +103,7 @@ describe('QuickSettingsSelects — Keyboard Layout select passthrough', () => {
 
   it('calls onKeyboardLayoutChange with the raw selection — no modal, no lookup', async () => {
     renderComponent()
-    fireEvent.click(screen.getByRole('button', { name: 'keyLabels.title' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'keyLabels.title' }))
     await act(async () => {
       fireEvent.mouseDown(screen.getByRole('option', { name: 'Colemak' }))
     })
@@ -112,7 +112,7 @@ describe('QuickSettingsSelects — Keyboard Layout select passthrough', () => {
 
   it('does not render the select at all when the layout/onChange props are absent', () => {
     render(<QuickSettingsSelects onThemeChange={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'keyLabels.title' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'keyLabels.title' })).toBeNull()
   })
 
   describe('Keyboard Layout select — per-pack Write/View tag', () => {
@@ -123,27 +123,27 @@ describe('QuickSettingsSelects — Keyboard Layout select passthrough', () => {
     it('shows the short Write tag for a pack whose map builds a clean rewrite permutation', () => {
       keyLabelRegistry.set('colemak-id', { map: { KC_A: 'b', KC_B: 'a' }, keymapApplicable: true })
       renderComponent()
-      fireEvent.click(screen.getByRole('button', { name: 'keyLabels.title' }))
+      fireEvent.click(screen.getByRole('combobox', { name: 'keyLabels.title' }))
       expect(findOption('Colemak')?.textContent).toBe('Colemak' + 'keyLabels.typeKeymapWriteShort')
     })
 
     it('shows the short View tag for a resolved pack that is not keymap-writable', () => {
       keyLabelRegistry.set('colemak-id', { map: { KC_A: 'b' }, keymapApplicable: false })
       renderComponent()
-      fireEvent.click(screen.getByRole('button', { name: 'keyLabels.title' }))
+      fireEvent.click(screen.getByRole('combobox', { name: 'keyLabels.title' }))
       expect(findOption('Colemak')?.textContent).toBe('Colemak' + 'keyLabels.typeViewOnlyShort')
     })
 
     it('shows no tag for a pack whose entry has not resolved yet — avoids flashing a wrong tag before ensure() lands', () => {
       renderComponent()
-      fireEvent.click(screen.getByRole('button', { name: 'keyLabels.title' }))
+      fireEvent.click(screen.getByRole('combobox', { name: 'keyLabels.title' }))
       expect(findOption('Colemak')?.textContent).toBe('Colemak')
     })
 
     it('shows no tag for the built-in QWERTY option, even when the store somehow reports it writable', () => {
       keyLabelRegistry.set('qwerty', { map: { KC_A: 'b', KC_B: 'a' }, keymapApplicable: true })
       renderComponent()
-      fireEvent.click(screen.getByRole('button', { name: 'keyLabels.title' }))
+      fireEvent.click(screen.getByRole('combobox', { name: 'keyLabels.title' }))
       // The option's display name is overridden by `useLayoutOptions` to
       // the shared `keyLabels.qwertyDefaultName` string (same key the
       // simulation tab's "QWERTY (Default)" pane uses) rather than the
@@ -156,7 +156,7 @@ describe('QuickSettingsSelects — Keyboard Layout select passthrough', () => {
   describe('Keyboard Layout select — closed trigger hides the "(Default)" suffix', () => {
     it('shows plain "QWERTY" on the closed trigger while the open list keeps "QWERTY (Default)"', () => {
       renderComponent()
-      const trigger = screen.getByRole('button', { name: 'keyLabels.title' })
+      const trigger = screen.getByRole('combobox', { name: 'keyLabels.title' })
       expect(trigger).toHaveTextContent('QWERTY')
       expect(trigger).not.toHaveTextContent('keyLabels.qwertyDefaultName')
 
@@ -175,7 +175,7 @@ describe('QuickSettingsSelects — Keyboard Layout select passthrough', () => {
           onKeyboardLayoutChange={onKeyboardLayoutChange}
         />,
       )
-      const trigger = screen.getByRole('button', { name: 'keyLabels.title' })
+      const trigger = screen.getByRole('combobox', { name: 'keyLabels.title' })
       expect(trigger).toHaveTextContent('Colemak')
     })
   })
@@ -191,9 +191,9 @@ describe('QuickSettingsSelects — Keyboard Layout select passthrough', () => {
     it('gives the Language / Theme / Keyboard Layout triggers a truncating single-line label with a shrink floor', () => {
       renderComponent()
       const triggers = [
-        screen.getByRole('button', { name: 'i18n.modalTitle' }),
-        screen.getByRole('button', { name: 'themePacks.title' }),
-        screen.getByRole('button', { name: 'keyLabels.title' }),
+        screen.getByRole('combobox', { name: 'i18n.modalTitle' }),
+        screen.getByRole('combobox', { name: 'themePacks.title' }),
+        screen.getByRole('combobox', { name: 'keyLabels.title' }),
       ]
       for (const trigger of triggers) {
         expect(trigger.className).toContain('min-w-16')

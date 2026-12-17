@@ -17,7 +17,6 @@ export interface UseKeymapPackTabsOptions {
   encoderCount: number
   currentLayer: number
   typingTestMode?: boolean
-  viewMatrixActive: boolean
   handleDeselect: () => void
   parsedMacros?: MacroAction[][] | null
   macroBuffer?: number[]
@@ -40,8 +39,8 @@ export interface UseKeymapPackTabsReturn {
    *  condition `requestApply` itself requires, so tab AND Apply-button
    *  visibility both collapse onto this one boolean rather than needing
    *  separate checks that could disagree.
-   *  Suppressed during typing test / View Matrix mode too, neither of
-   *  which has a concept of a second (Base) keymap surface to switch to. */
+   *  Suppressed during typing test too, which has no concept of a second
+   *  (Base) keymap surface to switch to. */
   showPackTabs: boolean
   /** True exactly while the visible pane is the read-only simulation tab —
    *  gates both `KeyboardPane`'s own `readOnly` and every picker edit path,
@@ -56,8 +55,8 @@ export interface UseKeymapPackTabsReturn {
   handlePackTabChange: (tab: KeymapPackTab) => void
   /** Resets back to the Default (`'base'`) tab and clears the selection —
    *  called by the host's own uid/keymap-size clear effect (which also
-   *  clears history / exits View Matrix mode, so it stays in `KeymapEditor`
-   *  rather than moving here). */
+   *  clears history / closes the View Matrix modal, so it stays in
+   *  `KeymapEditor` rather than moving here). */
   resetPackTab: () => void
   /** Reports the user's own pick in the footer's Key Labels select. A
    *  different layout marks the coming `keyboardLayout` change so it opens
@@ -75,7 +74,7 @@ export interface UseKeymapPackTabsReturn {
  * the `keyboardLayout` change effect below). */
 export function useKeymapPackTabs({
   keyboardLayout, remapKind, keymap, encoderLayout, encoderCount, currentLayer,
-  typingTestMode, viewMatrixActive, handleDeselect,
+  typingTestMode, handleDeselect,
   parsedMacros, macroBuffer, macroCount, vialProtocol, tapDanceEntries,
   remapLabel, layerKeycodes, layerEncoderKeycodes, remappedKeys, layerEncoderRemapped,
 }: UseKeymapPackTabsOptions): UseKeymapPackTabsReturn {
@@ -146,7 +145,7 @@ export function useKeymapPackTabs({
   // prop — the exact same `Map` App.tsx reads `.size` off of for the
   // hook — rather than a second prop that could drift out of sync with it.
   const keymapEditable = keymap.size > 0
-  const showPackTabs = remapKind === 'simulated' && keymapEditable && !typingTestMode && !viewMatrixActive
+  const showPackTabs = remapKind === 'simulated' && keymapEditable && !typingTestMode
   const packTabReadOnly = showPackTabs && packTab === 'pack'
   useEffect(() => { showPackTabsRef.current = showPackTabs }, [showPackTabs])
 
@@ -170,7 +169,7 @@ export function useKeymapPackTabs({
   // differ between the two. Raw/identity (`baseLayer*`, `EMPTY_REMAPPED`,
   // `undefined` remapLabel) while on the Base tab; otherwise the normal
   // `remapLabel`/`isRemapped`-driven values every other state (JIS,
-  // QWERTY, View Matrix, ...) already uses.
+  // QWERTY, ...) already uses.
   const onBaseTab = showPackTabs && packTab === 'base'
   const primaryKeycodes = onBaseTab ? baseLayerKeycodes : layerKeycodes
   const primaryEncoderKeycodes = onBaseTab ? baseLayerEncoderKeycodes : layerEncoderKeycodes

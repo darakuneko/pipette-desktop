@@ -6,12 +6,12 @@ import { Tooltip } from '../ui/Tooltip'
 const TOGGLE_TRACK_BASE = 'relative inline-flex h-5 w-9 items-center rounded-full transition-colors'
 const TOGGLE_KNOB_BASE = 'inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform'
 
-export function toggleTrackClass(on: boolean): string {
+function toggleTrackClass(on: boolean): string {
   if (on) return `${TOGGLE_TRACK_BASE} bg-accent`
   return `${TOGGLE_TRACK_BASE} bg-edge`
 }
 
-export function toggleKnobClass(on: boolean): string {
+function toggleKnobClass(on: boolean): string {
   if (on) return `${TOGGLE_KNOB_BASE} translate-x-4.5`
   return `${TOGGLE_KNOB_BASE} translate-x-0.5`
 }

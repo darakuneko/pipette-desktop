@@ -24,7 +24,7 @@ interface SettingsTabOptions {
 // threading a `packTabReadOnly` ternary down into this hook) —
 // `TdTileGrid`/`MacroTileGrid` both require a real function, so this is
 // what actually lands on the tile's click instead of
-// `gatedHandleKeycodeSelect`.
+// `handleKeycodeSelect` (`useKeymapSelectionHandlers.ts`).
 function noopSelect(): void {}
 
 interface UseTileContentOverrideOptions {

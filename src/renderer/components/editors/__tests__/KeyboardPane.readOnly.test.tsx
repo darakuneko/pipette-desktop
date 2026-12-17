@@ -129,7 +129,7 @@ describe('KeyboardPane — readOnly', () => {
     expect(getByTestId('layer-label')).toHaveTextContent('Preview - Layer 0')
   })
 
-  it('leaves the layer label plain when `preview` is omitted, even though the pane is readOnly (e.g. View Matrix mode)', () => {
+  it('leaves the layer label plain when `preview` is omitted, even though the pane is readOnly', () => {
     const { getByTestId } = render(
       <KeyboardPane {...baseProps()} layerLabel="Layer 0" readOnly />,
     )

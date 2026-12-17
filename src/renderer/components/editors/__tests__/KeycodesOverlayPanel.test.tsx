@@ -334,16 +334,16 @@ describe('KeycodesOverlayPanel', () => {
     expect(screen.getByTestId('overlay-matrix-row')).toBeInTheDocument()
   })
 
-  describe('View Matrix card (Wires state + Edit enters the mode)', () => {
+  describe('View Matrix card (Wires state + Edit opens the modal)', () => {
     function renderViewMatrix(viewMatrixWires: boolean) {
-      const onToggleViewMatrixMode = vi.fn()
-      const props = { ...DEFAULT_PROPS, onToggleViewMatrixMode }
+      const onOpenViewMatrix = vi.fn()
+      const props = { ...DEFAULT_PROPS, onOpenViewMatrix }
       const view = render(<KeycodesOverlayPanel {...props} viewMatrixWires={viewMatrixWires} />)
       const rerenderWires = (next: boolean) => view.rerender(<KeycodesOverlayPanel {...props} viewMatrixWires={next} />)
-      return { onToggleViewMatrixMode, rerenderWires }
+      return { onOpenViewMatrix, rerenderWires }
     }
 
-    it('omits the card without onToggleViewMatrixMode', () => {
+    it('omits the card without onOpenViewMatrix', () => {
       render(<KeycodesOverlayPanel {...DEFAULT_PROPS} />)
       expect(screen.queryByTestId('overlay-view-matrix-row')).not.toBeInTheDocument()
     })
@@ -360,10 +360,10 @@ describe('KeycodesOverlayPanel', () => {
       expect(screen.getByTestId('overlay-view-matrix-row').querySelector('[role="switch"]')).toBeNull()
     })
 
-    it('Edit enters the mode directly, with no modal', () => {
-      const { onToggleViewMatrixMode } = renderViewMatrix(false)
+    it('Edit asks the editor to open the View Matrix modal; the panel renders no dialog itself', () => {
+      const { onOpenViewMatrix } = renderViewMatrix(false)
       fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
-      expect(onToggleViewMatrixMode).toHaveBeenCalledTimes(1)
+      expect(onOpenViewMatrix).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
@@ -418,7 +418,7 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     onQuickSelectChange: vi.fn(),
     hasMatrixTester: true,
     onToggleMatrix: vi.fn(),
-    onToggleViewMatrixMode: vi.fn(),
+    onOpenViewMatrix: vi.fn(),
     splitKeyMode: 'split' as const,
     onSplitKeyModeChange: vi.fn(),
     onEntryHoverPreviewChange: vi.fn(),
@@ -480,7 +480,7 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
   })
 
   it('shows Security without View Matrix', () => {
-    render(<KeycodesOverlayPanel {...ALL_ROWS} onToggleViewMatrixMode={undefined} />)
+    render(<KeycodesOverlayPanel {...ALL_ROWS} onOpenViewMatrix={undefined} />)
     expect(screen.queryByTestId('overlay-view-matrix-row')).not.toBeInTheDocument()
     expect(screen.getByTestId('overlay-lock-row')).toBeInTheDocument()
   })

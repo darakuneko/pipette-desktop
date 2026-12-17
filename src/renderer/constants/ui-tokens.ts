@@ -35,6 +35,10 @@ export const SEGMENT_TOGGLE_INACTIVE = 'rounded px-1.5 py-0.5 text-xs text-conte
 
 // Accent-outline button — non-destructive secondary CTA on accent color
 export const BTN_ACCENT_OUTLINE = 'rounded border border-accent bg-accent/10 px-3 py-1.5 text-sm text-accent hover:bg-accent/20 disabled:opacity-50 disabled:cursor-not-allowed'
+// The on state of a button that toggles a setting, paired with `IMPORT_BTN`
+// (`layout-store-types.ts`) as the off state — the overlay panel's setting
+// cards' Edit and the View Matrix modal's View Wires
+export const BTN_ACCENT_OUTLINE_XS = 'rounded-lg border border-accent bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/20'
 
 // Footer-sized primary button — BTN_PRIMARY's accent-fill color at the
 // footer/status-bar action buttons' size (rounded, px-2.5 py-1, text-xs,

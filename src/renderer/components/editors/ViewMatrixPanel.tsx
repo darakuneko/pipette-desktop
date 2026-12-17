@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 // Second consumer of the settings-modal 2-step confirm (fully prop-driven,
 // so the domain name is the only oddity). If a third consumer appears,
 // extract it to a generically named shared component instead.
 import { DisconnectConfirmButton } from '../settings-modal/DisconnectConfirmButton'
-import { toggleKnobClass, toggleTrackClass } from './modal-controls'
-import { Tooltip } from '../ui/Tooltip'
+import { UpwardSelect, type UpwardSelectOption } from '../UpwardSelect'
+import { BTN_ACCENT_OUTLINE_XS } from '../../constants/ui-tokens'
+import { IMPORT_BTN } from './layout-store-types'
 
-const SELECT_CLASS = 'rounded border border-edge bg-surface px-2 py-1 text-sm text-content focus:border-accent focus:outline-none disabled:opacity-50'
+const LABEL_CLASS = 'text-xs text-content-secondary'
 
 type ViewMatrixAxis = 'row' | 'col'
 
@@ -30,35 +31,36 @@ interface AxisSelectProps {
 }
 
 /** One Row/Col dropdown — the two axes render identically apart from the
- *  label, value, option range, and which axis the change reports. */
+ *  label, value, option range, and which axis the change reports. The list
+ *  opens upward: the row sits at the bottom of the modal, where a native
+ *  `<select>` list (WebKitGTK) opens downward past the window's edge. */
 function AxisSelect({ label, axis, value, optionCount, disabled, showValue, blankLabel, onChange }: AxisSelectProps) {
+  const options = useMemo<UpwardSelectOption[]>(
+    () => Array.from({ length: optionCount }, (_, i) => ({ id: String(i), name: String(i) })),
+    [optionCount],
+  )
+  const handleChange = useCallback((v: string) => onChange(axis, Number(v)), [onChange, axis])
   return (
-    <label className="flex flex-col gap-1 text-xs text-content-secondary">
-      {label}
-      <select
-        value={showValue ? value : ''}
-        onChange={(e) => onChange(axis, Number(e.target.value))}
+    <div className={`flex items-center gap-2 ${LABEL_CLASS}`}>
+      <span>{label}</span>
+      <UpwardSelect
+        value={showValue ? String(value) : ''}
+        triggerName={showValue ? undefined : blankLabel}
+        onChange={handleChange}
+        options={options}
+        aria-label={label}
         disabled={disabled}
-        className={SELECT_CLASS}
-        data-testid={`view-matrix-${axis}-select`}
-      >
-        {!showValue && <option value="">{blankLabel}</option>}
-        {Array.from({ length: optionCount }, (_, i) => (
-          <option key={i} value={i}>{i}</option>
-        ))}
-      </select>
-    </label>
+        testId={`view-matrix-${axis}-select`}
+      />
+    </div>
   )
 }
 
 export interface ViewMatrixPanelProps {
+  /** Clears every saved position override (after the 2-step confirm). */
   onReset: () => void
-  /** Exits View Matrix mode. The keycode picker (and with it the overlay
-   *  panel's View Matrix card) is hidden for the duration of the mode,
-   *  so this panel's Done button is the only way back to normal editing. */
-  onToggle: () => void
-  /** The wiring overlay (`PipetteSettings.viewMatrixWires`, `pipette-settings.ts`), switched next
-   *  to Done; the keymap shows the change at once, the mode included. */
+  /** The wiring overlay (`PipetteSettings.viewMatrixWires`, `pipette-settings.ts`);
+   *  the keymap shows the change at once, the modal's and the editor's. */
   wires: boolean
   onWiresChange: (next: boolean) => void
   /** Number of keys currently selected for editing (0, 1, or many). */
@@ -83,22 +85,19 @@ export interface ViewMatrixPanelProps {
 }
 
 /**
- * Replaces the layer selector panel while View Matrix mode is active — layer
- * switching is disabled for the duration of the mode (see
- * `useViewMatrixMode`), and the keycode picker area is hidden entirely, so
- * this panel becomes the mode's whole left pane: the Wires switch and the
- * Done button that exits the mode, Row/Col selects that edit the current
- * selection's view position immediately (no Save step), and — at the
- * bottom — a 2-step confirm (`DisconnectConfirmButton` in its `stacked`
- * layout, since the panel's 11rem width wraps side-by-side i18n labels) to
- * clear the saved position overrides and fall back to the physical Vial
- * matrix. Keys whose effective view position collides with
- * another key's are flagged directly on the keymap via a shared fill
- * colour (see `KeymapEditor`'s duplicate detection pass) instead of a
- * separate warning here.
+ * The View Matrix modal's footer row (`ViewMatrixModal.tsx`): the View
+ * Wires button (pressed while the overlay is on), Row/Col selects that edit
+ * the current selection's view position immediately (no Save step), and —
+ * at the right end, apart from the everyday controls — a 2-step confirm
+ * that clears the saved position overrides and falls back to the physical
+ * Vial matrix. Every change is
+ * saved as it is made, so the row has no Done; the modal closes with its ×
+ * or Escape. Keys whose effective view position collides with another
+ * key's are flagged on the modal's keymap via a shared fill colour (see
+ * `useViewMatrixEditing.ts`) instead of a separate warning here.
  */
 export function ViewMatrixPanel({
-  onReset, onToggle, wires, onWiresChange, selectionCount, effectiveRow, effectiveCol,
+  onReset, wires, onWiresChange, selectionCount, effectiveRow, effectiveCol,
   matrixRows, matrixCols, onAxisChange,
 }: ViewMatrixPanelProps) {
   const { t } = useTranslation()
@@ -109,42 +108,18 @@ export function ViewMatrixPanel({
   // the blank placeholder (2+ may not share the same effective position).
   const showValue = selectionCount === 1
   const blankLabel = t('editor.viewMatrix.blankOption')
-  const wiresLabel = t('editor.viewMatrix.wires')
 
   return (
-    <div
-      className="flex w-44 shrink-0 self-stretch flex-col gap-2 rounded-xl border border-edge bg-picker-bg p-3"
-      data-testid="view-matrix-reset-panel"
-    >
-      {/* The w-44 panel fits one line: a long label truncates while the
-          switch and Done keep their size, so the switch also names itself
-          in a tooltip for a label too long to show. */}
-      <div className="flex items-center gap-2">
-        <p className="min-w-0 truncate text-xs text-content-secondary">{wiresLabel}</p>
-        <Tooltip content={wiresLabel} wrapperClassName="shrink-0">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={wires}
-            aria-label={wiresLabel}
-            className={toggleTrackClass(wires)}
-            onClick={() => onWiresChange(!wires)}
-            data-testid="view-matrix-wires-toggle"
-          >
-            <span className={toggleKnobClass(wires)} />
-          </button>
-        </Tooltip>
-        <button
-          type="button"
-          aria-pressed={true}
-          className="ml-auto shrink-0 rounded border border-edge px-2 py-1 text-xs text-content-secondary hover:bg-surface-dim"
-          onClick={onToggle}
-          data-testid="view-matrix-mode-toggle"
-        >
-          {t('editor.viewMatrix.done')}
-        </button>
-      </div>
-
+    <div className="flex flex-wrap items-center gap-4" data-testid="view-matrix-panel">
+      <button
+        type="button"
+        aria-pressed={wires}
+        className={wires ? BTN_ACCENT_OUTLINE_XS : IMPORT_BTN}
+        onClick={() => onWiresChange(!wires)}
+        data-testid="view-matrix-wires-toggle"
+      >
+        {t('editor.viewMatrix.wires')}
+      </button>
       <AxisSelect
         label={t('editor.viewMatrix.rowLabel')} axis="row" value={effectiveRow} optionCount={matrixRows}
         disabled={!hasSelection} showValue={showValue} blankLabel={blankLabel} onChange={onAxisChange}
@@ -153,12 +128,7 @@ export function ViewMatrixPanel({
         label={t('editor.viewMatrix.colLabel')} axis="col" value={effectiveCol} optionCount={matrixCols}
         disabled={!hasSelection} showValue={showValue} blankLabel={blankLabel} onChange={onAxisChange}
       />
-
-      {/* Separated from the Row/Col controls above — pinned to the panel's
-          bottom edge (mt-auto on the self-stretch column) so Reset reads as
-          a distinct, deliberate action rather than sitting in the same
-          cluster as the everyday selects. */}
-      <div className="mt-auto">
+      <div className="ml-auto">
         <DisconnectConfirmButton
           confirming={confirming}
           onRequestConfirm={() => setConfirming(true)}
@@ -169,7 +139,6 @@ export function ViewMatrixPanel({
           disconnectTestId="view-matrix-reset-button"
           confirmTestId="view-matrix-reset-confirm-button"
           cancelTestId="view-matrix-reset-cancel-button"
-          stacked
         />
       </div>
     </div>

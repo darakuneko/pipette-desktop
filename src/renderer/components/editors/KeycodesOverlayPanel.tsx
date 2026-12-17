@@ -32,10 +32,10 @@ interface Props {
   // Tools
   autoAdvance: boolean
   onAutoAdvanceChange?: (enabled: boolean) => void
-  // Enters View Matrix mode (the View Matrix card's Edit)
-  onToggleViewMatrixMode?: () => void
+  // Opens the View Matrix modal (the View Matrix card's Edit)
+  onOpenViewMatrix?: () => void
   // View Matrix wiring overlay — persisted display toggle, shown as the View
-  // Matrix card's state (switched in the mode's panel, `ViewMatrixPanel.tsx`).
+  // Matrix card's state (switched in the modal's footer, `ViewMatrixPanel.tsx`).
   viewMatrixWires?: boolean
   // Layer hover preview on the keymap editor (persisted per keyboard).
   layerPreviewSettings?: LayerPreviewSettings
@@ -79,7 +79,7 @@ export function KeycodesOverlayPanel({
   onLayoutOptionChange,
   autoAdvance,
   onAutoAdvanceChange,
-  onToggleViewMatrixMode,
+  onOpenViewMatrix,
   viewMatrixWires,
   layerPreviewSettings,
   entryHoverPreview = true,
@@ -278,12 +278,12 @@ export function KeycodesOverlayPanel({
               />
             )}
 
-            {/* View Matrix card: the Wires state, and Edit enters the mode,
-                whose panel (`ViewMatrixPanel.tsx`) switches Wires. */}
-            {onToggleViewMatrixMode && (
+            {/* View Matrix card: the View Wires state, and Edit opens the
+                modal, whose footer (`ViewMatrixPanel.tsx`) switches it. */}
+            {onOpenViewMatrix && (
               <OverlaySettingsCard
                 label={t('editor.viewMatrix.label')} on={!!viewMatrixWires}
-                testId="overlay-view-matrix" onEdit={onToggleViewMatrixMode}
+                testId="overlay-view-matrix" onEdit={onOpenViewMatrix}
               />
             )}
             {/* Lock / Unlock button */}

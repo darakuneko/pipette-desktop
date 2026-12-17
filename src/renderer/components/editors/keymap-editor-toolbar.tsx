@@ -55,12 +55,11 @@ export function toggleButtonClass(active: boolean): string {
 }
 
 // Ghost-style zoom button shared by the picker Keyboard tab and the
-// View Matrix zoom row (kept identical so the two arrangements match).
+// View Matrix modal's zoom row (kept identical so the two arrangements match).
 export const ghostZoomButtonClass = 'rounded-md p-1 text-content-muted transition-colors hover:bg-surface-dim hover:text-content disabled:opacity-30 disabled:pointer-events-none'
 
 export interface KeymapToolbarProps {
   typingTestMode?: boolean
-  viewMatrixActive: boolean
   canUndo: boolean
   canRedo: boolean
   onUndo: () => Promise<void>
@@ -69,20 +68,13 @@ export interface KeymapToolbarProps {
   onScaleChange?: (delta: number) => void
 }
 
-/** The editor's left side rail: undo/redo on top, zoom controls centered.
- *  Undo/redo act on keymap edits, which View Matrix mode disables for its
- *  duration — hide them while the mode is active rather than leave dead
- *  disabled buttons in the toolbar. */
+/** The editor's left side rail: undo/redo on top, zoom controls centered. */
 export function KeymapToolbar({
-  typingTestMode, viewMatrixActive, canUndo, canRedo, onUndo, onRedo, scale, onScaleChange,
+  typingTestMode, canUndo, canRedo, onUndo, onRedo, scale, onScaleChange,
 }: KeymapToolbarProps) {
   const { t } = useTranslation()
   const zoomButtonClass = `${toggleButtonClass(false)} disabled:opacity-30 disabled:pointer-events-none`
 
-  // Zoom controls are shared between two placements: the side toolbar in
-  // normal editing, and a row under the keymap pane while View Matrix mode
-  // is active (see the mode's layout in KeymapEditor). Same
-  // elements/props/testids either way — only the wrapping layout differs.
   const zoomControls = !typingTestMode && onScaleChange && (
     <>
       <Tooltip content={t('editor.keymap.zoomIn')} side="right">
@@ -101,7 +93,7 @@ export function KeymapToolbar({
 
   return (
     <div className="flex shrink-0 flex-col items-center gap-3 self-stretch" style={{ width: PANEL_COLLAPSED_WIDTH }}>
-      {!typingTestMode && !viewMatrixActive && (
+      {!typingTestMode && (
         <>
           <Tooltip content={t('editor.keymap.undo')} side="right">
             <button type="button" data-testid="undo-button" aria-label={t('editor.keymap.undo')} className={zoomButtonClass} disabled={!canUndo} onClick={() => void onUndo()}>
@@ -116,16 +108,13 @@ export function KeymapToolbar({
         </>
       )}
       <div className="flex-1" />
-      {!viewMatrixActive && zoomControls}
+      {zoomControls}
       <div className="flex-1" />
     </div>
   )
 }
 
 export interface OverlayMenuColumnProps {
-  /** No button while View Matrix mode is active: the overlay panel is
-   *  unmounted with the keycode picker then (`KeymapEditor.tsx`). */
-  hidden: boolean
   /** The keycode picker's overlay panel (`KeymapPickerRegion.tsx`): its open
    *  state, the setter, and the button ref the panel opens below and its
    *  click-outside check skips (`useLayoutOptionsPanel.ts`). */
@@ -139,23 +128,21 @@ export interface OverlayMenuColumnProps {
  *  panel button at its top, the editor's top-right corner. It sits beside
  *  the scrolling keymap surface, so the keys and the Simulation/Base tabs
  *  never slide under it. */
-export function OverlayMenuColumn({ hidden, open, setOpen, buttonRef, onOpen }: OverlayMenuColumnProps) {
+export function OverlayMenuColumn({ open, setOpen, buttonRef, onOpen }: OverlayMenuColumnProps) {
   const { t } = useTranslation()
   return (
     <div className="flex shrink-0 flex-col items-center" style={{ width: PANEL_COLLAPSED_WIDTH }}>
-      {!hidden && (
-        <Tooltip content={t('editorSettings.title')} side="left">
-          {/* stopPropagation: a click in the editor's top row deselects the
-              selected key (`KeymapEditor.tsx`), and opening the panel must
-              keep it. */}
-          <button ref={buttonRef} type="button" aria-label={t('editorSettings.title')}
-            aria-expanded={open} aria-controls="keycodes-overlay-panel" className={toggleButtonClass(open)}
-            onClick={(e) => { e.stopPropagation(); if (!open) onOpen?.(); setOpen(!open) }}
-          >
-            <SlidersHorizontal size={ICON_MD} aria-hidden="true" />
-          </button>
-        </Tooltip>
-      )}
+      <Tooltip content={t('editorSettings.title')} side="left">
+        {/* stopPropagation: a click in the editor's top row deselects the
+            selected key (`KeymapEditor.tsx`), and opening the panel must
+            keep it. */}
+        <button ref={buttonRef} type="button" aria-label={t('editorSettings.title')}
+          aria-expanded={open} aria-controls="keycodes-overlay-panel" className={toggleButtonClass(open)}
+          onClick={(e) => { e.stopPropagation(); if (!open) onOpen?.(); setOpen(!open) }}
+        >
+          <SlidersHorizontal size={ICON_MD} aria-hidden="true" />
+        </button>
+      </Tooltip>
     </div>
   )
 }
@@ -165,19 +152,14 @@ export interface ViewMatrixZoomRowProps {
   onScaleChange?: (delta: number) => void
 }
 
-/** View Matrix mode's relocated zoom row — same controls as the normal-mode
- *  toolbar (`KeymapToolbar`'s own `zoomControls`), moved below the keymap
- *  pane — plus the same Ctrl/Shift multi-select hint the keycode picker
- *  shows in normal mode (reused key: the picker is hidden entirely for the
- *  mode's duration, but the Ctrl+click / Shift+click gestures it describes
- *  still drive this mode's own multi-selection). Ends with a Pipette-only
- *  disclosure notice, last in document order so it sits at the very bottom
- *  of the keymap area for the mode's duration. */
+/** The View Matrix modal's row under its keymap (`ViewMatrixModal.tsx`):
+ *  the same zoom controls as the editor's toolbar (`KeymapToolbar`'s own
+ *  `zoomControls`) on the editor's shared scale, then a Pipette-only
+ *  disclosure notice. */
 export function ViewMatrixZoomRow({ scale, onScaleChange }: ViewMatrixZoomRowProps) {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col items-center gap-1">
-      <p className="text-xs text-content-muted">{t('editor.keymap.pickerHint')}</p>
       {/* Same arrangement as the picker Keyboard tab's zoom row: ZoomOut,
           scale, ZoomIn in ghost styling. */}
       {onScaleChange && (

@@ -2,7 +2,8 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { createRef } from 'react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -16,7 +17,8 @@ vi.mock('react-i18next', () => ({
         'editor.keymap.selectKey': 'Click a key to edit',
         'editor.viewMatrix.label': 'View Matrix',
         'common.edit': 'Edit',
-        'editor.viewMatrix.done': 'Done',
+        'editor.viewMatrix.wires': 'View Wires',
+        'common.close': 'Close',
         'editor.viewMatrix.rowLabel': 'Row',
         'editor.viewMatrix.colLabel': 'Col',
         'editor.viewMatrix.blankOption': '—',
@@ -37,28 +39,35 @@ vi.mock('../../../hooks/useAppConfig', () => ({
 type CapturedKey = { row: number; col: number; decal?: boolean; encoderIdx?: number }
 type CapturedEvent = { ctrlKey: boolean; shiftKey: boolean }
 
-let capturedOnKeyClick: ((key: CapturedKey, maskClicked?: boolean, event?: CapturedEvent) => void) | undefined
-let capturedMultiSelectedKeys: Set<string> | undefined
-let capturedKeyColors: Map<string, string> | undefined
-let capturedOnKeyAuxClick: ((pos: { row: number; col: number }) => void) | undefined
+type WidgetProps = {
+  onKeyClick?: (key: CapturedKey, maskClicked?: boolean, event?: CapturedEvent) => void
+  multiSelectedKeys?: Set<string>
+  keyColors?: Map<string, string>
+  labelOverrides?: Map<string, unknown>
+  matrixWires?: ReadonlyMap<string, unknown>
+  onKeyAuxClick?: (pos: { row: number; col: number }) => void
+}
+
+// The editor's keymap and the modal's keymap are both KeyboardWidgets; the
+// modal's is the one with R/C legends (`labelOverrides`).
+let editorWidget: WidgetProps | undefined
+let modalWidget: WidgetProps | undefined
+let editorRenders = 0
 
 vi.mock('../../keyboard/KeyboardWidget', () => ({
-  KeyboardWidget: (props: {
-    onKeyClick?: (key: CapturedKey, maskClicked?: boolean, event?: CapturedEvent) => void
-    multiSelectedKeys?: Set<string>
-    keyColors?: Map<string, string>
-    onKeyAuxClick?: (pos: { row: number; col: number }) => void
-  }) => {
-    capturedOnKeyClick = props.onKeyClick
-    capturedMultiSelectedKeys = props.multiSelectedKeys
-    capturedKeyColors = props.keyColors
-    capturedOnKeyAuxClick = props.onKeyAuxClick
-    return <div data-testid="keyboard-widget">KeyboardWidget</div>
+  KeyboardWidget: (props: WidgetProps) => {
+    if (props.labelOverrides) modalWidget = props
+    else { editorWidget = props; editorRenders++ }
+    return (
+      <div data-testid="keyboard-widget">
+        {props.matrixWires && <div data-testid="matrix-wires" />}
+      </div>
+    )
   },
 }))
 
-// A picker stub with one tile; the overlay panel (View Matrix card, Reset
-// panel) renders beside the picker (`KeymapPickerRegion.tsx`).
+// A picker stub with one tile; the overlay panel (View Matrix card)
+// renders beside the picker (`KeymapPickerRegion.tsx`).
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
   TabbedKeycodes: (props: { onKeycodeSelect?: (kc: { qmkId: string }) => void }) => (
     <div data-testid="tabbed-keycodes">
@@ -101,16 +110,40 @@ vi.mock('../../../../shared/macro', () => ({
 
 vi.mock('../TapDanceModal', () => ({ TapDanceModal: () => null }))
 vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
+vi.mock('../KeymapTypingTestPane', () => ({ KeymapTypingTestPane: () => null }))
 
-import { KeymapEditor } from '../KeymapEditor'
+import { KeymapEditor, type KeymapEditorHandle } from '../KeymapEditor'
+import { McpApprovalModal } from '../../../mcp/McpApprovalModal'
+import { rejectMcpRequest, requestMcpApproval } from '../../../mcp/approval-store'
 import { KEY_DUPLICATE_COLOR } from '../../keyboard/constants'
 import type { KleKey } from '../../../../shared/kle/types'
 
-/** Enters View Matrix mode the way a user does: the View Matrix card's
- *  Edit button. */
-function enterViewMatrixModeFromCard(): void {
+/** Opens the View Matrix modal the way a user does: the overlay panel's
+ *  button, then the View Matrix card's Edit. */
+function openFromCard(): HTMLElement {
+  fireEvent.click(screen.getByRole('button', { name: 'editorSettings.title' }))
   fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
+  return screen.getByRole('dialog')
 }
+
+const modal = () => within(screen.getByTestId('view-matrix-modal'))
+type Axis = 'row' | 'col'
+const axisTrigger = (axis: Axis) => modal().getByTestId(`view-matrix-${axis}-select`)
+/** What the Row/Col trigger shows: the value, or the blank placeholder. */
+const shown = (axis: Axis) => axisTrigger(axis).textContent
+const axisListbox = (axis: Axis) => screen.getByTestId(`view-matrix-${axis}-select-listbox`)
+/** Opens the axis's upward list and returns its option labels. */
+function axisOptions(axis: Axis): string[] {
+  fireEvent.click(axisTrigger(axis))
+  return within(axisListbox(axis)).getAllByRole('option').map((o) => o.textContent ?? '')
+}
+/** Picks `value` from the axis's list the way a user does. */
+function pickAxis(axis: Axis, value: string): void {
+  fireEvent.click(axisTrigger(axis))
+  fireEvent.mouseDown(within(axisListbox(axis)).getByRole('option', { name: value }))
+}
+const clickModalKey = (col: number, event?: CapturedEvent, extra: Partial<CapturedKey> = {}) =>
+  act(() => modalWidget?.onKeyClick?.({ row: 0, col, decal: false, encoderIdx: -1, ...extra }, false, event))
 
 const KEY_DEFAULTS: KleKey = {
   x: 0, y: 0, width: 1, height: 1, row: 0, col: 0,
@@ -126,7 +159,7 @@ const makeLayout = () => ({
   keys: [makeKey(0, 0), makeKey(1, 1), makeKey(2, 2)],
 })
 
-describe('KeymapEditor — View Matrix mode', () => {
+describe('KeymapEditor — View Matrix modal', () => {
   const onSetKey = vi.fn().mockResolvedValue(undefined)
   const onSetEncoder = vi.fn().mockResolvedValue(undefined)
   const onLayerChange = vi.fn()
@@ -157,272 +190,429 @@ describe('KeymapEditor — View Matrix mode', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    capturedOnKeyClick = undefined
-    capturedMultiSelectedKeys = undefined
-    capturedKeyColors = undefined
-    capturedOnKeyAuxClick = undefined
+    editorWidget = undefined
+    modalWidget = undefined
   })
 
-  it('passes the middle-click undo handler in normal mode, and omits it entirely while View Matrix mode is active', () => {
-    render(<KeymapEditor {...defaultProps} />)
-    expect(capturedOnKeyAuxClick).toBeInstanceOf(Function)
-
-    enterViewMatrixModeFromCard()
-    expect(capturedOnKeyAuxClick).toBeUndefined()
-  })
-
-  function enterMode() {
-    render(<KeymapEditor {...defaultProps} />)
-    enterViewMatrixModeFromCard()
+  function open(props: Partial<typeof defaultProps> & Record<string, unknown> = {}) {
+    const view = render(<KeymapEditor {...defaultProps} {...props} />)
+    openFromCard()
+    return view
   }
 
-  it('starts with normal editing: layer list and keycode picker shown, View Matrix card present', () => {
+  it('starts with normal editing: no modal, View Matrix card present', () => {
     render(<KeymapEditor {...defaultProps} />)
-
-    expect(screen.getByTestId('layer-list-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('tabbed-keycodes')).toBeInTheDocument()
-    expect(screen.queryByTestId('view-matrix-reset-panel')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByTestId('overlay-view-matrix-edit')).toHaveTextContent('Edit')
   })
 
-  it('enters the mode straight from the View Matrix card\'s Edit, with no modal', () => {
+  it('opens a modal dialog from the card\'s Edit and closes the overlay panel', () => {
     render(<KeymapEditor {...defaultProps} />)
-    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
+    const dialog = openFromCard()
 
-    expect(screen.getByTestId('view-matrix-reset-panel')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    expect(dialog).toHaveAccessibleName('View Matrix')
+    expect(screen.getByRole('button', { name: 'editorSettings.title' })).toHaveAttribute('aria-expanded', 'false')
     expect(onViewMatrixChange).not.toHaveBeenCalled()
   })
 
-  it('entering the mode hides the layer selector and the entire keycode picker, and shows the panel', () => {
-    enterMode()
-
-    // The picker (tabs, tiles, overlay panel incl. the View Matrix card)
-    // is unmounted entirely — nothing of it should remain in the DOM.
-    expect(screen.queryByTestId('tabbed-keycodes')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('overlay-view-matrix-edit')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('layer-list-panel')).not.toBeInTheDocument()
-
-    // The left pane shows the ON-state toggle + the keyboard is still shown.
-    expect(screen.getByTestId('view-matrix-reset-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('view-matrix-mode-toggle')).toHaveTextContent('Done')
-    expect(screen.getByTestId('keyboard-widget')).toBeInTheDocument()
-  })
-
-  it('shows the current-layer label in normal mode and hides it while the mode is active — the mode has no layer concept', () => {
-    render(<KeymapEditor {...defaultProps} />)
-    expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
-
-    enterViewMatrixModeFromCard()
-    expect(screen.queryByTestId('layer-label')).not.toBeInTheDocument()
-  })
-
-  it('clicking the mode toggle in the left pane exits back to normal mode and the picker returns', () => {
-    enterMode()
-    expect(screen.getByTestId('view-matrix-reset-panel')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('view-matrix-mode-toggle'))
-
-    expect(screen.queryByTestId('view-matrix-reset-panel')).not.toBeInTheDocument()
+  it('keeps the editor underneath in its normal layout', () => {
+    open()
     expect(screen.getByTestId('tabbed-keycodes')).toBeInTheDocument()
     expect(screen.getByTestId('layer-list-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('overlay-view-matrix-edit')).toHaveTextContent('Edit')
+    expect(screen.getByTestId('undo-button')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'editorSettings.title' })).toBeInTheDocument()
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
+    expect(editorWidget?.onKeyAuxClick).toBeInstanceOf(Function)
   })
 
-  it('relocates the zoom controls under the keymap pane and keeps them functional while the mode is active', () => {
+  it('gives the modal\'s keymap no middle-click undo; the inert editor\'s keymap keeps its own', () => {
+    open()
+    expect(modalWidget).toBeDefined()
+    expect(modalWidget?.onKeyAuxClick).toBeUndefined()
+    expect(editorWidget?.onKeyAuxClick).toBeInstanceOf(Function)
+  })
+
+  it('shows R/C legends and the notice in the modal, without the picker\'s paste hint', () => {
+    open()
+    expect(modalWidget?.labelOverrides?.get('0,1')).toEqual({ outer: 'R 0\nC 1', inner: '', masked: false })
+    expect(modal().getByTestId('view-matrix-notice')).toBeInTheDocument()
+    expect(modal().queryByText('Ctrl+click: multi-select / Shift+click: range select → click a key to paste')).not.toBeInTheDocument()
+  })
+
+  it('zooms the editor\'s shared scale from the modal', () => {
     const onScaleChange = vi.fn()
-    render(<KeymapEditor {...defaultProps} scale={1} onScaleChange={onScaleChange} />)
-
-    enterViewMatrixModeFromCard()
-
-    const zoomInButton = screen.getByTestId('zoom-in-button')
-    expect(zoomInButton).toBeInTheDocument()
-    fireEvent.click(zoomInButton)
+    open({ scale: 1, onScaleChange })
+    fireEvent.click(modal().getByTestId('zoom-in-button'))
     expect(onScaleChange).toHaveBeenCalledWith(0.1)
-
-    // Relocated below the keymap pane, not in the side toolbar: the zoom
-    // controls now follow the keyboard widget in document order.
-    const keyboardWidget = screen.getByTestId('keyboard-widget')
-    const followsKeyboard = Boolean(keyboardWidget.compareDocumentPosition(zoomInButton) & Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(followsKeyboard).toBe(true)
   })
 
-  it('shows the reused Ctrl/Shift multi-select hint under the keymap while the mode is active', () => {
-    enterMode()
-
-    expect(screen.getByText('Ctrl+click: multi-select / Shift+click: range select → click a key to paste')).toBeInTheDocument()
+  it('has no Done; the footer holds View Wires, Row, Col and Reset', () => {
+    open()
+    const footer = modal().getByTestId('view-matrix-panel')
+    expect(within(footer).getByRole('button', { name: 'View Wires' })).toBeInTheDocument()
+    expect(within(footer).getByTestId('view-matrix-row-select')).toBeInTheDocument()
+    expect(within(footer).getByTestId('view-matrix-col-select')).toBeInTheDocument()
+    expect(within(footer).getByTestId('view-matrix-reset-button')).toBeInTheDocument()
+    expect(screen.queryByText('Done')).not.toBeInTheDocument()
   })
 
-  it('shows the Pipette-only notice under the keymap while the mode is active, and hides it otherwise', () => {
+  it('closes with ×', () => {
+    open()
+    fireEvent.click(screen.getByTestId('view-matrix-close'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('overlay-view-matrix-edit')).toBeInTheDocument()
+  })
+
+  it('closes with Escape, before the editor\'s own Escape handlers see it', () => {
+    open()
+    const seen = vi.fn()
+    window.addEventListener('keydown', seen)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    window.removeEventListener('keydown', seen)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(seen).not.toHaveBeenCalled()
+  })
+
+  it('closes on Escape while a closed Row/Col select has focus (every change is already saved)', () => {
+    open()
+    clickModalKey(0)
+    const select = axisTrigger('row')
+    select.focus()
+    fireEvent.keyDown(select, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('Escape with a Row/Col list open closes only the list; the next Escape closes the modal', () => {
+    open()
+    clickModalKey(0)
+    fireEvent.click(axisTrigger('row'))
+    expect(axisListbox('row')).toBeInTheDocument()
+    const seen = vi.fn()
+    window.addEventListener('keydown', seen)
+    fireEvent.keyDown(axisTrigger('row'), { key: 'Escape' })
+    window.removeEventListener('keydown', seen)
+    expect(screen.queryByTestId('view-matrix-row-select-listbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(seen).not.toHaveBeenCalled()
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set(['0,0']))
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a mouse click that opens a Row/Col list focuses its trigger, so Escape closes only the list', () => {
+    open()
+    clickModalKey(0)
+    // WebKit on macOS does not focus a clicked button: the focus stays on ×.
+    screen.getByTestId('view-matrix-close').focus()
+    fireEvent.click(axisTrigger('row'))
+    expect(document.activeElement).toBe(axisTrigger('row'))
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
+    expect(screen.queryByTestId('view-matrix-row-select-listbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('Escape in the zoom percentage input cancels the draft and keeps the modal open', () => {
+    const onScaleChange = vi.fn()
+    open({ scale: 1, onScaleChange })
+    fireEvent.click(modal().getByTestId('scale-display'))
+    const input = modal().getByTestId('scale-input')
+    input.focus()
+    fireEvent.change(input, { target: { value: '150' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(modal().queryByTestId('scale-input')).not.toBeInTheDocument()
+    expect(modal().getByTestId('scale-display')).toHaveTextContent('100')
+    expect(onScaleChange).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['the View Wires button', () => modal().getByRole('button', { name: 'View Wires' })],
+    ['the Col trigger', () => axisTrigger('col')],
+  ])('closes on Escape from %s', (_name, target) => {
+    open()
+    clickModalKey(0)
+    const el = target()
+    el.focus()
+    fireEvent.keyDown(el, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('the Row/Col list opens above the modal, outside the inert sweep', () => {
+    open()
+    clickModalKey(0)
+    fireEvent.click(axisTrigger('row'))
+    const list = axisListbox('row')
+    const backdrop = screen.getByTestId('view-matrix-modal').parentElement as HTMLElement
+    expect(list.closest('[inert]')).toBeNull()
+    // Same z-50 layer as the backdrop, later in the body: drawn above it.
+    expect(list.className).toContain('z-50')
+    expect(list.parentElement).toBe(document.body)
+    expect(backdrop.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('picking a value keeps the modal open and the key selected', () => {
+    open()
+    clickModalKey(0)
+    pickAxis('row', '2')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set(['0,0']))
+    expect(screen.queryByTestId('view-matrix-row-select-listbox')).not.toBeInTheDocument()
+  })
+
+  it('makes everything behind the modal inert and moves focus into it', () => {
+    open()
+    const dialog = screen.getByRole('dialog')
+    expect(screen.getByTestId('undo-button').closest('[inert]')).not.toBeNull()
+    expect(dialog.closest('[inert]')).toBeNull()
+    expect(dialog.contains(document.activeElement)).toBe(true)
+
+    fireEvent.click(screen.getByTestId('view-matrix-close'))
+    expect(screen.getByTestId('undo-button').closest('[inert]')).toBeNull()
+  })
+
+  it('a key click in the modal re-renders only the modal, not the editor', () => {
+    open()
+    const before = editorRenders
+    clickModalKey(1)
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set(['0,1']))
+    expect(editorRenders).toBe(before)
+  })
+
+  it('tints remapped keys the simulated colour when a simulated Key Label pack is active', () => {
+    open({ remapKind: 'simulated' })
+    expect(screen.getByTestId('view-matrix-modal').querySelector('.remap-simulated')).not.toBeNull()
+  })
+
+  it('does not tint when the Key Label pack is not simulated', () => {
+    open()
+    expect(screen.getByTestId('view-matrix-modal').querySelector('.remap-simulated')).toBeNull()
+  })
+
+  it('clears the selection when the modal is closed and opened again', () => {
+    open()
+    clickModalKey(1)
+    fireEvent.click(screen.getByTestId('view-matrix-close'))
+    openFromCard()
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set())
+  })
+
+  it('closes when the keyboard switches or the keymap empties', () => {
+    const { rerender } = render(<KeymapEditor {...defaultProps} keyboardUid="a" />)
+    openFromCard()
+    rerender(<KeymapEditor {...defaultProps} keyboardUid="b" />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    openFromCard()
+    rerender(<KeymapEditor {...defaultProps} keyboardUid="b" keymap={new Map()} />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('closes when the Key Tester turns on', () => {
+    const ref = createRef<KeymapEditorHandle>()
+    render(<KeymapEditor ref={ref} {...defaultProps} unlocked getMatrixState={vi.fn().mockResolvedValue([])} />)
+    openFromCard()
+    act(() => ref.current?.toggleMatrix())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('closes when the unlock dialog shows, so the dialog is visible and usable', () => {
+    const ref = createRef<KeymapEditorHandle>()
+    const onUnlock = vi.fn()
+    const { rerender } = render(<KeymapEditor ref={ref} {...defaultProps} unlocked={false} onUnlock={onUnlock} />)
+    openFromCard()
+    act(() => ref.current?.toggleMatrix())
+    expect(onUnlock).toHaveBeenCalled()
+    rerender(<KeymapEditor ref={ref} {...defaultProps} unlocked={false} onUnlock={onUnlock} unlockDialogOpen />)
+    expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()
+    expect(screen.getByTestId('undo-button').closest('[inert]')).toBeNull()
+  })
+
+  it('closes when an MCP write asks for approval; Escape then rejects only the request', async () => {
+    render(<><KeymapEditor {...defaultProps} /><McpApprovalModal /></>)
+    openFromCard()
+    let outcome: Promise<string> | undefined
+    act(() => { outcome = requestMcpApproval({ tool: 'set_keys', backup: false }) })
+    expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()
+    expect(screen.getByTestId('mcp-approval-modal').closest('[inert]')).toBeNull()
+    expect(screen.getByTestId('undo-button').closest('[inert]')).toBeNull()
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await expect(outcome).resolves.toBe('rejected')
+  })
+
+  it('closes at once when opened while an MCP approval is pending', () => {
     render(<KeymapEditor {...defaultProps} />)
-    expect(screen.queryByTestId('view-matrix-notice')).not.toBeInTheDocument()
-
-    enterViewMatrixModeFromCard()
-    expect(screen.getByTestId('view-matrix-notice')).toBeInTheDocument()
+    let outcome: Promise<string> | undefined
+    act(() => { outcome = requestMcpApproval({ tool: 'set_keys', backup: false }) })
+    fireEvent.click(screen.getByRole('button', { name: 'editorSettings.title' }))
+    fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
+    expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()
+    act(() => rejectMcpRequest())
+    return outcome
   })
 
-  it('hides undo/redo while the mode is active and restores them on exit', () => {
-    render(<KeymapEditor {...defaultProps} />)
+  const menuButton = () => screen.getByRole('button', { name: 'editorSettings.title' })
+  const openTooltips = () => document.querySelectorAll('[role="tooltip"].opacity-100')
 
-    expect(screen.getByTestId('undo-button')).toBeInTheDocument()
-    expect(screen.getByTestId('redo-button')).toBeInTheDocument()
-
-    enterViewMatrixModeFromCard()
-
-    expect(screen.queryByTestId('undo-button')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('redo-button')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByTestId('view-matrix-mode-toggle'))
-
-    expect(screen.getByTestId('undo-button')).toBeInTheDocument()
-    expect(screen.getByTestId('redo-button')).toBeInTheDocument()
+  // A keyboard-activated click carries `detail` 0; a mouse click counts its
+  // presses, so it carries 1 or more.
+  it.each([
+    ['Escape', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+    ['× activated from the keyboard', () => fireEvent.click(screen.getByTestId('view-matrix-close'), { detail: 0 })],
+  ])('returns focus to the overlay menu button when closed with %s', (_name, close) => {
+    open()
+    close()
+    expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(menuButton())
   })
 
-  it('hides the overlay panel button while the mode is active and restores it on exit', () => {
-    render(<KeymapEditor {...defaultProps} />)
-    expect(screen.getByRole('button', { name: 'editorSettings.title' })).toBeInTheDocument()
-    enterViewMatrixModeFromCard()
-    expect(screen.queryByRole('button', { name: 'editorSettings.title' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('view-matrix-mode-toggle'))
-    expect(screen.getByRole('button', { name: 'editorSettings.title' })).toBeInTheDocument()
+  it('leaves the overlay menu button unfocused, with no tooltip, when × is clicked with the mouse', () => {
+    open()
+    fireEvent.click(screen.getByTestId('view-matrix-close'), { detail: 1 })
+    expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()
+    expect(document.activeElement).not.toBe(menuButton())
+    expect(openTooltips()).toHaveLength(0)
+  })
+
+  it('does not focus the overlay menu button behind an MCP approval that closed the modal', () => {
+    render(<><KeymapEditor {...defaultProps} /><McpApprovalModal /></>)
+    openFromCard()
+    act(() => { void requestMcpApproval({ tool: 'set_keys', backup: false }) })
+    expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()
+    expect(document.activeElement).not.toBe(menuButton())
+    expect(openTooltips()).toHaveLength(0)
+    act(() => rejectMcpRequest())
+  })
+
+  it('does not focus the overlay menu button behind the unlock dialog that closed the modal', () => {
+    const { rerender } = render(<KeymapEditor {...defaultProps} unlocked={false} onUnlock={vi.fn()} />)
+    openFromCard()
+    rerender(<KeymapEditor {...defaultProps} unlocked={false} onUnlock={vi.fn()} unlockDialogOpen />)
+    expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()
+    expect(document.activeElement).not.toBe(menuButton())
+  })
+
+  it('closes when the typing test turns on', () => {
+    const { rerender } = render(<KeymapEditor {...defaultProps} />)
+    openFromCard()
+    rerender(<KeymapEditor {...defaultProps} typingTestMode />)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('selects are disabled with a blank value when no key is selected', () => {
-    enterMode()
-
-    expect(screen.getByTestId('view-matrix-row-select')).toBeDisabled()
-    expect(screen.getByTestId('view-matrix-col-select')).toBeDisabled()
-    expect(screen.getByTestId('view-matrix-row-select')).toHaveValue('')
-    expect(screen.getByTestId('view-matrix-col-select')).toHaveValue('')
+    open()
+    expect(modal().getByTestId('view-matrix-row-select')).toBeDisabled()
+    expect(modal().getByTestId('view-matrix-col-select')).toBeDisabled()
+    expect(shown('row')).toBe('—')
+    expect(shown('col')).toBe('—')
   })
 
   it('the Row/Col select options both span the larger of the definition matrix dimensions (view positions are logical, not physical)', () => {
-    enterMode()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-
-    const rowOptions = screen.getByTestId('view-matrix-row-select').querySelectorAll('option')
-    const colOptions = screen.getByTestId('view-matrix-col-select').querySelectorAll('option')
+    open()
+    clickModalKey(0)
+    const rowOptions = axisOptions('row')
+    const colOptions = axisOptions('col')
     // rows=3, cols=5 in defaultProps — both selects offer max(3, 5) = 5
     // options, independent of the 3-key layout.
-    expect(Array.from(rowOptions).map((o) => o.textContent)).toEqual(['0', '1', '2', '3', '4'])
-    expect(Array.from(colOptions).map((o) => o.textContent)).toEqual(['0', '1', '2', '3', '4'])
+    expect(rowOptions).toEqual(['0', '1', '2', '3', '4'])
+    expect(colOptions).toEqual(['0', '1', '2', '3', '4'])
   })
 
   it('direct-pin keyboards with a degenerate physical matrix (rows=1) still get a full 2D option range on both axes', () => {
-    render(<KeymapEditor {...defaultProps} rows={1} cols={6} />)
-    enterViewMatrixModeFromCard()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-
-    const rowOptions = screen.getByTestId('view-matrix-row-select').querySelectorAll('option')
-    const colOptions = screen.getByTestId('view-matrix-col-select').querySelectorAll('option')
-    // rows=1, cols=6 — without the fix the Row select would collapse to a
-    // single '0' option, making 2D view ordering impossible.
-    expect(Array.from(rowOptions).map((o) => o.textContent)).toEqual(['0', '1', '2', '3', '4', '5'])
-    expect(Array.from(colOptions).map((o) => o.textContent)).toEqual(['0', '1', '2', '3', '4', '5'])
+    open({ rows: 1, cols: 6 })
+    clickModalKey(0)
+    const rowOptions = axisOptions('row')
+    const colOptions = axisOptions('col')
+    expect(rowOptions).toEqual(['0', '1', '2', '3', '4', '5'])
+    expect(colOptions).toEqual(['0', '1', '2', '3', '4', '5'])
   })
 
-  it('key click in the mode selects it — the key gets the selected highlight and selects show its effective position', () => {
-    enterMode()
-
-    act(() => capturedOnKeyClick?.({ row: 0, col: 1, decal: false, encoderIdx: -1 }))
-
-    expect(capturedMultiSelectedKeys).toEqual(new Set(['0,1']))
-    expect(screen.getByTestId('view-matrix-row-select')).not.toBeDisabled()
-    expect(screen.getByTestId('view-matrix-row-select')).toHaveValue('0')
-    expect(screen.getByTestId('view-matrix-col-select')).toHaveValue('1')
+  it('key click in the modal selects it — the key gets the selected highlight and selects show its effective position', () => {
+    open()
+    clickModalKey(1)
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set(['0,1']))
+    expect(modal().getByTestId('view-matrix-row-select')).not.toBeDisabled()
+    expect(shown('row')).toBe('0')
+    expect(shown('col')).toBe('1')
+    // The editor's own selection is untouched.
+    expect(screen.queryByText('[0,1]')).not.toBeInTheDocument()
   })
 
   it('changing the Row select saves immediately through the sparse-override semantics', () => {
-    enterMode()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-
-    fireEvent.change(screen.getByTestId('view-matrix-row-select'), { target: { value: '2' } })
-
+    open()
+    clickModalKey(0)
+    pickAxis('row', '2')
     expect(onViewMatrixChange).toHaveBeenCalledWith({ '0,0': { row: 2, col: 0 } })
   })
 
   it('reflects the override value, not the physical position, when a key with a saved override is selected', () => {
-    render(<KeymapEditor {...defaultProps} viewMatrix={{ '0,0': { row: 2, col: 4 } }} />)
-    enterViewMatrixModeFromCard()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-
-    expect(screen.getByTestId('view-matrix-row-select')).toHaveValue('2')
-    expect(screen.getByTestId('view-matrix-col-select')).toHaveValue('4')
+    open({ viewMatrix: { '0,0': { row: 2, col: 4 } } })
+    clickModalKey(0)
+    expect(shown('row')).toBe('2')
+    expect(shown('col')).toBe('4')
   })
 
   it('picking the value equal to the physical position removes the override (no Save button)', () => {
     // Col already matches the key's physical col — only Row carries an
     // override, so setting Row back to its physical value drops it.
-    render(<KeymapEditor {...defaultProps} viewMatrix={{ '0,0': { row: 2, col: 0 } }} />)
-    enterViewMatrixModeFromCard()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-
-    fireEvent.change(screen.getByTestId('view-matrix-row-select'), { target: { value: '0' } })
-
+    open({ viewMatrix: { '0,0': { row: 2, col: 0 } } })
+    clickModalKey(0)
+    pickAxis('row', '0')
     expect(onViewMatrixChange).toHaveBeenCalledWith(undefined)
   })
 
   it('reset requires a 2-step confirm before calling onViewMatrixChange(undefined)', () => {
-    enterMode()
-
-    fireEvent.click(screen.getByTestId('view-matrix-reset-button'))
+    open()
+    fireEvent.click(modal().getByTestId('view-matrix-reset-button'))
     expect(onViewMatrixChange).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByTestId('view-matrix-reset-confirm-button'))
+    fireEvent.click(modal().getByTestId('view-matrix-reset-confirm-button'))
     expect(onViewMatrixChange).toHaveBeenCalledWith(undefined)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('exiting the mode restores the layer selector and normal key click selection', () => {
-    enterMode()
-    // The overlay panel is hidden along with the rest of the picker once
-    // the mode is active — exit through the left pane's toggle.
-    fireEvent.click(screen.getByTestId('view-matrix-mode-toggle'))
-
-    expect(screen.getByTestId('overlay-view-matrix-edit')).toHaveTextContent('Edit')
-    expect(screen.getByTestId('layer-list-panel')).toBeInTheDocument()
-    expect(screen.queryByTestId('view-matrix-reset-panel')).not.toBeInTheDocument()
-
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
+  it('a key click on the editor after closing selects it for normal editing', () => {
+    open()
+    fireEvent.click(screen.getByTestId('view-matrix-close'))
+    act(() => editorWidget?.onKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
     expect(screen.getByText('[0,0]')).toBeInTheDocument()
   })
 
   it('does not select a decal or encoder position', () => {
-    enterMode()
-
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: true, encoderIdx: -1 }))
-    expect(capturedMultiSelectedKeys).toEqual(new Set())
-
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: 0 }))
-    expect(capturedMultiSelectedKeys).toEqual(new Set())
+    open()
+    clickModalKey(0, undefined, { decal: true })
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set())
+    clickModalKey(0, undefined, { encoderIdx: 0 })
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set())
   })
 
   it('Ctrl-click adds a second key to the selection and both selects go blank', () => {
-    enterMode()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-    act(() => capturedOnKeyClick?.({ row: 0, col: 1, decal: false, encoderIdx: -1 }, false, { ctrlKey: true, shiftKey: false }))
-
-    expect(capturedMultiSelectedKeys).toEqual(new Set(['0,0', '0,1']))
-    expect(screen.getByTestId('view-matrix-row-select')).toHaveValue('')
-    expect(screen.getByTestId('view-matrix-col-select')).toHaveValue('')
+    open()
+    clickModalKey(0)
+    clickModalKey(1, { ctrlKey: true, shiftKey: false })
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set(['0,0', '0,1']))
+    expect(shown('row')).toBe('—')
+    expect(shown('col')).toBe('—')
     // Blank while multi-selected, but still interactive (not disabled).
-    expect(screen.getByTestId('view-matrix-row-select')).not.toBeDisabled()
+    expect(modal().getByTestId('view-matrix-row-select')).not.toBeDisabled()
   })
 
   it('Shift-click extends a contiguous range across the visible key order', () => {
-    enterMode()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-    act(() => capturedOnKeyClick?.({ row: 0, col: 2, decal: false, encoderIdx: -1 }, false, { ctrlKey: false, shiftKey: true }))
-
-    expect(capturedMultiSelectedKeys).toEqual(new Set(['0,0', '0,1', '0,2']))
+    open()
+    clickModalKey(0)
+    clickModalKey(2, { ctrlKey: false, shiftKey: true })
+    expect(modalWidget?.multiSelectedKeys).toEqual(new Set(['0,0', '0,1', '0,2']))
   })
 
   it('choosing a Row value bulk-applies it to every selected key in one save, each keeping its own col', () => {
-    enterMode()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-    act(() => capturedOnKeyClick?.({ row: 0, col: 1, decal: false, encoderIdx: -1 }, false, { ctrlKey: true, shiftKey: false }))
-
-    fireEvent.change(screen.getByTestId('view-matrix-row-select'), { target: { value: '2' } })
-
+    open()
+    clickModalKey(0)
+    clickModalKey(1, { ctrlKey: true, shiftKey: false })
+    pickAxis('row', '2')
     expect(onViewMatrixChange).toHaveBeenCalledTimes(1)
     expect(onViewMatrixChange).toHaveBeenCalledWith({
       '0,0': { row: 2, col: 0 },
@@ -431,12 +621,10 @@ describe('KeymapEditor — View Matrix mode', () => {
   })
 
   it('choosing a Col value bulk-applies it to every selected key, each keeping its own row', () => {
-    enterMode()
-    act(() => capturedOnKeyClick?.({ row: 0, col: 0, decal: false, encoderIdx: -1 }))
-    act(() => capturedOnKeyClick?.({ row: 0, col: 1, decal: false, encoderIdx: -1 }, false, { ctrlKey: true, shiftKey: false }))
-
-    fireEvent.change(screen.getByTestId('view-matrix-col-select'), { target: { value: '4' } })
-
+    open()
+    clickModalKey(0)
+    clickModalKey(1, { ctrlKey: true, shiftKey: false })
+    pickAxis('col', '4')
     expect(onViewMatrixChange).toHaveBeenCalledWith({
       '0,0': { row: 0, col: 4 },
       '0,1': { row: 0, col: 4 },
@@ -444,29 +632,25 @@ describe('KeymapEditor — View Matrix mode', () => {
   })
 
   it('does not pass a key fill when no keys collide', () => {
-    enterMode()
-
-    expect(capturedKeyColors).toBeUndefined()
+    open()
+    expect(modalWidget?.keyColors).toBeUndefined()
   })
 
   it('flags both colliding physical keys with the duplicate fill, leaving the rest untouched', () => {
     // (0,1)'s override collides with (0,0)'s physical position; (0,2) is
     // unaffected.
-    render(<KeymapEditor {...defaultProps} viewMatrix={{ '0,1': { row: 0, col: 0 } }} />)
-    enterViewMatrixModeFromCard()
-
-    expect(capturedKeyColors?.get('0,0')).toBe(KEY_DUPLICATE_COLOR)
-    expect(capturedKeyColors?.get('0,1')).toBe(KEY_DUPLICATE_COLOR)
-    expect(capturedKeyColors?.has('0,2')).toBe(false)
+    open({ viewMatrix: { '0,1': { row: 0, col: 0 } } })
+    expect(modalWidget?.keyColors?.get('0,0')).toBe(KEY_DUPLICATE_COLOR)
+    expect(modalWidget?.keyColors?.get('0,1')).toBe(KEY_DUPLICATE_COLOR)
+    expect(modalWidget?.keyColors?.has('0,2')).toBe(false)
+    expect(editorWidget?.keyColors).toBeUndefined()
   })
 
   it('clears the duplicate fill once the collision is resolved', () => {
-    const { rerender } = render(<KeymapEditor {...defaultProps} viewMatrix={{ '0,1': { row: 0, col: 0 } }} />)
-    enterViewMatrixModeFromCard()
-    expect(capturedKeyColors?.size).toBe(2)
-
+    const { rerender } = open({ viewMatrix: { '0,1': { row: 0, col: 0 } } })
+    expect(modalWidget?.keyColors?.size).toBe(2)
     rerender(<KeymapEditor {...defaultProps} viewMatrix={undefined} />)
-    expect(capturedKeyColors).toBeUndefined()
+    expect(modalWidget?.keyColors).toBeUndefined()
   })
 
   it('does not flag two layout-option alternates sharing a physical position as colliding', () => {
@@ -482,9 +666,24 @@ describe('KeymapEditor — View Matrix mode', () => {
         makeKey(2, 2),
       ],
     }
-    render(<KeymapEditor {...defaultProps} layout={layout} />)
-    enterViewMatrixModeFromCard()
+    open({ layout })
+    expect(modalWidget?.keyColors).toBeUndefined()
+  })
 
-    expect(capturedKeyColors).toBeUndefined()
+  it('View Wires turned on in the modal shows the wires in the modal and, after closing, on the editor', () => {
+    const onViewMatrixWiresChange = vi.fn()
+    const { rerender } = open({ viewMatrixWires: false, onViewMatrixWiresChange })
+    expect(screen.queryByTestId('matrix-wires')).not.toBeInTheDocument()
+
+    fireEvent.click(modal().getByRole('button', { name: 'View Wires' }))
+    expect(onViewMatrixWiresChange).toHaveBeenLastCalledWith(true)
+    rerender(<KeymapEditor {...defaultProps} viewMatrixWires onViewMatrixWiresChange={onViewMatrixWiresChange} />)
+    expect(modal().getByTestId('matrix-wires')).toBeInTheDocument()
+    expect(modal().getByRole('button', { name: 'View Wires' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByTestId('view-matrix-close'))
+    expect(screen.getAllByTestId('matrix-wires')).toHaveLength(1)
+    expect(editorWidget?.matrixWires).toBeDefined()
+    expect(screen.getByTestId('overlay-view-matrix-status')).toHaveTextContent('common.on')
   })
 })

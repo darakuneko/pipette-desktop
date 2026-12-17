@@ -114,6 +114,9 @@ export interface KeymapEditorProps {
   getMatrixState?: () => Promise<number[]>
   unlocked?: boolean
   onUnlock?: (options?: { macroWarning?: boolean }) => void
+  /** The app's unlock dialog is showing: the View Matrix modal closes so
+   *  it does not hide the dialog (`use-view-matrix-modal.ts`). */
+  unlockDialogOpen?: boolean
   tapDanceEntries?: TapDanceEntry[]
   onSetTapDanceEntry?: (index: number, entry: TapDanceEntry) => Promise<void>
   macroCount?: number
@@ -137,13 +140,13 @@ export interface KeymapEditorProps {
   autoAdvance?: boolean
   onAutoAdvanceChange?: (enabled: boolean) => void
   /** Auto Move order override, keyed by physical `"row,col"` — see
-   *  `PipetteSettings.viewMatrix`. Also drives View Matrix mode's
-   *  effective-position display and edit modal. */
+   *  `PipetteSettings.viewMatrix` (`pipette-settings.ts`). Also drives the View Matrix modal's
+   *  effective-position display and editing. */
   viewMatrix?: Record<string, ViewMatrixCell>
   onViewMatrixChange?: (next: Record<string, ViewMatrixCell> | undefined) => void
   /** Shows the View Matrix wiring overlay (row/col wires + node dots) on
-   *  the primary keymap surface, regardless of whether View Matrix Edit
-   *  mode is active — see `PipetteSettings.viewMatrixWires`. */
+   *  the primary keymap surface and the View Matrix modal's keymap — see
+   *  `PipetteSettings.viewMatrixWires` (`pipette-settings.ts`). */
   viewMatrixWires?: boolean
   onViewMatrixWiresChange?: (next: boolean) => void
   /** Auto Layer Preview: hovering a layer key or a layer number previews

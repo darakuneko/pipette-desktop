@@ -164,6 +164,50 @@ describe('useEscapeCloseCapture', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
+  function openCombobox(parent: HTMLElement): HTMLButtonElement {
+    const combobox = document.createElement('button')
+    combobox.setAttribute('role', 'combobox')
+    combobox.setAttribute('aria-expanded', 'true')
+    parent.appendChild(combobox)
+    return combobox
+  }
+
+  it.each([true, false])('leaves Escape to an open combobox inside its container, closes past a closed one (guardTypable %s)', (guardTypable) => {
+    const onClose = vi.fn()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const combobox = openCombobox(container)
+    combobox.focus()
+    renderHook(() => useEscapeCloseCapture(onClose, true, guardTypable, { current: container }))
+    pressEscape(combobox)
+    expect(onClose).not.toHaveBeenCalled()
+    combobox.setAttribute('aria-expanded', 'false')
+    pressEscape(combobox)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes at once past an open combobox outside its container', () => {
+    const onClose = vi.fn()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const combobox = openCombobox(document.body)
+    combobox.focus()
+    renderHook(() => useEscapeCloseCapture(onClose, true, true, { current: container }))
+    pressEscape(combobox)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  // A modal over an open background list (e.g. an MCP approval over the
+  // status bar's Theme select) closes on the first Escape.
+  it('without a container, closes at once even while a combobox is open', () => {
+    const onClose = vi.fn()
+    const combobox = openCombobox(document.body)
+    combobox.focus()
+    renderHook(() => useEscapeCloseCapture(onClose))
+    pressEscape(combobox)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('does NOT skip close when a range slider is focused (matches useEscapeClose)', () => {
     const onClose = vi.fn()
     const input = document.createElement('input')

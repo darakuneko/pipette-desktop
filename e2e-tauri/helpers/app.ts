@@ -361,13 +361,18 @@ export async function closeKeycodesOverlay(): Promise<void> {
   )
 }
 
-/** Turns the switch `testId` to `on`, waiting until it reports the state. */
-async function setSwitch(testId: string, on: boolean): Promise<void> {
+/** Turns the switch (`aria-checked`) or toggle button (`aria-pressed`)
+ *  `testId` to `on`, waiting until it reports the state. */
+async function setSwitch(
+  testId: string,
+  on: boolean,
+  stateAttr: 'aria-checked' | 'aria-pressed' = 'aria-checked',
+): Promise<void> {
   const element = $(tid(testId))
   await element.waitForDisplayed()
-  if ((await element.getAttribute('aria-checked')) !== String(on)) {
+  if ((await element.getAttribute(stateAttr)) !== String(on)) {
     await element.click()
-    await browser.waitUntil(async () => (await element.getAttribute('aria-checked')) === String(on), {
+    await browser.waitUntil(async () => (await element.getAttribute(stateAttr)) === String(on), {
       timeoutMsg: `${testId} did not turn ${on ? 'on' : 'off'}`,
     })
   }
@@ -381,19 +386,18 @@ export async function setToolsToggle(toggle: string, on: boolean): Promise<void>
   await closeKeycodesOverlay()
 }
 
-/** Turns the View Matrix Wires switch to `on` in View Matrix mode's panel:
- *  enters the mode with the View Matrix card's Edit (the overlay's Tools
- *  tab), sets the switch next to Done, leaves the mode with Done, then
- *  closes the overlay if it is open again. */
+/** Turns View Wires to `on` in the View Matrix modal's footer: opens the
+ *  modal with the View Matrix card's Edit (the overlay's Tools tab; opening
+ *  closes the overlay), sets the View Wires button, and closes the modal
+ *  with its ×. */
 export async function setViewMatrixWires(on: boolean): Promise<void> {
   await openToolsOverlay()
   await $(tid('overlay-view-matrix-edit')).click()
-  const panel = $(tid('view-matrix-reset-panel'))
-  await panel.waitForDisplayed()
-  await setSwitch('view-matrix-wires-toggle', on)
-  await $(tid('view-matrix-mode-toggle')).click()
-  await panel.waitForDisplayed({ reverse: true })
-  await closeKeycodesOverlay()
+  const modal = $(tid('view-matrix-modal'))
+  await modal.waitForDisplayed()
+  await setSwitch('view-matrix-wires-toggle', on, 'aria-pressed')
+  await $(tid('view-matrix-close')).click()
+  await modal.waitForDisplayed({ reverse: true })
 }
 
 /** Queues `path` as the answer of the next file dialog (`dev_dialog_respond`

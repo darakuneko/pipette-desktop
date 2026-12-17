@@ -241,6 +241,7 @@ export function AppEditorSurface({
           editorUI.setShowUnlockDialog(true)
           editorUI.setUnlockMacroWarning(!!options?.macroWarning)
         }}
+        unlockDialogOpen={editorUI.showUnlockDialog}
         tapDanceEntries={keyboard.tapDanceEntries}
         onSetTapDanceEntry={keyboard.setTapDanceEntry}
         macroCount={keyboard.macroCount}

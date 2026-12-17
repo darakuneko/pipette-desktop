@@ -5,13 +5,11 @@
 // KeyboardPane branch receives handlers wrapped so middle-click only fires
 // for the currently selected key/encoder, the pack-tab simulation preview
 // branch never receives anything (it takes no selection/edit props at
-// all). The caller's View Matrix gating is covered by
-// KeymapEditor.viewMatrix.test.tsx.
+// all).
 
 import { describe, it, expect, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { KeymapPrimaryPane } from '../KeymapPrimaryPane'
-import type { UseViewMatrixModeReturn } from '../useViewMatrixMode'
 
 let capturedOnKeyAuxClick: ((pos: { row: number; col: number }) => void) | undefined
 let capturedOnEncoderAuxClick: ((pos: { idx: number; dir: number }) => void) | undefined
@@ -31,18 +29,6 @@ vi.mock('../KeymapPackTabs', () => ({
   KeymapPackTabs: () => <div data-testid="pack-tabs" />,
   KeymapPackApplyButton: () => null,
 }))
-
-const viewMatrixMode: UseViewMatrixModeReturn = {
-  active: false,
-  enter: vi.fn(),
-  exit: vi.fn(),
-  toggle: vi.fn(),
-  selectedKeys: new Set(),
-  selectKey: vi.fn(),
-  toggleKeySelection: vi.fn(),
-  extendSelection: vi.fn(),
-  clearSelection: vi.fn(),
-}
 
 function baseProps() {
   return {
@@ -67,9 +53,7 @@ function baseProps() {
     selectedKeycode: null,
     primaryRemappedKeys: new Set<string>(),
     primaryRemappedEncoders: new Set<string>(),
-    viewMatrixMode,
     multiSelectedKeys: new Set<string>(),
-    handleViewMatrixKeyClick: vi.fn(),
     handleKeyClick: vi.fn(),
     handleKeyDoubleClick: vi.fn(),
     handleEncoderClick: vi.fn(),
@@ -98,7 +82,7 @@ describe('KeymapPrimaryPane — auxUndoHandlers threading', () => {
     expect(onKeyAuxClick).toHaveBeenCalledWith({ row: 1, col: 2 })
   })
 
-  it('leaves both undefined when auxUndoHandlers is omitted (e.g. View Matrix mode at the caller)', () => {
+  it('leaves both undefined when auxUndoHandlers is omitted', () => {
     render(<KeymapPrimaryPane {...baseProps()} />)
     expect(capturedOnKeyAuxClick).toBeUndefined()
     expect(capturedOnEncoderAuxClick).toBeUndefined()
