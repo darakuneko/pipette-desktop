@@ -427,7 +427,7 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
       .map((el) => el.getAttribute('data-testid') ?? '')
   }
 
-  it('orders the rows and pairs the half-width toggles', () => {
+  it('orders the rows, one setting per full-width row', () => {
     const { container } = render(<KeycodesOverlayPanel {...ALL_ROWS} />)
     expect(rowOrder(container)).toEqual([
       'overlay-key-editor-zoom-row',
@@ -440,52 +440,55 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
       'overlay-split-key-mode-row',
       'overlay-entry-hover-preview-row',
     ])
-    const first = screen.getByTestId('overlay-auto-advance-row').parentElement!
-    expect(screen.getByTestId('overlay-layer-hover-preview-row').parentElement).toBe(first)
-    expect(first.className).toContain('grid-cols-2')
-    const second = screen.getByTestId('overlay-quick-select-row').parentElement!
-    expect(screen.getByTestId('overlay-matrix-row').parentElement).toBe(second)
-    expect(second.className).toContain('grid-cols-2')
-    const third = screen.getByTestId('overlay-view-matrix-row').parentElement!
-    expect(screen.getByTestId('overlay-lock-row').parentElement).toBe(third)
-    expect(third.className).toContain('grid-cols-2')
-    // Separate Shift and Fav Hover Details each take a full-width row.
-    for (const id of ['overlay-split-key-mode-row', 'overlay-entry-hover-preview-row']) {
-      expect(screen.getByTestId(id).parentElement?.className).not.toContain('grid-cols-2')
+    // Every row is a direct child of the one settings column: no row shares
+    // a line with another.
+    const column = screen.getByTestId('overlay-key-editor-zoom-row').parentElement!
+    for (const id of rowOrder(container)) expect(screen.getByTestId(id).parentElement).toBe(column)
+    expect(container.querySelector('.grid-cols-2')).toBeNull()
+  })
+
+  it('gives Auto Move, Instant Key Selection and Key Tester a full-width switch row', () => {
+    const onAutoAdvanceChange = vi.fn()
+    const onQuickSelectChange = vi.fn()
+    const onToggleMatrix = vi.fn()
+    render(
+      <KeycodesOverlayPanel
+        {...ALL_ROWS} onAutoAdvanceChange={onAutoAdvanceChange}
+        onQuickSelectChange={onQuickSelectChange} onToggleMatrix={onToggleMatrix}
+      />,
+    )
+    for (const id of ['overlay-auto-advance', 'overlay-quick-select', 'overlay-matrix']) {
+      const toggle = screen.getByTestId(`${id}-toggle`)
+      expect(toggle).toHaveAttribute('role', 'switch')
+      expect(screen.getByTestId(`${id}-row`).contains(toggle)).toBe(true)
     }
-    // Every half-width row lets its labels wrap instead of widening the panel.
-    for (const row of [first, second, third]) expect(row.className).toContain('contain-inline-size')
+    fireEvent.click(screen.getByTestId('overlay-auto-advance-toggle'))
+    expect(onAutoAdvanceChange).toHaveBeenCalledWith(false)
+    fireEvent.click(screen.getByTestId('overlay-quick-select-toggle'))
+    expect(onQuickSelectChange).toHaveBeenCalledWith(true)
+    fireEvent.click(screen.getByTestId('overlay-matrix-toggle'))
+    expect(onToggleMatrix).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the Security card on one line: the label truncates, the state and button keep their size', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} />)
     const row = screen.getByTestId('overlay-lock-row')
-    expect(row.className).toContain('min-w-0')
     expect(row.querySelector('span')?.className).toContain('truncate')
     const group = screen.getByTestId('overlay-lock-status').parentElement!
     expect(group).toBe(screen.getByTestId('overlay-lock-button').parentElement)
     expect(group.className).toContain('shrink-0')
   })
 
-  it('keeps Security alone in the left half without View Matrix', () => {
+  it('shows Security without View Matrix', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} onToggleViewMatrixMode={undefined} />)
     expect(screen.queryByTestId('overlay-view-matrix-row')).not.toBeInTheDocument()
-    const row = screen.getByTestId('overlay-lock-row')
-    expect(row.parentElement?.className).toContain('grid-cols-2')
-    expect(row.parentElement?.children).toHaveLength(1)
+    expect(screen.getByTestId('overlay-lock-row')).toBeInTheDocument()
   })
 
-  it('keeps View Matrix alone in the left half without Security (dummy definition)', () => {
+  it('shows View Matrix without Security (dummy definition)', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} isDummy />)
     expect(screen.queryByTestId('overlay-lock-row')).not.toBeInTheDocument()
-    const row = screen.getByTestId('overlay-view-matrix-row')
-    expect(row.parentElement?.className).toContain('grid-cols-2')
-    expect(row.parentElement?.children).toHaveLength(1)
-  })
-
-  it('renders no empty row when neither View Matrix nor Security applies', () => {
-    const { container } = render(<KeycodesOverlayPanel {...ALL_ROWS} onToggleViewMatrixMode={undefined} isDummy />)
-    expect(container.querySelectorAll('.grid-cols-2')).toHaveLength(2)
+    expect(screen.getByTestId('overlay-view-matrix-row')).toBeInTheDocument()
   })
 
   it('keeps the Auto Layer Preview card on one line: the label truncates, the state and Edit keep their size', () => {
@@ -522,18 +525,16 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     expect(screen.queryByTestId('layer-preview-settings-modal')).not.toBeInTheDocument()
   })
 
-  it('omits the Auto Layer Preview card without settings, leaving Auto Move alone in its row', () => {
+  it('omits the Auto Layer Preview card without settings', () => {
     render(<KeycodesOverlayPanel {...DEFAULT_PROPS} />)
     expect(screen.queryByTestId('overlay-layer-hover-preview-row')).not.toBeInTheDocument()
-    expect(screen.getByTestId('overlay-auto-advance-row').parentElement?.children).toHaveLength(1)
+    expect(screen.getByTestId('overlay-auto-advance-row')).toBeInTheDocument()
   })
 
-  it('keeps Instant Key Selection alone in the left half when there is no Key Tester', () => {
+  it('shows Instant Key Selection when there is no Key Tester', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} hasMatrixTester={false} />)
     expect(screen.queryByTestId('overlay-matrix-row')).not.toBeInTheDocument()
-    const row = screen.getByTestId('overlay-quick-select-row')
-    expect(row.parentElement?.className).toContain('grid-cols-2')
-    expect(row.parentElement?.children).toHaveLength(1)
+    expect(screen.getByTestId('overlay-quick-select-row')).toBeInTheDocument()
   })
 
   it('shows Key Tester while it is on even without a tester, and hides it without a toggle handler', () => {
@@ -542,16 +543,6 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     unmount()
     render(<KeycodesOverlayPanel {...ALL_ROWS} onToggleMatrix={undefined} />)
     expect(screen.queryByTestId('overlay-matrix-row')).not.toBeInTheDocument()
-  })
-
-  it('renders no empty row when neither Instant Key Selection nor Key Tester applies', () => {
-    const { container } = render(
-      <KeycodesOverlayPanel {...ALL_ROWS} quickSelect={undefined} onQuickSelectChange={undefined} hasMatrixTester={false} />,
-    )
-    const grids = container.querySelectorAll('.grid-cols-2')
-    expect(grids).toHaveLength(2)
-    expect(grids[0].contains(screen.getByTestId('overlay-auto-advance-row'))).toBe(true)
-    expect(grids[1].contains(screen.getByTestId('overlay-view-matrix-row'))).toBe(true)
   })
 
   it('shows Fav Hover Details on by default in its own row and flips it', () => {

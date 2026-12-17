@@ -289,15 +289,14 @@ export async function setKeycode(row: number, col: number, keycode: string): Pro
   await closeKeyPopover()
 }
 
-/** Whether the keycodes overlay is open and has stopped sliding. A click
- *  outside it (on a key, on the key popover) closes it, and it slides in
- *  over 200 ms when opened: a click on one of its controls while it slides
- *  can land beside the control. */
-async function overlaySettledOpen(): Promise<boolean> {
+/** Whether the keycodes overlay is open: its toggle reports it and the
+ *  panel is no longer inert. A click outside it (on a key, on the key
+ *  popover) closes it. */
+async function overlayOpen(): Promise<boolean> {
   return browser.execute(() => {
     const toggle = document.querySelector('button[aria-controls="keycodes-overlay-panel"]')
     const panel = document.getElementById('keycodes-overlay-panel')
-    return toggle?.getAttribute('aria-expanded') === 'true' && panel !== null && panel.getAnimations().length === 0
+    return toggle?.getAttribute('aria-expanded') === 'true' && panel !== null && !panel.hasAttribute('inert')
   })
 }
 
@@ -323,7 +322,7 @@ export async function waitForUncovered(selector: string): Promise<void> {
 const OVERLAY_TOGGLE_SELECTOR = 'button[aria-controls="keycodes-overlay-panel"]'
 
 /** Opens the `tab` tab of the keycodes overlay (`tools`, or `data` for the
- *  Import / Save tab) and waits until the overlay has stopped sliding. With
+ *  Import / Save tab) and waits until the overlay is open. With
  *  one tab the panel draws no tab bar, and that tab is already showing. */
 export async function openOverlayTab(tab: 'tools' | 'data'): Promise<void> {
   const toggle = $(OVERLAY_TOGGLE_SELECTOR)
@@ -331,7 +330,7 @@ export async function openOverlayTab(tab: 'tools' | 'data'): Promise<void> {
     await waitForUncovered(OVERLAY_TOGGLE_SELECTOR)
     await toggle.click()
   }
-  await browser.waitUntil(overlaySettledOpen, { timeoutMsg: 'the keycodes overlay did not open' })
+  await browser.waitUntil(overlayOpen, { timeoutMsg: 'the keycodes overlay did not open' })
   const button = $(`[data-testid="overlay-tab-${tab}"]`)
   if ((await button.isExisting()) && (await button.getAttribute('aria-selected')) !== 'true') {
     await button.click()
@@ -343,8 +342,8 @@ export async function openOverlayTab(tab: 'tools' | 'data'): Promise<void> {
 
 export const openToolsOverlay = (): Promise<void> => openOverlayTab('tools')
 
-/** Closes the keycodes overlay, if it is open, and waits until it has
- *  stopped sliding. */
+/** Closes the keycodes overlay, if it is open, and waits until it is
+ *  closed. */
 export async function closeKeycodesOverlay(): Promise<void> {
   const toggle = $(OVERLAY_TOGGLE_SELECTOR)
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') return
@@ -355,7 +354,7 @@ export async function closeKeycodesOverlay(): Promise<void> {
         const panel = document.getElementById('keycodes-overlay-panel')
         return (
           document.querySelector(sel)?.getAttribute('aria-expanded') !== 'true' &&
-          (panel === null || panel.getAnimations().length === 0)
+          (panel === null || panel.hasAttribute('inert'))
         )
       }, OVERLAY_TOGGLE_SELECTOR),
     { timeoutMsg: 'the keycodes overlay did not close' },

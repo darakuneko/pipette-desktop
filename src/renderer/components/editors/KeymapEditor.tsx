@@ -6,9 +6,8 @@ import { useTileContentOverride } from '../../hooks/useTileContentOverride'
 import { ViewMatrixPanel } from './ViewMatrixPanel'
 
 import type { KeymapEditorProps as Props } from './keymap-editor-types'
-import { PANEL_COLLAPSED_WIDTH } from './keymap-editor-types'
 export type { KeymapEditorHandle } from './keymap-editor-types'
-import { KeymapToolbar, ViewMatrixZoomRow } from './keymap-editor-toolbar'
+import { KeymapToolbar, OverlayMenuColumn, ViewMatrixZoomRow } from './keymap-editor-toolbar'
 import { useKeymapTabFooter } from './use-keymap-tab-footer'
 import { PopoverForState, popoverInstanceKey } from './keymap-editor-popover'
 import { useInputModes } from './useInputModes'
@@ -315,12 +314,12 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
         style={!typingTestMode && keyboardAreaMinHeight ? { minHeight: keyboardAreaMinHeight } : undefined}
         onClick={!typingTestMode ? handleDeselectClick : undefined}
       >
-        {/* The toolbar (undo/redo/zoom) is empty in typing-test mode — all its
-            controls are editor-only — so drop the whole 50px column there.
-            View Matrix mode also drops it: undo/redo are hidden (keymap
-            edits are disabled for the mode's duration) and zoom relocates
-            to a row under the keymap pane (see below), so nothing would be
-            left in the column. */}
+        {/* The toolbar (undo/redo/zoom) is empty in typing-test mode — all
+            its controls are editor-only — so drop the 50px column. View
+            Matrix mode also drops it: undo/redo are hidden (keymap edits are
+            disabled for the mode's duration) and zoom relocates to a row
+            under the keymap pane (see below), so nothing would be left in
+            the column. The overlay panel button is in the right column. */}
         {!typingTestMode && !viewMatrixMode.active && (
           <KeymapToolbar
             typingTestMode={typingTestMode} viewMatrixActive={viewMatrixMode.active}
@@ -400,7 +399,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
                   with no gap is what keeps the strip touching the pane
                   regardless of this row's own `gap-4` (which only spaces
                   this pane+tabs unit from its own siblings, e.g. the
-                  overlay-panel spacer). View Matrix mode is excluded from
+                  overlay menu column). View Matrix mode is excluded from
                   `showPackTabs` above, so it can never overlap with either
                   tab. */}
               <KeymapPrimaryPane
@@ -430,7 +429,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
             </>
           )}
         </div>
-        {!typingTestMode && <div style={{ width: PANEL_COLLAPSED_WIDTH }} className="shrink-0" />}
+        {!typingTestMode && <OverlayMenuColumn hidden={viewMatrixMode.active} open={layoutPanelOpen} setOpen={setLayoutPanelOpen} buttonRef={layoutButtonRef} onOpen={props.onOverlayOpen} />}
       </div>
 
       {!typingTestMode && popoverState && (
@@ -464,8 +463,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
           handleDeselect={handleDeselect} clearPickerSelection={multiSelect.clearPickerSelection}
           configuredKeycodes={configuredKeycodes} isMaskKey={isMaskKey} isLMMask={isLMMask}
           tabFooterContent={tabFooterContent} tabContentOverride={tabContentOverride}
-          layoutButtonRef={layoutButtonRef} layoutPanelOpen={layoutPanelOpen} setLayoutPanelOpen={setLayoutPanelOpen}
-          layoutPanelRef={layoutPanelRef}
+          layoutPanelOpen={layoutPanelOpen} layoutPanelRef={layoutPanelRef} layoutButtonRef={layoutButtonRef}
           hasLayoutOptions={hasLayoutOptions} parsedLayoutOptions={parsedOptions} layoutValues={layoutValues}
           handleLayoutOptionChange={handleLayoutOptionChange} autoAdvance={autoAdvance}
           viewMatrixActive={viewMatrixMode.active} onToggleViewMatrixMode={handleToggleViewMatrixMode}

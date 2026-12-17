@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ZoomIn, ZoomOut, Undo2, Redo2 } from 'lucide-react'
+import { ZoomIn, ZoomOut, Undo2, Redo2, SlidersHorizontal } from 'lucide-react'
 import { MIN_SCALE, MAX_SCALE, PANEL_COLLAPSED_WIDTH } from './keymap-editor-types'
 import { TOOLBAR_BTN_ACTIVE, TOOLBAR_BTN_INACTIVE, ICON_MD, ICON_SM } from '../../constants/ui-tokens'
 import { Tooltip } from '../ui/Tooltip'
@@ -118,6 +118,44 @@ export function KeymapToolbar({
       <div className="flex-1" />
       {!viewMatrixActive && zoomControls}
       <div className="flex-1" />
+    </div>
+  )
+}
+
+export interface OverlayMenuColumnProps {
+  /** No button while View Matrix mode is active: the overlay panel is
+   *  unmounted with the keycode picker then (`KeymapEditor.tsx`). */
+  hidden: boolean
+  /** The keycode picker's overlay panel (`KeymapPickerRegion.tsx`): its open
+   *  state, the setter, and the button ref the panel opens below and its
+   *  click-outside check skips (`useLayoutOptionsPanel.ts`). */
+  open: boolean
+  setOpen: (open: boolean) => void
+  buttonRef: RefObject<HTMLButtonElement | null>
+  onOpen?: () => void
+}
+
+/** The editor's right column, the width of the left rail: the overlay
+ *  panel button at its top, the editor's top-right corner. It sits beside
+ *  the scrolling keymap surface, so the keys and the Simulation/Base tabs
+ *  never slide under it. */
+export function OverlayMenuColumn({ hidden, open, setOpen, buttonRef, onOpen }: OverlayMenuColumnProps) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex shrink-0 flex-col items-center" style={{ width: PANEL_COLLAPSED_WIDTH }}>
+      {!hidden && (
+        <Tooltip content={t('editorSettings.title')} side="left">
+          {/* stopPropagation: a click in the editor's top row deselects the
+              selected key (`KeymapEditor.tsx`), and opening the panel must
+              keep it. */}
+          <button ref={buttonRef} type="button" aria-label={t('editorSettings.title')}
+            aria-expanded={open} aria-controls="keycodes-overlay-panel" className={toggleButtonClass(open)}
+            onClick={(e) => { e.stopPropagation(); if (!open) onOpen?.(); setOpen(!open) }}
+          >
+            <SlidersHorizontal size={ICON_MD} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      )}
     </div>
   )
 }

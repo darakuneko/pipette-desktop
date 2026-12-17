@@ -397,6 +397,18 @@ describe('leaving the mode', () => {
     expect(inMode()).toBe(false)
   })
 
+  it('focus moving out of the tab bar leaves; focus moving within it or to nothing stays', () => {
+    render(<><Host /><button type="button">outside</button></>)
+    enterByKeyboard()
+    screen.getByTestId('keycode-tab-reorder-done').focus()
+    tab('layers').focus()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(inMode()).toBe(true)
+    tab('layers').focus()
+    act(() => { screen.getByText('outside').focus() })
+    expect(inMode()).toBe(false)
+  })
+
   it('consumes Enter before the picker confirms, and lets it through after', () => {
     const onConfirm = vi.fn()
     render(<Host onConfirm={onConfirm} />)
@@ -521,13 +533,13 @@ describe('leaving the mode', () => {
   })
 
   it('Enter on a non-tab button in the bar presses it; on a tab it still finishes', () => {
-    const onGear = vi.fn()
-    render(<Host tabBarRight={<button type="button" onClick={onGear}>gear</button>} />)
+    const onClose = vi.fn()
+    render(<Host onClose={onClose} />)
     enterByKeyboard()
-    const gear = screen.getByText('gear')
-    gear.focus()
-    fireEvent.keyDown(gear, { key: 'Enter' })
-    expect(onGear).toHaveBeenCalledTimes(1)
+    const close = screen.getByTestId('tabbed-keycodes-close')
+    close.focus()
+    fireEvent.keyDown(close, { key: 'Enter' })
+    expect(onClose).toHaveBeenCalledTimes(1)
     expect(inMode()).toBe(true)
     fireEvent.keyDown(tab('basic'), { key: 'Enter' })
     expect(inMode()).toBe(false)

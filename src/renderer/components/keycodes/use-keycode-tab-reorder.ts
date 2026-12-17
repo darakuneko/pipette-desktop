@@ -5,7 +5,7 @@
 //   idle ──long-press 500 ms / Shift+F10 / ContextMenu──▶ active
 //   active ──drag start──▶ dragging ──drop on a tab──▶ active (saves once)
 //                                   └─drag end / Esc / outside drop──▶ active
-//   active ──Enter / Esc / Done / pointerdown outside `barRef` / modal on top──▶ idle
+//   active ──Enter / Esc / Done / pointerdown or focus outside `barRef` / modal on top──▶ idle
 //
 // Only a drop on a tab or an arrow-key move commits, and only an order that
 // actually changed is saved. The display order is a projection of the saved
@@ -151,10 +151,16 @@ export function useKeycodeTabReorder({
     const onPointerDown = (e: PointerEvent): void => {
       if (!(e.target instanceof Node && bar?.contains(e.target))) exit()
     }
+    // Keyboard focus leaving the bar (Tab to another control) ends the mode
+    // the way a pointerdown outside does. Focus going nowhere (a moved tab
+    // node, a button disabling itself, the window losing focus) does not.
+    const onFocusOut = (e: FocusEvent): void => {
+      if (e.relatedTarget instanceof Node && !bar?.contains(e.relatedTarget)) exit()
+    }
     // Capture on window runs before the picker's Enter-to-confirm and the
     // editor's Escape handlers, so the mode consumes these two keys first.
     // Enter on a focused button in the bar that is not a tab (Reset, Done,
-    // the `tabBarRight` controls) presses that button instead; the picker's
+    // the close button) presses that button instead; the picker's
     // own Enter handler would otherwise swallow the native click.
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Enter' && e.key !== 'Escape') return
@@ -181,10 +187,12 @@ export function useKeycodeTabReorder({
       })
     })
     document.addEventListener('pointerdown', onPointerDown, true)
+    bar?.addEventListener('focusout', onFocusOut)
     window.addEventListener('keydown', onKeyDown, true)
     observer.observe(document.body, { childList: true, subtree: true })
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true)
+      bar?.removeEventListener('focusout', onFocusOut)
       window.removeEventListener('keydown', onKeyDown, true)
       observer.disconnect()
       if (frame !== null) cancelAnimationFrame(frame)

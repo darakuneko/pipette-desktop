@@ -37,32 +37,41 @@ export interface AnchoredPopoverProps
   children: ReactNode
 }
 
-export function AnchoredPopover({
-  anchorRef,
-  open,
-  onClose,
-  offset = DEFAULT_OFFSET_PX,
-  placement = 'bottom',
-  align = 'left',
-  matchAnchorWidth = false,
-  children,
-  ...rest
-}: AnchoredPopoverProps) {
-  const popoverRef = useRef<HTMLDivElement | null>(null)
-  const [position, setPosition] = useState<{ top: number; left?: number; right?: number; bottom?: number; minWidth?: number }>({ top: 0, left: 0 })
-  const [mounted, setMounted] = useState(false)
+export interface AnchoredPosition {
+  top: number
+  left?: number
+  right?: number
+  bottom?: number
+  minWidth?: number
+}
 
-  // Defer the createPortal call until after first commit so SSR /
-  // pre-mount renders don't crash on `document.body` access.
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+export interface AnchoredPositionOptions {
+  offset?: number
+  placement?: 'bottom' | 'top'
+  align?: 'left' | 'right'
+  matchAnchorWidth?: boolean
+  /** Pins the popover's right and bottom edges to this element's
+   *  (`placement: 'bottom'` only; overrides `align`), so it stays inside
+   *  that element below the anchor. `AnchoredPopover` doesn't take it: its
+   *  style reads a set `bottom` as `placement: 'top'`. */
+  boundRef?: RefObject<HTMLElement | null>
+}
+
+/** Viewport coordinates (for `position: fixed`) that put a popover against
+ *  `anchorRef`, kept current while `open`. Shared by `AnchoredPopover` and
+ *  popovers that manage their own mounting and dismissal. */
+export function useAnchoredPosition(
+  anchorRef: RefObject<HTMLElement | null>,
+  open: boolean,
+  { offset = DEFAULT_OFFSET_PX, placement = 'bottom', align = 'left', matchAnchorWidth = false, boundRef }: AnchoredPositionOptions = {},
+): AnchoredPosition {
+  const [position, setPosition] = useState<AnchoredPosition>({ top: 0, left: 0 })
 
   // Position is computed before paint so the first frame lands at the
   // trigger (no flash at last-known coords). The same effect attaches
   // scroll (capture: true so inner scroll containers fire too) and
-  // resize listeners so the popover follows the trigger while the
-  // user pans the filter row horizontally. Bail out via prev-equals
+  // resize listeners so the popover follows the trigger while its
+  // container scrolls (e.g. the Analyze filter row). Bail out via prev-equals
   // check so unrelated scroll events don't schedule a no-op re-render.
   useLayoutEffect(() => {
     if (!open) return
@@ -70,14 +79,15 @@ export function AnchoredPopover({
       const anchor = anchorRef.current
       if (!anchor) return
       const rect = anchor.getBoundingClientRect()
-      const x = align === 'right'
-        ? { right: window.innerWidth - rect.right }
+      const bound = placement === 'bottom' ? boundRef?.current?.getBoundingClientRect() : undefined
+      const x = bound ? { right: window.innerWidth - bound.right, bottom: window.innerHeight - bound.bottom }
+        : align === 'right' ? { right: window.innerWidth - rect.right }
         : { left: rect.left }
       const widthHint = matchAnchorWidth ? { minWidth: rect.width } : {}
       // Annotated so both placement branches share one shape — otherwise
       // the spread-built union lacks `bottom` on the non-'top' branch and
       // the prev-equals check below can't read it.
-      const next: { top: number; left?: number; right?: number; bottom?: number; minWidth?: number } =
+      const next: AnchoredPosition =
         placement === 'top'
           ? { top: 0, bottom: window.innerHeight - rect.top + offset, ...x, ...widthHint }
           : { top: rect.bottom + offset, ...x, ...widthHint }
@@ -92,7 +102,32 @@ export function AnchoredPopover({
       window.removeEventListener('scroll', updatePosition, true)
       window.removeEventListener('resize', updatePosition)
     }
-  }, [open, anchorRef, offset, placement, align])
+  }, [open, anchorRef, offset, placement, align, matchAnchorWidth, boundRef])
+
+  return position
+}
+
+export function AnchoredPopover({
+  anchorRef,
+  open,
+  onClose,
+  offset = DEFAULT_OFFSET_PX,
+  placement = 'bottom',
+  align = 'left',
+  matchAnchorWidth = false,
+  children,
+  ...rest
+}: AnchoredPopoverProps) {
+  const popoverRef = useRef<HTMLDivElement | null>(null)
+  const [mounted, setMounted] = useState(false)
+
+  // Defer the createPortal call until after first commit so SSR /
+  // pre-mount renders don't crash on `document.body` access.
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  const position = useAnchoredPosition(anchorRef, open, { offset, placement, align, matchAnchorWidth })
 
   useEffect(() => {
     if (!open) return

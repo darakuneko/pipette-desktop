@@ -454,8 +454,8 @@ label:has(> input[type="radio"]:not(:disabled)) {
   --min-width-rgb-label: 100px;        /* RGBConfigurator form labels */
   --min-width-layout-label: 120px;     /* LayoutEditor form label */
   --min-width-keyboard-pane: 280px;    /* KeyboardPane */
-  --min-width-keycode-panel: 520px;    /* KeymapEditor layout overlay panel — fits two half-width toggle rows per line in English */
-  --max-width-keycode-panel: 560px;    /* KeymapEditor layout overlay panel */
+  --min-width-keycode-panel: 360px;    /* KeymapEditor layout overlay panel — one setting per row */
+  --max-width-keycode-panel: 420px;    /* KeymapEditor layout overlay panel */
   --max-width-modal-vw: 90vw;          /* SM/MD/LG modal viewport constraint */
   --max-width-modal-xl-vw: 95vw;       /* XL/2XL modal viewport constraint */
   --max-width-tooltip-viewport: calc(100vw - 16px);  /* EntryHoverBubble — the viewport minus Tooltip's 8px VIEWPORT_MARGIN on each side */
@@ -469,9 +469,6 @@ label:has(> input[type="radio"]:not(:disabled)) {
 
   /* Shadows - custom */
   --shadow-color-swatch: 0 0 0 1px rgba(0,0,0,0.3); /* HSV/color swatch contrast ring */
-
-  /* Border radius - custom */
-  --radius-panel-connector: 10px; /* KeymapEditor layout panel right edge */
 
   /* Cursor positioning (em-relative, typing test) */
   --bottom-cursor: 0.12em;

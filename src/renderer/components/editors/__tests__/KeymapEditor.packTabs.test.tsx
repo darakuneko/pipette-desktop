@@ -10,7 +10,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRef } from 'react'
-import type { ReactNode } from 'react'
 import { render, fireEvent, act } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
@@ -52,11 +51,10 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
 }))
 
 let capturedTabbedProps: Record<string, unknown> = {}
-// Renders `panelOverlay` so the View Matrix card's Edit button is reachable.
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
   TabbedKeycodes: (props: Record<string, unknown>) => {
     capturedTabbedProps = props
-    return <div data-testid="tabbed-keycodes">TabbedKeycodes{props.panelOverlay as ReactNode}</div>
+    return <div data-testid="tabbed-keycodes">TabbedKeycodes</div>
   },
 }))
 

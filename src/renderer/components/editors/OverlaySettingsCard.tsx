@@ -2,8 +2,8 @@
 //
 // A settings card of the Settings / Import tab (`KeycodesOverlayPanel.tsx`):
 // the label, then the On / Off state next to an Edit button. The state sits
-// with the button so the card keeps one line at half width; a label too
-// long for it is cut off. Edit either opens the
+// with the button so the card keeps one line; a label too long for it is
+// cut off. Edit either opens the
 // card's settings modal (`renderModal`; the card owns the modal's open
 // state) or calls `onEdit` — exactly one of the two. Test ids are
 // `${testId}-row`, `${testId}-status` and `${testId}-edit`. The strings are
