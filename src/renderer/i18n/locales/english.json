@@ -1039,7 +1039,7 @@
       "licenseValue": "GPL-3.0-or-later"
     },
     "zoomLevel": "Zoom",
-    "zoomLevelWarning": "Changing this may cause layout issues. Use at your own risk.",
+    "zoomLevelWarning": "Changing this may cause layout issues.",
     "autoLaunch": "Launch at Login",
     "autoLaunchDescription": "Start Pipette automatically when you sign in",
     "trayResident": "Stay in System Tray",

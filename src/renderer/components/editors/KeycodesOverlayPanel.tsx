@@ -286,41 +286,33 @@ export function KeycodesOverlayPanel({
                 testId="overlay-view-matrix" onEdit={onToggleViewMatrixMode}
               />
             )}
-            {/* Lock button + status */}
+            {/* Lock / Unlock button */}
             {!isDummy && (
               <div className={ROW_CLASS} data-testid="overlay-lock-row">
-                {/* Laid out like `OverlaySettingsCard.tsx`: the state
-                    sits with the button, and only the label gives way. */}
+                {/* The lock state itself shows in the status bar; this row
+                    only offers the button. */}
                 <span className="min-w-0 truncate text-sm font-medium text-content">
                   {t('settings.security')}
                 </span>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span
-                    className={`text-xs ${unlocked ? 'text-warning' : 'text-accent'}`}
-                    data-testid="overlay-lock-status"
-                  >
-                    {unlocked ? t('statusBar.unlocked') : t('statusBar.locked')}
-                  </span>
-                  <button
-                    type="button"
-                    // Before unlockStatusKnown, the device's unlock state is
-                    // a locked-looking placeholder with no unlock-combo keys
-                    // read yet — opening the non-cancelable UnlockDialog
-                    // (`UnlockDialog.tsx`) at that point would strand the
-                    // user, so the Unlock side stays disabled until the real
-                    // status has landed.
-                    disabled={!unlocked && !unlockStatusKnown}
-                    className={`${IMPORT_BTN} disabled:opacity-50`}
-                    onClick={() => {
-                      if (!unlocked) onUnlock?.()
-                      else if (typingRecordEnabled) setShowLockConfirm(true)
-                      else onLock?.()
-                    }}
-                    data-testid="overlay-lock-button"
-                  >
-                    {unlocked ? t('security.lock') : t('security.unlock')}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  // Before unlockStatusKnown, the device's unlock state is
+                  // a locked-looking placeholder with no unlock-combo keys
+                  // read yet — opening the non-cancelable UnlockDialog
+                  // (`UnlockDialog.tsx`) at that point would strand the
+                  // user, so the Unlock side stays disabled until the real
+                  // status has landed.
+                  disabled={!unlocked && !unlockStatusKnown}
+                  className={`${IMPORT_BTN} shrink-0 disabled:opacity-50`}
+                  onClick={() => {
+                    if (!unlocked) onUnlock?.()
+                    else if (typingRecordEnabled) setShowLockConfirm(true)
+                    else onLock?.()
+                  }}
+                  data-testid="overlay-lock-button"
+                >
+                  {unlocked ? t('security.lock') : t('security.unlock')}
+                </button>
               </div>
             )}
 

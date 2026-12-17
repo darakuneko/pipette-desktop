@@ -143,10 +143,12 @@ describe('KeycodesOverlayPanel', () => {
     expect(onAutoAdvanceChange).toHaveBeenCalledWith(false)
   })
 
-  it('shows lock row with unlocked status', () => {
+  it('shows the Lock button without a lock state (the status bar shows it)', () => {
     render(<KeycodesOverlayPanel {...DEFAULT_PROPS} unlocked />)
 
-    expect(screen.getByTestId('overlay-lock-status')).toHaveTextContent('Unlocked')
+    expect(screen.getByTestId('overlay-lock-button')).toHaveTextContent('Lock')
+    expect(screen.queryByTestId('overlay-lock-status')).not.toBeInTheDocument()
+    expect(screen.getByTestId('overlay-lock-row')).not.toHaveTextContent('Unlocked')
   })
 
   it('hides lock row when isDummy', () => {
@@ -346,15 +348,15 @@ describe('KeycodesOverlayPanel', () => {
       expect(screen.queryByTestId('overlay-view-matrix-row')).not.toBeInTheDocument()
     })
 
-    it('shows the Wires state next to its label, with no switch on the card', () => {
+    it('shows the Wires state on the Edit button, with no switch on the card', () => {
       const { rerenderWires } = renderViewMatrix(false)
-      const status = screen.getByTestId('overlay-view-matrix-status')
-      expect(status).toHaveTextContent('Off')
-      expect(status.className).toContain('text-content-muted')
+      const edit = screen.getByTestId('overlay-view-matrix-edit')
+      expect(screen.getByTestId('overlay-view-matrix-status')).toHaveTextContent('Off')
+      expect(edit.className).not.toContain('text-accent')
       rerenderWires(true)
-      expect(status).toHaveTextContent('On')
-      expect(status.className).toContain('text-accent')
-      expect(screen.getByTestId('overlay-view-matrix-edit')).toHaveTextContent('Edit')
+      expect(screen.getByTestId('overlay-view-matrix-status')).toHaveTextContent('On')
+      expect(edit.className).toContain('text-accent')
+      expect(edit).toHaveTextContent('Edit')
       expect(screen.getByTestId('overlay-view-matrix-row').querySelector('[role="switch"]')).toBeNull()
     })
 
@@ -470,13 +472,11 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     expect(onToggleMatrix).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the Security card on one line: the label truncates, the state and button keep their size', () => {
+  it('keeps the Security card on one line: the label truncates, the button keeps its size', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} />)
     const row = screen.getByTestId('overlay-lock-row')
     expect(row.querySelector('span')?.className).toContain('truncate')
-    const group = screen.getByTestId('overlay-lock-status').parentElement!
-    expect(group).toBe(screen.getByTestId('overlay-lock-button').parentElement)
-    expect(group.className).toContain('shrink-0')
+    expect(screen.getByTestId('overlay-lock-button').className).toContain('shrink-0')
   })
 
   it('shows Security without View Matrix', () => {
@@ -491,24 +491,22 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     expect(screen.getByTestId('overlay-view-matrix-row')).toBeInTheDocument()
   })
 
-  it('keeps the Auto Layer Preview card on one line: the label truncates, the state and Edit keep their size', () => {
+  it('keeps the Auto Layer Preview card on one line: the label truncates, Edit keeps its size', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} />)
     const row = screen.getByTestId('overlay-layer-hover-preview-row')
     expect(row.className).toContain('min-w-0')
     expect(row.querySelector('span')?.className).toContain('truncate')
-    const edit = screen.getByTestId('overlay-layer-hover-preview-edit')
-    expect(edit.parentElement?.className).toContain('shrink-0')
-    expect(edit.parentElement).toBe(screen.getByTestId('overlay-layer-hover-preview-status').parentElement)
+    expect(screen.getByTestId('overlay-layer-hover-preview-edit').className).toContain('shrink-0')
   })
 
-  it('shows the Auto Layer Preview state next to its Edit button', () => {
+  it('colours the Auto Layer Preview Edit button while the preview is on', () => {
     const { rerender } = render(<KeycodesOverlayPanel {...DEFAULT_PROPS} layerPreviewSettings={layerPreviewSettings()} />)
-    const status = screen.getByTestId('overlay-layer-hover-preview-status')
-    expect(status).toHaveTextContent('On')
-    expect(status.className).toContain('text-accent')
+    const edit = screen.getByTestId('overlay-layer-hover-preview-edit')
+    expect(edit.className).toContain('text-accent')
+    expect(screen.getByTestId('overlay-layer-hover-preview-status')).toHaveTextContent('On')
     rerender(<KeycodesOverlayPanel {...DEFAULT_PROPS} layerPreviewSettings={layerPreviewSettings({ enabled: false })} />)
-    expect(status).toHaveTextContent('Off')
-    expect(status.className).toContain('text-content-muted')
+    expect(edit.className).not.toContain('text-accent')
+    expect(screen.getByTestId('overlay-layer-hover-preview-status')).toHaveTextContent('Off')
     // The on/off switch lives in the modal, not on the card.
     expect(screen.queryByRole('switch', { name: 'Auto Layer Preview' })).not.toBeInTheDocument()
   })
