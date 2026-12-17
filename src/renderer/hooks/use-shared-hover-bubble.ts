@@ -35,6 +35,10 @@ export interface SharedHoverBubble<T> {
    *  calls (moving between adjacent targets) restart the timer, so only
    *  a genuine dwell opens the bubble. */
   show: (value: T) => void
+  /** Sets `target` right away, dropping any pending open. For a caller
+   *  that moves between neighbouring targets without waiting for a new
+   *  dwell. */
+  showNow: (value: T) => void
   /** Call from the mouse-leave handler. Cancels any pending open and
    *  clears the bubble immediately — closing is never delayed. */
   hide: () => void
@@ -56,13 +60,17 @@ export function useSharedHoverBubble<T>(): SharedHoverBubble<T> {
     }, SHARED_BUBBLE_OPEN_DELAY_MS)
   }, [])
 
-  const hide = useCallback(() => {
+  /** Drops a pending open and sets `target` at once. */
+  const setNow = useCallback((value: T | null) => {
     if (timerRef.current) {
       clearTimeout(timerRef.current)
       timerRef.current = null
     }
-    setTarget(null)
+    setTarget(value)
   }, [])
 
-  return { target, show, hide }
+  const showNow = useCallback((value: T) => setNow(value), [setNow])
+  const hide = useCallback(() => setNow(null), [setNow])
+
+  return { target, show, showNow, hide }
 }

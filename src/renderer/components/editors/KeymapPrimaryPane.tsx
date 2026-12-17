@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useCallback, type RefObject } from 'react'
+import { useCallback, useEffect, type RefObject } from 'react'
 import { KeyboardPane } from './KeyboardPane'
 import { useLayerHoverPreview, type LayerHoverPreviewInput } from './use-layer-hover-preview'
 import { useKeymapEntryHover } from './use-keymap-entry-hover'
+import { registerLayerPanelHover } from './layer-panel-hover'
 import { useEntryHoverPreviewEnabled } from '../keycodes/entry-hover-context'
 import { EntryHoverBubble } from '../keycodes/EntryHoverBubble'
 import { KeymapPackTabs, KeymapPackApplyButton, type KeymapPackTab } from './KeymapPackTabs'
@@ -156,7 +157,13 @@ export function KeymapPrimaryPane({
     macros: hoverMacros, tapDance: hoverTapDance, enabled: entryHoverEnabled, disabled: hoverBlocked,
     currentLayer, keymap, encoderLayout, deviceKey, surfaceKey,
   })
-  const { onKeyHover: layerKeyHover, onEncoderHover: layerEncoderHover, onHoverEnd: layerHoverEnd } = preview
+  const { onKeyHover: layerKeyHover, onEncoderHover: layerEncoderHover, onLayerHover, onHoverEnd: layerHoverEnd } = preview
+  // The layer panel's number buttons reach the preview through
+  // `layer-panel-hover.ts`; `disabled` above gates them like key hovers.
+  useEffect(
+    () => registerLayerPanelHover({ onLayerHover, onHoverEnd: layerHoverEnd }),
+    [onLayerHover, layerHoverEnd],
+  )
   const { onKeyHover: entryKeyHover, onEncoderHover: entryEncoderHover, hide: entryHide } = entryHover
   const onKeyHover = useCallback((key: KleKey, keycode: string, rect: DOMRect) => {
     layerKeyHover(key)

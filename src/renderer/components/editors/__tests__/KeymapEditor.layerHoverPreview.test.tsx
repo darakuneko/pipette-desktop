@@ -180,3 +180,53 @@ describe('KeymapEditor — Auto Layer Preview setting', () => {
     expect(onLayerHoverPreviewChange).toHaveBeenCalledWith(true)
   })
 })
+
+describe('KeymapEditor — layer panel hover preview', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  function hoverPanelNumber(layer: number): void {
+    fireEvent.mouseEnter(screen.getByTestId(`layer-panel-layer-num-${layer}`))
+  }
+
+  function panelListArea(): HTMLElement {
+    const parent = screen.getByTestId('layer-panel-layer-0').parentElement
+    if (!parent) throw new Error('no list area')
+    return parent
+  }
+
+  it('hovering a number previews that layer, and leaving the list restores the real one', () => {
+    render(<KeymapEditor {...defaultProps()} />)
+    hoverPanelNumber(1)
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
+    act(() => { vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS) })
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Preview - Layer 1')
+    expect(screen.getByTestId('keyboard-widget')).toHaveTextContent('KC_8')
+
+    fireEvent.mouseLeave(panelListArea())
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
+    expect(screen.getByTestId('keyboard-widget')).toHaveTextContent('KC_5')
+  })
+
+  it('does not preview when the setting is off', () => {
+    render(<KeymapEditor {...defaultProps({ layerHoverPreview: false })} />)
+    hoverPanelNumber(1)
+    act(() => { vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS) })
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
+  })
+
+  it('clicking the number switches layers and the preview goes with the real layer change', () => {
+    const onLayerChange = vi.fn()
+    const { rerender } = render(<KeymapEditor {...defaultProps({ onLayerChange })} />)
+    hoverPanelNumber(1)
+    act(() => { vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS) })
+    fireEvent.click(screen.getByTestId('layer-panel-layer-num-1'))
+    expect(onLayerChange).toHaveBeenCalledWith(1)
+    rerender(<KeymapEditor {...defaultProps({ onLayerChange, currentLayer: 1 })} />)
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 1')
+    expect(screen.getByTestId('layer-label')).not.toHaveTextContent('Preview')
+  })
+})

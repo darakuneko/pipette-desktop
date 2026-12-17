@@ -778,6 +778,7 @@ Rest the pointer on a layer key (`MO`, `LT`, `TG`, `TO`, `TT`, `OSL`, `DF`, `PDF
 - Moving the pointer off the key returns to the current layer immediately
 - Clicks, double-clicks and middle-clicks always act on the current layer — the preview is dismissed first
 - The half of an encoder (clockwise or counter-clockwise) works the same way when that direction is assigned a layer key. For an `LT`-style keycode only the upper (outer) part of that half starts the preview, and during the preview that half keeps showing its own keycode while the other half shows the target layer's
+- The layer number buttons in the layer panel work the same way: rest the pointer on a number for about 0.3 seconds to preview that layer. While the preview is shown, moving to another number switches to it at once (the current layer's number shows the current layer). Leaving the list or moving onto a layer name returns to the current layer. Layer names don't start a preview, and the numbers start none while a layer name is being edited
 - There is no preview in View Matrix mode, on the Key Label simulation tab, while keys are multi-selected, while palette keycodes are selected for pasting, or while the Key Popover is open
 - Turn it on or off with **Auto Layer Preview** in the Keycodes Overlay Panel's Settings / Import tab (§3.14). Saved and synced per keyboard; on by default
 
@@ -1188,7 +1189,7 @@ Auto Move and Auto Layer Preview share one row, and Instant Key Selection and Ke
 
 - **Key Editor Zoom**: Set the UI zoom level (50–200%) applied while in key editor mode. Defaults to the global UI zoom (§6.5) when not configured. Saved and synced per keyboard
 - **Auto Move**: Toggle automatic advancement to the next key after assigning a keycode
-- **Auto Layer Preview**: Toggle the layer preview shown while the pointer rests on a layer key (see §2.3). Saved and synced per keyboard; on by default
+- **Auto Layer Preview**: Toggle the layer preview shown while the pointer rests on a layer key or a layer number in the layer panel (see §2.3). Saved and synced per keyboard; on by default
 - **Instant Key Selection**: Toggle instant key selection mode (see §2.2 for behavior details)
 - **Key Tester**: Toggle Matrix Tester mode (supported keyboards only)
 - **View Matrix**: **Edit** / **Done** enters or leaves View Matrix mode to customize the Auto Move key order; the unlabelled toggle switch at the right edge of the same row (**Wires**) shows or hides the matrix wiring overlay on the keymap, independently of Edit mode (see §2.6)
