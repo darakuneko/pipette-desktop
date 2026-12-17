@@ -12,7 +12,6 @@ import { KeymapPrimaryPane, type KeymapPrimaryPaneProps } from '../KeymapPrimary
 import { KeyboardPane } from '../KeyboardPane'
 import { EntryHoverPreviewContext } from '../../keycodes/entry-hover-context'
 import { SHARED_BUBBLE_OPEN_DELAY_MS } from '../../../hooks/use-shared-hover-bubble'
-import type { UseViewMatrixModeReturn } from '../useViewMatrixMode'
 import type { KleKey } from '../../../../shared/kle/types'
 import type { MacroAction } from '../../../../shared/macro'
 
@@ -64,18 +63,6 @@ const makeEncoder = (idx: number, dir: number): KleKey => ({
   ...KEY_DEFAULTS, x: 1 + idx * 2 + dir, row: -1, col: -1, encoderIdx: idx, encoderDir: dir,
 })
 
-const viewMatrixMode: UseViewMatrixModeReturn = {
-  active: false,
-  enter: vi.fn(),
-  exit: vi.fn(),
-  toggle: vi.fn(),
-  selectedKeys: new Set(),
-  selectKey: vi.fn(),
-  toggleKeySelection: vi.fn(),
-  extendSelection: vi.fn(),
-  clearSelection: vi.fn(),
-}
-
 // Key (0,0): KC_A on layer 0, KC_2 on layer 1.
 // Encoder 0: CW = MO(1), CCW = LT1(KC_B) on layer 0; KC_1 / KC_2 on layer 1.
 // Encoder 1: CW = M0, CCW = KC_A on layer 0; KC_3 / KC_3 on layer 1.
@@ -110,9 +97,7 @@ function baseProps(overrides: Partial<KeymapPrimaryPaneProps> = {}): KeymapPrima
     selectedKeycode: null,
     primaryRemappedKeys: new Set(),
     primaryRemappedEncoders: new Set(),
-    viewMatrixMode,
     multiSelectedKeys: new Set(),
-    handleViewMatrixKeyClick: vi.fn(),
     handleKeyClick: vi.fn(),
     handleKeyDoubleClick: vi.fn(),
     handleEncoderClick: vi.fn(),
@@ -212,7 +197,6 @@ describe('KeymapPrimaryPane — layer hover preview from encoders', () => {
   })
 
   it.each([
-    ['View Matrix mode', { viewMatrixMode: { ...viewMatrixMode, active: true } }],
     ['a multi-selection', { multiSelectedKeys: new Set(['0,0']) }],
     ['the popover or a picker selection', { layerHoverPreview: { ...baseProps().layerHoverPreview!, blocked: true } }],
     ['Auto Layer Preview off', { layerHoverPreview: { ...baseProps().layerHoverPreview!, enabled: false } }],

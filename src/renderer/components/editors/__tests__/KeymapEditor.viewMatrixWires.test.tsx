@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -12,7 +12,7 @@ vi.mock('react-i18next', () => ({
         'editor.keymap.selectKey': 'Click a key to edit',
         'editor.viewMatrix.label': 'View Matrix',
         'common.edit': 'Edit',
-        'editor.viewMatrix.done': 'Done',
+        'editor.viewMatrix.wires': 'View Wires',
         'keyLabels.qwertyDefaultName': 'QWERTY (Default)',
         'keyLabels.qwertyDefaultShort': 'Default',
       }
@@ -85,10 +85,14 @@ vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 import { KeymapEditor } from '../KeymapEditor'
 import type { KleKey } from '../../../../shared/kle/types'
 
-/** Same entry as `KeymapEditor.viewMatrix.test.tsx`. */
-function enterViewMatrixModeFromCard(): void {
+/** Same entry as `KeymapEditor.viewMatrix.test.tsx`: the View Matrix card's
+ *  Edit opens the modal. */
+function openViewMatrixModal(): void {
   fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
 }
+
+const editorWires = () => within(screen.getByTestId('keymap-surface')).queryByTestId('matrix-wires')
+const modalWires = () => within(screen.getByTestId('view-matrix-modal')).queryByTestId('matrix-wires')
 
 const KEY_DEFAULTS: KleKey = {
   x: 0, y: 0, width: 1, height: 1, row: 0, col: 0,
@@ -148,46 +152,47 @@ describe('KeymapEditor — View Matrix wiring overlay toggle', () => {
     expect(screen.getByTestId('matrix-wires')).toBeInTheDocument()
   })
 
-  it('stays visible while View Matrix Edit mode is active — the toggle is independent of the mode', () => {
+  it('stays on the editor while the View Matrix modal is open, and shows in the modal too', () => {
     render(<KeymapEditor {...defaultProps({ viewMatrixWires: true })} />)
 
-    enterViewMatrixModeFromCard()
+    openViewMatrixModal()
 
-    expect(screen.getByTestId('view-matrix-mode-toggle')).toHaveTextContent('Done')
-    expect(screen.getByTestId('matrix-wires')).toBeInTheDocument()
+    expect(editorWires()).toBeInTheDocument()
+    expect(modalWires()).toBeInTheDocument()
   })
 
-  it('toggles Wires both ways from the mode\'s panel, and the card shows the state after Done', () => {
+  it('toggles View Wires both ways from the modal\'s footer, and the card shows the state after closing', () => {
     const onViewMatrixWiresChange = vi.fn()
     const { rerender } = render(<KeymapEditor {...defaultProps({ viewMatrixWires: false, onViewMatrixWiresChange })} />)
     expect(screen.getByTestId('overlay-view-matrix-status')).toHaveTextContent('common.off')
     expect(screen.queryByTestId('view-matrix-wires-toggle')).not.toBeInTheDocument()
 
-    enterViewMatrixModeFromCard()
+    openViewMatrixModal()
     const toggle = screen.getByTestId('view-matrix-wires-toggle')
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
-    expect(screen.queryByTestId('matrix-wires')).not.toBeInTheDocument()
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(modalWires()).not.toBeInTheDocument()
     fireEvent.click(toggle)
     expect(onViewMatrixWiresChange).toHaveBeenLastCalledWith(true)
 
     rerender(<KeymapEditor {...defaultProps({ viewMatrixWires: true, onViewMatrixWiresChange })} />)
-    expect(screen.getByTestId('view-matrix-wires-toggle')).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByTestId('matrix-wires')).toBeInTheDocument()
+    expect(screen.getByTestId('view-matrix-wires-toggle')).toHaveAttribute('aria-pressed', 'true')
+    expect(modalWires()).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('view-matrix-wires-toggle'))
     expect(onViewMatrixWiresChange).toHaveBeenLastCalledWith(false)
 
     rerender(<KeymapEditor {...defaultProps({ viewMatrixWires: false, onViewMatrixWiresChange })} />)
-    expect(screen.getByTestId('view-matrix-wires-toggle')).toHaveAttribute('aria-checked', 'false')
-    expect(screen.queryByTestId('matrix-wires')).not.toBeInTheDocument()
+    expect(screen.getByTestId('view-matrix-wires-toggle')).toHaveAttribute('aria-pressed', 'false')
+    expect(modalWires()).not.toBeInTheDocument()
+    expect(editorWires()).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('view-matrix-wires-toggle'))
     expect(onViewMatrixWiresChange).toHaveBeenLastCalledWith(true)
     rerender(<KeymapEditor {...defaultProps({ viewMatrixWires: true, onViewMatrixWiresChange })} />)
     expect(onViewMatrixWiresChange).toHaveBeenCalledTimes(3)
 
-    fireEvent.click(screen.getByTestId('view-matrix-mode-toggle'))
-    expect(screen.queryByTestId('view-matrix-reset-panel')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('view-matrix-close'))
+    expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()
     expect(screen.getByTestId('overlay-view-matrix-status')).toHaveTextContent('common.on')
-    expect(screen.getByTestId('matrix-wires')).toBeInTheDocument()
+    expect(editorWires()).toBeInTheDocument()
   })
 
   it('is absent on the pack simulation preview branch, which never receives matrixWires', () => {

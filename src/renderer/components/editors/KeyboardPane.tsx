@@ -34,13 +34,15 @@ export interface KeyboardPaneProps {
   flash?: KeyFlashState
   multiSelectedKeys?: Set<string>
   layoutOptions: Map<number, number>
-  /** Optional per-key label override keyed by `"row,col"` — used by View
-   *  Matrix mode to blank out keycode legends and show each key's
-   *  effective (row, col) instead. See `KeyboardWidget`'s `labelOverrides`. */
+  /** Optional per-key label override keyed by `"row,col"` — used by the
+   *  View Matrix modal to blank out keycode legends and show each key's
+   *  effective (row, col) instead. See `KeyboardWidget`'s `labelOverrides`
+   *  (`KeyboardWidget.tsx`). */
   labelOverrides?: Map<string, { outer: string; inner: string; masked: boolean }>
   /** Optional per-key background fill keyed by `"row,col"`. See
-   *  `KeyboardWidget`'s `keyColors` — used by View Matrix mode to flag
-   *  keys whose effective position collides with another key's. */
+   *  `KeyboardWidget`'s `keyColors` (`KeyboardWidget.tsx`) — used by the
+   *  View Matrix modal to flag keys whose effective position collides
+   *  with another key's. */
   keyColors?: Map<string, string>
   /** Active Key Label pack's per-key legend override — see
    *  `KeyboardWidget`'s `remapLabel`. */
@@ -52,14 +54,14 @@ export interface KeyboardPaneProps {
   /** View Matrix wiring overlay — see `KeyboardWidget`'s `matrixWires`. */
   matrixWires?: ReadonlyMap<string, { row: number; col: number }>
   scale: number
-  /** Current-layer label shown below the keymap. Omitted in View Matrix
-   *  mode, which has no layer concept (layer switching is disabled for
-   *  the mode's duration). Always the plain label (e.g. "Layer 0") — the
+  /** Current-layer label shown below the keymap. Omitted by the View
+   *  Matrix modal, which has no layer concept. Always the plain label (e.g. "Layer 0") — the
    *  "Preview - " prefix is composed internally from `preview`, not baked
    *  in by the caller, so every call site keeps computing the same raw
    *  string regardless of which pane it feeds. */
   layerLabel?: string
-  layerLabelTestId: string
+  /** Test id of the `layerLabel` span; only read when `layerLabel` is set. */
+  layerLabelTestId?: string
   /** True while the keymap shown is not the real current layer: the
    *  simulation tab's read-only pane (the selected Key Label pack's
    *  arrangement), and the editable pane while a layer hover preview

@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { McpApprovalModal } from '../McpApprovalModal'
+import { UpwardSelect } from '../../components/UpwardSelect'
 import { endMcpApproval, requestMcpApproval, type McpApprovalOutcome, type McpApprovalRequest } from '../approval-store'
 
 vi.mock('react-i18next', () => ({
@@ -118,6 +119,22 @@ describe('McpApprovalModal', () => {
     window.removeEventListener('click', onWindowClick)
     await expect(answer).resolves.toBe('rejected')
     expect(onWindowClick).not.toHaveBeenCalled()
+  })
+
+  it('rejects on the first Escape even while a list underneath is open', async () => {
+    render(
+      <>
+        <UpwardSelect value="a" onChange={vi.fn()} options={[{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]} aria-label="Theme" />
+        <McpApprovalModal />
+      </>,
+    )
+    const select = screen.getByRole('combobox', { name: 'Theme' })
+    select.focus()
+    fireEvent.keyDown(select, { key: 'ArrowDown' })
+    expect(select).toHaveAttribute('aria-expanded', 'true')
+    const { answer } = await ask()
+    fireEvent.keyDown(select, { key: 'Escape' })
+    await expect(answer).resolves.toBe('rejected')
   })
 
   it('rejects the waiting write when it goes away', async () => {

@@ -12,7 +12,6 @@ import type { KleKey } from '../../../shared/kle/types'
 import type { MacroAction } from '../../../shared/macro'
 import type { TapDanceEntry } from '../../../shared/types/protocol'
 import type { KeyFlashState } from '../keyboard/key-flash'
-import type { UseViewMatrixModeReturn } from './useViewMatrixMode'
 
 /** The two middle-click undo handlers, bundled so call sites thread a
  *  single field — see `KeyboardWidget`'s `onKeyAuxClick`/`onEncoderAuxClick`
@@ -50,8 +49,7 @@ export interface KeymapPrimaryPaneProps {
   scale: number
   remapLabel?: (qmkId: string) => string
   /** `layerLabel(currentLayer)` computed once by the caller — the same
-   *  value both branches below need (the pack-tab branch always shows it;
-   *  the no-tabs/Base branch only while View Matrix mode is off). */
+   *  value both branches below show. */
   currentLayerLabel: string
   /** Raw inputs for the simulation tab's own Apply button (`footerExtra`
    *  below) — built here, where its only consumer lives, rather than
@@ -70,10 +68,7 @@ export interface KeymapPrimaryPaneProps {
   primaryRemappedKeys: Set<string>
   primaryRemappedEncoders: Set<string>
   flash?: KeyFlashState
-  viewMatrixMode: UseViewMatrixModeReturn
   multiSelectedKeys: Set<string>
-  viewMatrixLabelOverrides?: Map<string, { outer: string; inner: string; masked: boolean }>
-  viewMatrixDuplicateKeyColors?: Map<string, string>
   primaryRemapLabel?: (qmkId: string) => string
   /** View Matrix wiring overlay — see `KeyboardWidget`'s `matrixWires`.
    *  Only reaches the normal/Base `KeyboardPane` branch below; the pack
@@ -81,13 +76,11 @@ export interface KeymapPrimaryPaneProps {
   matrixWires?: ReadonlyMap<string, { row: number; col: number }>
   /** Middle-click undo handlers. Reaches the normal/Base `KeyboardPane`
    *  branch only, never the pack simulation preview branch (which is
-   *  `readOnly` and takes no selection props at all). The caller omits
-   *  this entirely while View Matrix mode is active. Wrapped below with
+   *  `readOnly` and takes no selection props at all). Wrapped below with
    *  `isSelectedKeyPos`/`isSelectedEncoderPos` before being handed to
    *  `KeyboardPane` — middle-click only fires these for the currently
    *  selected key/encoder, never for a merely hovered one. */
   auxUndoHandlers?: KeymapAuxUndoHandlers
-  handleViewMatrixKeyClick: (key: KleKey, maskClicked: boolean, event?: { ctrlKey: boolean; shiftKey: boolean }) => void
   handleKeyClick: (key: KleKey, maskClicked: boolean, event?: { ctrlKey: boolean; shiftKey: boolean }) => void
   handleKeyDoubleClick: (key: KleKey, rect: DOMRect, maskClicked: boolean) => void
   handleEncoderClick: (key: KleKey, dir: number, maskClicked: boolean) => void
@@ -130,9 +123,9 @@ export function KeymapPrimaryPane({
   matrixMode, pressedKeys, everPressedKeys, layoutOptions, scale, remapLabel, currentLayerLabel,
   onRequestKeymapApply, keymapApplyBusy, keymapApplyError, contentRef, primaryKeycodes, primaryEncoderKeycodes,
   selectedKey, selectedEncoder, selectedMaskPart, selectedKeycode,
-  primaryRemappedKeys, primaryRemappedEncoders, flash, viewMatrixMode, multiSelectedKeys,
-  viewMatrixLabelOverrides, viewMatrixDuplicateKeyColors, primaryRemapLabel, matrixWires, auxUndoHandlers,
-  handleViewMatrixKeyClick, handleKeyClick, handleKeyDoubleClick, handleEncoderClick, handleEncoderDoubleClick,
+  primaryRemappedKeys, primaryRemappedEncoders, flash, multiSelectedKeys,
+  primaryRemapLabel, matrixWires, auxUndoHandlers,
+  handleKeyClick, handleKeyDoubleClick, handleEncoderClick, handleEncoderDoubleClick,
   handleDeselect, handlePackTabChange, keymapPackName, layerHoverPreview, hoverMacros, hoverTapDance,
 }: KeymapPrimaryPaneProps): JSX.Element {
   const {
@@ -142,7 +135,7 @@ export function KeymapPrimaryPane({
   const onBaseTab = showPackTabs && packTab === 'base'
   const surfaceKey = showPackTabs ? packTab : 'none'
   // Modes both hover surfaces stay out of; each also has its own toggle.
-  const hoverBlocked = blocked || viewMatrixMode.active || multiSelectedKeys.size > 0 || (showPackTabs && packTab === 'pack')
+  const hoverBlocked = blocked || multiSelectedKeys.size > 0 || (showPackTabs && packTab === 'pack')
   const preview = useLayerHoverPreview({
     layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, deviceKey,
     remapLabel, timing, onLayerChange,
@@ -250,23 +243,23 @@ export function KeymapPrimaryPane({
           // A flash marks positions on the real layer, so it would light
           // unrelated keys of the previewed one.
           flash={previewing ? undefined : flash}
-          multiSelectedKeys={viewMatrixMode.active ? viewMatrixMode.selectedKeys : multiSelectedKeys}
+          multiSelectedKeys={multiSelectedKeys}
           layoutOptions={layoutOptions} scale={scale}
-          labelOverrides={viewMatrixLabelOverrides} keyColors={viewMatrixDuplicateKeyColors} remapLabel={primaryRemapLabel}
+          remapLabel={primaryRemapLabel}
           matrixWires={matrixWires}
           onKeyAuxClick={auxUndoHandlers ? onKeyAuxClick : undefined} onEncoderAuxClick={auxUndoHandlers ? onEncoderAuxClick : undefined}
-          layerLabel={viewMatrixMode.active ? undefined : (previewLabel ?? currentLayerLabel)} layerLabelTestId="layer-label"
+          layerLabel={previewLabel ?? currentLayerLabel} layerLabelTestId="layer-label"
           preview={previewing}
-          onKeyClick={viewMatrixMode.active ? handleViewMatrixKeyClick : onKeyClick}
-          onKeyDoubleClick={viewMatrixMode.active ? undefined : onKeyDoubleClick}
-          onEncoderClick={viewMatrixMode.active ? undefined : onEncoderClick}
-          onEncoderDoubleClick={viewMatrixMode.active ? undefined : onEncoderDoubleClick}
+          onKeyClick={onKeyClick}
+          onKeyDoubleClick={onKeyDoubleClick}
+          onEncoderClick={onEncoderClick}
+          onEncoderDoubleClick={onEncoderDoubleClick}
           onKeyHover={layerHoverPreview ? onKeyHover : undefined}
           onKeyHoverEnd={layerHoverPreview ? onHoverEnd : undefined}
           hoverOuterPartOnly={!!layerHoverPreview}
           onEncoderHover={layerHoverPreview ? onEncoderHover : undefined}
           onEncoderHoverEnd={layerHoverPreview ? onHoverEnd : undefined}
-          onDeselect={viewMatrixMode.active ? viewMatrixMode.clearSelection : handleDeselect} contentRef={contentRef}
+          onDeselect={handleDeselect} contentRef={contentRef}
         />
       )}
       {showPackTabs && (

@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useImperativeHandle, forwardRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useTileContentOverride } from '../../hooks/useTileContentOverride'
-import { ViewMatrixPanel } from './ViewMatrixPanel'
+import { ViewMatrixModal } from './ViewMatrixModal'
 
 import type { KeymapEditorProps as Props } from './keymap-editor-types'
 export type { KeymapEditorHandle } from './keymap-editor-types'
-import { KeymapToolbar, OverlayMenuColumn, ViewMatrixZoomRow } from './keymap-editor-toolbar'
+import { KeymapToolbar, OverlayMenuColumn } from './keymap-editor-toolbar'
 import { useKeymapTabFooter } from './use-keymap-tab-footer'
 import { PopoverForState, popoverInstanceKey } from './keymap-editor-popover'
 import { useInputModes } from './useInputModes'
@@ -20,7 +20,7 @@ import { useAppConfig } from '../../hooks/useAppConfig'
 import { KeymapTypingTestPane } from './KeymapTypingTestPane'
 import { useLayoutPicker } from './useLayoutPicker'
 import { useKeymapJsonEditors } from './useKeymapJsonEditors'
-import { useViewMatrixEditing } from './useViewMatrixEditing'
+import { useViewMatrixModal } from './use-view-matrix-modal'
 import { KeymapEditorModals } from './KeymapEditorModals'
 import { useLayerKeycodes } from './use-layer-keycodes'
 import { useKeymapRewrite } from './use-keymap-rewrite'
@@ -155,13 +155,11 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
   hasActiveSingleSelectionRef.current = !!(selectedKey || selectedEncoder)
   const { multiSelectedKeys, pickerSelectedIndices, handlePickerMultiSelect } = multiSelect
 
-  // --- View Matrix mode ---
-  const {
-    viewMatrixMode, handleToggleViewMatrixMode, gatedHandleKeycodeSelect,
-    panelProps: viewMatrixPanelProps, paneProps: viewMatrixPaneProps,
-  } = useViewMatrixEditing({
-    layout, viewMatrix, onViewMatrixChange, viewMatrixWires, onViewMatrixWiresChange, rows, cols, selectableKeys,
-    matrixMode, handleMatrixToggle, handleDeselect, handleKeycodeSelect,
+  // --- View Matrix modal ---
+  const closeOverlayPanel = useCallback(() => setLayoutPanelOpen(false), [setLayoutPanelOpen])
+  const { open: viewMatrixOpen, openViewMatrix, closeViewMatrix, matrixWires } = useViewMatrixModal({
+    layout, viewMatrix, viewMatrixWires, matrixMode, typingTestMode, unlockDialogOpen: props.unlockDialogOpen,
+    handleMatrixToggle, handleDeselect, closeOverlayPanel,
   })
 
   // Surface the editor test's run state so the host can disable the
@@ -222,40 +220,41 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
     typingTestMode, typingTestEffectiveLayer: typingTest.effectiveLayer,
   })
 
-  // --- Simulation/Base tab. See `useKeymapPackTabs` for the full
-  // tab-visibility / read-only / Base-tab raw-data contract. ---
+  // --- Simulation/Base tab. See `useKeymapPackTabs` (`use-keymap-pack-tabs.ts`)
+  // for the full tab-visibility / read-only / Base-tab raw-data contract. ---
   const {
     packTab, showPackTabs, packTabReadOnly,
     primaryKeycodes, primaryEncoderKeycodes, primaryRemappedKeys, primaryRemappedEncoders, primaryRemapLabel,
     handlePackTabChange, resetPackTab, notifyUserLayoutChange,
   } = useKeymapPackTabs({
     keyboardLayout, remapKind, keymap, encoderLayout, encoderCount, currentLayer,
-    typingTestMode, viewMatrixActive: viewMatrixMode.active, handleDeselect,
+    typingTestMode, handleDeselect,
     parsedMacros, macroBuffer, macroCount, vialProtocol, tapDanceEntries,
     remapLabel, layerKeycodes, layerEncoderKeycodes, remappedKeys, layerEncoderRemapped,
   })
 
   useImperativeHandle(ref, () => ({
-    toggleMatrix: handleMatrixToggle, toggleTypingTest: handleTypingTestToggle,
+    toggleMatrix: handleMatrixToggle,
+    toggleTypingTest: handleTypingTestToggle,
     matrixMode, hasMatrixTester,
     applyKeymapRewrite, notifyUserLayoutChange,
     clearHistory: history.clear,
   }), [handleMatrixToggle, handleTypingTestToggle, matrixMode, hasMatrixTester, applyKeymapRewrite, notifyUserLayoutChange, history.clear])
 
-  // Clear history and exit View Matrix mode on keyboard/context switch or
-  // disconnect — kept in this component (rather than folded into
-  // `useKeymapPackTabs`) because it also owns `history`/`viewMatrixMode`,
-  // not just the pack tab.
+  // Clear history and close the View Matrix modal on keyboard/context
+  // switch or disconnect — kept in this component (rather than folded into
+  // `useKeymapPackTabs` in `use-keymap-pack-tabs.ts`) because it also
+  // owns `history` and the View Matrix modal, not just the pack tab.
   const prevUidRef = useRef(keyboardUid)
   const keymapSize = keymap.size
   useEffect(() => {
     if (keyboardUid !== prevUidRef.current || keymapSize === 0) {
       prevUidRef.current = keyboardUid
       history.clear()
-      viewMatrixMode.exit()
+      closeViewMatrix()
       resetPackTab()
     }
-  }, [keyboardUid, keymapSize, history.clear, viewMatrixMode.exit, resetPackTab])
+  }, [keyboardUid, keymapSize, history.clear, closeViewMatrix, resetPackTab])
 
   // --- Layout picker (device browse / file browse / probe / keyboard view) ---
   // The Keyboard tab's keyboard-as-picker (`LayoutPickerContent`'s
@@ -292,7 +291,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
     // click-driven edit entry point into the shared selection state.
     // `useTileContentOverride`'s own `onSelect` is optional, so `undefined`
     // is enough (it falls back to its own internal no-op).
-    onSelect: packTabReadOnly ? undefined : gatedHandleKeycodeSelect,
+    onSelect: packTabReadOnly ? undefined : handleKeycodeSelect,
     settings: { comboEntries, onOpenCombo, keyOverrideEntries, onOpenKeyOverride, altRepeatKeyEntries, onOpenAltRepeatKey },
   })
 
@@ -307,35 +306,20 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
       <div
         className={typingTestMode
           ? (typingTestViewOnly ? 'flex flex-1 items-stretch gap-2' : 'flex min-h-0 flex-1 items-stretch gap-2 overflow-auto')
-          // View Matrix mode hides the keycode picker row entirely (see
-          // below), so this row alone must fill the remaining vertical
-          // space it would otherwise have shared with the picker.
-          : viewMatrixMode.active ? 'flex min-h-0 flex-1 items-start gap-2 overflow-auto' : 'flex items-start gap-2 overflow-auto'}
+          : 'flex items-start gap-2 overflow-auto'}
         style={!typingTestMode && keyboardAreaMinHeight ? { minHeight: keyboardAreaMinHeight } : undefined}
         onClick={!typingTestMode ? handleDeselectClick : undefined}
       >
         {/* The toolbar (undo/redo/zoom) is empty in typing-test mode — all
-            its controls are editor-only — so drop the 50px column. View
-            Matrix mode also drops it: undo/redo are hidden (keymap edits are
-            disabled for the mode's duration) and zoom relocates to a row
-            under the keymap pane (see below), so nothing would be left in
-            the column. The overlay panel button is in the right column. */}
-        {!typingTestMode && !viewMatrixMode.active && (
+            its controls are editor-only — so drop the 50px column. The
+            overlay panel button is in the right column. */}
+        {!typingTestMode && (
           <KeymapToolbar
-            typingTestMode={typingTestMode} viewMatrixActive={viewMatrixMode.active}
+            typingTestMode={typingTestMode}
             canUndo={history.canUndo} canRedo={history.canRedo}
             onUndo={handleUndo} onRedo={handleRedo}
             scale={scaleProp} onScaleChange={onScaleChange}
           />
-        )}
-        {/* View Matrix mode's left pane — replaces the layer selector slot
-            that normally sits below, since this row is now the only one
-            rendered (the keycode picker row is hidden for the mode's
-            duration). Its Done button is the sole way back to normal
-            editing, since the overlay panel's View Matrix card is hidden
-            along with the rest of the picker. */}
-        {!typingTestMode && viewMatrixMode.active && (
-          <ViewMatrixPanel onReset={() => onViewMatrixChange?.(undefined)} {...viewMatrixPanelProps} />
         )}
         {/* Single container for the active keymap surface (TypingTestPane OR
             KeyboardPane — only one renders at a time). `remap-simulated`
@@ -352,10 +336,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
           data-testid="keymap-surface"
           className={`${typingTestMode
             ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-3'
-            // View Matrix mode stacks the keymap above its relocated zoom
-            // row (sketch: "keymap" over "zoom controls" in the right
-            // column); normal mode keeps the single-child centered row.
-            : viewMatrixMode.active ? 'flex min-w-0 flex-1 flex-col items-center justify-center gap-2 overflow-auto' : 'flex min-w-0 flex-1 items-center justify-center gap-4 overflow-auto'
+            : 'flex min-w-0 flex-1 items-center justify-center gap-4 overflow-auto'
           }${remapKind === 'simulated' && (!showPackTabs || packTab === 'pack') ? ' remap-simulated' : ''}`}
         >
           {typingTestMode ? (
@@ -399,9 +380,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
                   with no gap is what keeps the strip touching the pane
                   regardless of this row's own `gap-4` (which only spaces
                   this pane+tabs unit from its own siblings, e.g. the
-                  overlay menu column). View Matrix mode is excluded from
-                  `showPackTabs` above, so it can never overlap with either
-                  tab. */}
+                  overlay menu column). */}
               <KeymapPrimaryPane
                 showPackTabs={showPackTabs} packTab={packTab}
                 keys={layout.keys} layerKeycodes={layerKeycodes} layerEncoderKeycodes={layerEncoderKeycodes}
@@ -417,19 +396,14 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
                 flash={flash} multiSelectedKeys={multiSelectedKeys} primaryRemapLabel={primaryRemapLabel}
                 handleKeyClick={handleKeyClick} handleKeyDoubleClick={handleKeyDoubleClick} handleEncoderClick={handleEncoderClick} handleEncoderDoubleClick={handleEncoderDoubleClick}
                 handleDeselect={handleDeselect} handlePackTabChange={handlePackTabChange} keymapPackName={keymapPackName}
-                auxUndoHandlers={viewMatrixMode.active ? undefined : auxUndoHandlers} hoverMacros={deserializedMacros} hoverTapDance={tapDanceEntries}
-                layerHoverPreview={{ layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, layerLabel, deviceKey: keyboardUid, blocked: !!popoverState || pickerSelectedIndices.size > 0, enabled: layerPreviewSettings?.enabled, timing: layerPreviewSettings, onLayerChange }}
-                {...viewMatrixPaneProps}
+                auxUndoHandlers={auxUndoHandlers} hoverMacros={deserializedMacros} hoverTapDance={tapDanceEntries}
+                layerHoverPreview={{ layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, layerLabel, deviceKey: keyboardUid, blocked: !!popoverState || pickerSelectedIndices.size > 0 || viewMatrixOpen, enabled: layerPreviewSettings?.enabled, timing: layerPreviewSettings, onLayerChange }}
+                matrixWires={matrixWires}
               />
-              {/* The relocated zoom row the toolbar comment above points to
-                  — see `ViewMatrixZoomRow` for what it contains and why. */}
-              {viewMatrixMode.active && (
-                <ViewMatrixZoomRow scale={scaleProp} onScaleChange={onScaleChange} />
-              )}
             </>
           )}
         </div>
-        {!typingTestMode && <OverlayMenuColumn hidden={viewMatrixMode.active} open={layoutPanelOpen} setOpen={setLayoutPanelOpen} buttonRef={layoutButtonRef} onOpen={props.onOverlayOpen} />}
+        {!typingTestMode && <OverlayMenuColumn open={layoutPanelOpen} setOpen={setLayoutPanelOpen} buttonRef={layoutButtonRef} onOpen={props.onOverlayOpen} />}
       </div>
 
       {!typingTestMode && popoverState && (
@@ -447,18 +421,14 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
         />
       )}
 
-      {/* The entire keycode picker area — tabs, tiles, and the overlay panel
-          (incl. its View Matrix card) — is hidden while
-          View Matrix mode is active; ViewMatrixPanel above is the mode's
-          only surface, and its Done button is the sole way back to normal
-          editing. Rendered as a SIBLING of `keymap-surface` above, never
-          inside it — see `KeymapPickerRegion`. */}
-      {!typingTestMode && !viewMatrixMode.active && (
+      {/* Rendered as a SIBLING of `keymap-surface` above, never inside it
+          — see `KeymapPickerRegion.tsx`. */}
+      {!typingTestMode && (
         <KeymapPickerRegion
           {...props}
           layerPanelCollapsed={layerPanelCollapsed} toggleLayerPanel={toggleLayerPanel}
           layoutPickerContent={layoutPickerContent} onKeyboardTabVisibleChange={setKeyboardTabVisible} packTabReadOnly={packTabReadOnly}
-          gatedHandleKeycodeSelect={gatedHandleKeycodeSelect} handlePickerMultiSelect={handlePickerMultiSelect}
+          handleKeycodeSelect={handleKeycodeSelect} handlePickerMultiSelect={handlePickerMultiSelect}
           pickerSelectedIndices={pickerSelectedIndices} selectedKey={selectedKey} selectedEncoder={selectedEncoder}
           handleDeselect={handleDeselect} clearPickerSelection={multiSelect.clearPickerSelection}
           configuredKeycodes={configuredKeycodes} isMaskKey={isMaskKey} isLMMask={isLMMask}
@@ -466,8 +436,18 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
           layoutPanelOpen={layoutPanelOpen} layoutPanelRef={layoutPanelRef} layoutButtonRef={layoutButtonRef}
           hasLayoutOptions={hasLayoutOptions} parsedLayoutOptions={parsedOptions} layoutValues={layoutValues}
           handleLayoutOptionChange={handleLayoutOptionChange} autoAdvance={autoAdvance}
-          viewMatrixActive={viewMatrixMode.active} onToggleViewMatrixMode={handleToggleViewMatrixMode}
+          onOpenViewMatrix={openViewMatrix}
           matrixMode={matrixMode} hasMatrixTester={hasMatrixTester} handleMatrixToggle={handleMatrixToggle}
+        />
+      )}
+
+      {viewMatrixOpen && (
+        <ViewMatrixModal
+          onClose={closeViewMatrix} keys={layout.keys} selectableKeys={selectableKeys} rows={rows} cols={cols}
+          viewMatrix={viewMatrix} onViewMatrixChange={onViewMatrixChange} viewMatrixWires={viewMatrixWires} onViewMatrixWiresChange={onViewMatrixWiresChange}
+          keycodes={layerKeycodes} encoderKeycodes={layerEncoderKeycodes} remappedKeys={remappedKeys} remappedEncoders={layerEncoderRemapped}
+          remapLabel={remapLabel} remapSimulated={remapKind === 'simulated'} layoutOptions={effectiveLayoutOptions} scale={scaleProp} onScaleChange={onScaleChange}
+          returnFocusRef={layoutButtonRef}
         />
       )}
 

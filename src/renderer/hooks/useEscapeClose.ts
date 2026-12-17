@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useEffect } from 'react'
+import { useEffect, type RefObject } from 'react'
 
 /**
  * Close a modal / dialog when the user presses Escape.
@@ -46,6 +46,12 @@ function isTypableElement(el: EventTarget | null): boolean {
   return el.closest('[contenteditable=""], [contenteditable="true"]') !== null
 }
 
+/** An open combobox owns Escape: it closes its own list and stops the press
+ *  there (`UpwardSelect.tsx`). Only one inside `container` counts. */
+function isOpenComboboxIn(el: EventTarget | null, container: Element): boolean {
+  return el instanceof Element && container.contains(el) && el.matches('[role="combobox"][aria-expanded="true"]')
+}
+
 export function useEscapeClose(onClose: () => void, enabled = true): void {
   useEffect(() => {
     if (!enabled) return
@@ -83,20 +89,33 @@ export function useEscapeClose(onClose: () => void, enabled = true): void {
  * edits JSON in, so with the default guard on, Escape could never close
  * it while typing — every such keydown originates from inside that
  * typable element.
+ *
+ * `comboboxContainerRef` names the modal's own element: an Escape at an
+ * open combobox inside it (the event target or the focused element) is
+ * left to that combobox, so the first Escape closes only its list and the
+ * next one closes the modal. Without it, or for a combobox outside it (an
+ * open select in the page underneath), the first Escape closes the modal.
  */
-export function useEscapeCloseCapture(onClose: () => void, enabled = true, guardTypable = true): void {
+export function useEscapeCloseCapture(
+  onClose: () => void,
+  enabled = true,
+  guardTypable = true,
+  comboboxContainerRef?: RefObject<HTMLElement | null>,
+): void {
   useEffect(() => {
     if (!enabled) return
     const handler = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return
       if (e.isComposing) return
       if (guardTypable && (isTypableElement(e.target) || isTypableElement(document.activeElement))) return
+      const container = comboboxContainerRef?.current
+      if (container && (isOpenComboboxIn(e.target, container) || isOpenComboboxIn(document.activeElement, container))) return
       e.stopPropagation()
       onClose()
     }
     window.addEventListener('keydown', handler, true)
     return () => window.removeEventListener('keydown', handler, true)
-  }, [enabled, guardTypable, onClose])
+  }, [enabled, guardTypable, onClose, comboboxContainerRef])
 }
 
 /**

@@ -418,8 +418,8 @@ export interface PipetteSettings {
   viewMatrix?: Record<string, ViewMatrixCell>
   /** Shows the matrix wiring overlay (row/col wires + node dots) on top of
    * the keymap surface, using the View Matrix effective position for every
-   * key. Purely a display toggle — it never gates editing, and stays in
-   * effect during View Matrix Edit mode too. Absent means off. */
+   * key. Purely a display toggle — it never gates editing, and shows in
+   * the View Matrix modal too. Absent means off. */
   viewMatrixWires?: boolean
   /** Hovering a layer key in the keymap editor previews the layer it
    * targets. Absent means on; only an explicit `false` turns it off. */

@@ -24,7 +24,6 @@ vi.mock('react-i18next', () => ({
         'editor.keymap.layerPreview': `Preview - ${String(opts?.label ?? '')}`,
         'editor.keymap.selectKey': 'Click a key to edit',
         'common.edit': 'Edit',
-        'editor.viewMatrix.done': 'Done',
         'keyLabels.qwertyDefaultName': 'QWERTY (Default)',
         'keyLabels.qwertyDefaultShort': 'Default',
         'keyLabels.keymapApply.tabsLabel': 'Keymap view',
@@ -526,7 +525,7 @@ describe('KeymapEditor — pack tabs', () => {
     })
   })
 
-  describe('typing test / View Matrix mode suppress the tabs regardless of remapKind', () => {
+  describe('the typing test suppresses the tabs regardless of remapKind; the View Matrix modal does not', () => {
     it('typingTestMode hides the tabs even when remapKind is "simulated"', async () => {
       const { queryByTestId } = render(
         <KeymapEditor {...defaultProps()} remapKind="simulated" keymapPackName="Dvorak" typingTestMode onTypingTestModeChange={vi.fn()} />,
@@ -551,16 +550,16 @@ describe('KeymapEditor — pack tabs', () => {
       expect(getByTestId('keymap-pack-tab-simulation')).toHaveAttribute('aria-selected', 'true')
     })
 
-    it('View Matrix mode hides the tabs, and leaving it shows them again on Default', () => {
-      const { getByTestId, queryByTestId } = render(
+    it('the tabs stay on the editor while the View Matrix modal is open, with the same tab selected after it closes', () => {
+      const { getByTestId } = render(
         <KeymapEditor {...defaultProps()} remapKind="simulated" keymapPackName="Dvorak" />,
       )
+      fireEvent.click(getByTestId('keymap-pack-tab-simulation'))
       fireEvent.click(getByTestId('overlay-view-matrix-edit'))
-      expect(queryByTestId('keymap-pack-tabs')).toBeNull()
+      expect(getByTestId('keymap-pack-tabs')).toBeInTheDocument()
 
-      fireEvent.click(getByTestId('view-matrix-mode-toggle'))
-      expect(getByTestId('keymap-pack-tab-base')).toHaveAttribute('aria-selected', 'true')
-      expect(lastWidgetProps().readOnly).toBe(false)
+      fireEvent.click(getByTestId('view-matrix-close'))
+      expect(getByTestId('keymap-pack-tab-simulation')).toHaveAttribute('aria-selected', 'true')
     })
   })
 

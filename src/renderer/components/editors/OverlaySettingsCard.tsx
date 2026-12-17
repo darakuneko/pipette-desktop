@@ -11,12 +11,9 @@
 
 import { useCallback, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { BTN_ACCENT_OUTLINE_XS } from '../../constants/ui-tokens'
 import { IMPORT_BTN } from './layout-store-types'
 import { ROW_CLASS } from './modal-controls'
-
-/** `IMPORT_BTN` (`layout-store-types.ts`) in the accent colours, like the
- *  status bar's active buttons (`StatusBar.tsx`). */
-const EDIT_BTN_ON = 'rounded-lg border border-accent bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent/20'
 
 type EditAction =
   | { renderModal: (open: boolean, onClose: () => void) => ReactNode; onEdit?: never }
@@ -38,7 +35,7 @@ export function OverlaySettingsCard({ label, on, testId, renderModal, onEdit }: 
       <span className="min-w-0 truncate text-sm font-medium text-content">{label}</span>
       <button
         type="button"
-        className={`${on ? EDIT_BTN_ON : IMPORT_BTN} shrink-0`}
+        className={`${on ? BTN_ACCENT_OUTLINE_XS : IMPORT_BTN} shrink-0`}
         onClick={() => (onEdit ? onEdit() : setOpen(true))}
         data-testid={`${testId}-edit`}
       >

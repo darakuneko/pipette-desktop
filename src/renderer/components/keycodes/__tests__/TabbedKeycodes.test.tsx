@@ -163,9 +163,47 @@ describe('TabbedKeycodes', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves Enter alone inside a dialog that does not hold the picker', () => {
+    const onConfirm = vi.fn()
+    render(
+      <>
+        <TabbedKeycodes onKeycodeSelect={vi.fn()} onConfirm={onConfirm} />
+        <div role="dialog"><select data-testid="dialog-select"><option>0</option></select></div>
+      </>,
+    )
+    const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    screen.getByTestId('dialog-select').dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('still confirms on Enter inside a dialog that holds the picker', () => {
+    const onConfirm = vi.fn()
+    render(
+      <div role="dialog">
+        <TabbedKeycodes onKeycodeSelect={vi.fn()} onConfirm={onConfirm} />
+        <select data-testid="dialog-select"><option>0</option></select>
+      </div>,
+    )
+    screen.getByTestId('dialog-select').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('Enter on the basic view select opens it instead of confirming the picker', () => {
+    const onConfirm = vi.fn()
+    render(<TabbedKeycodes onConfirm={onConfirm} onBasicViewTypeChange={vi.fn()} />)
+    const select = screen.getByRole('combobox', { name: 'editorSettings.basicViewType' })
+    select.focus()
+    fireEvent.keyDown(select, { key: 'Enter' })
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    fireEvent.keyDown(select, { key: 'Enter' })
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
   describe('basic view select footer row', () => {
     const footerRow = () =>
-      screen.getByRole('button', { name: 'editorSettings.basicViewType' }).parentElement!
+      screen.getByRole('combobox', { name: 'editorSettings.basicViewType' }).parentElement!
 
     it('right-aligns the view select when the hint is hidden', () => {
       render(<TabbedKeycodes onBasicViewTypeChange={vi.fn()} />)

@@ -11,7 +11,6 @@ import type { ReactNode } from 'react'
 import { KeymapPrimaryPane, type KeymapPrimaryPaneProps } from '../KeymapPrimaryPane'
 import { EntryHoverPreviewContext } from '../../keycodes/entry-hover-context'
 import { SHARED_BUBBLE_OPEN_DELAY_MS } from '../../../hooks/use-shared-hover-bubble'
-import type { UseViewMatrixModeReturn } from '../useViewMatrixMode'
 import type { KleKey } from '../../../../shared/kle/types'
 import type { MacroAction } from '../../../../shared/macro'
 
@@ -57,18 +56,6 @@ const KEY_DEFAULTS: KleKey = {
 const makeKey = (col: number): KleKey => ({ ...KEY_DEFAULTS, x: col, col })
 const makeEncoder = (dir: number): KleKey => ({ ...KEY_DEFAULTS, x: 5 + dir, row: -1, col: -1, encoderIdx: 0, encoderDir: dir })
 
-const viewMatrixMode: UseViewMatrixModeReturn = {
-  active: false,
-  enter: vi.fn(),
-  exit: vi.fn(),
-  toggle: vi.fn(),
-  selectedKeys: new Set(),
-  selectKey: vi.fn(),
-  toggleKeySelection: vi.fn(),
-  extendSelection: vi.fn(),
-  clearSelection: vi.fn(),
-}
-
 // Layer 0: MO(1), M0, KC_A, M1 (empty), M5 (no such macro), M2.
 // Layer 1: KC_1, KC_2, M2, …
 const KEYMAP = new Map<string, number>([
@@ -109,9 +96,7 @@ function baseProps(overrides: Partial<KeymapPrimaryPaneProps> = {}): KeymapPrima
     selectedKeycode: null,
     primaryRemappedKeys: new Set(),
     primaryRemappedEncoders: new Set(),
-    viewMatrixMode,
     multiSelectedKeys: new Set(),
-    handleViewMatrixKeyClick: vi.fn(),
     handleKeyClick: vi.fn(),
     handleKeyDoubleClick: vi.fn(),
     handleEncoderClick: vi.fn(),
@@ -271,7 +256,6 @@ describe('KeymapPrimaryPane — entry hover bubble (macros)', () => {
   })
 
   it.each([
-    ['View Matrix mode', { viewMatrixMode: { ...viewMatrixMode, active: true } }],
     ['a multi-selection', { multiSelectedKeys: new Set(['0,2']) }],
     ['the popover or a picker selection', {
       layerHoverPreview: { ...baseProps().layerHoverPreview!, blocked: true },
@@ -431,7 +415,6 @@ describe('KeymapPrimaryPane — entry hover bubble (Tap Dance keys)', () => {
   })
 
   it.each([
-    ['View Matrix mode', { viewMatrixMode: { ...viewMatrixMode, active: true } }],
     ['a multi-selection', { multiSelectedKeys: new Set(['0,0']) }],
     ['the popover or a picker selection', { blocked: true }],
   ] as const)('shows nothing during %s', (_label, overrides) => {

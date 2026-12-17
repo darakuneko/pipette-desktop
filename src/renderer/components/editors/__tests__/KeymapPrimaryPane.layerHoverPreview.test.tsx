@@ -10,7 +10,6 @@ import { render, fireEvent, act, screen } from '@testing-library/react'
 import { KeymapPrimaryPane, type KeymapPrimaryPaneProps } from '../KeymapPrimaryPane'
 import { KeyboardPane } from '../KeyboardPane'
 import { SHARED_BUBBLE_OPEN_DELAY_MS } from '../../../hooks/use-shared-hover-bubble'
-import type { UseViewMatrixModeReturn } from '../useViewMatrixMode'
 import type { KleKey } from '../../../../shared/kle/types'
 
 const CODES: Record<number, string> = { 1: 'MO(1)', 2: 'LT1(KC_B)', 10: 'KC_A', 11: 'KC_1', 12: 'KC_2', 13: 'KC_3' }
@@ -50,18 +49,6 @@ function makeKey(col: number): KleKey {
   }
 }
 
-const viewMatrixMode: UseViewMatrixModeReturn = {
-  active: false,
-  enter: vi.fn(),
-  exit: vi.fn(),
-  toggle: vi.fn(),
-  selectedKeys: new Set(),
-  selectKey: vi.fn(),
-  toggleKeySelection: vi.fn(),
-  extendSelection: vi.fn(),
-  clearSelection: vi.fn(),
-}
-
 // Layer 0: MO(1), KC_A, LT1(KC_B). Layer 1: KC_1, KC_2, KC_3.
 const KEYMAP = new Map<string, number>([
   ['0,0,0', 1], ['0,0,1', 10], ['0,0,2', 2],
@@ -92,9 +79,7 @@ function baseProps(overrides: Partial<KeymapPrimaryPaneProps> = {}): KeymapPrima
     selectedKeycode: null,
     primaryRemappedKeys: new Set(),
     primaryRemappedEncoders: new Set(),
-    viewMatrixMode,
     multiSelectedKeys: new Set(),
-    handleViewMatrixKeyClick: vi.fn(),
     handleKeyClick: vi.fn(),
     handleKeyDoubleClick: vi.fn(),
     handleEncoderClick: vi.fn(),
@@ -192,7 +177,6 @@ describe('KeymapPrimaryPane — layer hover preview', () => {
   })
 
   it.each([
-    ['View Matrix mode', { viewMatrixMode: { ...viewMatrixMode, active: true } }],
     ['a multi-selection', { multiSelectedKeys: new Set(['0,1']) }],
     ['the popover or a picker selection', {
       layerHoverPreview: { ...baseProps().layerHoverPreview!, blocked: true },

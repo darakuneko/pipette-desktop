@@ -140,3 +140,23 @@ export function countViewMatrixDuplicates<K extends ViewMatrixKeyRef>(
   for (const size of groupSizes.values()) if (size > 1) count += size
   return count
 }
+
+/**
+ * Every non-decal, non-encoder key's effective position, keyed by its
+ * physical "row,col". Built from the full key list (layout-option
+ * alternates included), so the R/C legends stay correct for an alternate
+ * that is not shown; alternates sharing a physical position collapse into
+ * one entry. The wiring overlay reads only the keys `KeyboardWidget.tsx`
+ * shows (`buildMatrixWires` in `matrix-wires.ts`).
+ */
+export function buildEffectiveCells(
+  keys: readonly (ViewMatrixKeyRef & { decal: boolean; encoderIdx: number })[],
+  viewMatrix: Record<string, ViewMatrixCell> | undefined,
+): Map<string, ViewMatrixCell> {
+  const cells = new Map<string, ViewMatrixCell>()
+  for (const key of keys) {
+    if (key.decal || key.encoderIdx >= 0) continue
+    cells.set(posKey(key.row, key.col), effectiveViewPos(viewMatrix, key.row, key.col))
+  }
+  return cells
+}

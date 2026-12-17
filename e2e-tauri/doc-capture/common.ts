@@ -338,8 +338,8 @@ const KEYCODES_OVERLAY_TOGGLE_SELECTOR = 'button[aria-controls="keycodes-overlay
  * the toggle button has no separate open/close affordance, just one button
  * that flips state, so calling this on an already-open overlay must be a
  * no-op rather than close it again. Returns false without throwing if the
- * toggle isn't in the DOM at all: Typing Test and View Matrix mode unmount
- * the whole keycode picker, overlay included (see KeymapEditor.tsx).
+ * toggle isn't in the DOM at all: Typing Test unmounts the whole keycode
+ * picker, overlay included (see KeymapEditor.tsx).
  */
 export async function openKeycodesOverlay(page: Page): Promise<boolean> {
   const toggle = page.locator(KEYCODES_OVERLAY_TOGGLE_SELECTOR)

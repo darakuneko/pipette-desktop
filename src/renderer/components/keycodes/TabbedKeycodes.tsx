@@ -95,12 +95,19 @@ export function TabbedKeycodes({
   //
   // When onConfirm is provided, Enter also commits (TapDance / Combo / etc.
   // use this for the "press Enter to close" UI hint).
+  //
+  // A dialog that does not hold this picker (e.g. the View Matrix modal over
+  // the editor's picker) keeps its own Enter, and an Enter a control already
+  // handled (cancelled — e.g. the basic view select, `UpwardSelect.tsx`) is
+  // not a confirm.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter') return
+      if (e.key !== 'Enter' || e.defaultPrevented) return
       const el = e.target as HTMLElement | null
       if (el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.isContentEditable) return
       if (el?.tagName === 'BUTTON' && !containerRef.current?.contains(el)) return
+      const dialog = el instanceof Element ? el.closest('[role="dialog"]') : null
+      if (dialog && !dialog.contains(containerRef.current)) return
       e.preventDefault()
       onConfirm?.()
     }

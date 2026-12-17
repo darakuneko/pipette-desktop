@@ -98,8 +98,10 @@ interface Props {
    *  position itself — keyed by `posKey(key.row, key.col)`. Undefined
    *  turns the overlay off entirely (no gutter, no wires, bounds
    *  identical to before this prop existed); a Map (even an empty one)
-   *  turns it on. The caller (`useViewMatrixEditing`) owns building this
-   *  Map — this component has no idea what View Matrix mode is. */
+   *  turns it on. The callers build this Map — the View Matrix modal
+   *  (`useViewMatrixEditing.ts`) and the editor's own keymap
+   *  (`use-view-matrix-modal.ts`); this component has no idea what View
+   *  Matrix is. */
   matrixWires?: ReadonlyMap<string, { row: number; col: number }>
 }
 

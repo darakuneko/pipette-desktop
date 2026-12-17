@@ -19,15 +19,15 @@ import type { TabContentOverride } from '../keycodes/tabbed-keycodes-model'
  *  unlocked/isDummy/toolsExtra/dataPanel/keyEditorZoom/onExportLayoutPdf*
  *  for `KeycodesOverlayPanel`; pickerRemapLabel for both); these additions
  *  are values `KeymapEditor` only has at render time from its own hooks
- *  (selection state, the layout-options panel, View Matrix mode, the
- *  layer/tab footer builders, ...). */
+ *  (selection state, the layout-options panel, the View Matrix modal's
+ *  opener, the layer/tab footer builders, ...). */
 export interface KeymapPickerRegionProps extends KeymapEditorProps {
   layerPanelCollapsed: boolean
   toggleLayerPanel: () => void
   layoutPickerContent: React.ReactNode
   onKeyboardTabVisibleChange: (visible: boolean) => void
   packTabReadOnly: boolean
-  gatedHandleKeycodeSelect: (kc: Keycode) => void
+  handleKeycodeSelect: (kc: Keycode) => void
   handlePickerMultiSelect: (
     index: number,
     keycode: number,
@@ -47,8 +47,7 @@ export interface KeymapPickerRegionProps extends KeymapEditorProps {
   layoutPanelOpen: boolean
   layoutPanelRef: RefObject<HTMLDivElement | null>
   layoutButtonRef: RefObject<HTMLButtonElement | null>
-  viewMatrixActive: boolean
-  onToggleViewMatrixMode: () => void
+  onOpenViewMatrix: () => void
   matrixMode: boolean
   hasMatrixTester: boolean
   handleMatrixToggle: () => void
@@ -68,19 +67,18 @@ export interface KeymapPickerRegionProps extends KeymapEditorProps {
  *  and bottom edges on the palette's) — rendered
  *  as a SIBLING of `keymap-surface`, never inside it (the picker's "actual"
  *  tint must never inherit the simulation tab's `remap-simulated` CSS
- *  override). Hidden entirely by the caller while View Matrix mode is
- *  active or typing-test mode is on — this component doesn't gate on
- *  either itself. */
+ *  override). Hidden entirely by the caller while typing-test mode is on —
+ *  this component doesn't gate on it itself. */
 export function KeymapPickerRegion(props: KeymapPickerRegionProps): JSX.Element {
   const {
     layers, currentLayer, onLayerChange, layerNames, onSetLayerName, layerPanelCollapsed, toggleLayerPanel,
-    layoutPickerContent, onKeyboardTabVisibleChange, packTabReadOnly, gatedHandleKeycodeSelect, handlePickerMultiSelect,
+    layoutPickerContent, onKeyboardTabVisibleChange, packTabReadOnly, handleKeycodeSelect, handlePickerMultiSelect,
     pickerSelectedIndices, selectedKey, selectedEncoder, handleDeselect, clearPickerSelection,
     configuredKeycodes, isMaskKey, isLMMask, tabFooterContent, tabContentOverride,
     basicViewType, onBasicViewTypeChange, splitKeyMode, onSplitKeyModeChange, pickerRemapLabel,
     layoutPanelOpen, layoutPanelRef, layoutButtonRef,
     hasLayoutOptions, parsedLayoutOptions, layoutValues, handleLayoutOptionChange,
-    autoAdvance, onAutoAdvanceChange, viewMatrixActive, onToggleViewMatrixMode,
+    autoAdvance, onAutoAdvanceChange, onOpenViewMatrix,
     viewMatrixWires, layerPreviewSettings,
     entryHoverPreview, onEntryHoverPreviewChange,
     quickSelect, onQuickSelectChange, matrixMode, hasMatrixTester, handleMatrixToggle,
@@ -106,7 +104,7 @@ export function KeymapPickerRegion(props: KeymapPickerRegionProps): JSX.Element 
         // paste into the shared selection state, and no picker
         // multi-select can accumulate a selection that would still be
         // sitting there — pasteable — once the user switches back to Base.
-        onKeycodeSelect={packTabReadOnly ? undefined : gatedHandleKeycodeSelect}
+        onKeycodeSelect={packTabReadOnly ? undefined : handleKeycodeSelect}
         onKeycodeMultiSelect={packTabReadOnly ? undefined : handlePickerMultiSelect}
         pickerSelectedIndices={pickerSelectedIndices}
         pickerMultiSelectEnabled={!packTabReadOnly && !selectedKey && !selectedEncoder}
@@ -133,12 +131,12 @@ export function KeymapPickerRegion(props: KeymapPickerRegionProps): JSX.Element 
           <KeycodesOverlayPanel
             hasLayoutOptions={hasLayoutOptions} layoutOptions={parsedLayoutOptions} layoutValues={layoutValues}
             onLayoutOptionChange={handleLayoutOptionChange} autoAdvance={autoAdvance} onAutoAdvanceChange={onAutoAdvanceChange}
-            onToggleViewMatrixMode={onToggleViewMatrixMode} viewMatrixWires={viewMatrixWires}
+            onOpenViewMatrix={onOpenViewMatrix} viewMatrixWires={viewMatrixWires}
             layerPreviewSettings={layerPreviewSettings}
             entryHoverPreview={entryHoverPreview !== false} onEntryHoverPreviewChange={onEntryHoverPreviewChange}
             splitKeyMode={splitKeyMode} onSplitKeyModeChange={onSplitKeyModeChange}
             quickSelect={quickSelect} onQuickSelectChange={onQuickSelectChange}
-            matrixMode={matrixMode} hasMatrixTester={hasMatrixTester} onToggleMatrix={viewMatrixActive ? undefined : handleMatrixToggle}
+            matrixMode={matrixMode} hasMatrixTester={hasMatrixTester} onToggleMatrix={handleMatrixToggle}
             unlocked={unlocked ?? false} onLock={onLock} onUnlock={onUnlock}
             onTypingRecordDisarm={onTypingRecordDisarm} unlockStatusKnown={unlockStatusKnown}
             typingRecordEnabled={typingRecordEnabled} isDummy={isDummy}
