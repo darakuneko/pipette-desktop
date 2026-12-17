@@ -31,10 +31,11 @@ export interface SharedHoverBubble<T> {
   /** The currently-shown hover target, or null while closed/pending. */
   target: T | null
   /** Call from the hovered element's mouse-enter handler. Schedules
-   *  `target` to be set after `SHARED_BUBBLE_OPEN_DELAY_MS` — repeated
-   *  calls (moving between adjacent targets) restart the timer, so only
-   *  a genuine dwell opens the bubble. */
-  show: (value: T) => void
+   *  `target` to be set after `delayMs` (default
+   *  `SHARED_BUBBLE_OPEN_DELAY_MS`) — repeated calls (moving between
+   *  adjacent targets) restart the timer, so only a genuine dwell opens
+   *  the bubble. */
+  show: (value: T, delayMs?: number) => void
   /** Sets `target` right away, dropping any pending open. For a caller
    *  that moves between neighbouring targets without waiting for a new
    *  dwell. */
@@ -52,12 +53,12 @@ export function useSharedHoverBubble<T>(): SharedHoverBubble<T> {
     if (timerRef.current) clearTimeout(timerRef.current)
   }, [])
 
-  const show = useCallback((value: T) => {
+  const show = useCallback((value: T, delayMs: number = SHARED_BUBBLE_OPEN_DELAY_MS) => {
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => {
       timerRef.current = null
       setTarget(value)
-    }, SHARED_BUBBLE_OPEN_DELAY_MS)
+    }, delayMs)
   }, [])
 
   /** Drops a pending open and sets `target` at once. */

@@ -93,6 +93,7 @@ vi.mock('../TapDanceModal', () => ({ TapDanceModal: () => null }))
 vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 
 import { KeymapEditor } from '../KeymapEditor'
+import type { LayerPreviewSettings } from '../LayerPreviewSettingsModal'
 import { EntryHoverPreviewContext } from '../../keycodes/entry-hover-context'
 import { SHARED_BUBBLE_OPEN_DELAY_MS } from '../../../hooks/use-shared-hover-bubble'
 import type { KleKey } from '../../../../shared/kle/types'
@@ -185,7 +186,11 @@ describe('KeymapEditor — entry hover bubble', () => {
   })
 
   it('still shows the bubble with Auto Layer Preview off', () => {
-    render(editor({ layerHoverPreview: false }))
+    const layerPreviewSettings: LayerPreviewSettings = {
+      enabled: false, delayMs: 300, autoSwitch: false, autoSwitchMs: 1000,
+      onEnabledChange: vi.fn(), onDelayMsChange: vi.fn(), onAutoSwitchChange: vi.fn(), onAutoSwitchMsChange: vi.fn(),
+    }
+    render(editor({ layerPreviewSettings }))
     act(() => hoverKey?.(makeKey(1, 1), 'M0', new DOMRect()))
     dwell()
     expect(bubble()).toHaveTextContent('M0')

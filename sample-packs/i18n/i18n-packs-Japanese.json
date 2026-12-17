@@ -1,5 +1,5 @@
 {
-  "version": "0.1.133",
+  "version": "0.1.134",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -1985,7 +1985,18 @@
     "quickSelect": "キーの即時選択",
     "layerHoverPreview": "レイヤーの自動プレビュー",
     "entryHoverPreview": "お気に入りをホバーで詳細表示",
-    "keyEditorZoom": "キーエディタ ズーム"
+    "keyEditorZoom": "キーエディタ ズーム",
+    "layerPreview": {
+      "on": "オン",
+      "off": "オフ",
+      "edit": "編集",
+      "enabled": "ホバーでプレビュー",
+      "delay": "プレビューまでの時間",
+      "autoSwitch": "プレビュー中のレイヤーへ移動",
+      "autoSwitchHint": "プレビューが下の時間表示され続けると、そのレイヤーへ移動します。",
+      "autoSwitchDelay": "移動までの時間",
+      "ms": "ms"
+    }
   },
   "hub": {
     "uploadToHub": "アップロード",

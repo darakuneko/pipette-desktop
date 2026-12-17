@@ -9,6 +9,8 @@ import { LayoutOptionsPanel } from './LayoutOptionsPanel'
 import { IMPORT_BTN } from './layout-store-types'
 import { ROW_CLASS, toggleTrackClass, toggleKnobClass } from './modal-controls'
 import { LockRecOffConfirmModal } from './LockRecOffConfirmModal'
+import { LayerPreviewSettingsCard } from './LayerPreviewSettingsCard'
+import type { LayerPreviewSettings } from './LayerPreviewSettingsModal'
 
 type OverlayTab = 'layout' | 'tools' | 'data'
 
@@ -69,8 +71,7 @@ interface Props {
   viewMatrixWires?: boolean
   onViewMatrixWiresChange?: (next: boolean) => void
   // Layer hover preview on the keymap editor (persisted per keyboard).
-  layerHoverPreview?: boolean
-  onLayerHoverPreviewChange?: (enabled: boolean) => void
+  layerPreviewSettings?: LayerPreviewSettings
   // Fav Hover Details: entry hover bubble on the keymap and picker tiles (persisted per keyboard).
   entryHoverPreview?: boolean
   onEntryHoverPreviewChange?: (enabled: boolean) => void
@@ -115,8 +116,7 @@ export function KeycodesOverlayPanel({
   onToggleViewMatrixMode,
   viewMatrixWires,
   onViewMatrixWiresChange,
-  layerHoverPreview = true,
-  onLayerHoverPreviewChange,
+  layerPreviewSettings,
   entryHoverPreview = true,
   onEntryHoverPreviewChange,
   splitKeyMode,
@@ -292,12 +292,8 @@ export function KeycodesOverlayPanel({
                 onToggle={() => onAutoAdvanceChange?.(!autoAdvance)}
                 testId="overlay-auto-advance"
               />
-              {onLayerHoverPreviewChange && (
-                <HalfToggle
-                  label={t('editorSettings.layerHoverPreview')} checked={layerHoverPreview}
-                  onToggle={() => onLayerHoverPreviewChange(!layerHoverPreview)}
-                  testId="overlay-layer-hover-preview"
-                />
+              {layerPreviewSettings && (
+                <LayerPreviewSettingsCard settings={layerPreviewSettings} />
               )}
             </div>
 

@@ -9,13 +9,14 @@
 // disconnected view, so e2e waits on the div appearing as its connection
 // signal (see e2e/helpers/test-device.ts).
 
-import { useCallback, type RefObject } from 'react'
+import { useCallback, useMemo, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LayoutStoreContent } from './editors/LayoutStoreModal'
 import { IMPORT_BTN } from './editors/layout-store-types'
 import { ROW_CLASS } from './editors/modal-controls'
 import { KeymapEditor, type KeymapEditorHandle } from './editors/KeymapEditor'
 import type { AnalyticsOrigin } from './editors/keymap-editor-types'
+import type { LayerPreviewSettings } from './editors/LayerPreviewSettingsModal'
 import type { TimelineHandoff } from '../hooks/useRunTimelineHandoff'
 import type { useDeviceConnection } from '../hooks/useDeviceConnection'
 import type { useKeyboard } from '../hooks/useKeyboard'
@@ -108,6 +109,22 @@ export function AppEditorSurface({
     replaceLayerNamesFromSync: keyboard.replaceLayerNamesFromSync,
     typingTestMode: editorUI.typingTestMode,
   })
+
+  const layerPreviewSettings = useMemo<LayerPreviewSettings>(() => ({
+    enabled: devicePrefs.layerHoverPreview,
+    delayMs: devicePrefs.layerHoverPreviewDelayMs,
+    autoSwitch: devicePrefs.layerHoverAutoSwitch,
+    autoSwitchMs: devicePrefs.layerHoverAutoSwitchMs,
+    onEnabledChange: devicePrefs.setLayerHoverPreview,
+    onDelayMsChange: devicePrefs.setLayerHoverPreviewDelayMs,
+    onAutoSwitchChange: devicePrefs.setLayerHoverAutoSwitch,
+    onAutoSwitchMsChange: devicePrefs.setLayerHoverAutoSwitchMs,
+  }), [
+    devicePrefs.layerHoverPreview, devicePrefs.layerHoverPreviewDelayMs,
+    devicePrefs.layerHoverAutoSwitch, devicePrefs.layerHoverAutoSwitchMs,
+    devicePrefs.setLayerHoverPreview, devicePrefs.setLayerHoverPreviewDelayMs,
+    devicePrefs.setLayerHoverAutoSwitch, devicePrefs.setLayerHoverAutoSwitchMs,
+  ])
 
   const handleLoadEntry = useCallback(async (entryId: string) => {
     const entry = layoutStore.entries.find((e) => e.id === entryId)
@@ -251,8 +268,7 @@ export function AppEditorSurface({
         onViewMatrixChange={devicePrefs.setViewMatrix}
         viewMatrixWires={devicePrefs.viewMatrixWires}
         onViewMatrixWiresChange={devicePrefs.setViewMatrixWires}
-        layerHoverPreview={devicePrefs.layerHoverPreview}
-        onLayerHoverPreviewChange={devicePrefs.setLayerHoverPreview}
+        layerPreviewSettings={layerPreviewSettings}
         entryHoverPreview={devicePrefs.entryHoverPreview}
         onEntryHoverPreviewChange={devicePrefs.setEntryHoverPreview}
         basicViewType={devicePrefs.basicViewType}

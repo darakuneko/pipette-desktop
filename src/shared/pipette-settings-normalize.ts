@@ -110,6 +110,11 @@ export function isValidPrefs(value: unknown): value is PipetteSettings {
   if ('viewMatrix' in obj && !isValidViewMatrix(obj.viewMatrix)) return false
   if ('viewMatrixWires' in obj && obj.viewMatrixWires != null && typeof obj.viewMatrixWires !== 'boolean') return false
   if ('layerHoverPreview' in obj && obj.layerHoverPreview != null && typeof obj.layerHoverPreview !== 'boolean') return false
+  // Type only: a value out of range is clamped by the renderer
+  // (`device-prefs-validate.ts`), never a reason to drop the whole file.
+  if ('layerHoverPreviewDelayMs' in obj && obj.layerHoverPreviewDelayMs != null && typeof obj.layerHoverPreviewDelayMs !== 'number') return false
+  if ('layerHoverAutoSwitch' in obj && obj.layerHoverAutoSwitch != null && typeof obj.layerHoverAutoSwitch !== 'boolean') return false
+  if ('layerHoverAutoSwitchMs' in obj && obj.layerHoverAutoSwitchMs != null && typeof obj.layerHoverAutoSwitchMs !== 'number') return false
   if ('entryHoverPreview' in obj && obj.entryHoverPreview != null && typeof obj.entryHoverPreview !== 'boolean') return false
   if ('keycodeTabOrder' in obj && obj.keycodeTabOrder != null && (!Array.isArray(obj.keycodeTabOrder) || (obj.keycodeTabOrder as unknown[]).some((id) => typeof id !== 'string'))) return false
   if ('_rev' in obj && obj._rev !== 1) return false
@@ -164,6 +169,9 @@ export function normalizePipetteSettings(parsed: unknown): PipetteSettings | nul
     viewMatrix: parsed.viewMatrix,
     viewMatrixWires: parsed.viewMatrixWires,
     layerHoverPreview: parsed.layerHoverPreview,
+    layerHoverPreviewDelayMs: parsed.layerHoverPreviewDelayMs,
+    layerHoverAutoSwitch: parsed.layerHoverAutoSwitch,
+    layerHoverAutoSwitchMs: parsed.layerHoverAutoSwitchMs,
     entryHoverPreview: parsed.entryHoverPreview,
     keycodeTabOrder: parsed.keycodeTabOrder,
   }

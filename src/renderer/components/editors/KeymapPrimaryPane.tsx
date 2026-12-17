@@ -135,15 +135,17 @@ export function KeymapPrimaryPane({
   handleViewMatrixKeyClick, handleKeyClick, handleKeyDoubleClick, handleEncoderClick, handleEncoderDoubleClick,
   handleDeselect, handlePackTabChange, keymapPackName, layerHoverPreview, hoverMacros, hoverTapDance,
 }: KeymapPrimaryPaneProps): JSX.Element {
-  const { layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, layerLabel, deviceKey, blocked, enabled = true } =
-    layerHoverPreview ?? NO_LAYER_HOVER_PREVIEW
+  const {
+    layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, layerLabel, deviceKey, blocked, enabled = true,
+    timing, onLayerChange,
+  } = layerHoverPreview ?? NO_LAYER_HOVER_PREVIEW
   const onBaseTab = showPackTabs && packTab === 'base'
   const surfaceKey = showPackTabs ? packTab : 'none'
   // Modes both hover surfaces stay out of; each also has its own toggle.
   const hoverBlocked = blocked || viewMatrixMode.active || multiSelectedKeys.size > 0 || (showPackTabs && packTab === 'pack')
   const preview = useLayerHoverPreview({
     layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, deviceKey,
-    remapLabel,
+    remapLabel, timing, onLayerChange,
     raw: onBaseTab,
     disabled: hoverBlocked || !enabled,
     surfaceKey,

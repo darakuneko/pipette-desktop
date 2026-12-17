@@ -46,6 +46,15 @@ export interface UseDevicePrefsReturn {
   /** Layer hover preview in the keymap editor — see
    *  `PipetteSettings.layerHoverPreview`. Defaults to true. */
   layerHoverPreview: boolean
+  /** Dwell before a layer hover preview shows — see
+   *  `PipetteSettings.layerHoverPreviewDelayMs` (`pipette-settings.ts`). */
+  layerHoverPreviewDelayMs: number
+  /** Switch to a previewed layer once its preview has stayed on — see
+   *  `PipetteSettings.layerHoverAutoSwitch` (`pipette-settings.ts`).
+   *  Defaults to false. */
+  layerHoverAutoSwitch: boolean
+  /** See `PipetteSettings.layerHoverAutoSwitchMs` (`pipette-settings.ts`). */
+  layerHoverAutoSwitchMs: number
   /** Entry hover bubble (Fav Hover Details) on the keymap and picker tiles — see
    *  `PipetteSettings.entryHoverPreview`. Defaults to true. */
   entryHoverPreview: boolean
@@ -85,6 +94,11 @@ export interface UseDevicePrefsReturn {
   setViewMatrix: (next: Record<string, ViewMatrixCell> | undefined) => void
   setViewMatrixWires: (next: boolean) => void
   setLayerHoverPreview: (enabled: boolean) => void
+  /** Clamps into the setting's range before saving. */
+  setLayerHoverPreviewDelayMs: (ms: number) => void
+  setLayerHoverAutoSwitch: (enabled: boolean) => void
+  /** Clamps into the setting's range before saving. */
+  setLayerHoverAutoSwitchMs: (ms: number) => void
   setEntryHoverPreview: (enabled: boolean) => void
   /** `undefined` restores the default order and clears the saved one. */
   setKeycodeTabOrder: (order: string[] | undefined) => void

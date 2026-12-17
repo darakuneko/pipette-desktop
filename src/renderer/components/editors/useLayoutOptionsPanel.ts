@@ -8,6 +8,14 @@ import { filterSelectableKeys } from './selectable-keys'
 import { KEY_UNIT, KEY_SPACING, KEYBOARD_PADDING } from '../keyboard/constants'
 import type { KeyboardLayout } from '../../../shared/kle/types'
 
+/** True while a modal dialog is open, e.g. one the panel opens over itself
+ *  (`LayerPreviewSettingsModal.tsx`, portaled to the document root). Its
+ *  clicks, its backdrop and the Escape that closes it belong to the dialog,
+ *  not to the panel behind it. */
+function isDialogOpen(): boolean {
+  return document.querySelector('[aria-modal="true"]') !== null
+}
+
 export interface UseLayoutOptionsPanelOptions {
   layout: KeyboardLayout | null
   layoutLabels?: (string | string[])[]
@@ -136,11 +144,12 @@ export function useLayoutOptionsPanel({
   useEffect(() => {
     if (!layoutPanelOpen || uploadConfirmOpen) return
     function onMouseDown(e: MouseEvent) {
+      if (isDialogOpen()) return
       if (layoutPanelRef.current?.contains(e.target as Node) || layoutButtonRef.current?.contains(e.target as Node)) return
       setLayoutPanelOpen(false)
     }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') setLayoutPanelOpen(false)
+      if (e.key === 'Escape' && !isDialogOpen()) setLayoutPanelOpen(false)
     }
     document.addEventListener('mousedown', onMouseDown)
     document.addEventListener('keydown', onKeyDown)

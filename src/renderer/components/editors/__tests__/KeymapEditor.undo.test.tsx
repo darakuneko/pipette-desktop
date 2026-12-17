@@ -126,6 +126,7 @@ vi.mock('../TapDanceModal', () => ({ TapDanceModal: () => null }))
 vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 
 import { KeymapEditor } from '../KeymapEditor'
+import { LayerPreviewSettingsModal } from '../LayerPreviewSettingsModal'
 import type { KleKey } from '../../../../shared/kle/types'
 
 const KEY_DEFAULTS: KleKey = {
@@ -447,6 +448,28 @@ describe('KeymapEditor — Ctrl+Z / Ctrl+Y keyboard shortcuts', () => {
     onSetKey.mockClear()
 
     await act(async () => { fireEvent.keyDown(screen.getByTestId('text-input'), { key: 'z', ctrlKey: true }) })
+    expect(onSetKey).not.toHaveBeenCalled()
+  })
+
+  it('ignores Ctrl+Z / Ctrl+Y while a modal dialog is open over the editor', async () => {
+    render(
+      <div>
+        <LayerPreviewSettingsModal open onClose={vi.fn()} settings={{
+          enabled: true, delayMs: 300, autoSwitch: false, autoSwitchMs: 1000,
+          onEnabledChange: vi.fn(), onDelayMsChange: vi.fn(), onAutoSwitchChange: vi.fn(), onAutoSwitchMsChange: vi.fn(),
+        }} />
+        <KeymapEditor {...defaultProps} />
+      </div>,
+    )
+
+    act(() => capturedOnKeyClick?.({ row: 0, col: 0 }))
+    await act(async () => { fireEvent.click(screen.getByTestId('kc-a')) })
+    onSetKey.mockClear()
+
+    const toggle = screen.getByTestId('layer-preview-enabled-toggle')
+    await act(async () => { fireEvent.keyDown(toggle, { key: 'z', ctrlKey: true }) })
+    await act(async () => { fireEvent.keyDown(window, { key: 'z', ctrlKey: true }) })
+    await act(async () => { fireEvent.keyDown(toggle, { key: 'y', ctrlKey: true }) })
     expect(onSetKey).not.toHaveBeenCalled()
   })
 })
