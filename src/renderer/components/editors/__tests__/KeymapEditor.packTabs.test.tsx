@@ -24,7 +24,7 @@ vi.mock('react-i18next', () => ({
         'editor.keymap.layerN': `Layer ${opts?.n ?? ''}`,
         'editor.keymap.layerPreview': `Preview - ${String(opts?.label ?? '')}`,
         'editor.keymap.selectKey': 'Click a key to edit',
-        'editor.viewMatrix.edit': 'Edit',
+        'common.edit': 'Edit',
         'editor.viewMatrix.done': 'Done',
         'keyLabels.qwertyDefaultName': 'QWERTY (Default)',
         'keyLabels.qwertyDefaultShort': 'Default',
@@ -52,7 +52,7 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
 }))
 
 let capturedTabbedProps: Record<string, unknown> = {}
-// Renders `panelOverlay` so the View Matrix Edit/Done buttons are reachable.
+// Renders `panelOverlay` so the View Matrix card's Edit button is reachable.
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
   TabbedKeycodes: (props: Record<string, unknown>) => {
     capturedTabbedProps = props
@@ -557,7 +557,7 @@ describe('KeymapEditor — pack tabs', () => {
       const { getByTestId, queryByTestId } = render(
         <KeymapEditor {...defaultProps()} remapKind="simulated" keymapPackName="Dvorak" />,
       )
-      fireEvent.click(getByTestId('overlay-view-matrix-edit-button'))
+      fireEvent.click(getByTestId('overlay-view-matrix-edit'))
       expect(queryByTestId('keymap-pack-tabs')).toBeNull()
 
       fireEvent.click(getByTestId('view-matrix-mode-toggle'))

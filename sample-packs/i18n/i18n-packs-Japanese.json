@@ -1,5 +1,5 @@
 {
-  "version": "0.1.134",
+  "version": "0.1.135",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -32,6 +32,8 @@
     "noLabel": "（ラベルなし）",
     "synced": "同期しました",
     "edit": "編集",
+    "on": "オン",
+    "off": "オフ",
     "done": "完了",
     "findOnHub": "Hub で探す",
     "findOnHubHint": "アップロードされたファイルを <hub>Pipette Hub</hub> で確認できます。",
@@ -81,7 +83,6 @@
     "autoAdvance": "自動移動",
     "viewMatrix": {
       "label": "ビューマトリクス",
-      "edit": "編集",
       "done": "完了",
       "rowLabel": "行",
       "colLabel": "列",
@@ -1987,9 +1988,6 @@
     "entryHoverPreview": "お気に入りをホバーで詳細表示",
     "keyEditorZoom": "キーエディタ ズーム",
     "layerPreview": {
-      "on": "オン",
-      "off": "オフ",
-      "edit": "編集",
       "enabled": "ホバーでプレビュー",
       "delay": "プレビューまでの時間",
       "autoSwitch": "プレビュー中のレイヤーへ移動",

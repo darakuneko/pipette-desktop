@@ -12,7 +12,6 @@ vi.mock('react-i18next', () => ({
         'common.loading': 'Loading...',
         'editor.keymap.selectKey': 'Click a key to edit',
         'editor.viewMatrix.label': 'View Matrix',
-        'editor.viewMatrix.edit': 'Edit',
         'editor.viewMatrix.done': 'Done',
         'keyLabels.qwertyDefaultName': 'QWERTY (Default)',
         'keyLabels.qwertyDefaultShort': 'Default',
@@ -175,7 +174,7 @@ describe('KeymapEditor — Auto Layer Preview setting', () => {
   it('shows the setting in the Settings / Import tab and reports changes from its modal', () => {
     const settings = previewSettings({ enabled: false })
     render(<KeymapEditor {...defaultProps({ layerPreviewSettings: settings })} />)
-    expect(screen.getByTestId('overlay-layer-hover-preview-status')).toHaveTextContent('editorSettings.layerPreview.off')
+    expect(screen.getByTestId('overlay-layer-hover-preview-status')).toHaveTextContent('common.off')
     fireEvent.click(screen.getByTestId('overlay-layer-hover-preview-edit'))
     const toggle = screen.getByTestId('layer-preview-enabled-toggle')
     expect(toggle).toHaveAttribute('aria-checked', 'false')

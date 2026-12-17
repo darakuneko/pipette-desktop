@@ -16,17 +16,15 @@ vi.mock('react-i18next', () => ({
         'editorSettings.keyEditorZoom': 'Key Editor Zoom',
         'editor.autoAdvance': 'Auto Move',
         'editorSettings.layerHoverPreview': 'Auto Layer Preview',
-        'editorSettings.layerPreview.on': 'On',
-        'editorSettings.layerPreview.off': 'Off',
-        'editorSettings.layerPreview.edit': 'Edit',
+        'common.on': 'On',
+        'common.off': 'Off',
+        'common.edit': 'Edit',
         'editorSettings.layerPreview.enabled': 'Preview on Hover',
         'editorSettings.quickSelect': 'Instant Key Selection',
         'editorSettings.splitKeyMode': 'Separate Shift in Key Picker',
         'editorSettings.entryHoverPreview': 'Fav Hover Details',
         'editor.keyTester.title': 'Key Tester',
         'editor.viewMatrix.label': 'View Matrix',
-        'editor.viewMatrix.edit': 'Edit',
-        'editor.viewMatrix.done': 'Done',
         'editor.viewMatrix.wires': 'Wires',
         'settings.security': 'Security',
         'security.lock': 'Lock',
@@ -334,80 +332,37 @@ describe('KeycodesOverlayPanel', () => {
     expect(screen.getByTestId('overlay-matrix-row')).toBeInTheDocument()
   })
 
-  describe('View Matrix row (Edit button + wiring toggle, independent)', () => {
-    const viewMatrixProps = {
-      ...DEFAULT_PROPS,
-      onToggleViewMatrixMode: vi.fn(),
-      onViewMatrixWiresChange: vi.fn(),
+  describe('View Matrix card (Wires state + Edit enters the mode)', () => {
+    function renderViewMatrix(viewMatrixWires: boolean) {
+      const onToggleViewMatrixMode = vi.fn()
+      const props = { ...DEFAULT_PROPS, onToggleViewMatrixMode }
+      const view = render(<KeycodesOverlayPanel {...props} viewMatrixWires={viewMatrixWires} />)
+      const rerenderWires = (next: boolean) => view.rerender(<KeycodesOverlayPanel {...props} viewMatrixWires={next} />)
+      return { onToggleViewMatrixMode, rerenderWires }
     }
 
-    it('exposes the wiring toggle by accessible name only, with no visible label', () => {
-      render(<KeycodesOverlayPanel {...viewMatrixProps} viewMatrixWires={false} />)
-
-      const toggle = screen.getByTestId('overlay-view-matrix-wires-toggle')
-      expect(toggle).toHaveAttribute('aria-label', 'Wires')
-      expect(screen.queryByText('Wires')).not.toBeInTheDocument()
+    it('omits the card without onToggleViewMatrixMode', () => {
+      render(<KeycodesOverlayPanel {...DEFAULT_PROPS} />)
+      expect(screen.queryByTestId('overlay-view-matrix-row')).not.toBeInTheDocument()
     })
 
-    it('clicking Edit calls onToggleViewMatrixMode without touching the wires toggle', () => {
-      const onToggleViewMatrixMode = vi.fn()
-      const onViewMatrixWiresChange = vi.fn()
-      render(
-        <KeycodesOverlayPanel
-          {...viewMatrixProps}
-          onToggleViewMatrixMode={onToggleViewMatrixMode}
-          onViewMatrixWiresChange={onViewMatrixWiresChange}
-          viewMatrixWires={false}
-        />,
-      )
+    it('shows the Wires state next to its label, with no switch on the card', () => {
+      const { rerenderWires } = renderViewMatrix(false)
+      const status = screen.getByTestId('overlay-view-matrix-status')
+      expect(status).toHaveTextContent('Off')
+      expect(status.className).toContain('text-content-muted')
+      rerenderWires(true)
+      expect(status).toHaveTextContent('On')
+      expect(status.className).toContain('text-accent')
+      expect(screen.getByTestId('overlay-view-matrix-edit')).toHaveTextContent('Edit')
+      expect(screen.getByTestId('overlay-view-matrix-row').querySelector('[role="switch"]')).toBeNull()
+    })
 
-      fireEvent.click(screen.getByTestId('overlay-view-matrix-edit-button'))
-
+    it('Edit enters the mode directly, with no modal', () => {
+      const { onToggleViewMatrixMode } = renderViewMatrix(false)
+      fireEvent.click(screen.getByTestId('overlay-view-matrix-edit'))
       expect(onToggleViewMatrixMode).toHaveBeenCalledTimes(1)
-      expect(onViewMatrixWiresChange).not.toHaveBeenCalled()
-    })
-
-    it('clicking the wires toggle calls onViewMatrixWiresChange without touching Edit mode', () => {
-      const onToggleViewMatrixMode = vi.fn()
-      const onViewMatrixWiresChange = vi.fn()
-      render(
-        <KeycodesOverlayPanel
-          {...viewMatrixProps}
-          onToggleViewMatrixMode={onToggleViewMatrixMode}
-          onViewMatrixWiresChange={onViewMatrixWiresChange}
-          viewMatrixWires={false}
-        />,
-      )
-
-      fireEvent.click(screen.getByTestId('overlay-view-matrix-wires-toggle'))
-
-      expect(onViewMatrixWiresChange).toHaveBeenCalledWith(true)
-      expect(onToggleViewMatrixMode).not.toHaveBeenCalled()
-    })
-
-    it('aria-checked on the wires toggle reflects the viewMatrixWires prop', () => {
-      const { rerender } = render(
-        <KeycodesOverlayPanel {...viewMatrixProps} viewMatrixWires={false} />,
-      )
-      expect(screen.getByTestId('overlay-view-matrix-wires-toggle')).toHaveAttribute('aria-checked', 'false')
-
-      rerender(<KeycodesOverlayPanel {...viewMatrixProps} viewMatrixWires />)
-      expect(screen.getByTestId('overlay-view-matrix-wires-toggle')).toHaveAttribute('aria-checked', 'true')
-    })
-
-    it('clicking the toggle while on sends false (negation, not a fixed value)', () => {
-      const onViewMatrixWiresChange = vi.fn()
-      render(
-        <KeycodesOverlayPanel
-          {...viewMatrixProps}
-          onViewMatrixWiresChange={onViewMatrixWiresChange}
-          viewMatrixWires
-        />,
-      )
-
-      fireEvent.click(screen.getByTestId('overlay-view-matrix-wires-toggle'))
-
-      expect(onViewMatrixWiresChange).toHaveBeenCalledWith(false)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 
@@ -481,9 +436,9 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
       'overlay-quick-select-row',
       'overlay-matrix-row',
       'overlay-view-matrix-row',
+      'overlay-lock-row',
       'overlay-split-key-mode-row',
       'overlay-entry-hover-preview-row',
-      'overlay-lock-row',
     ])
     const first = screen.getByTestId('overlay-auto-advance-row').parentElement!
     expect(screen.getByTestId('overlay-layer-hover-preview-row').parentElement).toBe(first)
@@ -491,24 +446,59 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     const second = screen.getByTestId('overlay-quick-select-row').parentElement!
     expect(screen.getByTestId('overlay-matrix-row').parentElement).toBe(second)
     expect(second.className).toContain('grid-cols-2')
-    expect(screen.getByTestId('overlay-view-matrix-row').parentElement?.className).not.toContain('grid-cols-2')
+    const third = screen.getByTestId('overlay-view-matrix-row').parentElement!
+    expect(screen.getByTestId('overlay-lock-row').parentElement).toBe(third)
+    expect(third.className).toContain('grid-cols-2')
     // Separate Shift and Fav Hover Details each take a full-width row.
     for (const id of ['overlay-split-key-mode-row', 'overlay-entry-hover-preview-row']) {
       expect(screen.getByTestId(id).parentElement?.className).not.toContain('grid-cols-2')
     }
     // Every half-width row lets its labels wrap instead of widening the panel.
-    for (const row of [first, second]) expect(row.className).toContain('contain-inline-size')
+    for (const row of [first, second, third]) expect(row.className).toContain('contain-inline-size')
   })
 
-  it('keeps the Auto Layer Preview label wrappable and its Edit button from shrinking', () => {
+  it('keeps the Security card on one line: the label truncates, the state and button keep their size', () => {
+    render(<KeycodesOverlayPanel {...ALL_ROWS} />)
+    const row = screen.getByTestId('overlay-lock-row')
+    expect(row.className).toContain('min-w-0')
+    expect(row.querySelector('span')?.className).toContain('truncate')
+    const group = screen.getByTestId('overlay-lock-status').parentElement!
+    expect(group).toBe(screen.getByTestId('overlay-lock-button').parentElement)
+    expect(group.className).toContain('shrink-0')
+  })
+
+  it('keeps Security alone in the left half without View Matrix', () => {
+    render(<KeycodesOverlayPanel {...ALL_ROWS} onToggleViewMatrixMode={undefined} />)
+    expect(screen.queryByTestId('overlay-view-matrix-row')).not.toBeInTheDocument()
+    const row = screen.getByTestId('overlay-lock-row')
+    expect(row.parentElement?.className).toContain('grid-cols-2')
+    expect(row.parentElement?.children).toHaveLength(1)
+  })
+
+  it('keeps View Matrix alone in the left half without Security (dummy definition)', () => {
+    render(<KeycodesOverlayPanel {...ALL_ROWS} isDummy />)
+    expect(screen.queryByTestId('overlay-lock-row')).not.toBeInTheDocument()
+    const row = screen.getByTestId('overlay-view-matrix-row')
+    expect(row.parentElement?.className).toContain('grid-cols-2')
+    expect(row.parentElement?.children).toHaveLength(1)
+  })
+
+  it('renders no empty row when neither View Matrix nor Security applies', () => {
+    const { container } = render(<KeycodesOverlayPanel {...ALL_ROWS} onToggleViewMatrixMode={undefined} isDummy />)
+    expect(container.querySelectorAll('.grid-cols-2')).toHaveLength(2)
+  })
+
+  it('keeps the Auto Layer Preview card on one line: the label truncates, the state and Edit keep their size', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} />)
     const row = screen.getByTestId('overlay-layer-hover-preview-row')
     expect(row.className).toContain('min-w-0')
-    expect(row.querySelector('span')?.className).toContain('min-w-0')
-    expect(screen.getByTestId('overlay-layer-hover-preview-edit').className).toContain('shrink-0')
+    expect(row.querySelector('span')?.className).toContain('truncate')
+    const edit = screen.getByTestId('overlay-layer-hover-preview-edit')
+    expect(edit.parentElement?.className).toContain('shrink-0')
+    expect(edit.parentElement).toBe(screen.getByTestId('overlay-layer-hover-preview-status').parentElement)
   })
 
-  it('shows the Auto Layer Preview state next to its label', () => {
+  it('shows the Auto Layer Preview state next to its Edit button', () => {
     const { rerender } = render(<KeycodesOverlayPanel {...DEFAULT_PROPS} layerPreviewSettings={layerPreviewSettings()} />)
     const status = screen.getByTestId('overlay-layer-hover-preview-status')
     expect(status).toHaveTextContent('On')
@@ -559,8 +549,9 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
       <KeycodesOverlayPanel {...ALL_ROWS} quickSelect={undefined} onQuickSelectChange={undefined} hasMatrixTester={false} />,
     )
     const grids = container.querySelectorAll('.grid-cols-2')
-    expect(grids).toHaveLength(1)
+    expect(grids).toHaveLength(2)
     expect(grids[0].contains(screen.getByTestId('overlay-auto-advance-row'))).toBe(true)
+    expect(grids[1].contains(screen.getByTestId('overlay-view-matrix-row'))).toBe(true)
   })
 
   it('shows Fav Hover Details on by default in its own row and flips it', () => {

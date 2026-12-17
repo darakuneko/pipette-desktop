@@ -9,8 +9,8 @@ import { LayoutOptionsPanel } from './LayoutOptionsPanel'
 import { IMPORT_BTN } from './layout-store-types'
 import { ROW_CLASS, toggleTrackClass, toggleKnobClass } from './modal-controls'
 import { LockRecOffConfirmModal } from './LockRecOffConfirmModal'
-import { LayerPreviewSettingsCard } from './LayerPreviewSettingsCard'
-import type { LayerPreviewSettings } from './LayerPreviewSettingsModal'
+import { OverlaySettingsCard } from './OverlaySettingsCard'
+import { LayerPreviewSettingsModal, type LayerPreviewSettings } from './LayerPreviewSettingsModal'
 
 type OverlayTab = 'layout' | 'tools' | 'data'
 
@@ -63,13 +63,11 @@ interface Props {
   // Tools
   autoAdvance: boolean
   onAutoAdvanceChange?: (enabled: boolean) => void
-  // View Matrix mode toggle (Edit / Done)
-  viewMatrixActive?: boolean
+  // Enters View Matrix mode (the View Matrix card's Edit)
   onToggleViewMatrixMode?: () => void
-  // View Matrix wiring overlay — persisted display toggle, independent of
-  // Edit/Done mode above (it stays in effect through the mode too).
+  // View Matrix wiring overlay — persisted display toggle, shown as the View
+  // Matrix card's state (switched in the mode's panel, `ViewMatrixPanel.tsx`).
   viewMatrixWires?: boolean
-  onViewMatrixWiresChange?: (next: boolean) => void
   // Layer hover preview on the keymap editor (persisted per keyboard).
   layerPreviewSettings?: LayerPreviewSettings
   // Fav Hover Details: entry hover bubble on the keymap and picker tiles (persisted per keyboard).
@@ -112,10 +110,8 @@ export function KeycodesOverlayPanel({
   onLayoutOptionChange,
   autoAdvance,
   onAutoAdvanceChange,
-  viewMatrixActive,
   onToggleViewMatrixMode,
   viewMatrixWires,
-  onViewMatrixWiresChange,
   layerPreviewSettings,
   entryHoverPreview = true,
   onEntryHoverPreviewChange,
@@ -293,7 +289,13 @@ export function KeycodesOverlayPanel({
                 testId="overlay-auto-advance"
               />
               {layerPreviewSettings && (
-                <LayerPreviewSettingsCard settings={layerPreviewSettings} />
+                <OverlaySettingsCard
+                  label={t('editorSettings.layerHoverPreview')} on={layerPreviewSettings.enabled}
+                  testId="overlay-layer-hover-preview"
+                  renderModal={(open, onClose) => (
+                    <LayerPreviewSettingsModal open={open} onClose={onClose} settings={layerPreviewSettings} />
+                  )}
+                />
               )}
             </div>
 
@@ -316,37 +318,53 @@ export function KeycodesOverlayPanel({
               </div>
             )}
 
-            {/* View Matrix row: label + Edit/Done button on the left, the
-                persisted wiring-overlay toggle on the right — independent
-                of each other (the toggle stays in effect through Edit
-                mode, and Edit mode doesn't touch the toggle). */}
-            {onToggleViewMatrixMode && (
-              <div className={ROW_CLASS} data-testid="overlay-view-matrix-row">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-content">
-                    {t('editor.viewMatrix.label')}
-                  </span>
-                  <button
-                    type="button"
-                    aria-pressed={!!viewMatrixActive}
-                    className={IMPORT_BTN}
-                    onClick={onToggleViewMatrixMode}
-                    data-testid="overlay-view-matrix-edit-button"
-                  >
-                    {viewMatrixActive ? t('editor.viewMatrix.done') : t('editor.viewMatrix.edit')}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={!!viewMatrixWires}
-                  aria-label={t('editor.viewMatrix.wires')}
-                  className={toggleTrackClass(!!viewMatrixWires)}
-                  onClick={() => onViewMatrixWiresChange?.(!viewMatrixWires)}
-                  data-testid="overlay-view-matrix-wires-toggle"
-                >
-                  <span className={toggleKnobClass(!!viewMatrixWires)} />
-                </button>
+            {(onToggleViewMatrixMode || !isDummy) && (
+              <div className={HALF_ROW_CLASS}>
+                {/* View Matrix card: the Wires state, and Edit enters the mode,
+                    whose panel (`ViewMatrixPanel.tsx`) switches Wires. */}
+                {onToggleViewMatrixMode && (
+                  <OverlaySettingsCard
+                    label={t('editor.viewMatrix.label')} on={!!viewMatrixWires}
+                    testId="overlay-view-matrix" onEdit={onToggleViewMatrixMode}
+                  />
+                )}
+                {/* Lock button + status */}
+                {!isDummy && (
+                  <div className={`${ROW_CLASS} min-w-0`} data-testid="overlay-lock-row">
+                    {/* Laid out like `OverlaySettingsCard.tsx`: the state
+                        sits with the button, and only the label gives way. */}
+                    <span className="min-w-0 truncate text-sm font-medium text-content">
+                      {t('settings.security')}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span
+                        className={`text-xs ${unlocked ? 'text-warning' : 'text-accent'}`}
+                        data-testid="overlay-lock-status"
+                      >
+                        {unlocked ? t('statusBar.unlocked') : t('statusBar.locked')}
+                      </span>
+                      <button
+                        type="button"
+                        // Before unlockStatusKnown, the device's unlock state is
+                        // a locked-looking placeholder with no unlock-combo keys
+                        // read yet — opening the non-cancelable UnlockDialog
+                        // (`UnlockDialog.tsx`) at that point would strand the
+                        // user, so the Unlock side stays disabled until the real
+                        // status has landed.
+                        disabled={!unlocked && !unlockStatusKnown}
+                        className={`${IMPORT_BTN} disabled:opacity-50`}
+                        onClick={() => {
+                          if (!unlocked) onUnlock?.()
+                          else if (typingRecordEnabled) setShowLockConfirm(true)
+                          else onLock?.()
+                        }}
+                        data-testid="overlay-lock-button"
+                      >
+                        {unlocked ? t('security.lock') : t('security.unlock')}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -390,40 +408,6 @@ export function KeycodesOverlayPanel({
               </div>
             )}
 
-            {/* Lock button + status */}
-            {!isDummy && (
-              <div className={ROW_CLASS} data-testid="overlay-lock-row">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-medium text-content">
-                    {t('settings.security')}
-                  </span>
-                  <span
-                    className={`text-xs ${unlocked ? 'text-warning' : 'text-accent'}`}
-                    data-testid="overlay-lock-status"
-                  >
-                    {unlocked ? t('statusBar.unlocked') : t('statusBar.locked')}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  // Before unlockStatusKnown, the device's unlock state is
-                  // a locked-looking placeholder with no unlock-combo keys
-                  // read yet — opening the non-cancelable UnlockDialog at
-                  // that point would strand the user, so the Unlock side
-                  // stays disabled until the real status has landed.
-                  disabled={!unlocked && !unlockStatusKnown}
-                  className={`${IMPORT_BTN} disabled:opacity-50`}
-                  onClick={() => {
-                    if (!unlocked) onUnlock?.()
-                    else if (typingRecordEnabled) setShowLockConfirm(true)
-                    else onLock?.()
-                  }}
-                  data-testid="overlay-lock-button"
-                >
-                  {unlocked ? t('security.lock') : t('security.unlock')}
-                </button>
-              </div>
-            )}
             <LockRecOffConfirmModal
               open={showLockConfirm}
               onConfirm={() => {

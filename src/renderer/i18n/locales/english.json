@@ -1,5 +1,5 @@
 {
-  "version": "0.1.134",
+  "version": "0.1.135",
   "name": "English",
   "common": {
     "save": "Save",
@@ -33,6 +33,8 @@
     "synced": "Synced",
     "installed": "Installed",
     "edit": "Edit",
+    "on": "On",
+    "off": "Off",
     "done": "Done",
     "findOnHub": "Find on Hub",
     "searchPlaceholder": "Search Pipette Hub (type 2 or more characters)...",
@@ -81,7 +83,6 @@
     "autoAdvance": "Auto Move",
     "viewMatrix": {
       "label": "View Matrix",
-      "edit": "Edit",
       "done": "Done",
       "rowLabel": "Row",
       "colLabel": "Col",
@@ -1987,9 +1988,6 @@
     "entryHoverPreview": "Fav Hover Details",
     "keyEditorZoom": "Key Editor Zoom",
     "layerPreview": {
-      "on": "On",
-      "off": "Off",
-      "edit": "Edit",
       "enabled": "Preview on Hover",
       "delay": "Delay Before Preview",
       "autoSwitch": "Switch to Previewed Layer",

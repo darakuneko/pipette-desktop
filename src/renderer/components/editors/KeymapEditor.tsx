@@ -47,7 +47,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
     tapHoldSupported, mouseKeysSupported, magicSupported, graveEscapeSupported,
     autoShiftSupported, oneShotKeysSupported, comboSettingsSupported,
     supportedQsids, qmkSettingsGet, qmkSettingsSet, qmkSettingsReset, onSettingsUpdate,
-    autoAdvance = true, viewMatrix, onViewMatrixChange, viewMatrixWires, layerPreviewSettings,
+    autoAdvance = true, viewMatrix, onViewMatrixChange, viewMatrixWires, onViewMatrixWiresChange, layerPreviewSettings,
     basicViewType, splitKeyMode,
     quickSelect, keyboardLayout = 'qwerty',
     keymapPackName, onRequestKeymapApply,
@@ -161,7 +161,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
     viewMatrixMode, handleToggleViewMatrixMode, gatedHandleKeycodeSelect,
     panelProps: viewMatrixPanelProps, paneProps: viewMatrixPaneProps,
   } = useViewMatrixEditing({
-    layout, viewMatrix, onViewMatrixChange, viewMatrixWires, rows, cols, selectableKeys,
+    layout, viewMatrix, onViewMatrixChange, viewMatrixWires, onViewMatrixWiresChange, rows, cols, selectableKeys,
     matrixMode, handleMatrixToggle, handleDeselect, handleKeycodeSelect,
   })
 
@@ -332,9 +332,9 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
         {/* View Matrix mode's left pane — replaces the layer selector slot
             that normally sits below, since this row is now the only one
             rendered (the keycode picker row is hidden for the mode's
-            duration). Its Edit toggle (rendered ON) is the sole way back
-            to normal editing now that the overlay panel's own toggle is
-            hidden along with the rest of the picker. */}
+            duration). Its Done button is the sole way back to normal
+            editing, since the overlay panel's View Matrix card is hidden
+            along with the rest of the picker. */}
         {!typingTestMode && viewMatrixMode.active && (
           <ViewMatrixPanel onReset={() => onViewMatrixChange?.(undefined)} {...viewMatrixPanelProps} />
         )}
@@ -449,9 +449,9 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
       )}
 
       {/* The entire keycode picker area — tabs, tiles, and the overlay panel
-          (incl. its own View Matrix Edit/Done button) — is hidden while
+          (incl. its View Matrix card) — is hidden while
           View Matrix mode is active; ViewMatrixPanel above is the mode's
-          only surface, and its own toggle is the sole way back to normal
+          only surface, and its Done button is the sole way back to normal
           editing. Rendered as a SIBLING of `keymap-surface` above, never
           inside it — see `KeymapPickerRegion`. */}
       {!typingTestMode && !viewMatrixMode.active && (

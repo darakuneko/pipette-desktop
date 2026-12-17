@@ -13,8 +13,9 @@ export interface UseViewMatrixModeReturn {
   active: boolean
   enter: () => void
   exit: () => void
-  /** Toggles `active` — this is the same "Edit" / "Done" button in the
-   *  Keycodes overlay panel driving both directions. */
+  /** Toggles `active`: the View Matrix card's Edit button (Settings /
+   *  Import tab) enters the mode and the View Matrix panel's Done button
+   *  leaves it. */
   toggle: () => void
   /** Physical positions ("row,col") of the keys currently selected for
    *  View Matrix editing — the panel's Row/Col selects act on this set.
