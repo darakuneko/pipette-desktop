@@ -6,9 +6,11 @@
 // whole keyboard with the target layer's contents without touching
 // `currentLayer`, the selection or the undo history. A key or encoder
 // preview ends as soon as the pointer leaves it; a panel preview ends when
-// the panel calls `onHoverEnd`.
+// the panel calls `onHoverEnd`. With auto-switch on, a preview that stays
+// on for the set time switches `currentLayer` to it, as a click on the
+// layer panel would.
 
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { serialize } from '../../../shared/keycodes/keycodes'
 import { getLayerOpTarget } from '../../../shared/keycodes/keycodes-classify'
 import type { KleKey } from '../../../shared/kle/types'
@@ -18,6 +20,16 @@ import { useLatestRef } from '../../hooks/use-latest-ref'
 import { useHideOnChange } from '../../hooks/use-hide-on-change'
 import { EMPTY_REMAPPED } from './keymap-editor-types'
 import { useLayerKeycodes } from './use-layer-keycodes'
+
+/** The Auto Layer Preview timing, as the keyboard's settings hold it. */
+export interface LayerHoverTiming {
+  /** Dwell before a preview shows. */
+  delayMs: number
+  /** Switch to the previewed layer once its preview has stayed on for
+   *  `autoSwitchMs`. */
+  autoSwitch: boolean
+  autoSwitchMs: number
+}
 
 /** What `KeymapEditor` hands `KeymapPrimaryPane` for the preview. */
 export interface LayerHoverPreviewInput {
@@ -37,6 +49,12 @@ export interface LayerHoverPreviewInput {
   blocked: boolean
   /** The Auto Layer Preview toggle. Omitted means on. */
   enabled?: boolean
+  /** Omitted (an editor without the keyboard's settings) means
+   *  `SHARED_BUBBLE_OPEN_DELAY_MS` (`use-shared-hover-bubble.ts`) and no
+   *  auto-switch. */
+  timing?: LayerHoverTiming
+  /** What a click on the layer panel calls; auto-switch calls it too. */
+  onLayerChange?: (layer: number) => void
 }
 
 export interface UseLayerHoverPreviewOptions extends Omit<LayerHoverPreviewInput, 'blocked' | 'enabled' | 'layerLabel'> {
@@ -96,6 +114,26 @@ interface PreviewTarget {
   encoderLayout: Map<string, number>
   deviceKey?: string
   surfaceKey: string
+}
+
+/** The inputs a preview is checked against. */
+interface PreviewInputs {
+  currentLayer: number
+  keymap: Map<string, number>
+  encoderLayout: Map<string, number>
+  deviceKey?: string
+  surfaceKey: string
+  disabled: boolean
+}
+
+/** True while `target` was started under the same inputs as `s`. */
+function isStartedUnder(target: PreviewTarget, s: PreviewInputs): boolean {
+  return !s.disabled
+    && target.currentLayer === s.currentLayer
+    && target.keymap === s.keymap
+    && target.encoderLayout === s.encoderLayout
+    && target.deviceKey === s.deviceKey
+    && target.surfaceKey === s.surfaceKey
 }
 
 /** Target layer of a raw keycode read on `currentLayer`. Null for a
@@ -167,26 +205,41 @@ const NO_ENCODER_KEYCODES: [string, string] = ['KC_NO', 'KC_NO']
 export function useLayerHoverPreview({
   layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, remapLabel,
   deviceKey, raw, disabled, surfaceKey, realKeycodes, realRemappedKeys, realEncoderKeycodes, realRemappedEncoders,
+  timing, onLayerChange,
 }: UseLayerHoverPreviewOptions): UseLayerHoverPreviewReturn {
   const { target, show, showNow, hide } = useSharedHoverBubble<PreviewTarget>()
 
   const previewLayer = target
-    && !disabled
-    && target.currentLayer === currentLayer
-    && target.keymap === keymap
-    && target.encoderLayout === encoderLayout
-    && target.deviceKey === deviceKey
-    && target.surfaceKey === surfaceKey
+    && isStartedUnder(target, { currentLayer, keymap, encoderLayout, deviceKey, surfaceKey, disabled })
     ? target.layer
     : null
   const panelPreviewShown = previewLayer !== null && target?.source.kind === 'panel'
 
   // Read through a ref so the hover callbacks stay referentially stable —
   // they reach every memoized key and encoder widget, and a new function on each
-  // keymap edit or layer switch would re-render the whole board.
+  // keymap edit, layer switch or settings change would re-render the whole board.
   const latestRef = useLatestRef({
-    layers, currentLayer, keymap, encoderLayout, deviceKey, surfaceKey, disabled,
+    layers, currentLayer, keymap, encoderLayout, deviceKey, surfaceKey, disabled, delayMs: timing?.delayMs, onLayerChange,
+    target,
   })
+
+  // The pending auto-switch. A new hover or the end of the hover drops it
+  // at once: the old preview stays on screen while a new one waits for its
+  // dwell, and a hide only reaches the effect below after the commit.
+  const autoSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const cancelAutoSwitch = useCallback(() => {
+    if (autoSwitchTimerRef.current === null) return
+    clearTimeout(autoSwitchTimerRef.current)
+    autoSwitchTimerRef.current = null
+  }, [])
+  // The shown preview whose switch a hover dropped. It stays dropped until
+  // another preview shows, so a timing change that re-runs the effect
+  // below can't start it again.
+  const droppedTargetRef = useRef<PreviewTarget | null>(null)
+  const dropAutoSwitch = useCallback(() => {
+    droppedTargetRef.current = latestRef.current.target
+    cancelAutoSwitch()
+  }, [latestRef, cancelAutoSwitch])
 
   // True from the first visible panel preview until `end` or a key /
   // encoder hover, so the next number switches without a dwell, also after
@@ -200,10 +253,12 @@ export function useLayerHoverPreview({
 
   const end = useCallback(() => {
     panelSweepRef.current = false
+    dropAutoSwitch()
     hide()
-  }, [hide])
+  }, [hide, dropAutoSwitch])
 
   const showFrom = useCallback((source: LayerHoverSource) => {
+    dropAutoSwitch()
     const s = latestRef.current
     const fast = source.kind === 'panel' && panelSweepRef.current
     if (source.kind !== 'panel') panelSweepRef.current = false
@@ -212,12 +267,13 @@ export function useLayerHoverPreview({
       hide()
       return
     }
-    const open = fast ? showNow : show
-    open({
+    const next: PreviewTarget = {
       layer, source, currentLayer: s.currentLayer, keymap: s.keymap, encoderLayout: s.encoderLayout,
       deviceKey: s.deviceKey, surfaceKey: s.surfaceKey,
-    })
-  }, [latestRef, show, showNow, hide])
+    }
+    if (fast) showNow(next)
+    else show(next, s.delayMs)
+  }, [latestRef, show, showNow, hide, dropAutoSwitch])
 
   const onKeyHover = useCallback((key: KleKey) => {
     showFrom({ kind: 'key', row: key.row, col: key.col })
@@ -232,6 +288,29 @@ export function useLayerHoverPreview({
   }, [showFrom])
 
   useHideOnChange(end, [currentLayer, keymap, encoderLayout, deviceKey, surfaceKey, disabled])
+
+  const autoSwitchMs = timing?.autoSwitch ? timing.autoSwitchMs : null
+  // Counts from the moment a preview shows; another target (a new hover,
+  // the panel's next number) starts the count again, and anything that
+  // drops the preview, a new hover or unmounting stops it. The preview and
+  // the inputs are checked once more when it fires, since they can change
+  // between a commit and the effect that would have stopped it.
+  useEffect(() => {
+    if (autoSwitchMs === null || previewLayer === null || target === null) return
+    if (target === droppedTargetRef.current) return
+    const shown = target
+    autoSwitchTimerRef.current = setTimeout(() => {
+      autoSwitchTimerRef.current = null
+      const s = latestRef.current
+      const change = s.onLayerChange
+      if (!change || s.target !== shown || !isStartedUnder(shown, s)
+        || resolveSourceLayer(shown.source, s) !== shown.layer) return
+      // Same as after a click: the panel's next number waits for a dwell.
+      end()
+      change(shown.layer)
+    }, autoSwitchMs)
+    return cancelAutoSwitch
+  }, [autoSwitchMs, previewLayer, target, latestRef, end, cancelAutoSwitch])
 
   // Built once per shown preview (the builders are memoized on the
   // keymap / encoder layout / remap inputs), never per hover event.

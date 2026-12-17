@@ -224,6 +224,9 @@ export function useKeymapHistoryActions({
       const target = e.target as Element | null
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
       if (target?.closest?.('[contenteditable]')) return
+      // A modal over the editor owns the keyboard; the keymap behind it
+      // must not change.
+      if (document.querySelector('[role="dialog"]')) return
       const mod = e.ctrlKey || e.metaKey
       if (!mod) return
       const key = e.key.toLowerCase()

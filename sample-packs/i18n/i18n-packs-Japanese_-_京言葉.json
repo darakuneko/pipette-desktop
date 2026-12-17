@@ -1,5 +1,5 @@
 {
-  "version": "0.1.133",
+  "version": "0.1.134",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -1975,7 +1975,18 @@
     "quickSelect": "キーの即時選択",
     "layerHoverPreview": "レイヤーの自動お披露目",
     "entryHoverPreview": "お気に入りの中身をホバーでお披露目",
-    "keyEditorZoom": "エディタズーム"
+    "keyEditorZoom": "エディタズーム",
+    "layerPreview": {
+      "on": "オン",
+      "off": "オフ",
+      "edit": "編集しますえ",
+      "enabled": "ホバーでお披露目",
+      "delay": "お披露目までの間",
+      "autoSwitch": "お披露目中のレイヤーへお移りやす",
+      "autoSwitchHint": "お披露目が下の間ずっと続いたら、そのレイヤーへお移りしますえ。",
+      "autoSwitchDelay": "お移りまでの間",
+      "ms": "ms"
+    }
   },
   "hub": {
     "uploadToHub": "アップロードしますえ",

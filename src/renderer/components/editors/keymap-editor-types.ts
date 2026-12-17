@@ -13,6 +13,7 @@ import type { FavHubEntryResult } from './FavoriteHubActions'
 import type { KeymapRewriteTable } from '../../../shared/keymap/keymap-apply'
 import type { RemapKind } from '../keyboard/constants'
 import type { TimelineHandoff } from '../../hooks/useRunTimelineHandoff'
+import type { LayerPreviewSettings } from './LayerPreviewSettingsModal'
 
 export const MIN_SCALE = 0.3
 export const MAX_SCALE = 2.0
@@ -145,10 +146,11 @@ export interface KeymapEditorProps {
    *  mode is active — see `PipetteSettings.viewMatrixWires`. */
   viewMatrixWires?: boolean
   onViewMatrixWiresChange?: (next: boolean) => void
-  /** Hovering a layer key previews its target layer — see
-   *  `PipetteSettings.layerHoverPreview`. Omitted means on. */
-  layerHoverPreview?: boolean
-  onLayerHoverPreviewChange?: (enabled: boolean) => void
+  /** Auto Layer Preview: hovering a layer key or a layer number previews
+   *  that layer — see `PipetteSettings.layerHoverPreview`
+   *  (`pipette-settings.ts`) and the timing fields after it. Omitted means on with the default dwell, no
+   *  auto-switch, and no Auto Layer Preview card in Settings / Import. */
+  layerPreviewSettings?: LayerPreviewSettings
   /** Hovering a macro, Tap Dance, Combo, Key Override or Alt Repeat Key
    *  shows it in full — see
    *  `PipetteSettings.entryHoverPreview`. Only drives the Settings / Import

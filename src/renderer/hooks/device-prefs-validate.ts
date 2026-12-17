@@ -3,7 +3,7 @@
 import type { KeyboardLayoutId } from '../data/keyboard-layouts'
 import { MIN_SCALE, MAX_SCALE } from '../components/editors/keymap-editor-types'
 import type { TypingTestResult, ViewMode, TypingTestMemory, TypingTestMemoryWord, TypingTestComparisonBaselines, ViewMatrixCell } from '../../shared/types/pipette-settings'
-import { VIEW_MODES, clampViewOnlyOpacity, isTypingTestComparisonBaselines } from '../../shared/types/pipette-settings'
+import { VIEW_MODES, clampViewOnlyOpacity, isTypingTestComparisonBaselines, clampMs, LAYER_HOVER_PREVIEW_DELAY_MS, LAYER_HOVER_AUTO_SWITCH_MS } from '../../shared/types/pipette-settings'
 import { isNonNegInt, isValidTypingTestResult, sanitizeTypingTestResult } from '../typing-test/typing-test-result-sanitize'
 import type { TypingTestConfig, RomajiDetailSettings, RomajiCaseStyle, WeakSpotDetailSettings } from '../typing-test/types'
 import { DEFAULT_DISPLAY_LINES, DEFAULT_FONT_SIZE, clampDisplayLines, clampFontSize } from '../typing-test/types'
@@ -282,12 +282,15 @@ export interface ValidatedPrefs {
   viewMatrix?: Record<string, ViewMatrixCell>
   viewMatrixWires: boolean
   layerHoverPreview: boolean
+  layerHoverPreviewDelayMs: number
+  layerHoverAutoSwitch: boolean
+  layerHoverAutoSwitchMs: number
   entryHoverPreview: boolean
   keycodeTabOrder?: string[]
 }
 
 export function validateIpcPrefs(
-  data: { keyboardLayout: string; autoAdvance: boolean; layerPanelOpen?: boolean; basicViewType?: string; splitKeyMode?: string; quickSelect?: boolean; keymapScale?: number; keyEditorZoom?: number; layerNames?: string[]; typingTestResults?: TypingTestResult[]; typingTestConfig?: unknown; typingTestMonkeytypeConfig?: unknown; typingTestLanguage?: unknown; typingTestViewOnly?: boolean; typingTestViewOnlyWindowSize?: unknown; typingTestViewOnlyAlwaysOnTop?: boolean; typingTestViewOnlyOpacity?: unknown; typingTestMemory?: unknown; typingTestDisplayLines?: unknown; typingTestFontSize?: unknown; typingTestHideKeymap?: boolean; typingTestHideStatsRow?: boolean; typingTestHideControls?: boolean; typingTestSaveUnnamed?: boolean; typingTestComparisonBaselines?: unknown; typingTestSettingsPanelOpen?: boolean; typingRecordEnabled?: boolean; viewMode?: unknown; viewMatrix?: Record<string, ViewMatrixCell>; viewMatrixWires?: unknown; layerHoverPreview?: unknown; entryHoverPreview?: unknown; keycodeTabOrder?: unknown } | null,
+  data: { keyboardLayout: string; autoAdvance: boolean; layerPanelOpen?: boolean; basicViewType?: string; splitKeyMode?: string; quickSelect?: boolean; keymapScale?: number; keyEditorZoom?: number; layerNames?: string[]; typingTestResults?: TypingTestResult[]; typingTestConfig?: unknown; typingTestMonkeytypeConfig?: unknown; typingTestLanguage?: unknown; typingTestViewOnly?: boolean; typingTestViewOnlyWindowSize?: unknown; typingTestViewOnlyAlwaysOnTop?: boolean; typingTestViewOnlyOpacity?: unknown; typingTestMemory?: unknown; typingTestDisplayLines?: unknown; typingTestFontSize?: unknown; typingTestHideKeymap?: boolean; typingTestHideStatsRow?: boolean; typingTestHideControls?: boolean; typingTestSaveUnnamed?: boolean; typingTestComparisonBaselines?: unknown; typingTestSettingsPanelOpen?: boolean; typingRecordEnabled?: boolean; viewMode?: unknown; viewMatrix?: Record<string, ViewMatrixCell>; viewMatrixWires?: unknown; layerHoverPreview?: unknown; layerHoverPreviewDelayMs?: unknown; layerHoverAutoSwitch?: unknown; layerHoverAutoSwitchMs?: unknown; entryHoverPreview?: unknown; keycodeTabOrder?: unknown } | null,
   defaultLayout: KeyboardLayoutId,
   defaultAutoAdvance: boolean,
   defaultLayerPanelOpen: boolean,
@@ -380,6 +383,9 @@ export function validateIpcPrefs(
     viewMatrix: data.viewMatrix,
     viewMatrixWires: typeof data.viewMatrixWires === 'boolean' ? data.viewMatrixWires : false,
     layerHoverPreview: typeof data.layerHoverPreview === 'boolean' ? data.layerHoverPreview : true,
+    layerHoverPreviewDelayMs: clampMs(data.layerHoverPreviewDelayMs, LAYER_HOVER_PREVIEW_DELAY_MS),
+    layerHoverAutoSwitch: data.layerHoverAutoSwitch === true,
+    layerHoverAutoSwitchMs: clampMs(data.layerHoverAutoSwitchMs, LAYER_HOVER_AUTO_SWITCH_MS),
     entryHoverPreview: typeof data.entryHoverPreview === 'boolean' ? data.entryHoverPreview : true,
     keycodeTabOrder: validateKeycodeTabOrder(data.keycodeTabOrder),
   }

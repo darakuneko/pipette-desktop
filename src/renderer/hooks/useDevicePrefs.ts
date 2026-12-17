@@ -15,7 +15,7 @@ import type { UseDevicePrefsReturn } from './device-prefs-types'
 import type { KeyboardLayoutId } from '../data/keyboard-layouts'
 import type { BasicViewType, SplitKeyMode } from '../../shared/types/app-config'
 import type { PipetteSettings, ViewMode, ViewMatrixCell } from '../../shared/types/pipette-settings'
-import { VIEW_ONLY_OPACITY_DEFAULT } from '../../shared/types/pipette-settings'
+import { VIEW_ONLY_OPACITY_DEFAULT, LAYER_HOVER_PREVIEW_DELAY_MS, LAYER_HOVER_AUTO_SWITCH_MS, clampMs } from '../../shared/types/pipette-settings'
 
 export type { KeyboardLayoutId, AutoLockMinutes, BasicViewType, SplitKeyMode } from './device-prefs-types'
 export type { UseDevicePrefsReturn } from './device-prefs-types'
@@ -61,6 +61,9 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     viewMatrix, updateViewMatrix,
     viewMatrixWires, updateViewMatrixWires,
     layerHoverPreview, updateLayerHoverPreview,
+    layerHoverPreviewDelayMs, updateLayerHoverPreviewDelayMs,
+    layerHoverAutoSwitch, updateLayerHoverAutoSwitch,
+    layerHoverAutoSwitchMs, updateLayerHoverAutoSwitchMs,
     entryHoverPreview, updateEntryHoverPreview,
     keycodeTabOrder, updateKeycodeTabOrder,
     appliedUid, setAppliedUid,
@@ -177,6 +180,23 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     savePrefs({ layerHoverPreview: enabled })
   }, [savePrefs, updateLayerHoverPreview])
 
+  const setLayerHoverPreviewDelayMs = useCallback((ms: number) => {
+    const clamped = clampMs(ms, LAYER_HOVER_PREVIEW_DELAY_MS)
+    updateLayerHoverPreviewDelayMs(clamped)
+    savePrefs({ layerHoverPreviewDelayMs: clamped })
+  }, [savePrefs, updateLayerHoverPreviewDelayMs])
+
+  const setLayerHoverAutoSwitch = useCallback((enabled: boolean) => {
+    updateLayerHoverAutoSwitch(enabled)
+    savePrefs({ layerHoverAutoSwitch: enabled })
+  }, [savePrefs, updateLayerHoverAutoSwitch])
+
+  const setLayerHoverAutoSwitchMs = useCallback((ms: number) => {
+    const clamped = clampMs(ms, LAYER_HOVER_AUTO_SWITCH_MS)
+    updateLayerHoverAutoSwitchMs(clamped)
+    savePrefs({ layerHoverAutoSwitchMs: clamped })
+  }, [savePrefs, updateLayerHoverAutoSwitchMs])
+
   const setEntryHoverPreview = useCallback((enabled: boolean) => {
     updateEntryHoverPreview(enabled)
     savePrefs({ entryHoverPreview: enabled })
@@ -243,6 +263,9 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
       viewMode: 'editor',
       viewMatrixWires: false,
       layerHoverPreview: true,
+      layerHoverPreviewDelayMs: LAYER_HOVER_PREVIEW_DELAY_MS.default,
+      layerHoverAutoSwitch: false,
+      layerHoverAutoSwitchMs: LAYER_HOVER_AUTO_SWITCH_MS.default,
       entryHoverPreview: true,
     }
     applyValidated(resolved)
@@ -296,6 +319,9 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     viewMatrix,
     viewMatrixWires,
     layerHoverPreview,
+    layerHoverPreviewDelayMs,
+    layerHoverAutoSwitch,
+    layerHoverAutoSwitchMs,
     entryHoverPreview,
     keycodeTabOrder,
     appliedUid,
@@ -330,6 +356,9 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     setViewMatrix,
     setViewMatrixWires,
     setLayerHoverPreview,
+    setLayerHoverPreviewDelayMs,
+    setLayerHoverAutoSwitch,
+    setLayerHoverAutoSwitchMs,
     setEntryHoverPreview,
     setKeycodeTabOrder,
     setKeyEditorZoom,

@@ -43,11 +43,11 @@ vi.mock('../../keyboard/KeyboardWidget', () => ({
   },
 }))
 
-// Renders the real overlay (panelOverlay) so the Settings / Import
-// toggle is reachable.
+// Renders the real overlay (panelOverlay) and its open button
+// (tabBarRight) so the Settings / Import card is reachable.
 vi.mock('../../keycodes/TabbedKeycodes', () => ({
-  TabbedKeycodes: (props: { panelOverlay?: ReactNode }) => (
-    <div data-testid="tabbed-keycodes">{props.panelOverlay}</div>
+  TabbedKeycodes: (props: { panelOverlay?: ReactNode; tabBarRight?: ReactNode }) => (
+    <div data-testid="tabbed-keycodes">{props.tabBarRight}{props.panelOverlay}</div>
   ),
 }))
 
@@ -88,6 +88,7 @@ vi.mock('../TapDanceModal', () => ({ TapDanceModal: () => null }))
 vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 
 import { KeymapEditor } from '../KeymapEditor'
+import type { LayerPreviewSettings } from '../LayerPreviewSettingsModal'
 import { SHARED_BUBBLE_OPEN_DELAY_MS } from '../../../hooks/use-shared-hover-bubble'
 import type { KleKey } from '../../../../shared/kle/types'
 
@@ -144,42 +145,116 @@ describe('KeymapEditor — Auto Layer Preview setting', () => {
   })
 
   it('does not preview when the setting is off', () => {
-    render(<KeymapEditor {...defaultProps({ layerHoverPreview: false })} />)
+    render(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings({ enabled: false }) })} />)
     hoverLayerKeyAndDwell()
     expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
     expect(screen.getByTestId('keyboard-widget')).toHaveTextContent('KC_5')
   })
 
   it('turning it off hides a visible preview, which does not come back when turned on again', () => {
-    const { rerender } = render(<KeymapEditor {...defaultProps({ layerHoverPreview: true })} />)
+    const { rerender } = render(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings() })} />)
     hoverLayerKeyAndDwell()
     expect(screen.getByTestId('layer-label')).toHaveTextContent('Preview - Layer 1')
 
-    rerender(<KeymapEditor {...defaultProps({ layerHoverPreview: false })} />)
+    rerender(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings({ enabled: false }) })} />)
     expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
-    rerender(<KeymapEditor {...defaultProps({ layerHoverPreview: true })} />)
+    rerender(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings() })} />)
     act(() => { vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS) })
     expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
   })
 
   it('turning it off cancels a pending preview', () => {
-    const { rerender } = render(<KeymapEditor {...defaultProps({ layerHoverPreview: true })} />)
+    const { rerender } = render(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings() })} />)
     act(() => hoverKey?.(makeKey(0, 0), 'MO(1)', new DOMRect()))
-    rerender(<KeymapEditor {...defaultProps({ layerHoverPreview: false })} />)
-    rerender(<KeymapEditor {...defaultProps({ layerHoverPreview: true })} />)
+    rerender(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings({ enabled: false }) })} />)
+    rerender(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings() })} />)
     act(() => { vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS) })
     expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
   })
 
-  it('shows the setting in the Settings / Import tab and reports changes', () => {
-    const onLayerHoverPreviewChange = vi.fn()
-    render(<KeymapEditor {...defaultProps({ layerHoverPreview: false, onLayerHoverPreviewChange })} />)
-    const toggle = screen.getByTestId('overlay-layer-hover-preview-toggle')
+  it('shows the setting in the Settings / Import tab and reports changes from its modal', () => {
+    const settings = previewSettings({ enabled: false })
+    render(<KeymapEditor {...defaultProps({ layerPreviewSettings: settings })} />)
+    expect(screen.getByTestId('overlay-layer-hover-preview-status')).toHaveTextContent('editorSettings.layerPreview.off')
+    fireEvent.click(screen.getByTestId('overlay-layer-hover-preview-edit'))
+    const toggle = screen.getByTestId('layer-preview-enabled-toggle')
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(toggle)
-    expect(onLayerHoverPreviewChange).toHaveBeenCalledWith(true)
+    expect(settings.onEnabledChange).toHaveBeenCalledWith(true)
+  })
+
+  it('leaves the settings panel open behind the modal on clicks and Escape', () => {
+    render(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings() })} />)
+    const panelButton = screen.getByRole('button', { name: 'editorSettings.title' })
+    fireEvent.click(panelButton)
+    expect(panelButton).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByTestId('overlay-layer-hover-preview-edit'))
+    const modal = screen.getByTestId('layer-preview-settings-modal')
+    fireEvent.mouseDown(modal)
+    fireEvent.click(modal)
+    expect(panelButton).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByTestId('layer-preview-settings-modal')).not.toBeInTheDocument()
+    expect(panelButton).toHaveAttribute('aria-expanded', 'true')
+    // With the modal closed, an outside click closes the panel again.
+    fireEvent.mouseDown(document.body)
+    expect(panelButton).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('closes the settings panel on an outside click or Escape while no dialog is open', () => {
+    render(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings() })} />)
+    const panelButton = screen.getByRole('button', { name: 'editorSettings.title' })
+    fireEvent.click(panelButton)
+    expect(panelButton).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.mouseDown(document.body)
+    expect(panelButton).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(panelButton)
+    expect(panelButton).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(panelButton).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('waits for the set delay before previewing', () => {
+    render(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings({ delayMs: 1000 }) })} />)
+    act(() => hoverKey?.(makeKey(0, 0), 'MO(1)', new DOMRect()))
+    act(() => { vi.advanceTimersByTime(999) })
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Preview - Layer 1')
+  })
+
+  it('switches to the previewed layer once the preview has stayed on, with auto-switch on', () => {
+    const onLayerChange = vi.fn()
+    render(<KeymapEditor {...defaultProps({ onLayerChange, layerPreviewSettings: previewSettings({ autoSwitch: true, autoSwitchMs: 500 }) })} />)
+    hoverLayerKeyAndDwell()
+    act(() => { vi.advanceTimersByTime(499) })
+    expect(onLayerChange).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(onLayerChange).toHaveBeenCalledWith(1)
+  })
+
+  it('does not switch with auto-switch off', () => {
+    const onLayerChange = vi.fn()
+    render(<KeymapEditor {...defaultProps({ onLayerChange, layerPreviewSettings: previewSettings({ autoSwitchMs: 500 }) })} />)
+    hoverLayerKeyAndDwell()
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(onLayerChange).not.toHaveBeenCalled()
   })
 })
+
+function previewSettings(overrides: Partial<LayerPreviewSettings> = {}): LayerPreviewSettings {
+  return {
+    enabled: true,
+    delayMs: SHARED_BUBBLE_OPEN_DELAY_MS,
+    autoSwitch: false,
+    autoSwitchMs: 1000,
+    onEnabledChange: vi.fn(),
+    onDelayMsChange: vi.fn(),
+    onAutoSwitchChange: vi.fn(),
+    onAutoSwitchMsChange: vi.fn(),
+    ...overrides,
+  }
+}
 
 describe('KeymapEditor — layer panel hover preview', () => {
   beforeEach(() => {
@@ -212,10 +287,19 @@ describe('KeymapEditor — layer panel hover preview', () => {
   })
 
   it('does not preview when the setting is off', () => {
-    render(<KeymapEditor {...defaultProps({ layerHoverPreview: false })} />)
+    render(<KeymapEditor {...defaultProps({ layerPreviewSettings: previewSettings({ enabled: false }) })} />)
     hoverPanelNumber(1)
     act(() => { vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS) })
     expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 0')
+  })
+
+  it('switches to a hovered number\'s layer once the preview has stayed on, with auto-switch on', () => {
+    const onLayerChange = vi.fn()
+    render(<KeymapEditor {...defaultProps({ onLayerChange, layerPreviewSettings: previewSettings({ autoSwitch: true, autoSwitchMs: 500 }) })} />)
+    hoverPanelNumber(1)
+    act(() => { vi.advanceTimersByTime(SHARED_BUBBLE_OPEN_DELAY_MS) })
+    act(() => { vi.advanceTimersByTime(500) })
+    expect(onLayerChange).toHaveBeenCalledWith(1)
   })
 
   it('clicking the number switches layers and the preview goes with the real layer change', () => {

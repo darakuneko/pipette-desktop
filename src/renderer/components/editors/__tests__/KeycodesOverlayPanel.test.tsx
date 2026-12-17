@@ -4,6 +4,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { KeycodesOverlayPanel } from '../KeycodesOverlayPanel'
+import type { LayerPreviewSettings } from '../LayerPreviewSettingsModal'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -15,6 +16,10 @@ vi.mock('react-i18next', () => ({
         'editorSettings.keyEditorZoom': 'Key Editor Zoom',
         'editor.autoAdvance': 'Auto Move',
         'editorSettings.layerHoverPreview': 'Auto Layer Preview',
+        'editorSettings.layerPreview.on': 'On',
+        'editorSettings.layerPreview.off': 'Off',
+        'editorSettings.layerPreview.edit': 'Edit',
+        'editorSettings.layerPreview.enabled': 'Preview on Hover',
         'editorSettings.quickSelect': 'Instant Key Selection',
         'editorSettings.splitKeyMode': 'Separate Shift in Key Picker',
         'editorSettings.entryHoverPreview': 'Fav Hover Details',
@@ -36,6 +41,20 @@ vi.mock('react-i18next', () => ({
     },
   }),
 }))
+
+function layerPreviewSettings(overrides: Partial<LayerPreviewSettings> = {}): LayerPreviewSettings {
+  return {
+    enabled: true,
+    delayMs: 300,
+    autoSwitch: false,
+    autoSwitchMs: 1000,
+    onEnabledChange: vi.fn(),
+    onDelayMsChange: vi.fn(),
+    onAutoSwitchChange: vi.fn(),
+    onAutoSwitchMsChange: vi.fn(),
+    ...overrides,
+  }
+}
 
 const DEFAULT_PROPS = {
   hasLayoutOptions: false,
@@ -437,7 +456,7 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     ...DEFAULT_PROPS,
     onKeyEditorZoomChange: vi.fn(),
     keyEditorZoom: 100,
-    onLayerHoverPreviewChange: vi.fn(),
+    layerPreviewSettings: layerPreviewSettings(),
     quickSelect: false,
     onQuickSelectChange: vi.fn(),
     hasMatrixTester: true,
@@ -481,33 +500,39 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     for (const row of [first, second]) expect(row.className).toContain('contain-inline-size')
   })
 
-  it('keeps each half-width label wrappable and its switch from shrinking', () => {
+  it('keeps the Auto Layer Preview label wrappable and its Edit button from shrinking', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} />)
     const row = screen.getByTestId('overlay-layer-hover-preview-row')
     expect(row.className).toContain('min-w-0')
     expect(row.querySelector('span')?.className).toContain('min-w-0')
-    expect(screen.getByTestId('overlay-layer-hover-preview-toggle').className).toContain('shrink-0')
+    expect(screen.getByTestId('overlay-layer-hover-preview-edit').className).toContain('shrink-0')
   })
 
-  it('shows the Auto Layer Preview toggle on by default and flips it', () => {
-    const onLayerHoverPreviewChange = vi.fn()
-    render(<KeycodesOverlayPanel {...DEFAULT_PROPS} onLayerHoverPreviewChange={onLayerHoverPreviewChange} />)
-    const toggle = screen.getByRole('switch', { name: 'Auto Layer Preview' })
-    expect(toggle.getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(toggle)
-    expect(onLayerHoverPreviewChange).toHaveBeenCalledWith(false)
+  it('shows the Auto Layer Preview state next to its label', () => {
+    const { rerender } = render(<KeycodesOverlayPanel {...DEFAULT_PROPS} layerPreviewSettings={layerPreviewSettings()} />)
+    const status = screen.getByTestId('overlay-layer-hover-preview-status')
+    expect(status).toHaveTextContent('On')
+    expect(status.className).toContain('text-accent')
+    rerender(<KeycodesOverlayPanel {...DEFAULT_PROPS} layerPreviewSettings={layerPreviewSettings({ enabled: false })} />)
+    expect(status).toHaveTextContent('Off')
+    expect(status.className).toContain('text-content-muted')
+    // The on/off switch lives in the modal, not on the card.
+    expect(screen.queryByRole('switch', { name: 'Auto Layer Preview' })).not.toBeInTheDocument()
   })
 
-  it('reflects an off value and turns it back on', () => {
-    const onLayerHoverPreviewChange = vi.fn()
-    render(<KeycodesOverlayPanel {...DEFAULT_PROPS} layerHoverPreview={false} onLayerHoverPreviewChange={onLayerHoverPreviewChange} />)
-    const toggle = screen.getByTestId('overlay-layer-hover-preview-toggle')
-    expect(toggle.getAttribute('aria-checked')).toBe('false')
-    fireEvent.click(toggle)
-    expect(onLayerHoverPreviewChange).toHaveBeenCalledWith(true)
+  it('opens the settings modal from Edit and closes it', () => {
+    const settings = layerPreviewSettings()
+    render(<KeycodesOverlayPanel {...DEFAULT_PROPS} layerPreviewSettings={settings} />)
+    expect(screen.queryByTestId('layer-preview-settings-modal')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('overlay-layer-hover-preview-edit'))
+    expect(screen.getByTestId('layer-preview-settings-modal')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: 'Preview on Hover' }))
+    expect(settings.onEnabledChange).toHaveBeenCalledWith(false)
+    fireEvent.click(screen.getByTestId('layer-preview-settings-close'))
+    expect(screen.queryByTestId('layer-preview-settings-modal')).not.toBeInTheDocument()
   })
 
-  it('omits the Auto Layer Preview toggle without a change handler, leaving Auto Move alone in its row', () => {
+  it('omits the Auto Layer Preview card without settings, leaving Auto Move alone in its row', () => {
     render(<KeycodesOverlayPanel {...DEFAULT_PROPS} />)
     expect(screen.queryByTestId('overlay-layer-hover-preview-row')).not.toBeInTheDocument()
     expect(screen.getByTestId('overlay-auto-advance-row').parentElement?.children).toHaveLength(1)

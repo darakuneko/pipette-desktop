@@ -170,6 +170,26 @@ export function clampViewOnlyOpacity(raw: unknown): number {
   return Math.max(VIEW_ONLY_OPACITY_MIN, Math.min(VIEW_ONLY_OPACITY_MAX, raw))
 }
 
+/** Bounds and default of a whole-ms setting. */
+export interface MsRange {
+  readonly min: number
+  readonly max: number
+  readonly default: number
+}
+
+/** `layerHoverPreviewDelayMs`. */
+export const LAYER_HOVER_PREVIEW_DELAY_MS: MsRange = { min: 0, max: 2000, default: 300 }
+
+/** `layerHoverAutoSwitchMs`. */
+export const LAYER_HOVER_AUTO_SWITCH_MS: MsRange = { min: 300, max: 5000, default: 1000 }
+
+/** Rounds `raw` to whole ms inside `range`; anything that is not a finite
+ *  number falls back to the range's default. */
+export function clampMs(raw: unknown, range: MsRange): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return range.default
+  return Math.max(range.min, Math.min(range.max, Math.round(raw)))
+}
+
 /** Measurement-row comparison baseline. Comparison is always within the same
  *  condition: `previous` (default) / `best` / `average` compute from
  *  same-condition results pooled across all local keyboards; `pinned` fixes the
@@ -404,6 +424,17 @@ export interface PipetteSettings {
   /** Hovering a layer key in the keymap editor previews the layer it
    * targets. Absent means on; only an explicit `false` turns it off. */
   layerHoverPreview?: boolean
+  /** Dwell in ms before a layer hover preview shows. Absent means the
+   *  default of `LAYER_HOVER_PREVIEW_DELAY_MS`; the renderer clamps a stored
+   *  value into its range. */
+  layerHoverPreviewDelayMs?: number
+  /** Switches the current layer to the previewed one once its preview has
+   *  stayed on for `layerHoverAutoSwitchMs`. Absent means off. */
+  layerHoverAutoSwitch?: boolean
+  /** How long a preview stays on before `layerHoverAutoSwitch` switches,
+   *  in ms. Absent means the default of `LAYER_HOVER_AUTO_SWITCH_MS`;
+   *  clamped like `layerHoverPreviewDelayMs`. */
+  layerHoverAutoSwitchMs?: number
   /** Fav Hover Details: hovering a macro or Tap Dance key / encoder on the
    * keymap, or a Macro / Tap Dance / Combo / Key Override / Alt Repeat Key
    * picker tile, shows that entry in full. Absent means on; only an

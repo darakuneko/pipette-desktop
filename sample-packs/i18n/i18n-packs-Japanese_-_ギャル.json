@@ -1,5 +1,5 @@
 {
-  "version": "0.1.133",
+  "version": "0.1.134",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -1975,7 +1975,18 @@
     "quickSelect": "爆速選択☆",
     "layerHoverPreview": "レイヤー勝手にチラ見せ☆",
     "entryHoverPreview": "お気に入り♡ホバーで中身チラ見せ☆",
-    "keyEditorZoom": "エディタズーム☆"
+    "keyEditorZoom": "エディタズーム☆",
+    "layerPreview": {
+      "on": "オン☆",
+      "off": "オフ",
+      "edit": "いじる☆",
+      "enabled": "ホバーでチラ見せ☆",
+      "delay": "チラ見せまでの時間",
+      "autoSwitch": "チラ見せ中のレイヤーに飛ぶ☆",
+      "autoSwitchHint": "チラ見せが下の時間ずっと出てたら、そのレイヤーに飛んじゃう☆",
+      "autoSwitchDelay": "飛ぶまでの時間",
+      "ms": "ms"
+    }
   },
   "hub": {
     "uploadToHub": "アップっしょ☆",

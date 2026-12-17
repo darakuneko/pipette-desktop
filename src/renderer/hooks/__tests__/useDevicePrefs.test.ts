@@ -2706,6 +2706,61 @@ describe.each(BACKENDS)('$name', (backend) => {
     })
   })
 
+  describe('useDevicePrefs — layer hover timing', () => {
+    type StoredPrefs = { _rev: 1; keyboardLayout: string; autoAdvance: boolean; layerNames: string[] }
+    const stored = (extra: Record<string, unknown> = {}): StoredPrefs =>
+      ({ _rev: 1, keyboardLayout: 'qwerty', autoAdvance: true, layerNames: [], ...extra }) as StoredPrefs
+
+    async function applied(uid: string) {
+      setupMocks()
+      const hook = renderHookWithConfig(() => useDevicePrefs())
+      await act(async () => {})
+      await act(async () => { await hook.result.current.applyDevicePrefs(uid) })
+      return hook
+    }
+
+    it('defaults to a 300 ms delay and auto-switch off after 1000 ms for a new keyboard, without writing them', async () => {
+      const { result } = await applied('0xAABB')
+      expect(result.current.layerHoverPreviewDelayMs).toBe(300)
+      expect(result.current.layerHoverAutoSwitch).toBe(false)
+      expect(result.current.layerHoverAutoSwitchMs).toBe(1000)
+      expect(mockPipetteSettingsPatch).not.toHaveBeenCalled()
+    })
+
+    it('restores stored values and clamps ones out of range', async () => {
+      mockPipetteSettingsGet.mockResolvedValue(stored({ layerHoverPreviewDelayMs: 5000, layerHoverAutoSwitch: true, layerHoverAutoSwitchMs: 1500 }))
+      const { result } = await applied('0xAABB')
+      expect(result.current.layerHoverPreviewDelayMs).toBe(2000)
+      expect(result.current.layerHoverAutoSwitch).toBe(true)
+      expect(result.current.layerHoverAutoSwitchMs).toBe(1500)
+    })
+
+    it('each setter saves only its own field, clamped', async () => {
+      mockPipetteSettingsGet.mockResolvedValue(stored())
+      const { result } = await applied('0xAABB')
+      act(() => { result.current.setLayerHoverPreviewDelayMs(-5) })
+      expect(result.current.layerHoverPreviewDelayMs).toBe(0)
+      expect(mockPipetteSettingsPatch).toHaveBeenLastCalledWith('0xAABB', { _rev: 1, layerHoverPreviewDelayMs: 0 })
+      act(() => { result.current.setLayerHoverAutoSwitch(true) })
+      expect(mockPipetteSettingsPatch).toHaveBeenLastCalledWith('0xAABB', { _rev: 1, layerHoverAutoSwitch: true })
+      act(() => { result.current.setLayerHoverAutoSwitchMs(1234.4) })
+      expect(result.current.layerHoverAutoSwitchMs).toBe(1234)
+      expect(mockPipetteSettingsPatch).toHaveBeenLastCalledWith('0xAABB', { _rev: 1, layerHoverAutoSwitchMs: 1234 })
+    })
+
+    it('does not carry one keyboard\'s values over to another', async () => {
+      mockPipetteSettingsGet
+        .mockResolvedValueOnce(stored({ layerHoverPreviewDelayMs: 0, layerHoverAutoSwitch: true, layerHoverAutoSwitchMs: 500 }))
+        .mockResolvedValueOnce(stored())
+      const { result } = await applied('uid-1')
+      expect(result.current.layerHoverAutoSwitch).toBe(true)
+      await act(async () => { await result.current.applyDevicePrefs('uid-2') })
+      expect(result.current.layerHoverPreviewDelayMs).toBe(300)
+      expect(result.current.layerHoverAutoSwitch).toBe(false)
+      expect(result.current.layerHoverAutoSwitchMs).toBe(1000)
+    })
+  })
+
   describe('useDevicePrefs — entryHoverPreview', () => {
     type StoredPrefs = { _rev: 1; keyboardLayout: string; autoAdvance: boolean; layerNames: string[] }
     const stored = (extra: Record<string, unknown> = {}): StoredPrefs =>
@@ -2882,6 +2937,9 @@ describe.each(BACKENDS)('$name', (backend) => {
       { name: 'setViewMatrix', call: (r) => r.setViewMatrix(MATRIX), expected: { viewMatrix: MATRIX } },
       { name: 'setViewMatrixWires', call: (r) => r.setViewMatrixWires(false), expected: { viewMatrixWires: false } },
       { name: 'setLayerHoverPreview', call: (r) => r.setLayerHoverPreview(false), expected: { layerHoverPreview: false } },
+      { name: 'setLayerHoverPreviewDelayMs', call: (r) => r.setLayerHoverPreviewDelayMs(9999), expected: { layerHoverPreviewDelayMs: 2000 } },
+      { name: 'setLayerHoverAutoSwitch', call: (r) => r.setLayerHoverAutoSwitch(true), expected: { layerHoverAutoSwitch: true } },
+      { name: 'setLayerHoverAutoSwitchMs', call: (r) => r.setLayerHoverAutoSwitchMs(10), expected: { layerHoverAutoSwitchMs: 300 } },
       { name: 'setEntryHoverPreview', call: (r) => r.setEntryHoverPreview(false), expected: { entryHoverPreview: false } },
       { name: 'setKeycodeTabOrder', call: (r) => r.setKeycodeTabOrder(['user', 'basic']), expected: { keycodeTabOrder: ['user', 'basic'] } },
       { name: 'setKeyEditorZoom', call: (r) => r.setKeyEditorZoom(500), expected: { keyEditorZoom: 200 } },
@@ -2901,7 +2959,7 @@ describe.each(BACKENDS)('$name', (backend) => {
 
     it('covers every setter', () => {
       // Bump the count when a setter is added.
-      expect(rows).toHaveLength(34)
+      expect(rows).toHaveLength(37)
     })
 
     it.each(rows)('$name patches only the field it changed', async ({ call, expected }) => {

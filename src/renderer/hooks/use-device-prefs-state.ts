@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef } from 'react'
 import type { KeyboardLayoutId } from '../data/keyboard-layouts'
 import type { PipetteSettingsPatch, TypingTestResult, ViewMode, TypingTestMemory, TypingTestComparisonBaselines, ViewMatrixCell } from '../../shared/types/pipette-settings'
-import { VIEW_ONLY_OPACITY_DEFAULT } from '../../shared/types/pipette-settings'
+import { VIEW_ONLY_OPACITY_DEFAULT, LAYER_HOVER_PREVIEW_DELAY_MS, LAYER_HOVER_AUTO_SWITCH_MS } from '../../shared/types/pipette-settings'
 import type { TypingTestConfig } from '../typing-test/types'
 import { DEFAULT_DISPLAY_LINES, DEFAULT_FONT_SIZE } from '../typing-test/types'
 import type { BasicViewType, SplitKeyMode } from '../../shared/types/app-config'
@@ -83,6 +83,9 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
   const [viewMatrix, updateViewMatrix, viewMatrixRef] = useStateRef<Record<string, ViewMatrixCell> | undefined>(undefined)
   const [viewMatrixWires, updateViewMatrixWires, viewMatrixWiresRef] = useStateRef<boolean>(false)
   const [layerHoverPreview, updateLayerHoverPreview, layerHoverPreviewRef] = useStateRef<boolean>(true)
+  const [layerHoverPreviewDelayMs, updateLayerHoverPreviewDelayMs, layerHoverPreviewDelayMsRef] = useStateRef<number>(LAYER_HOVER_PREVIEW_DELAY_MS.default)
+  const [layerHoverAutoSwitch, updateLayerHoverAutoSwitch, layerHoverAutoSwitchRef] = useStateRef<boolean>(false)
+  const [layerHoverAutoSwitchMs, updateLayerHoverAutoSwitchMs, layerHoverAutoSwitchMsRef] = useStateRef<number>(LAYER_HOVER_AUTO_SWITCH_MS.default)
   const [entryHoverPreview, updateEntryHoverPreview, entryHoverPreviewRef] = useStateRef<boolean>(true)
   const [keycodeTabOrder, updateKeycodeTabOrder, keycodeTabOrderRef] = useStateRef<string[] | undefined>(undefined)
   const [appliedUid, setAppliedUid] = useState<string | null>(null)
@@ -173,6 +176,9 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
     put('viewMatrix', viewMatrixRef, updateViewMatrix)
     put('viewMatrixWires', viewMatrixWiresRef, updateViewMatrixWires)
     put('layerHoverPreview', layerHoverPreviewRef, updateLayerHoverPreview)
+    put('layerHoverPreviewDelayMs', layerHoverPreviewDelayMsRef, updateLayerHoverPreviewDelayMs)
+    put('layerHoverAutoSwitch', layerHoverAutoSwitchRef, updateLayerHoverAutoSwitch)
+    put('layerHoverAutoSwitchMs', layerHoverAutoSwitchMsRef, updateLayerHoverAutoSwitchMs)
     put('entryHoverPreview', entryHoverPreviewRef, updateEntryHoverPreview)
     put('keycodeTabOrder', keycodeTabOrderRef, updateKeycodeTabOrder)
     return differingSkipped
@@ -210,6 +216,9 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
     viewMatrix, updateViewMatrix,
     viewMatrixWires, updateViewMatrixWires,
     layerHoverPreview, updateLayerHoverPreview,
+    layerHoverPreviewDelayMs, updateLayerHoverPreviewDelayMs,
+    layerHoverAutoSwitch, updateLayerHoverAutoSwitch,
+    layerHoverAutoSwitchMs, updateLayerHoverAutoSwitchMs,
     entryHoverPreview, updateEntryHoverPreview,
     keycodeTabOrder, updateKeycodeTabOrder,
     appliedUid, setAppliedUid,

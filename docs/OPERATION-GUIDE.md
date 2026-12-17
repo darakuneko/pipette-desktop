@@ -780,7 +780,9 @@ Rest the pointer on a layer key (`MO`, `LT`, `TG`, `TO`, `TT`, `OSL`, `DF`, `PDF
 - The half of an encoder (clockwise or counter-clockwise) works the same way when that direction is assigned a layer key. For an `LT`-style keycode only the upper (outer) part of that half starts the preview, and during the preview that half keeps showing its own keycode while the other half shows the target layer's
 - The layer number buttons in the layer panel work the same way: rest the pointer on a number for about 0.3 seconds to preview that layer. While the preview is shown, moving to another number switches to it at once (the current layer's number shows the current layer). Leaving the list or moving onto a layer name returns to the current layer. Layer names don't start a preview, and the numbers start none while a layer name is being edited
 - There is no preview in View Matrix mode, on the Key Label simulation tab, while keys are multi-selected, while palette keycodes are selected for pasting, or while the Key Popover is open
-- Turn it on or off with **Auto Layer Preview** in the Keycodes Overlay Panel's Settings / Import tab (§3.14). Saved and synced per keyboard; on by default
+- Turn it on or off, and set its timing, with **Edit** next to **Auto Layer Preview** in the Keycodes Overlay Panel's Settings / Import tab (§3.14). Saved and synced per keyboard; on by default
+- **Delay Before Preview** sets how long the pointer has to rest before the preview appears (0–2000 ms, 300 by default). Moving between layer numbers in the layer panel while a preview is shown doesn't wait again
+- With **Switch to Previewed Layer** on, the editor switches to the previewed layer once its preview has stayed on for **Time Before Switching** (300–5000 ms, 1000 by default). It works from layer keys, encoder halves and layer numbers alike. Moving the pointer away or starting another preview cancels it. Off by default
 
 **Entry details on hover (Fav Hover Details)**
 
@@ -1189,7 +1191,9 @@ Auto Move and Auto Layer Preview share one row, and Instant Key Selection and Ke
 
 - **Key Editor Zoom**: Set the UI zoom level (50–200%) applied while in key editor mode. Defaults to the global UI zoom (§6.5) when not configured. Saved and synced per keyboard
 - **Auto Move**: Toggle automatic advancement to the next key after assigning a keycode
-- **Auto Layer Preview**: Toggle the layer preview shown while the pointer rests on a layer key or a layer number in the layer panel (see §2.3). Saved and synced per keyboard; on by default
+- **Auto Layer Preview**: Shows whether the layer preview (shown while the pointer rests on a layer key or a layer number in the layer panel, see §2.3) is **On** or **Off**. **Edit** opens a dialog with **Preview on Hover** (on / off), **Delay Before Preview**, **Switch to Previewed Layer** and **Time Before Switching**. A number is saved when you leave its field or press Enter; a value outside the range is set to the nearest limit. Saved and synced per keyboard; the preview is on and switching is off by default
+
+  ![Auto Layer Preview dialog](screenshots/layer-preview-settings.png)
 - **Instant Key Selection**: Toggle instant key selection mode (see §2.2 for behavior details)
 - **Key Tester**: Toggle Matrix Tester mode (supported keyboards only)
 - **View Matrix**: **Edit** / **Done** enters or leaves View Matrix mode to customize the Auto Move key order; the unlabelled toggle switch at the right edge of the same row (**Wires**) shows or hides the matrix wiring overlay on the keymap, independently of Edit mode (see §2.6)

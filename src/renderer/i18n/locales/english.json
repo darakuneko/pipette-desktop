@@ -1,5 +1,5 @@
 {
-  "version": "0.1.133",
+  "version": "0.1.134",
   "name": "English",
   "common": {
     "save": "Save",
@@ -1985,7 +1985,18 @@
     "quickSelect": "Instant Key Selection",
     "layerHoverPreview": "Auto Layer Preview",
     "entryHoverPreview": "Fav Hover Details",
-    "keyEditorZoom": "Key Editor Zoom"
+    "keyEditorZoom": "Key Editor Zoom",
+    "layerPreview": {
+      "on": "On",
+      "off": "Off",
+      "edit": "Edit",
+      "enabled": "Preview on Hover",
+      "delay": "Delay Before Preview",
+      "autoSwitch": "Switch to Previewed Layer",
+      "autoSwitchHint": "Moves to the layer once its preview has stayed on for the time below.",
+      "autoSwitchDelay": "Time Before Switching",
+      "ms": "ms"
+    }
   },
   "hub": {
     "uploadToHub": "Upload",
