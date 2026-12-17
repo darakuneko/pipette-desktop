@@ -34,7 +34,9 @@ describe('OverlaySettingsCard', () => {
     expect(status).toHaveTextContent('On')
     expect(status.className).toContain('text-accent')
     expect(screen.getByTestId('card-edit')).toHaveTextContent('Edit')
-    expect(screen.getByTestId('card-edit').className).toContain('shrink-0')
+    // The state sits with Edit, so the label is the only part that gives way.
+    expect(screen.getByTestId('card-edit').parentElement).toBe(status.parentElement)
+    expect(status.parentElement?.className).toContain('shrink-0')
     rerender(<OverlaySettingsCard label="Thing" on={false} testId="card" renderModal={renderModal} />)
     expect(status).toHaveTextContent('Off')
     expect(status.className).toContain('text-content-muted')

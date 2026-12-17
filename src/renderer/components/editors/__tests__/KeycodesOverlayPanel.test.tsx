@@ -436,9 +436,9 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
       'overlay-quick-select-row',
       'overlay-matrix-row',
       'overlay-view-matrix-row',
+      'overlay-lock-row',
       'overlay-split-key-mode-row',
       'overlay-entry-hover-preview-row',
-      'overlay-lock-row',
     ])
     const first = screen.getByTestId('overlay-auto-advance-row').parentElement!
     expect(screen.getByTestId('overlay-layer-hover-preview-row').parentElement).toBe(first)
@@ -446,24 +446,59 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
     const second = screen.getByTestId('overlay-quick-select-row').parentElement!
     expect(screen.getByTestId('overlay-matrix-row').parentElement).toBe(second)
     expect(second.className).toContain('grid-cols-2')
-    expect(screen.getByTestId('overlay-view-matrix-row').parentElement?.className).not.toContain('grid-cols-2')
+    const third = screen.getByTestId('overlay-view-matrix-row').parentElement!
+    expect(screen.getByTestId('overlay-lock-row').parentElement).toBe(third)
+    expect(third.className).toContain('grid-cols-2')
     // Separate Shift and Fav Hover Details each take a full-width row.
     for (const id of ['overlay-split-key-mode-row', 'overlay-entry-hover-preview-row']) {
       expect(screen.getByTestId(id).parentElement?.className).not.toContain('grid-cols-2')
     }
     // Every half-width row lets its labels wrap instead of widening the panel.
-    for (const row of [first, second]) expect(row.className).toContain('contain-inline-size')
+    for (const row of [first, second, third]) expect(row.className).toContain('contain-inline-size')
   })
 
-  it('keeps the Auto Layer Preview label wrappable and its Edit button from shrinking', () => {
+  it('keeps the Security card on one line: the label truncates, the state and button keep their size', () => {
+    render(<KeycodesOverlayPanel {...ALL_ROWS} />)
+    const row = screen.getByTestId('overlay-lock-row')
+    expect(row.className).toContain('min-w-0')
+    expect(row.querySelector('span')?.className).toContain('truncate')
+    const group = screen.getByTestId('overlay-lock-status').parentElement!
+    expect(group).toBe(screen.getByTestId('overlay-lock-button').parentElement)
+    expect(group.className).toContain('shrink-0')
+  })
+
+  it('keeps Security alone in the left half without View Matrix', () => {
+    render(<KeycodesOverlayPanel {...ALL_ROWS} onToggleViewMatrixMode={undefined} />)
+    expect(screen.queryByTestId('overlay-view-matrix-row')).not.toBeInTheDocument()
+    const row = screen.getByTestId('overlay-lock-row')
+    expect(row.parentElement?.className).toContain('grid-cols-2')
+    expect(row.parentElement?.children).toHaveLength(1)
+  })
+
+  it('keeps View Matrix alone in the left half without Security (dummy definition)', () => {
+    render(<KeycodesOverlayPanel {...ALL_ROWS} isDummy />)
+    expect(screen.queryByTestId('overlay-lock-row')).not.toBeInTheDocument()
+    const row = screen.getByTestId('overlay-view-matrix-row')
+    expect(row.parentElement?.className).toContain('grid-cols-2')
+    expect(row.parentElement?.children).toHaveLength(1)
+  })
+
+  it('renders no empty row when neither View Matrix nor Security applies', () => {
+    const { container } = render(<KeycodesOverlayPanel {...ALL_ROWS} onToggleViewMatrixMode={undefined} isDummy />)
+    expect(container.querySelectorAll('.grid-cols-2')).toHaveLength(2)
+  })
+
+  it('keeps the Auto Layer Preview card on one line: the label truncates, the state and Edit keep their size', () => {
     render(<KeycodesOverlayPanel {...ALL_ROWS} />)
     const row = screen.getByTestId('overlay-layer-hover-preview-row')
     expect(row.className).toContain('min-w-0')
-    expect(row.querySelector('span')?.className).toContain('min-w-0')
-    expect(screen.getByTestId('overlay-layer-hover-preview-edit').className).toContain('shrink-0')
+    expect(row.querySelector('span')?.className).toContain('truncate')
+    const edit = screen.getByTestId('overlay-layer-hover-preview-edit')
+    expect(edit.parentElement?.className).toContain('shrink-0')
+    expect(edit.parentElement).toBe(screen.getByTestId('overlay-layer-hover-preview-status').parentElement)
   })
 
-  it('shows the Auto Layer Preview state next to its label', () => {
+  it('shows the Auto Layer Preview state next to its Edit button', () => {
     const { rerender } = render(<KeycodesOverlayPanel {...DEFAULT_PROPS} layerPreviewSettings={layerPreviewSettings()} />)
     const status = screen.getByTestId('overlay-layer-hover-preview-status')
     expect(status).toHaveTextContent('On')
@@ -514,8 +549,9 @@ describe('KeycodesOverlayPanel — Settings / Import layout', () => {
       <KeycodesOverlayPanel {...ALL_ROWS} quickSelect={undefined} onQuickSelectChange={undefined} hasMatrixTester={false} />,
     )
     const grids = container.querySelectorAll('.grid-cols-2')
-    expect(grids).toHaveLength(1)
+    expect(grids).toHaveLength(2)
     expect(grids[0].contains(screen.getByTestId('overlay-auto-advance-row'))).toBe(true)
+    expect(grids[1].contains(screen.getByTestId('overlay-view-matrix-row'))).toBe(true)
   })
 
   it('shows Fav Hover Details on by default in its own row and flips it', () => {

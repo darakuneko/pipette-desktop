@@ -1186,7 +1186,7 @@ Keyboard タブを開くと、接続中の Vial 対応キーボードの一覧�
 
 ![オーバーレイパネル — Settings / Import](screenshots/overlay-tools.png)
 
-Auto Move と Auto Layer Preview、Instant Key Selection と Key Tester はそれぞれ 1 行に 2 つ並びます。それ以外の設定は 1 行ずつです。
+Auto Move と Auto Layer Preview、Instant Key Selection と Key Tester、View Matrix と Security の 3 組がそれぞれ 1 行に 2 つ並びます。組の片方しか無い時（例: JSON ファイルから読み込んだ定義では Security が出ない）は、もう片方が左半分に残ります。それ以外の設定は 1 行ずつです。
 
 - **Key Editor Zoom**: キーエディタ画面のみに適用される UI 表示倍率（50–200%）。未設定時はグローバル UI ズーム (§6.5) が使用されます。キーボード単位で保存・同期されます
 - **Auto Move**: キーコード割り当て後に次のキーへ自動移動する機能の切替
@@ -1196,9 +1196,9 @@ Auto Move と Auto Layer Preview、Instant Key Selection と Key Tester はそ�
 - **Instant Key Selection**: キーの即時選択モードの切替 (動作の詳細は §2.2 参照)
 - **Key Tester**: Matrix Tester モードの切替 (対応キーボードのみ)
 - **View Matrix**: キーマップ上の配線オーバーレイ（**Wires**）が **On** か **Off** かを表示。**Edit** で View Matrix モード（Auto Move のキー移動順のカスタマイズ）に入ります。**Wires** のスイッチと **Done** は View Matrix パネルの一番上の行に並びます (§2.6 参照)
+- **Security**: ロック状態 (Locked/Unlocked) の表示と、それに連動するボタン — ロック中は **Unlock**、アンロック中は **Lock** になります。Unlock は Unlock ダイアログを開きます（ロック状態が確定するまでは無効のまま — 未確定の仮の状態に対してダイアログを開いてしまわないための措置です）。Lock は Typing Record（§4.3）が OFF ならそのまま即座にロックし、ON の場合は確認ダイアログ（「Turn off Record and lock?」）を表示し、確定すると Record を OFF にしてからロックします
 - **キーピッカーでShiftキーを分離**: 複合キーコードの分割表示を切替 (例: Mod-Tap を 2 つに分けて表示)
 - **Fav Hover Details**: マクロ / Tap Dance のキー・エンコーダーの方向、Tap Dance・Macro・Combo・Key Override・Alt Repeat Key のタイルにポインターを置いた時に、エントリの中身をすべて表示するツールチップの切替 (§2.3・§3.6〜§3.10 参照)。キーボード単位で保存・同期され、既定はオン
-- **Security**: ロック状態 (Locked/Unlocked) の表示と、それに連動するボタン — ロック中は **Unlock**、アンロック中は **Lock** になります。Unlock は Unlock ダイアログを開きます（ロック状態が確定するまでは無効のまま — 未確定の仮の状態に対してダイアログを開いてしまわないための措置です）。Lock は Typing Record（§4.3）が OFF ならそのまま即座にロックし、ON の場合は確認ダイアログ（「Turn off Record and lock?」）を表示し、確定すると Record を OFF にしてからロックします
 - **Import**: `.vil` ファイルからの復元、またはカスタム JSON 定義のサイドロード。`.vil` ファイルの復元はその内容をフィールドごとにキーボードへ書き込みます。途中で書き込みが失敗した場合、Pipette は復元を開始する直前にアプリが保持していたキーボードの状態（エディタに表示されていた状態で、デバイスから読み直したものではありません）を書き戻します（キーボードの形状が変わっていないことを前提とした処理で、バイト単位で完全に元通りになることを保証するものではありません）。その書き戻し自体が成功したかどうかに応じて、次のいずれかのメッセージが表示されます: **「Writing to the keyboard failed. The previous settings were restored.」**、または書き戻しも失敗した場合は **「Writing to the keyboard failed and the previous settings could not be restored. Reconnect the keyboard and load a saved snapshot.」** このメッセージを含め、エディタ下部の帯に表示されるエラー（保存失敗・読み込み失敗・サイドロード失敗）はすべて約10秒で自動的に消えるか、それぞれの × ボタンで即座に閉じられます。デバイス選択画面の赤いエラーボックス（デバイス接続失敗・ファイル読み込み失敗）や Keyboard タブの File ソース（§3.13）のエラーボックスも同様に、約10秒で自動的に消えるか、それぞれの × ボタンで即座に閉じられます
 - **Reset Keyboard Data**: キーボードを初期状態に戻す
 
