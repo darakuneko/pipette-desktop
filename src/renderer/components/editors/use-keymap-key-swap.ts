@@ -75,10 +75,11 @@ export function useKeymapKeySwap(options: UseKeymapKeySwapOptions): KeymapKeySwa
 
   // A popover opened on a swapped slot while the swap was writing still
   // holds the keycode from before the swap, and a confirm in it would write
-  // that keycode back over the swap.
+  // that keycode back over the swap. The popover edits the editor's current
+  // layer, so one on the same position of another layer is left open.
   const closeStalePopover = useCallback((landed: SingleHistoryEntry[]) => {
-    const { popoverState, closePopover } = latestRef.current
-    if (landed.some((e) => sameSlot(popoverState, e))) closePopover()
+    const { popoverState, closePopover, currentLayer } = latestRef.current
+    if (landed.some((e) => e.layer === currentLayer && sameSlot(popoverState, e))) closePopover()
   }, [latestRef])
 
   const onSwap = useCallback(async (from: KeySwapSlot, to: KeySwapSlot) => {

@@ -211,6 +211,21 @@ describe('useKeymapKeySwap', () => {
     expect(opts.closePopover).not.toHaveBeenCalled()
   })
 
+  it('leaves a popover on a swapped position open once it is on another layer', async () => {
+    let epoch = 3
+    const opts = baseOptions({ getSelectionEpoch: () => epoch, onSetKeysBulk: vi.fn(async () => { epoch = 4 }) })
+    const { result, rerender } = renderHook((o: UseKeymapKeySwapOptions) => useKeymapKeySwap(o), { initialProps: opts })
+    act(() => { result.current.onPress() })
+    let pending: Promise<void> = Promise.resolve()
+    act(() => { pending = result.current.onSwap(KEY_A, KEY_B) })
+    // The sidebar switched the editor to layer 1 with the popover open on
+    // a swapped position before the layer-0 writes landed.
+    rerender({ ...opts, currentLayer: 1, popoverState: { anchorRect: {} as DOMRect, kind: 'key', row: 0, col: 1, maskClicked: false } })
+    await act(async () => { await pending })
+    expect(opts.history.push).toHaveBeenCalledTimes(1)
+    expect(opts.closePopover).not.toHaveBeenCalled()
+  })
+
   it('keeps a selection made while the writes were landing', async () => {
     let epoch = 3
     const opts = baseOptions({ getSelectionEpoch: () => epoch, onSetKeysBulk: vi.fn(async () => { epoch = 4 }) })
