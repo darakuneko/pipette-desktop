@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react
 import { KeyboardPane } from './KeyboardPane'
 import { useLayerHoverPreview, type LayerHoverPreviewInput } from './use-layer-hover-preview'
 import { useKeymapEntryHover } from './use-keymap-entry-hover'
+import { useLayerSwitchFlash } from './use-layer-switch-flash'
 import { registerLayerPanelHover } from './layer-panel-hover'
 import { useEntryHoverPreviewEnabled } from '../keycodes/entry-hover-context'
 import { EntryHoverBubble } from '../keycodes/EntryHoverBubble'
@@ -183,6 +184,7 @@ export function KeymapPrimaryPane({
   }, [layerHoverEnd, entryHide])
   const { previewLayer } = preview
   const previewing = previewLayer !== null
+  const layerFlashKey = useLayerSwitchFlash(currentLayer, deviceKey, (showPackTabs && packTab === 'pack') || previewing)
   const previewLabel = previewLayer === null ? undefined : layerLabel(previewLayer)
   // Clicks always act on the real layer: drop the preview first so the
   // board shows what the click is about to edit.
@@ -270,7 +272,7 @@ export function KeymapPrimaryPane({
           onKeyAuxClick={auxUndoHandlers ? onKeyAuxClick : undefined} onEncoderAuxClick={auxUndoHandlers ? onEncoderAuxClick : undefined}
           keySwap={dragSwapHandlers}
           layerLabel={previewLabel ?? currentLayerLabel} layerLabelTestId="layer-label"
-          preview={previewing}
+          preview={previewing} layerFlashKey={layerFlashKey}
           onKeyClick={onKeyClick}
           onKeyDoubleClick={onKeyDoubleClick}
           onEncoderClick={onEncoderClick}
