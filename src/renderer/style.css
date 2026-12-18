@@ -512,3 +512,26 @@ label:has(> input[type="radio"]:not(:disabled)) {
 .key-flash-overlay {
   animation: key-flash 700ms ease-out forwards;
 }
+
+/* Keymap Editor: shown-layer change (KeyboardPane's `layerFlashKey`). The
+   frame ring (`.layer-switch-flash-frame`) runs `key-flash` above; the layer
+   label's colour follows the same 500ms hold + 200ms fade back to its
+   `text-content-muted` colour. */
+@keyframes layer-switch-flash-text {
+  0%, 71.4% { color: var(--color-accent); }
+  100% { color: var(--color-content-muted); }
+}
+
+.layer-switch-flash-text {
+  animation: layer-switch-flash-text 700ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer-switch-flash-frame {
+    display: none;
+  }
+
+  .layer-switch-flash-text {
+    animation: none;
+  }
+}

@@ -73,6 +73,10 @@ export interface KeyboardPaneProps {
    *  `editor.keymap.layerPreview` so the footer makes the distinction
    *  obvious. */
   preview?: boolean
+  /** Lights the frame and `layerLabel` once in the accent colour while
+   *  set; a new value replays it from the start. Passed only by the
+   *  editable pane in `KeymapPrimaryPane.tsx` (`useLayerSwitchFlash`). */
+  layerFlashKey?: number
   /** Extra content rendered next to `layerLabel` in the footer row — the
    *  simulation tab's Apply button. */
   footerExtra?: React.ReactNode
@@ -137,6 +141,7 @@ export function KeyboardPane({
   layerLabel,
   layerLabelTestId,
   preview = false,
+  layerFlashKey,
   footerExtra,
   readOnly = false,
   onKeyClick,
@@ -220,7 +225,11 @@ export function KeyboardPane({
       <div className="flex items-center justify-between px-keyboard-px text-xs leading-none text-content-muted">
         <span className="flex items-center gap-2">
           {layerLabel !== undefined && (
-            <span data-testid={layerLabelTestId} className="text-content-muted">
+            <span
+              key={layerFlashKey}
+              data-testid={layerLabelTestId}
+              className={layerFlashKey === undefined ? 'text-content-muted' : 'text-content-muted layer-switch-flash-text'}
+            >
               {preview ? t('editor.keymap.layerPreview', { label: layerLabel }) : layerLabel}
             </span>
           )}
@@ -239,6 +248,15 @@ export function KeyboardPane({
           )}
         </span>
       </div>
+      {/* Laid over the frame's own 2px border (`-inset-0.5`, same radius);
+          `key` remounts only this ring, never `KeyboardWidget`. */}
+      {layerFlashKey !== undefined && (
+        <div
+          key={layerFlashKey}
+          data-testid="layer-switch-flash"
+          className="key-flash-overlay layer-switch-flash-frame pointer-events-none absolute -inset-0.5 rounded-xl border-2 border-accent"
+        />
+      )}
     </div>
   )
 }

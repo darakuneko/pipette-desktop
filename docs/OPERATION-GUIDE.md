@@ -773,6 +773,7 @@ Layer switching buttons are located on the left side of the keyboard layout.
 ![Layer 2](screenshots/05-layer-2.png)
 
 - Click layer number buttons to switch between layers
+- When the current layer actually switches — by a click on a layer number or by Auto Layer Preview's switch (see below) — the keymap's frame and the layer name under it light up briefly. The hover preview itself does not light them, and neither does a switch while the Key Label simulation tab is shown. Nothing lights up when the system is set to reduce motion
 - Layer 0 is the default layer
 - The number of available layers depends on the keyboard configuration
 

@@ -310,3 +310,36 @@ describe('KeymapEditor — layer panel hover preview', () => {
     expect(screen.getByTestId('layer-label')).not.toHaveTextContent('Preview')
   })
 })
+
+describe('KeymapEditor — layer switch flash', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('lights the frame and the layer label when a layer number is clicked', () => {
+    const onLayerChange = vi.fn()
+    const { rerender } = render(<KeymapEditor {...defaultProps({ onLayerChange })} />)
+    expect(screen.queryByTestId('layer-switch-flash')).toBeNull()
+    fireEvent.click(screen.getByTestId('layer-panel-layer-num-1'))
+    expect(onLayerChange).toHaveBeenCalledWith(1)
+    rerender(<KeymapEditor {...defaultProps({ onLayerChange, currentLayer: 1 })} />)
+    expect(screen.getByTestId('layer-switch-flash')).toBeInTheDocument()
+    expect(screen.getByTestId('layer-label')).toHaveClass('layer-switch-flash-text')
+  })
+
+  it('lights them when Auto Layer Preview switches the layer', () => {
+    const onLayerChange = vi.fn()
+    const settings = previewSettings({ autoSwitch: true, autoSwitchMs: 500 })
+    const { rerender } = render(<KeymapEditor {...defaultProps({ onLayerChange, layerPreviewSettings: settings })} />)
+    hoverLayerKeyAndDwell()
+    act(() => { vi.advanceTimersByTime(500) })
+    expect(onLayerChange).toHaveBeenCalledWith(1)
+    expect(screen.queryByTestId('layer-switch-flash')).toBeNull()
+    rerender(<KeymapEditor {...defaultProps({ onLayerChange, layerPreviewSettings: settings, currentLayer: 1 })} />)
+    expect(screen.getByTestId('layer-switch-flash')).toBeInTheDocument()
+    expect(screen.getByTestId('layer-label')).toHaveTextContent('Layer 1')
+    expect(screen.getByTestId('layer-label')).not.toHaveTextContent('Preview')
+  })
+})
