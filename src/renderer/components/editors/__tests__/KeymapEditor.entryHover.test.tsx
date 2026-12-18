@@ -85,7 +85,7 @@ vi.mock('../../../../shared/macro', () => ({
 vi.mock('../TapDanceModal', () => ({ TapDanceModal: () => null }))
 vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 
-import { KeymapEditor } from '../KeymapEditor'
+import { KeymapEditor } from './keymap-editor-harness'
 import type { LayerPreviewSettings } from '../LayerPreviewSettingsModal'
 import { EntryHoverPreviewContext } from '../../keycodes/entry-hover-context'
 import { SHARED_BUBBLE_OPEN_DELAY_MS } from '../../../hooks/use-shared-hover-bubble'

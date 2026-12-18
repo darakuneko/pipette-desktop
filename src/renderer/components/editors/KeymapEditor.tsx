@@ -27,6 +27,7 @@ import { useKeymapRewrite } from './use-keymap-rewrite'
 import { useKeymapPackTabs } from './use-keymap-pack-tabs'
 import { KeymapPickerRegion } from './KeymapPickerRegion'
 import { KeymapPrimaryPane } from './KeymapPrimaryPane'
+import { useKeymapKeySwap } from './use-keymap-key-swap'
 import { sortKeysByViewMatrix } from './view-matrix'
 import type { LineSnapshot } from '../../typing-test/TypingTestView'
 
@@ -132,6 +133,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
   const { flash, triggerFlash } = useKeyFlash(currentLayer)
 
   // --- Selection + handlers ---
+  const { readKeymap } = props
   const {
     selectedKey, selectedEncoder, selectedMaskPart, popoverState, closePopover,
     selectedKeycode, isMaskKey, isLMMask,
@@ -140,10 +142,10 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
     handlePopoverModMaskChange, popoverUndoKeycode, handlePopoverUndo,
     popoverRedoKeycode, handlePopoverRedo,
     handleUndo, handleRedo, auxUndoHandlers,
-    handleDeselect, handleDeselectClick,
+    handleDeselect, handleDeselectClick, runCopy, canWrite, getPopoverEpoch,
     tdModalIndex, macroModalIndex, handleTdModalSave, handleTdModalClose, handleMacroModalClose,
   } = useKeymapSelectionHandlers({
-    keymap, encoderLayout, currentLayer,
+    keymap, encoderLayout, readKeymap, currentLayer,
     advancableKeys, autoAdvance,
     onSetKey, onSetKeysBulk, onSetEncoder, keyboardContentRef, unlocked, onUnlock,
     multiSelect, history,
@@ -154,6 +156,14 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
 
   hasActiveSingleSelectionRef.current = !!(selectedKey || selectedEncoder)
   const { multiSelectedKeys, pickerSelectedIndices, handlePickerMultiSelect } = multiSelect
+
+  // --- Drag to swap (off in the Key Tester and while the picker holds paste targets) ---
+  const keySwap = useKeymapKeySwap({
+    readKeymap, currentLayer, onSetKeysBulk, onSetEncoder, history, runCopy,
+    getSelectionEpoch: getPopoverEpoch, onDeselect: handleDeselect, onSwapped: triggerFlash,
+    popoverState, closePopover,
+  })
+  const popoverWritesBlocked = useCallback(() => !canWrite('single'), [canWrite])
 
   // --- View Matrix modal ---
   const closeOverlayPanel = useCallback(() => setLayoutPanelOpen(false), [setLayoutPanelOpen])
@@ -398,7 +408,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
                 handleDeselect={handleDeselect} handlePackTabChange={handlePackTabChange} keymapPackName={keymapPackName}
                 auxUndoHandlers={auxUndoHandlers} hoverMacros={deserializedMacros} hoverTapDance={tapDanceEntries}
                 layerHoverPreview={{ layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, layerLabel, deviceKey: keyboardUid, blocked: !!popoverState || pickerSelectedIndices.size > 0 || viewMatrixOpen, enabled: layerPreviewSettings?.enabled, timing: layerPreviewSettings, onLayerChange }}
-                matrixWires={matrixWires}
+                matrixWires={matrixWires} keySwap={matrixMode || pickerSelectedIndices.size > 0 ? undefined : keySwap}
               />
             </>
           )}
@@ -417,7 +427,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
           onClose={closePopover} quickSelect={quickSelect}
           previousKeycode={popoverUndoKeycode} onUndo={handlePopoverUndo}
           nextKeycode={popoverRedoKeycode} onRedo={handlePopoverRedo}
-          remapLabel={pickerRemapLabel}
+          remapLabel={pickerRemapLabel} writesBlocked={popoverWritesBlocked}
         />
       )}
 

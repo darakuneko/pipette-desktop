@@ -45,32 +45,36 @@ export function useKeyboardSetters(
     [ensureUnlockedFor],
   )
 
-  const setKey = useCallback(
-    async (layer: number, row: number, col: number, keycode: number) => {
-      if (!stateRef.current.isDummy) {
-        await guardedCall(keycode, () => window.vialAPI.setKeycode(layer, row, col, keycode))
-      }
-      setState((s) => {
-        const newKeymap = new Map(s.keymap)
-        newKeymap.set(`${layer},${row},${col}`, keycode)
-        return { ...s, keymap: newKeymap }
-      })
-      bumpActivity()
-    },
-    [setState, stateRef, bumpActivity, guardedCall],
-  )
+  // A write that landed goes into `stateRef` as well as the state, so a
+  // read right after the write resolves (the keymap editor's next write
+  // reads the keycode it replaces) sees it before the next render copies
+  // the state into `stateRef` (`useKeyboard.ts`).
+  const commitState = useCallback((update: (s: KeyboardState) => KeyboardState) => {
+    stateRef.current = update(stateRef.current)
+    setState(update)
+    bumpActivity()
+  }, [setState, stateRef, bumpActivity])
 
   /** Commits `entries` (or a landed prefix of them) into `state.keymap`. */
   const applyBulkKeymap = useCallback((entries: BulkKeyEntry[]) => {
-    setState((s) => {
+    commitState((s) => {
       const newKeymap = new Map(s.keymap)
       for (const { layer, row, col, keycode } of entries) {
         newKeymap.set(`${layer},${row},${col}`, keycode)
       }
       return { ...s, keymap: newKeymap }
     })
-    bumpActivity()
-  }, [setState, bumpActivity])
+  }, [commitState])
+
+  const setKey = useCallback(
+    async (layer: number, row: number, col: number, keycode: number) => {
+      if (!stateRef.current.isDummy) {
+        await guardedCall(keycode, () => window.vialAPI.setKeycode(layer, row, col, keycode))
+      }
+      applyBulkKeymap([{ layer, row, col, keycode }])
+    },
+    [stateRef, guardedCall, applyBulkKeymap],
+  )
 
   // Invariant callers rely on: every failure of the non-dummy path below
   // (preflight unlock or a write mid-loop) rejects with a
@@ -117,14 +121,13 @@ export function useKeyboardSetters(
       if (!stateRef.current.isDummy) {
         await guardedCall(keycode, () => window.vialAPI.setEncoder(layer, idx, direction, keycode))
       }
-      setState((s) => {
+      commitState((s) => {
         const newLayout = new Map(s.encoderLayout)
         newLayout.set(`${layer},${idx},${direction}`, keycode)
         return { ...s, encoderLayout: newLayout }
       })
-      bumpActivity()
     },
-    [setState, stateRef, bumpActivity, guardedCall],
+    [stateRef, guardedCall, commitState],
   )
 
   const setLayoutOptions = useCallback(async (options: number) => {

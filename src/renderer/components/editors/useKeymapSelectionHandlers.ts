@@ -6,7 +6,7 @@ import { posKey } from '../../../shared/kle/pos-key'
 import { serialize, deserialize, isMask, isTapDanceKeycode, getTapDanceIndex, isMacroKeycode, getMacroIndex, isLMKeycode, resolve, extractBasicKey, buildModMaskKeycode } from '../../../shared/keycodes/keycodes'
 import type { Keycode } from '../../../shared/keycodes/keycodes'
 import { BulkKeyWriteError } from '../../hooks/useKeyboard'
-import type { BulkKeyEntry } from '../../hooks/useKeyboard'
+import type { BulkKeyEntry, LiveKeymap } from '../../hooks/useKeyboard'
 import { useUnlockGate } from '../../hooks/useUnlockGate'
 import type { TapDanceEntry } from '../../../shared/types/protocol'
 import type { MacroAction } from '../../../shared/macro'
@@ -16,6 +16,7 @@ import type { UseKeymapMultiSelectReturn } from './useKeymapMultiSelect'
 import type { UseKeymapHistoryReturn, SingleHistoryEntry } from './useKeymapHistory'
 import { nextAdvanceKey, getKeyAnchorRect } from './keymap-auto-advance'
 import { useKeymapHistoryActions } from './use-keymap-history-actions'
+import { useKeymapWriteGuard } from './use-keymap-write-guard'
 
 /** Partial write to the selection-state quartet (`selectedKey` /
  *  `selectedMaskPart` / `selectedEncoder` / `popoverState`) that
@@ -33,6 +34,8 @@ export interface UseKeymapSelectionOptions {
   // Core data
   keymap: Map<string, number>
   encoderLayout: Map<string, number>
+  /** What each write reads the keycode it replaces from (`useKeyboard`'s `readKeymap`). */
+  readKeymap: () => LiveKeymap
   currentLayer: number
   // Key operations
   autoAdvance: boolean
@@ -72,6 +75,7 @@ export interface UseKeymapSelectionOptions {
 export function useKeymapSelectionHandlers({
   keymap,
   encoderLayout,
+  readKeymap,
   currentLayer,
   autoAdvance,
   advancableKeys,
@@ -163,9 +167,8 @@ export function useKeymapSelectionHandlers({
     if (macroModalIndex !== null && (macroCount == null || macroModalIndex >= macroCount)) setMacroModalIndex(null)
   }, [macroModalIndex, macroCount])
 
-  // --- Copy state ---
-  const [isCopying, setIsCopying] = useState(false)
-  const isCopyingRef = useRef(false)
+  // --- Write guard (see `use-keymap-write-guard.ts`) ---
+  const { runCopy, runSingleWrite, canWrite } = useKeymapWriteGuard()
 
   // --- Escape deselect ---
   useEffect(() => {
@@ -284,14 +287,6 @@ export function useKeymapSelectionHandlers({
     setMacroModalIndex(idx)
   }, [macroCount, macroBuffer, macroBufferSize, onSaveMacros, unlocked, onUnlock])
 
-  // --- Copy helpers ---
-  const runCopy = useCallback(async (fn: () => Promise<void>) => {
-    if (isCopyingRef.current) return
-    isCopyingRef.current = true
-    setIsCopying(true)
-    try { await fn() } finally { isCopyingRef.current = false; setIsCopying(false) }
-  }, [])
-
   const handlePickerPaste = useCallback(async (targetKey: KleKey) => {
     // Target positions walk `advancableKeys` — the same domain the picker's
     // own source list is built from, so a source key and its eventual
@@ -302,12 +297,13 @@ export function useKeymapSelectionHandlers({
     // Over-long selections truncate at the end of the list (intended).
     const targetPositions = advancableKeys.slice(targetIdx, targetIdx + sortedEntries.length)
     await runCopy(async () => {
+      const live = readKeymap().keymap
       const entries: BulkKeyEntry[] = []
       const histEntries: SingleHistoryEntry[] = []
       for (let i = 0; i < targetPositions.length; i++) {
         const { row, col } = targetPositions[i]
         const newCode = sortedEntries[i][1]
-        const oldCode = keymap.get(`${currentLayer},${row},${col}`) ?? 0
+        const oldCode = live.get(`${currentLayer},${row},${col}`) ?? 0
         entries.push({ layer: currentLayer, row, col, keycode: newCode })
         histEntries.push({ kind: 'key', layer: currentLayer, row, col, oldKeycode: oldCode, newKeycode: newCode })
       }
@@ -322,10 +318,11 @@ export function useKeymapSelectionHandlers({
         throw err
       }
       if (histEntries.length > 0) history.push({ kind: 'batch', entries: histEntries })
+      // Inside `runCopy`, so a paste it drops keeps both selections.
+      clearPickerSelection()
+      setSelectedKey(null); setSelectedMaskPart(false); setSelectedEncoder(null)
     })
-    clearPickerSelection()
-    setSelectedKey(null); setSelectedMaskPart(false); setSelectedEncoder(null)
-  }, [pickerSelected, advancableKeys, currentLayer, keymap, onSetKeysBulk, runCopy, clearPickerSelection, history])
+  }, [pickerSelected, advancableKeys, currentLayer, readKeymap, onSetKeysBulk, runCopy, clearPickerSelection, history])
 
   // --- Click handlers ---
   const handleKeyClick = useCallback(
@@ -403,24 +400,27 @@ export function useKeymapSelectionHandlers({
   // `Keycode` instance since constructing one would register it in the
   // class's global qmkId lookup maps for what may be a one-off/custom code.
   const handleKeycodeSelect = useCallback(async (kc: Pick<Keycode, 'qmkId'>) => {
-    clearPickerSelection(); clearPending()
     const code = deserialize(kc.qmkId)
-    if (selectedKey) {
-      const currentCode = keymap.get(`${currentLayer},${selectedKey.row},${selectedKey.col}`) ?? 0
-      const finalCode = resolveKeycode(currentCode, code, isMaskKey)
-      await onSetKey(currentLayer, selectedKey.row, selectedKey.col, finalCode)
-      history.push({ kind: 'key', layer: currentLayer, row: selectedKey.row, col: selectedKey.col, oldKeycode: currentCode, newKeycode: finalCode, maskPart: isMaskKey ? 'inner' : undefined })
-      if (!isMaskKey && isMask(kc.qmkId) && autoAdvance) setSelectedMaskPart(true)
-      else advanceToNextKey()
-    } else if (selectedEncoder) {
-      const currentCode = encoderLayout.get(`${currentLayer},${selectedEncoder.idx},${selectedEncoder.dir}`) ?? 0
-      const finalCode = resolveKeycode(currentCode, code, isMaskKey)
-      await onSetEncoder(currentLayer, selectedEncoder.idx, selectedEncoder.dir, finalCode)
-      history.push({ kind: 'encoder', layer: currentLayer, idx: selectedEncoder.idx, dir: selectedEncoder.dir, oldKeycode: currentCode, newKeycode: finalCode, maskPart: isMaskKey ? 'inner' : undefined })
-    } else {
-      openTdModal(code); openMacroModal(code)
+    if (!selectedKey && !selectedEncoder) {
+      clearPickerSelection(); clearPending(); openTdModal(code); openMacroModal(code); return
     }
-  }, [selectedKey, selectedEncoder, currentLayer, keymap, encoderLayout, isMaskKey, autoAdvance, onSetKey, onSetEncoder, advanceToNextKey, openTdModal, openMacroModal, clearPending, clearPickerSelection, history])
+    await runSingleWrite(async () => {
+      clearPickerSelection(); clearPending()
+      if (selectedKey) {
+        const currentCode = readKeymap().keymap.get(`${currentLayer},${selectedKey.row},${selectedKey.col}`) ?? 0
+        const finalCode = resolveKeycode(currentCode, code, isMaskKey)
+        await onSetKey(currentLayer, selectedKey.row, selectedKey.col, finalCode)
+        history.push({ kind: 'key', layer: currentLayer, row: selectedKey.row, col: selectedKey.col, oldKeycode: currentCode, newKeycode: finalCode, maskPart: isMaskKey ? 'inner' : undefined })
+        if (!isMaskKey && isMask(kc.qmkId) && autoAdvance) setSelectedMaskPart(true)
+        else advanceToNextKey()
+      } else if (selectedEncoder) {
+        const currentCode = readKeymap().encoderLayout.get(`${currentLayer},${selectedEncoder.idx},${selectedEncoder.dir}`) ?? 0
+        const finalCode = resolveKeycode(currentCode, code, isMaskKey)
+        await onSetEncoder(currentLayer, selectedEncoder.idx, selectedEncoder.dir, finalCode)
+        history.push({ kind: 'encoder', layer: currentLayer, idx: selectedEncoder.idx, dir: selectedEncoder.dir, oldKeycode: currentCode, newKeycode: finalCode, maskPart: isMaskKey ? 'inner' : undefined })
+      }
+    })
+  }, [selectedKey, selectedEncoder, currentLayer, readKeymap, isMaskKey, autoAdvance, onSetKey, onSetEncoder, advanceToNextKey, openTdModal, openMacroModal, clearPending, clearPickerSelection, history, runSingleWrite])
 
   /**
    * Resolves what the popover does after a confirm's device write has
@@ -453,7 +453,7 @@ export function useKeymapSelectionHandlers({
     applySelectionChange({ popoverState: null })
   }, [autoAdvance, tryAdvancePopover, applySelectionChange])
 
-  const handlePopoverKeycodeSelect = useCallback(async (kc: Keycode) => {
+  const handlePopoverKeycodeSelect = useCallback((kc: Keycode) => runSingleWrite(async () => {
     clearPending()
     if (!popoverState) return
     // A new popover-driven write always supersedes whatever the previous
@@ -463,7 +463,7 @@ export function useKeymapSelectionHandlers({
     const code = deserialize(kc.qmkId)
     if (popoverState.kind === 'key') {
       const fromPos = { row: popoverState.row, col: popoverState.col }
-      const currentCode = keymap.get(`${currentLayer},${popoverState.row},${popoverState.col}`) ?? 0
+      const currentCode = readKeymap().keymap.get(`${currentLayer},${popoverState.row},${popoverState.col}`) ?? 0
       const popoverMask = popoverState.maskClicked && isMask(serialize(currentCode))
       const newCode = resolveKeycode(currentCode, code, popoverMask)
       await onSetKey(currentLayer, popoverState.row, popoverState.col, newCode)
@@ -473,22 +473,22 @@ export function useKeymapSelectionHandlers({
       // panel's handleKeycodeSelect above.
       resolvePopoverConfirm('key', fromPos, epoch, !popoverMask && isMask(kc.qmkId))
     } else {
-      const currentCode = encoderLayout.get(`${currentLayer},${popoverState.idx},${popoverState.dir}`) ?? 0
+      const currentCode = readKeymap().encoderLayout.get(`${currentLayer},${popoverState.idx},${popoverState.dir}`) ?? 0
       const popoverMask = popoverState.maskClicked && isMask(serialize(currentCode))
       const newCode = resolveKeycode(currentCode, code, popoverMask)
       await onSetEncoder(currentLayer, popoverState.idx, popoverState.dir, newCode)
       history.push({ kind: 'encoder', layer: currentLayer, idx: popoverState.idx, dir: popoverState.dir, oldKeycode: currentCode, newKeycode: newCode, maskPart: popoverMask ? 'inner' : undefined })
       resolvePopoverConfirm('encoder', null, epoch, false)
     }
-  }, [popoverState, currentLayer, keymap, encoderLayout, onSetKey, onSetEncoder, clearPending, history, bumpPopoverEpoch, resolvePopoverConfirm])
+  }), [popoverState, currentLayer, readKeymap, onSetKey, onSetEncoder, clearPending, history, bumpPopoverEpoch, resolvePopoverConfirm, runSingleWrite])
 
-  const handlePopoverRawKeycodeSelect = useCallback(async (code: number, advance: boolean) => {
+  const handlePopoverRawKeycodeSelect = useCallback((code: number, advance: boolean) => runSingleWrite(async () => {
     clearPending()
     if (!popoverState) return
     const epoch = bumpPopoverEpoch()
     if (popoverState.kind === 'key') {
       const fromPos = { row: popoverState.row, col: popoverState.col }
-      const currentCode = keymap.get(`${currentLayer},${popoverState.row},${popoverState.col}`) ?? 0
+      const currentCode = readKeymap().keymap.get(`${currentLayer},${popoverState.row},${popoverState.col}`) ?? 0
       await onSetKey(currentLayer, popoverState.row, popoverState.col, code)
       history.push({ kind: 'key', layer: currentLayer, row: popoverState.row, col: popoverState.col, oldKeycode: currentCode, newKeycode: code })
       // `advance` is false for LT/LM layer changes, mode-button switches,
@@ -497,30 +497,30 @@ export function useKeymapSelectionHandlers({
       // popover put.
       resolvePopoverConfirm('key', fromPos, epoch, !advance)
     } else {
-      const currentCode = encoderLayout.get(`${currentLayer},${popoverState.idx},${popoverState.dir}`) ?? 0
+      const currentCode = readKeymap().encoderLayout.get(`${currentLayer},${popoverState.idx},${popoverState.dir}`) ?? 0
       await onSetEncoder(currentLayer, popoverState.idx, popoverState.dir, code)
       history.push({ kind: 'encoder', layer: currentLayer, idx: popoverState.idx, dir: popoverState.dir, oldKeycode: currentCode, newKeycode: code })
       // Same "no advance for encoders" rule as the kc path above.
       resolvePopoverConfirm('encoder', null, epoch, !advance)
     }
-  }, [popoverState, currentLayer, keymap, encoderLayout, onSetKey, onSetEncoder, clearPending, history, bumpPopoverEpoch, resolvePopoverConfirm])
+  }), [popoverState, currentLayer, readKeymap, onSetKey, onSetEncoder, clearPending, history, bumpPopoverEpoch, resolvePopoverConfirm, runSingleWrite])
 
-  const handlePopoverModMaskChange = useCallback(async (newMask: number) => {
+  const handlePopoverModMaskChange = useCallback((newMask: number) => runSingleWrite(async () => {
     if (!popoverState) return
     if (popoverState.kind === 'key') {
-      const currentCode = keymap.get(`${currentLayer},${popoverState.row},${popoverState.col}`) ?? 0
+      const currentCode = readKeymap().keymap.get(`${currentLayer},${popoverState.row},${popoverState.col}`) ?? 0
       const basicKey = extractBasicKey(currentCode)
       const newCode = buildModMaskKeycode(newMask, basicKey)
       await onSetKey(currentLayer, popoverState.row, popoverState.col, newCode)
       history.push({ kind: 'key', layer: currentLayer, row: popoverState.row, col: popoverState.col, oldKeycode: currentCode, newKeycode: newCode, maskPart: 'outer' })
     } else {
-      const currentCode = encoderLayout.get(`${currentLayer},${popoverState.idx},${popoverState.dir}`) ?? 0
+      const currentCode = readKeymap().encoderLayout.get(`${currentLayer},${popoverState.idx},${popoverState.dir}`) ?? 0
       const basicKey = extractBasicKey(currentCode)
       const newCode = buildModMaskKeycode(newMask, basicKey)
       await onSetEncoder(currentLayer, popoverState.idx, popoverState.dir, newCode)
       history.push({ kind: 'encoder', layer: currentLayer, idx: popoverState.idx, dir: popoverState.dir, oldKeycode: currentCode, newKeycode: newCode, maskPart: 'outer' })
     }
-  }, [popoverState, currentLayer, keymap, encoderLayout, onSetKey, onSetEncoder, history])
+  }), [popoverState, currentLayer, readKeymap, onSetKey, onSetEncoder, history, runSingleWrite])
 
   // --- Undo / redo (epoch read + conditional close handed over as a small
   // controller — see the option doc on `useKeymapHistoryActions` for why
@@ -538,7 +538,7 @@ export function useKeymapSelectionHandlers({
   } = useKeymapHistoryActions({
     history, popoverState, currentLayer,
     onSetKey, onSetKeysBulk, onSetEncoder,
-    onHistoryApplied, getPopoverEpoch, closePopoverIfEpochMatches,
+    onHistoryApplied, getPopoverEpoch, closePopoverIfEpochMatches, runCopy,
   })
 
   // --- TD/Macro modal handlers ---
@@ -582,8 +582,8 @@ export function useKeymapSelectionHandlers({
     // Deselect
     handleDeselect,
     handleDeselectClick,
-    // Copy
-    isCopying,
+    // Write guard, and the epoch a drag to swap reads to tell a newer selection
+    runCopy, canWrite, getPopoverEpoch,
     // Modals
     tdModalIndex,
     macroModalIndex,

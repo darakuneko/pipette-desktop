@@ -42,13 +42,14 @@ interface PopoverForStateProps {
   nextKeycode?: number
   onRedo?: () => void
   remapLabel?: (qmkId: string) => string
+  writesBlocked?: () => boolean
 }
 
 export function PopoverForState({
   popoverState, keymap, encoderLayout, currentLayer, layers,
   onLayerChange, layerNames,
   onKeycodeSelect, onRawKeycodeSelect, onModMaskChange, onClose,
-  quickSelect, previousKeycode, onUndo, nextKeycode, onRedo, remapLabel,
+  quickSelect, previousKeycode, onUndo, nextKeycode, onRedo, remapLabel, writesBlocked,
 }: PopoverForStateProps) {
   const currentKeycode = popoverState.kind === 'key'
     ? keymap.get(`${currentLayer},${popoverState.row},${popoverState.col}`) ?? 0
@@ -60,7 +61,7 @@ export function PopoverForState({
       currentLayer={currentLayer} onLayerChange={onLayerChange} layerNames={layerNames}
       onKeycodeSelect={onKeycodeSelect} onRawKeycodeSelect={onRawKeycodeSelect} onModMaskChange={onModMaskChange}
       onClose={onClose} quickSelect={quickSelect} previousKeycode={previousKeycode} onUndo={onUndo}
-      nextKeycode={nextKeycode} onRedo={onRedo} remapLabel={remapLabel}
+      nextKeycode={nextKeycode} onRedo={onRedo} remapLabel={remapLabel} writesBlocked={writesBlocked}
       // The keymap editor decides close-vs-advance itself (Auto Move
       // follow-along) instead of letting a confirm auto-close — see
       // `useKeymapSelectionHandlers`'s popover handlers and the prop doc

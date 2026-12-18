@@ -31,28 +31,32 @@ describe('useKeymapHistory', () => {
     expect(result.current.peekUndo).toEqual(keyEntry(5, 4))
   })
 
-  it('undo returns entry and enables redo', () => {
+  it('undo(entry) moves that entry to the redo stack', () => {
     const { result } = renderHook(() => useKeymapHistory(100))
     act(() => result.current.push(keyEntry(5, 4)))
-
-    let entry: HistoryEntry | null = null
-    act(() => { entry = result.current.undo() })
-
+    const entry = result.current.topUndo()
     expect(entry).toEqual(keyEntry(5, 4))
+
+    let moved = false
+    act(() => { moved = result.current.undo(entry!) })
+
+    expect(moved).toBe(true)
     expect(result.current.canUndo).toBe(false)
     expect(result.current.canRedo).toBe(true)
-    expect(result.current.peekRedo).toEqual(keyEntry(5, 4))
+    expect(result.current.peekRedo).toBe(entry)
+    expect(result.current.topRedo()).toBe(entry)
   })
 
-  it('redo returns entry and re-enables undo', () => {
+  it('redo(entry) moves that entry back to the undo stack', () => {
     const { result } = renderHook(() => useKeymapHistory(100))
     act(() => result.current.push(keyEntry(5, 4)))
-    act(() => { result.current.undo() })
+    const entry = result.current.topUndo()!
+    act(() => { result.current.undo(entry) })
 
-    let entry: HistoryEntry | null = null
-    act(() => { entry = result.current.redo() })
+    let moved = false
+    act(() => { moved = result.current.redo(entry) })
 
-    expect(entry).toEqual(keyEntry(5, 4))
+    expect(moved).toBe(true)
     expect(result.current.canUndo).toBe(true)
     expect(result.current.canRedo).toBe(false)
   })
@@ -61,7 +65,7 @@ describe('useKeymapHistory', () => {
     const { result } = renderHook(() => useKeymapHistory(100))
     act(() => result.current.push(keyEntry(5, 4)))
     act(() => result.current.push(keyEntry(4, 6)))
-    act(() => { result.current.undo() })
+    act(() => { result.current.undo(result.current.topUndo()!) })
     expect(result.current.canRedo).toBe(true)
 
     // New operation clears redo
@@ -75,32 +79,50 @@ describe('useKeymapHistory', () => {
     act(() => result.current.push(keyEntry(4, 6)))
     act(() => result.current.push(keyEntry(6, 7)))
 
-    let e1: HistoryEntry | null = null
-    let e2: HistoryEntry | null = null
-    act(() => { e1 = result.current.undo() })
-    act(() => { e2 = result.current.undo() })
+    const e1 = result.current.topUndo()!
+    act(() => { result.current.undo(e1) })
+    const e2 = result.current.topUndo()!
+    act(() => { result.current.undo(e2) })
     expect(e1).toEqual(keyEntry(6, 7))
     expect(e2).toEqual(keyEntry(4, 6))
     expect(result.current.canUndo).toBe(true) // still one left
 
     // Redo in order
-    let r1: HistoryEntry | null = null
-    act(() => { r1 = result.current.redo() })
-    expect(r1).toEqual(keyEntry(4, 6))
+    expect(result.current.topRedo()).toEqual(keyEntry(4, 6))
   })
 
-  it('undo on empty returns null', () => {
+  it('top reads are null on empty stacks', () => {
     const { result } = renderHook(() => useKeymapHistory(100))
-    let entry: HistoryEntry | null = null
-    act(() => { entry = result.current.undo() })
-    expect(entry).toBeNull()
+    expect(result.current.topUndo()).toBeNull()
+    expect(result.current.topRedo()).toBeNull()
   })
 
-  it('redo on empty returns null', () => {
+  it('moves the given entry even when it is not on top', () => {
     const { result } = renderHook(() => useKeymapHistory(100))
-    let entry: HistoryEntry | null = null
-    act(() => { entry = result.current.redo() })
-    expect(entry).toBeNull()
+    act(() => result.current.push(keyEntry(5, 4, 0, 0)))
+    const first = result.current.topUndo()!
+    act(() => result.current.push(keyEntry(6, 7, 0, 1)))
+    const second = result.current.topUndo()!
+
+    act(() => { result.current.undo(first) })
+
+    expect(result.current.topUndo()).toBe(second)
+    expect(result.current.topRedo()).toBe(first)
+  })
+
+  it('does nothing for an entry that is not on the stack', () => {
+    const { result } = renderHook(() => useKeymapHistory(100))
+    act(() => result.current.push(keyEntry(5, 4)))
+    const top = result.current.topUndo()!
+
+    let moved = true
+    act(() => { moved = result.current.undo(keyEntry(5, 4)) })
+    expect(moved).toBe(false)
+    act(() => { moved = result.current.redo(top) })
+    expect(moved).toBe(false)
+
+    expect(result.current.topUndo()).toBe(top)
+    expect(result.current.canRedo).toBe(false)
   })
 
   it('respects maxHistory limit', () => {
@@ -112,14 +134,16 @@ describe('useKeymapHistory', () => {
 
     // Only 3 entries remain
     let count = 0
-    act(() => { while (result.current.undo()) count++ })
+    act(() => {
+      for (let e = result.current.topUndo(); e; e = result.current.topUndo()) { result.current.undo(e); count++ }
+    })
     expect(count).toBe(3)
   })
 
   it('clear resets both stacks', () => {
     const { result } = renderHook(() => useKeymapHistory(100))
     act(() => result.current.push(keyEntry(5, 4)))
-    act(() => { result.current.undo() })
+    act(() => { result.current.undo(result.current.topUndo()!) })
     expect(result.current.canRedo).toBe(true)
 
     act(() => result.current.clear())
@@ -131,10 +155,7 @@ describe('useKeymapHistory', () => {
     const { result } = renderHook(() => useKeymapHistory(100))
     const enc = encoderEntry(10, 20, 1, 1, 2)
     act(() => result.current.push(enc))
-
-    let entry: HistoryEntry | null = null
-    act(() => { entry = result.current.undo() })
-    expect(entry).toEqual(enc)
+    expect(result.current.topUndo()).toEqual(enc)
   })
 
   it('supports batch entries', () => {
@@ -145,14 +166,10 @@ describe('useKeymapHistory', () => {
     }
     act(() => result.current.push(batch))
 
-    let entry: HistoryEntry | null = null
-    act(() => { entry = result.current.undo() })
+    const entry = result.current.topUndo()
     expect(entry).toEqual(batch)
-    // Widen back to the declared type: TS cannot see the assignment inside
-    // the act() callback and would otherwise narrow `entry` to null here.
-    const undone = entry as HistoryEntry | null
-    if (undone && undone.kind === 'batch') {
-      expect(undone.entries).toHaveLength(3)
+    if (entry && entry.kind === 'batch') {
+      expect(entry.entries).toHaveLength(3)
     }
   })
 

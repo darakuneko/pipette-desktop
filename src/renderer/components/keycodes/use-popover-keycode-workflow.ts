@@ -71,6 +71,12 @@ export interface UsePopoverKeycodeWorkflowOptions {
    *  sites below whenever this hook's own state changes in a way that
    *  should clear it. */
   resetSearch: () => void
+  /** True while the caller would ignore a keycode write (the keymap editor
+   *  drops one while another keymap write is landing). A mode or layer
+   *  switch, modifier change, or pick made then does nothing at all, so the
+   *  popover's mode and layer stay in step with the keycode. Callers that
+   *  always write (MacroEditor, KeycodeEntryModalShell) leave it out. */
+  writesBlocked?: () => boolean
 }
 
 export interface UsePopoverKeycodeWorkflowReturn {
@@ -99,6 +105,7 @@ export function usePopoverKeycodeWorkflow({
   quickSelect,
   closeOnSelect,
   resetSearch,
+  writesBlocked,
 }: UsePopoverKeycodeWorkflowOptions): UsePopoverKeycodeWorkflowReturn {
   // When quickSelect is OFF, buffer search-result clicks until Enter confirms
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
@@ -142,6 +149,7 @@ export function usePopoverKeycodeWorkflow({
   // Handle modifier strip changes — immediate keymap update, not a confirm (see the prop doc on `onRawKeycodeSelect`).
   const handleModStripChange = useCallback(
     (newMask: number) => {
+      if (writesBlocked?.()) return
       const basicKey = extractBasicKey(currentKeycode)
       if (wrapperMode === 'lm') {
         onRawKeycodeSelect(buildLMKeycode(selectedLayer, newMask), false)
@@ -153,7 +161,7 @@ export function usePopoverKeycodeWorkflow({
         onRawKeycodeSelect(buildModMaskKeycode(newMask, basicKey), false)
       }
     },
-    [wrapperMode, currentKeycode, selectedLayer, onRawKeycodeSelect, onModMaskChange],
+    [wrapperMode, currentKeycode, selectedLayer, onRawKeycodeSelect, onModMaskChange, writesBlocked],
   )
 
   // Wrap a keycode selection into a PendingAction (shared by buffer + commit paths)
@@ -191,21 +199,25 @@ export function usePopoverKeycodeWorkflow({
       if (quickSelect === false) {
         setPendingAction(action)
       } else {
+        if (writesBlocked?.()) return
         applyAction(action)
         // Auto-close after immediate apply when quickSelect is on — unless
         // the caller wants to decide for itself (see `closeOnSelect`).
         if (closeOnSelect) (onConfirm ?? onClose)()
       }
     },
-    [quickSelect, wrapKeycode, applyAction, onConfirm, onClose, closeOnSelect],
+    [quickSelect, wrapKeycode, applyAction, onConfirm, onClose, closeOnSelect, writesBlocked],
   )
 
   // Apply any buffered pending action then close the popover (unless
   // `closeOnSelect` is false — see its prop doc).
   const confirmAndClose = useCallback(() => {
-    if (pendingAction) applyAction(pendingAction)
+    if (pendingAction) {
+      if (writesBlocked?.()) return
+      applyAction(pendingAction)
+    }
     if (closeOnSelect) (onConfirm ?? onClose)()
-  }, [pendingAction, applyAction, onConfirm, onClose, closeOnSelect])
+  }, [pendingAction, applyAction, onConfirm, onClose, closeOnSelect, writesBlocked])
 
   // Refs so the keydown handler always sees latest values without re-subscribing
   const pendingRef = useRef(pendingAction)
@@ -234,6 +246,7 @@ export function usePopoverKeycodeWorkflow({
   // Handle layer selector changes — immediate keycode rebuild, not a confirm (see the prop doc on `onRawKeycodeSelect`).
   const handleLayerChange = useCallback(
     (layer: number) => {
+      if (writesBlocked?.()) return
       setSelectedLayer(layer)
       const basicKey = extractBasicKey(currentKeycode)
       if (wrapperMode === 'lt') {
@@ -242,12 +255,13 @@ export function usePopoverKeycodeWorkflow({
         onRawKeycodeSelect(buildLMKeycode(layer, currentModMask), false)
       }
     },
-    [wrapperMode, currentKeycode, currentModMask, onRawKeycodeSelect],
+    [wrapperMode, currentKeycode, currentModMask, onRawKeycodeSelect, writesBlocked],
   )
 
   // Switching modes converts the keycode format (preserving basic key) — reconfigures the wrapper only, not a confirm (see the prop doc on `onRawKeycodeSelect`).
   const handleModeSwitch = useCallback(
     (newMode: WrapperMode) => {
+      if (writesBlocked?.()) return
       // Toggle off if clicking the active mode
       const target = newMode === wrapperMode ? 'none' : newMode
       // LM keycodes store modifiers (not a basic key) in the lower bits,
@@ -291,7 +305,7 @@ export function usePopoverKeycodeWorkflow({
       }
       setWrapperMode(target)
     },
-    [wrapperMode, currentKeycode, selectedLayer, onRawKeycodeSelect, resetSearch],
+    [wrapperMode, currentKeycode, selectedLayer, onRawKeycodeSelect, resetSearch, writesBlocked],
   )
 
   return {

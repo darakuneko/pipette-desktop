@@ -168,6 +168,9 @@ export interface BootGuardRef {
   onUnlock: (() => void) | null
 }
 
+/** The keymap and encoder keycodes `useKeyboard`'s `readKeymap` returns. */
+export type LiveKeymap = Pick<KeyboardState, 'keymap' | 'encoderLayout'>
+
 export type SetState = React.Dispatch<React.SetStateAction<KeyboardState>>
 
 export type ReloadResult =

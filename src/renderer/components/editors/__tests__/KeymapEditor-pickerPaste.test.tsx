@@ -105,7 +105,7 @@ vi.mock('../keymap-editor-toolbar', async (importOriginal) => {
   }
 })
 
-import { KeymapEditor } from '../KeymapEditor'
+import { KeymapEditor } from './keymap-editor-harness'
 import { BulkKeyWriteError } from '../../../hooks/useKeyboard'
 import type { KleKey } from '../../../../shared/kle/types'
 

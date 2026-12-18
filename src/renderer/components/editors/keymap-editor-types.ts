@@ -2,7 +2,7 @@
 
 import type { KeyboardLayout, KleKey } from '../../../shared/kle/types'
 import type { BasicViewType, SplitKeyMode } from '../../../shared/types/app-config'
-import type { BulkKeyEntry } from '../../hooks/useKeyboard'
+import type { BulkKeyEntry, LiveKeymap } from '../../hooks/useKeyboard'
 import type { MacroAction } from '../../../shared/macro'
 import type { TapDanceEntry, ComboEntry, KeyOverrideEntry, AltRepeatKeyEntry, DeviceInfo } from '../../../shared/types/protocol'
 import type { FavoriteType } from '../../../shared/types/favorite-store'
@@ -106,6 +106,10 @@ export interface KeymapEditorProps {
    *  keymap legend itself keeps using `remapLabel` unconditionally. See
    *  `useDevicePrefs.ts` for the full rationale. */
   pickerRemapLabel?: (qmkId: string) => string
+  /** `useKeyboard`'s `readKeymap`: the keycodes as of the last write that
+   *  resolved, before the `keymap` / `encoderLayout` props catch up. Each
+   *  write reads the keycodes it replaces through it. */
+  readKeymap: () => LiveKeymap
   onSetKey: (layer: number, row: number, col: number, keycode: number) => Promise<void>
   onSetKeysBulk: (entries: BulkKeyEntry[]) => Promise<void>
   onSetEncoder: (layer: number, idx: number, dir: number, keycode: number) => Promise<void>

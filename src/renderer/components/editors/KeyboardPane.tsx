@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { KeyboardWidget } from '../keyboard/KeyboardWidget'
 import type { KeyFlashState } from '../keyboard/key-flash'
+import type { KeyDragSwapHandlers } from '../keyboard/use-key-drag-swap'
 import type { KleKey } from '../../../shared/kle/types'
 import type { TypingHeatmapCell } from '../../../shared/types/typing-analytics'
 
@@ -94,6 +95,8 @@ export interface KeyboardPaneProps {
   /** Encoder analogue of `onKeyAuxClick` — see `KeyboardWidget`'s
    *  `onEncoderAuxClick`. */
   onEncoderAuxClick?: (pos: { idx: number; dir: number }) => void
+  /** Drag to swap — see `KeyboardWidget`'s `keySwap`. Same `isActive` gate. */
+  keySwap?: KeyDragSwapHandlers
   onKeyHover?: (key: KleKey, keycode: string, rect: DOMRect) => void
   onKeyHoverEnd?: () => void
   /** See `KeyWidget`'s / `EncoderWidget`'s `hoverOuterPartOnly`. */
@@ -142,6 +145,7 @@ export function KeyboardPane({
   onEncoderDoubleClick,
   onKeyAuxClick,
   onEncoderAuxClick,
+  keySwap,
   onKeyHover,
   onKeyHoverEnd,
   hoverOuterPartOnly,
@@ -192,6 +196,7 @@ export function KeyboardPane({
           onEncoderDoubleClick={isActive ? onEncoderDoubleClick : undefined}
           onKeyAuxClick={isActive ? onKeyAuxClick : undefined}
           onEncoderAuxClick={isActive ? onEncoderAuxClick : undefined}
+          keySwap={isActive ? keySwap : undefined}
           onKeyHover={onKeyHover}
           onKeyHoverEnd={onKeyHoverEnd}
           hoverOuterPartOnly={hoverOuterPartOnly}

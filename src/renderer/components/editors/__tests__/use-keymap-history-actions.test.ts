@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useKeymapHistoryActions } from '../use-keymap-history-actions'
 import { useKeymapHistory } from '../useKeymapHistory'
+import { useKeymapWriteGuard } from '../use-keymap-write-guard'
 import { BulkKeyWriteError } from '../../../hooks/useKeyboard'
 import type { BulkKeyEntry } from '../../../hooks/useKeyboard'
 import type { SingleHistoryEntry } from '../useKeymapHistory'
@@ -38,6 +39,7 @@ function renderHarness(overrides: HarnessOverrides = {}) {
 
   const rendered = renderHook(() => {
     const history = useKeymapHistory(100)
+    const guard = useKeymapWriteGuard()
     const actions = useKeymapHistoryActions({
       history,
       popoverState: overrides.popoverState ?? null,
@@ -48,8 +50,9 @@ function renderHarness(overrides: HarnessOverrides = {}) {
       onHistoryApplied,
       getPopoverEpoch: () => 0,
       closePopoverIfEpochMatches,
+      runCopy: guard.runCopy,
     })
-    return { history, ...actions }
+    return { history, guard, ...actions }
   })
 
   /** Pushes one batch entry onto the undo stack, the shape every test here
@@ -400,5 +403,144 @@ describe('useKeymapHistoryActions — popover top-only match regression', () => 
     await act(async () => { result.current.handlePopoverUndo() })
 
     expect(onSetKey).toHaveBeenCalledWith(0, 1, 2, 5)
+  })
+})
+
+describe('useKeymapHistoryActions — a reset keycode on a locked keyboard', () => {
+  const QK_BOOT = 0x7c00
+
+  it('a batch undo asks for the unlock before any write; cancelling writes nothing and keeps the entry', async () => {
+    // Stand-ins for the editor's setters with the unlock cancelled: a write
+    // of QK_BOOT rejects, any other write lands.
+    const onSetKeysBulk = vi.fn<SetKeysBulkFn>(async (entries) => {
+      if (entries.some((e) => e.keycode === QK_BOOT)) throw new BulkKeyWriteError(0, new Error('Unlock cancelled'))
+    })
+    const onSetEncoder = vi.fn<SetEncoderFn>(async (_layer, _idx, _dir, code) => {
+      if (code === QK_BOOT) throw new Error('Unlock cancelled')
+    })
+    const { result, pushBatch } = renderHarness({ onSetKeysBulk, onSetEncoder })
+    pushBatch([keyEntry(4, 5), encoderEntry(QK_BOOT, 6)])
+
+    await act(async () => {
+      await expect(result.current.handleUndo()).rejects.toThrow('Unlock cancelled')
+    })
+
+    expect(onSetKeysBulk).not.toHaveBeenCalled()
+    expect(onSetEncoder).toHaveBeenCalledTimes(1)
+    expect(onSetEncoder).toHaveBeenCalledWith(0, 0, 0, QK_BOOT)
+    expect(result.current.history.canUndo).toBe(true)
+  })
+})
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => {}
+  const promise = new Promise<void>((r) => { resolve = r })
+  return { promise, resolve }
+}
+
+describe('useKeymapHistoryActions — shared write guard', () => {
+  it('does nothing while another write holds the guard, and holds it while applying', async () => {
+    const write = deferred()
+    const onSetKeysBulk = vi.fn<SetKeysBulkFn>(() => write.promise)
+    const { result, pushBatch } = renderHarness({ onSetKeysBulk })
+    pushBatch([keyEntry(1, 4)])
+
+    const paste = deferred()
+    let pasting: Promise<boolean> = Promise.resolve(true)
+    act(() => { pasting = result.current.guard.runCopy(() => paste.promise) })
+    await act(async () => { await result.current.handleUndo() })
+    expect(onSetKeysBulk).not.toHaveBeenCalled()
+    await act(async () => { paste.resolve(); await pasting })
+
+    let undo: Promise<void> = Promise.resolve()
+    act(() => { undo = result.current.handleUndo() })
+    const other = vi.fn().mockResolvedValue(undefined)
+    await act(async () => { expect(await result.current.guard.runCopy(other)).toBe(false) })
+    expect(other).not.toHaveBeenCalled()
+    await act(async () => { write.resolve(); await undo })
+    expect(result.current.history.canRedo).toBe(true)
+    await act(async () => { expect(await result.current.guard.runCopy(other)).toBe(true) })
+  })
+})
+
+describe('useKeymapHistoryActions — commits the entry it applied', () => {
+  it('an entry pushed while an undo is still writing stays on the undo stack; the undone entry goes to redo', async () => {
+    let resolveWrite: () => void = () => {}
+    const onSetKeysBulk = vi.fn<SetKeysBulkFn>(() => new Promise<void>((r) => { resolveWrite = r }))
+    const { result, pushBatch, pushSingle } = renderHarness({ onSetKeysBulk })
+    pushBatch([keyEntry(4, 5, 0, 0), keyEntry(5, 4, 0, 1)])
+    const swapEntry = result.current.history.topUndo()
+
+    let undo: Promise<void> = Promise.resolve()
+    await act(async () => { undo = result.current.handleUndo() })
+    // A single-key write that lands while the undo is still writing.
+    pushSingle(keyEntry(6, 7, 0, 2))
+    const singleEntry = result.current.history.topUndo()
+    await act(async () => { resolveWrite(); await undo })
+
+    expect(result.current.history.topUndo()).toBe(singleEntry)
+    expect(result.current.history.topRedo()).toBe(swapEntry)
+  })
+
+  it('moves nothing when the applied entry left the stack while writing', async () => {
+    let resolveWrite: () => void = () => {}
+    const onSetKeysBulk = vi.fn<SetKeysBulkFn>(() => new Promise<void>((r) => { resolveWrite = r }))
+    const { result, pushBatch, pushSingle, onHistoryApplied } = renderHarness({ onSetKeysBulk })
+    pushBatch([keyEntry(4, 5, 0, 0)])
+
+    let undo: Promise<void> = Promise.resolve()
+    await act(async () => { undo = result.current.handleUndo() })
+    act(() => { result.current.history.clear() })
+    pushSingle(keyEntry(6, 7, 0, 2))
+    const singleEntry = result.current.history.topUndo()
+    await act(async () => { resolveWrite(); await undo })
+
+    expect(result.current.history.topUndo()).toBe(singleEntry)
+    expect(result.current.history.canRedo).toBe(false)
+    expect(onHistoryApplied).not.toHaveBeenCalled()
+  })
+
+  it('reads the live stack top, so a handler from an earlier render does not apply the same entry twice', async () => {
+    const { result, pushSingle, onSetKey } = renderHarness()
+    pushSingle(keyEntry(1, 2, 0, 0))
+    pushSingle(keyEntry(3, 4, 0, 1))
+    const staleUndo = result.current.handleUndo
+
+    await act(async () => { await staleUndo() })
+    await act(async () => { await staleUndo() })
+
+    expect(onSetKey).toHaveBeenNthCalledWith(1, 0, 0, 1, 3)
+    expect(onSetKey).toHaveBeenNthCalledWith(2, 0, 0, 0, 1)
+    expect(result.current.history.canUndo).toBe(false)
+  })
+
+  it('a middle-click undo does nothing when the live top is no longer the entry it matched', async () => {
+    const { result, pushSingle, onSetKey } = renderHarness()
+    pushSingle(keyEntry(5, 9, 1, 2))
+    const staleAuxUndo = result.current.handleKeyAuxUndo
+    pushSingle(keyEntry(6, 7, 3, 4))
+
+    await act(async () => { staleAuxUndo({ row: 1, col: 2 }) })
+
+    expect(onSetKey).not.toHaveBeenCalled()
+    expect(result.current.history.canRedo).toBe(false)
+  })
+})
+
+describe('useKeymapHistoryActions — single writes in flight', () => {
+  it('ignores an undo and a redo while a single write is in flight', async () => {
+    const { result, pushSingle, onSetKey } = renderHarness()
+    pushSingle(keyEntry(1, 4))
+    await act(async () => { await result.current.handleUndo() })
+
+    const pick = deferred()
+    let picking: Promise<boolean> = Promise.resolve(true)
+    act(() => { picking = result.current.guard.runSingleWrite(() => pick.promise) })
+    await act(async () => { await result.current.handleRedo() })
+    await act(async () => { await result.current.handleUndo() })
+
+    expect(onSetKey).toHaveBeenCalledTimes(1)
+    expect(result.current.history.canRedo).toBe(true)
+    await act(async () => { pick.resolve(); await picking })
   })
 })

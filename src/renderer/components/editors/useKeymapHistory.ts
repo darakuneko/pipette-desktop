@@ -27,15 +27,22 @@ export type HistoryEntry =
 export interface UseKeymapHistoryReturn {
   /** Push a new entry onto the undo stack. Clears the redo stack. */
   push: (entry: HistoryEntry) => void
-  /** Pop the top undo entry. Returns it for the caller to apply the revert. */
-  undo: () => HistoryEntry | null
-  /** Pop the top redo entry. Returns it for the caller to re-apply. */
-  redo: () => HistoryEntry | null
+  /** Move `entry` (by identity) from the undo stack to the redo stack.
+   *  Returns false and changes nothing when `entry` is not on the undo
+   *  stack (e.g. `clear` ran while it was being applied). */
+  undo: (entry: HistoryEntry) => boolean
+  /** Move `entry` (by identity) from the redo stack to the undo stack;
+   *  false and no change when it is not on the redo stack. */
+  redo: (entry: HistoryEntry) => boolean
+  /** The live top of the undo stack, read at call time. */
+  topUndo: () => HistoryEntry | null
+  /** The live top of the redo stack, read at call time. */
+  topRedo: () => HistoryEntry | null
   canUndo: boolean
   canRedo: boolean
-  /** Peek at the next undo entry without popping. */
+  /** The top undo entry as of the last render. */
   peekUndo: HistoryEntry | null
-  /** Peek at the next redo entry without popping. */
+  /** The top redo entry as of the last render. */
   peekRedo: HistoryEntry | null
   /** Clear both stacks. */
   clear: () => void
@@ -48,10 +55,10 @@ export interface UseKeymapHistoryReturn {
 /**
  * Manages an undo/redo history for keymap edits.
  *
- * Stacks are stored in refs so that `undo()` / `redo()` can return the
- * entry synchronously (needed to feed the keycode back through the guard
- * before the next render). A `version` state counter triggers re-renders
- * for derived values like `canUndo` / `peekUndo`.
+ * Stacks are stored in refs so that `topUndo()` / `topRedo()` read the
+ * current stacks even from a callback created in an earlier render. A
+ * `version` state counter triggers re-renders for derived values like
+ * `canUndo` / `peekUndo`.
  */
 export function useKeymapHistory(maxHistory: number): UseKeymapHistoryReturn {
   const undoRef = useRef<HistoryEntry[]>([])
@@ -70,23 +77,19 @@ export function useKeymapHistory(maxHistory: number): UseKeymapHistoryReturn {
     [maxHistory, bump],
   )
 
-  const undo = useCallback((): HistoryEntry | null => {
-    const stack = undoRef.current
-    if (stack.length === 0) return null
-    const entry = stack.pop()!
-    redoRef.current.push(entry)
+  const move = useCallback((entry: HistoryEntry, from: HistoryEntry[], to: HistoryEntry[]): boolean => {
+    const idx = from.lastIndexOf(entry)
+    if (idx < 0) return false
+    from.splice(idx, 1)
+    to.push(entry)
     bump()
-    return entry
+    return true
   }, [bump])
 
-  const redo = useCallback((): HistoryEntry | null => {
-    const stack = redoRef.current
-    if (stack.length === 0) return null
-    const entry = stack.pop()!
-    undoRef.current.push(entry)
-    bump()
-    return entry
-  }, [bump])
+  const undo = useCallback((entry: HistoryEntry) => move(entry, undoRef.current, redoRef.current), [move])
+  const redo = useCallback((entry: HistoryEntry) => move(entry, redoRef.current, undoRef.current), [move])
+  const topUndo = useCallback(() => undoRef.current[undoRef.current.length - 1] ?? null, [])
+  const topRedo = useCallback(() => redoRef.current[redoRef.current.length - 1] ?? null, [])
 
   const clear = useCallback(() => {
     if (undoRef.current.length === 0 && redoRef.current.length === 0) return
@@ -99,6 +102,8 @@ export function useKeymapHistory(maxHistory: number): UseKeymapHistoryReturn {
     push,
     undo,
     redo,
+    topUndo,
+    topRedo,
     canUndo: undoRef.current.length > 0,
     canRedo: redoRef.current.length > 0,
     peekUndo: undoRef.current[undoRef.current.length - 1] ?? null,

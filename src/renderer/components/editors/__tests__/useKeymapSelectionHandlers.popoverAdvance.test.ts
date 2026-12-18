@@ -105,9 +105,9 @@ function useHarness(overrides: HarnessOverrides) {
   const hasActiveSingleSelectionRef = useRef(false)
   const multiSelect = useKeymapMultiSelect({ hasActiveSingleSelectionRef })
   const history = useKeymapHistory(100)
-  return useKeymapSelectionHandlers({
-    keymap: new Map(),
-    encoderLayout: new Map(),
+  const options = {
+    keymap: new Map<string, number>(),
+    encoderLayout: new Map<string, number>(),
     currentLayer: 0,
     advancableKeys: SELECTABLE_KEYS,
     autoAdvance: true,
@@ -117,7 +117,8 @@ function useHarness(overrides: HarnessOverrides) {
     multiSelect,
     history,
     ...overrides,
-  })
+  }
+  return useKeymapSelectionHandlers({ readKeymap: () => options, ...options })
 }
 
 const BASIC_KC = { qmkId: 'KC_A' } as Keycode
@@ -252,7 +253,7 @@ describe('useKeymapSelectionHandlers — popover Auto Move follow-along', () => 
 
     act(() => result.current.handleKeyDoubleClick(SELECTABLE_KEYS[0], OPEN_RECT, false))
 
-    let pending!: Promise<void>
+    let pending!: Promise<boolean>
     act(() => { pending = result.current.handlePopoverKeycodeSelect(BASIC_KC) })
 
     // While that write is still in flight, the user opens a different key.
@@ -275,7 +276,7 @@ describe('useKeymapSelectionHandlers — popover Auto Move follow-along', () => 
 
     act(() => result.current.handleKeyDoubleClick(SELECTABLE_KEYS[0], OPEN_RECT, false))
 
-    let pending!: Promise<void>
+    let pending!: Promise<boolean>
     act(() => { pending = result.current.handlePopoverKeycodeSelect(BASIC_KC) })
 
     // While that write is still in flight, the user opens a different key —

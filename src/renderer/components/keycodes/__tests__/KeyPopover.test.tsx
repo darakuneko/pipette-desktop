@@ -787,6 +787,46 @@ describe('KeyPopover — LT/SH_T/LM wrapper modes', () => {
   })
 })
 
+// The keymap editor drops a keycode write while another keymap write is
+// landing; `writesBlocked` tells the popover so up front, and the popover
+// then does nothing at all, keeping its mode and layer in step with the
+// keycode.
+describe('KeyPopover — writesBlocked', () => {
+  const blocked = () => true
+
+  it('ignores a mode switch while writes are blocked', () => {
+    render(<KeyPopover {...defaultProps} currentKeycode={4} layers={4} writesBlocked={blocked} />)
+    fireEvent.click(screen.getByTestId('popover-mode-lt'))
+    expect(onRawKeycodeSelect).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('layer-selector')).not.toBeInTheDocument()
+  })
+
+  it('ignores a layer change while writes are blocked', () => {
+    render(<KeyPopover {...defaultProps} currentKeycode={0x4104} layers={4} writesBlocked={blocked} />)
+    fireEvent.click(screen.getByTestId('layer-btn-2'))
+    expect(onRawKeycodeSelect).not.toHaveBeenCalled()
+    expect(screen.getByTestId('layer-btn-1')).toHaveTextContent('[1]')
+    expect(screen.getByTestId('layer-btn-2').textContent).toBe('2')
+  })
+
+  it('ignores a pick while writes are blocked, and stays open', () => {
+    render(<KeyPopover {...defaultProps} currentKeycode={4} writesBlocked={blocked} />)
+    fireEvent.change(screen.getByTestId('popover-search-input'), { target: { value: 'B' } })
+    fireEvent.click(screen.getByTestId('popover-result-KC_B'))
+    expect(onKeycodeSelect).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('switches the mode at once when writes are not blocked, so an immediate pick is wrapped', () => {
+    render(<KeyPopover {...defaultProps} currentKeycode={4} layers={4} writesBlocked={() => false} />)
+    fireEvent.click(screen.getByTestId('popover-mode-lt'))
+    expect(onRawKeycodeSelect).toHaveBeenCalledWith(0x4004, false)
+    fireEvent.change(screen.getByTestId('popover-search-input'), { target: { value: 'B' } })
+    fireEvent.click(screen.getByTestId('popover-result-KC_B'))
+    expect(onRawKeycodeSelect).toHaveBeenCalledWith(0x4005, true)
+  })
+})
+
 // ---------------------------------------------------------------------------
 // Auto Move advance: KeymapEditor keeps the same call site but changes the
 // `key` it hands `<KeyPopover>` (via `popoverInstanceKey`) as the edit target

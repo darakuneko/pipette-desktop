@@ -18,9 +18,10 @@ interface KeyFlashOverlayProps {
   outerStrokeWidth: number
 }
 
-type LayerAttributes = SVGAttributes<SVGElement> & { 'data-testid': string }
+type ShapeAttributes = SVGAttributes<SVGElement> & { 'data-testid': string }
 
-function drawShape(shape: FlashShape, attributes: LayerAttributes, key?: Key) {
+/** `shape` as an SVG element carrying `attributes`. */
+export function drawShape(shape: FlashShape, attributes: ShapeAttributes, key?: Key) {
   switch (shape.kind) {
     case 'path':
       return <path key={key} d={shape.d} {...attributes} />

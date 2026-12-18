@@ -112,7 +112,8 @@ vi.mock('../TapDanceModal', () => ({ TapDanceModal: () => null }))
 vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 vi.mock('../KeymapTypingTestPane', () => ({ KeymapTypingTestPane: () => null }))
 
-import { KeymapEditor, type KeymapEditorHandle } from '../KeymapEditor'
+import type { KeymapEditorHandle } from '../KeymapEditor'
+import { KeymapEditor } from './keymap-editor-harness'
 import { McpApprovalModal } from '../../../mcp/McpApprovalModal'
 import { rejectMcpRequest, requestMcpApproval } from '../../../mcp/approval-store'
 import { KEY_DUPLICATE_COLOR } from '../../keyboard/constants'

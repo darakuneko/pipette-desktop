@@ -156,6 +156,24 @@ describe('KeymapPrimaryPane — entry hover bubble (macros)', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
+  it('closes a shown bubble when a key drag starts', () => {
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => null })
+    try {
+      const keySwap = { onPress: vi.fn(), onSwap: vi.fn() }
+      const { container } = renderPane({ keySwap })
+      fireEvent.mouseEnter(keyGroup(container, 1))
+      dwell()
+      expect(bubbleHeading()).toBe('M0')
+      fireEvent.pointerDown(keyGroup(container, 1), { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
+      expect(bubbleHeading()).toBe('M0')
+      fireEvent.pointerMove(window, { pointerId: 1, clientX: 20, clientY: 0 })
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+      fireEvent.pointerUp(window, { button: 0, pointerId: 1, clientX: 20, clientY: 0 })
+    } finally {
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint
+    }
+  })
+
   it.each([
     ['a non-macro key', 2],
     ['an empty macro', 3],
