@@ -1221,7 +1221,7 @@ Each setting takes a row of its own.
 
 - **Export Current State**: Download keymap as `.vil`, `keymap.c`, PDF keymap cheat sheet, or PDF layout export (key outlines with summary pages for Tap Dance, Macro, Combo, Key Override, and Alt Repeat Key entries)
 - **Save Current State**: Save a snapshot of the current keyboard state with a label
-- **Synced Data**: List of saved snapshots with Load, Rename, Delete, and Export actions. A Load that fails partway through is handled the same way as `.vil` Import above — the same pre-load write-back, and the same two possible messages
+- **Synced**: List of saved snapshots with Load, Rename, Delete, and Export actions. A Load that fails partway through is handled the same way as `.vil` Import above — the same pre-load write-back, and the same two possible messages
 - §6 describes this tab in more detail
 
 **Layout Tab** (when available)
@@ -1700,7 +1700,7 @@ The Combo tab shows entries as a numbered list (0--31). Configured entries displ
 ![Combo Detail](screenshots/combo-detail.png)
 
 - Left panel: Combo editor with Key 1--4 and Output fields.
-- Right panel: Inline favorites panel (Save Current State / Synced Data / Import / Export All)
+- Right panel: Inline favorites panel (Save Current State / Synced / Import / Export All)
 - **Clear** resets all fields; **Revert** restores the last saved state. Both use two-step confirmation.
 - **Save** writes changes to the keyboard
 
@@ -1719,7 +1719,7 @@ Shows entries as a numbered list. Configured entries display a summary. Click an
 ![Key Override Detail](screenshots/key-override-detail.png)
 
 - Left panel: Trigger Key, Replacement Key, enabled toggle, layer and modifier options
-- Right panel: Inline favorites panel (Save Current State / Synced Data / Import / Export All)
+- Right panel: Inline favorites panel (Save Current State / Synced / Import / Export All)
 - **Clear** resets all fields; **Revert** restores the last saved state. Both use two-step confirmation.
 - **Save** writes changes to the keyboard
 
@@ -1738,7 +1738,7 @@ Shows entries as a numbered list. Configured entries display a summary. Click an
 ![Alt Repeat Key Detail](screenshots/alt-repeat-key-detail.png)
 
 - Left panel: Last Key, Alt Key, enabled toggle, Allowed Mods, Options (DefaultToThisAltKey, Bidirectional, IgnoreModHandedness)
-- Right panel: Inline favorites panel (Save Current State / Synced Data / Import / Export All)
+- Right panel: Inline favorites panel (Save Current State / Synced / Import / Export All)
 - **Clear** resets all fields; **Revert** restores the last saved state. Both use two-step confirmation.
 - **Save** writes changes to the keyboard
 
@@ -1752,10 +1752,10 @@ The inline favorites panel provides:
 
 - **Save Current State**: Enter a label and click Save to store the current entry configuration
   - **Import** / **Export** buttons: Import a `.pipette-fav` file to apply to the current entry, or export the current entry settings as a `.pipette-fav` file without saving to the store. Inline "Imported" / "Exported" feedback is shown after each action.
-- **Synced Data**: Previously saved entries are listed with Load, Rename, Delete, and Export actions
+- **Synced**: Previously saved entries are listed with Load, Rename, Delete, and Export actions
 - **Import** / **Export All**: Footer buttons for bulk import/export of favorites
 
-Within the Synced Data list:
+Within the Synced list:
 
 - **Load**: Apply a saved configuration to the current entry
 - **Rename**: Change the label of a saved entry (also synced to Hub if the entry is uploaded)
@@ -1804,8 +1804,8 @@ This section covers two places:
 The **Save** tab provides the following features:
 
 - **Export Current State**: Download keymap as `.vil`, `keymap.c`, PDF keymap cheat sheet, or PDF layout export (key outlines with summary pages for Tap Dance, Macro, Combo, Key Override, and Alt Repeat Key entries). An "Exported" inline feedback message appears after a successful export.
-- **Save Current State**: Save a snapshot of the current keyboard state with a label. Enter a name in the Label field and click Save. If the Label field is left empty, the Save button is disabled. Saved snapshots appear in the Synced Data list below and can be loaded or deleted later
-- **Synced Data**: List of saved snapshots. Click to load, rename, or delete entries. A Load that fails partway through is handled the same way as `.vil` Import (§3.14) — the same pre-load write-back, and the same two possible messages
+- **Save Current State**: Save a snapshot of the current keyboard state with a label. Enter a name in the Label field and click Save. If the Label field is left empty, the Save button is disabled. Saved snapshots appear in the Synced list below and can be loaded or deleted later
+- **Synced**: List of saved snapshots. Click to load, rename, or delete entries. A Load that fails partway through is handled the same way as `.vil` Import (§3.14) — the same pre-load write-back, and the same two possible messages
 
 > **Note**: Editor tools such as **Auto Move**, **Key Tester** and **Security** are on the **Settings / Import** tab of the **Menu** (§3.14). Keyboard layout is available in the status bar quick settings (§9); Basic tab view type is selectable at the bottom of the Basic tab. Zoom is available in the toolbar (§4.1). Layer settings are managed directly via the layer panel on the left side of the editor.
 

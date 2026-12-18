@@ -1220,7 +1220,7 @@ Keyboard タブを開くと、接続中の Vial 対応キーボードの一覧�
 
 - **Export Current State**: キーマップを `.vil`、`keymap.c`、PDF キーマップチートシート、PDF レイアウトエクスポート（キーアウトラインと Tap Dance・Macro・Combo・Key Override・Alt Repeat Key のサマリーページ付き）としてダウンロード
 - **Save Current State**: 現在のキーボード状態をラベル付きで保存
-- **Synced Data**: 保存済みスナップショットの一覧。Load・Rename・Delete・Export の操作が可能。Load が途中で失敗した場合も上の `.vil` Import と同様に扱われます — 同じ書き戻し処理、同じ 2 種類のメッセージです
+- **Synced**（同期しました）: 保存済みスナップショットの一覧。Load・Rename・Delete・Export の操作が可能。Load が途中で失敗した場合も上の `.vil` Import と同様に扱われます — 同じ書き戻し処理、同じ 2 種類のメッセージです
 - このタブの詳細は §6 で説明しています
 
 **Layout タブ** (利用可能時)
@@ -1699,7 +1699,7 @@ Combo タブに番号付きリスト (0--31) が表示されます。設定済�
 ![Combo 詳細](screenshots/combo-detail.png)
 
 - 左パネル: Combo エディタ (Key 1--4, Output フィールド)。
-- 右パネル: インラインお気に入りパネル (Save Current State / Synced Data / Import / Export All)
+- 右パネル: インラインお気に入りパネル (Save Current State / Synced / Import / Export All)
 - **Clear** ボタンで全フィールドをリセット (2段階確認付き)
 - **Revert** で最後に保存した状態に復元 (2段階確認付き)
 - **Save** ボタンで変更をキーボードに書き込み
@@ -1719,7 +1719,7 @@ Combo タブに番号付きリスト (0--31) が表示されます。設定済�
 ![Key Override 詳細](screenshots/key-override-detail.png)
 
 - 左パネル: トリガーキーと置換キーの設定、有効/無効トグル、レイヤーと修飾キー条件
-- 右パネル: インラインお気に入りパネル (Save Current State / Synced Data / Import / Export All)
+- 右パネル: インラインお気に入りパネル (Save Current State / Synced / Import / Export All)
 - **Clear** ボタンで全フィールドをリセット (2段階確認付き)
 - **Revert** で最後に保存した状態に復元 (2段階確認付き)
 - **Save** ボタンで変更をキーボードに書き込み
@@ -1739,7 +1739,7 @@ Repeat Key の代替動作を設定します。Alt Repeat Key タブにインラ
 ![Alt Repeat Key 詳細](screenshots/alt-repeat-key-detail.png)
 
 - 左パネル: Last Key、Alt Key、有効/無効トグル、Allowed Mods、Options (DefaultToThisAltKey, Bidirectional, IgnoreModHandedness)
-- 右パネル: インラインお気に入りパネル (Save Current State / Synced Data / Import / Export All)
+- 右パネル: インラインお気に入りパネル (Save Current State / Synced / Import / Export All)
 - **Clear** ボタンで全フィールドをリセット (2段階確認付き)
 - **Revert** で最後に保存した状態に復元 (2段階確認付き)
 - **Save** ボタンで変更をキーボードに書き込み
@@ -1754,10 +1754,10 @@ Repeat Key の代替動作を設定します。Alt Repeat Key タブにインラ
 
 - **Save Current State**: ラベルを入力して Save をクリックすると、現在のエントリ設定が保存されます
   - **Import** / **Export** ボタン: `.pipette-fav` ファイルをインポートして現在のエントリに適用、または現在のエントリ設定をストアに保存せずに `.pipette-fav` ファイルとしてエクスポートできます。各操作後に「Imported」/「Exported」のインラインフィードバックが表示されます。
-- **Synced Data**: 保存済みのエントリが一覧表示され、Load・Rename・Delete・Export の操作が可能
+- **Synced**（同期しました）: 保存済みのエントリが一覧表示され、Load・Rename・Delete・Export の操作が可能
 - **Import** / **Export All**: フッターのボタンでファイルからのインポートや全エントリの一括エクスポートが可能
 
-Synced Data リスト内:
+Synced リスト内:
 
 - **Load**: 保存した設定を現在のエントリに適用
 - **Rename**: 保存したエントリのラベルを変更（Hub にアップロード済みの場合、Hub 上のタイトルも同期されます）
@@ -1806,8 +1806,8 @@ Macro の場合、変更を保存するにはキーボードのアンロック�
 **Save** タブには次の機能があります:
 
 - **Export Current State**: キーマップを `.vil`、`keymap.c`、PDF キーマップチートシート、PDF レイアウトエクスポート（キーアウトラインと Tap Dance・Macro・Combo・Key Override・Alt Repeat Key のサマリーページ付き）としてダウンロード。エクスポート成功時に「Exported」のインラインフィードバックが表示されます。
-- **Save Current State**: 現在のキーボード状態をラベル付きで保存します。Label フィールドに名前を入力して Save をクリックします。Label が空の場合は Save ボタンが無効になります。保存したスナップショットは下の Synced Data リストに表示され、読み込みや削除ができます
-- **Synced Data**: 保存済みスナップショットの一覧。クリックで読み込み・名前変更・削除。読み込みが途中で失敗した場合も `.vil` Import（§3.14）と同じ扱いです — 同じ書き戻し処理、同じ 2 種類のメッセージです
+- **Save Current State**: 現在のキーボード状態をラベル付きで保存します。Label フィールドに名前を入力して Save をクリックします。Label が空の場合は Save ボタンが無効になります。保存したスナップショットは下の Synced リストに表示され、読み込みや削除ができます
+- **Synced**（同期しました）: 保存済みスナップショットの一覧。クリックで読み込み・名前変更・削除。読み込みが途中で失敗した場合も `.vil` Import（§3.14）と同じ扱いです — 同じ書き戻し処理、同じ 2 種類のメッセージです
 
 > **Note**: **Auto Move**・**Key Tester**・**Security** などのエディタのツールは、**Menu** の **Settings / Import** タブ (§3.14) にあります。キーボードレイアウトはステータスバーのクイック設定 (§9) から変更できます。Basic タブのビュータイプは Basic タブ下部のセレクターで切り替えます。ズームはツールバー (§4.1) で操作できます。レイヤー設定はエディタ左側のレイヤーパネルから直接管理します。
 
