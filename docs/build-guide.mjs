@@ -671,9 +671,11 @@ ${withMermaid ? `  const nav = ++navToken;
 }
 
 function scrollToHashNow(docId, hash) {
-` : ''}  // Use getElementById to avoid CSS selector restriction on numeric-starting IDs (e.g. #1-3-data)
+` : ''}  // Both guides share heading ids for untranslated headings (e.g. #6-2-key-labels-manage),
+  // so look the id up inside the active document only. CSS.escape handles ids that start
+  // with a digit (e.g. #1-3-data).
   const id = hash.startsWith('#') ? hash.slice(1) : hash;
-  const target = document.getElementById(id);
+  const target = document.getElementById('doc-' + docId)?.querySelector('#' + CSS.escape(id));
   if (!target) return;
   const offset = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 48;
   const top = target.getBoundingClientRect().top + contentEl.scrollTop - offset - 16;
