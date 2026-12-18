@@ -50,7 +50,7 @@ Screenshots were taken using the software-emulated GPK60-63R keyboard, displayed
   - [5.4 Alt Repeat Key](#54-alt-repeat-key)
   - [5.5 Favorites](#55-favorites)
   - [5.6 JSON Editor](#56-json-editor)
-- [6. Editor Settings Panel](#6-editor-settings-panel)
+- [6. Save Tab and App Settings](#6-save-tab-and-app-settings)
   - [6.1 Cloud Sync (Google Drive appDataFolder)](#61-cloud-sync-google-drive-appdatafolder)
   - [6.2 Key Labels Manage](#62-key-labels-manage)
   - [6.3 Language Packs Manage](#63-language-packs-manage)
@@ -135,7 +135,7 @@ The File tab allows offline editing of `.pipette` files without a physical keybo
 
 > **Use case:** You want to tweak your keyboard's keymap, but the keyboard isn't with you right now. If you've previously saved its data, you can load it from the File tab, make your edits offline, and later connect the keyboard and load the modified data to apply your changes.
 
-> **Tip — Save a shared file under your own name:** Load a community or shared `.pipette` file (for example, one downloaded from Pipette Hub or sent by a friend), then open the Save panel (§3.14) and use **Save Current State** to store it under a name of your choice. It joins your saved keyboards and becomes selectable as a **File** source in the Keyboard tab (§3.13) — even for hardware you don't own.
+> **Tip — Save a shared file under your own name:** Load a community or shared `.pipette` file (for example, one downloaded from Pipette Hub or sent by a friend), then open the **Save** tab of the **Menu** (§3.14) and use **Save Current State** to store it under a name of your choice. It joins your saved keyboards and becomes selectable as a **File** source in the Keyboard tab (§3.13) — even for hardware you don't own.
 
 **Feature Availability: Device vs File Mode**
 
@@ -726,9 +726,9 @@ The keymap editor consists of two main areas: the keyboard layout display and th
 
 - Top area: Physical keyboard layout (shows the current keycode assigned to each key)
 - Left side: Toolbar (undo/redo, zoom)
-- Top-right corner: Keycodes Overlay Panel button
+- Top-right corner: **Menu** button (sliders icon), which opens and closes the Keycodes Overlay Panel
 - Bottom area: Keycode palette (tabbed interface)
-- Below the panel button (when open): Keycodes Overlay Panel (tools, save, layout options)
+- Below the **Menu** button (when open): Keycodes Overlay Panel (tools, save, layout options)
 - Bottom bar: Status bar
 
 ### 2.2 Changing Keys
@@ -773,7 +773,7 @@ Layer switching buttons are located on the left side of the keyboard layout.
 ![Layer 2](screenshots/05-layer-2.png)
 
 - Click layer number buttons to switch between layers
-- When the current layer actually switches — by a click on a layer number or by Auto Layer Preview's switch (see below) — the keymap's frame and the layer name under it light up briefly. The hover preview itself does not light them, and neither does a switch while the Key Label simulation tab is shown. Nothing lights up when the system is set to reduce motion
+- When the current layer actually switches on the same keyboard — by a click on a layer number or on the key popover's layer sidebar, or by Auto Layer Preview's switch (see below) — the keymap's frame and the layer name under it light up briefly. The hover preview itself does not light them, and neither does a switch while the Key Label simulation tab is shown. Nothing lights up when the system is set to reduce motion
 - Layer 0 is the default layer
 - The number of available layers depends on the keyboard configuration
 
@@ -870,7 +870,7 @@ Select a key (or encoder), then middle-click it to undo its last single change, 
 
 ### 2.5 Layout Options
 
-Some keyboards support multiple physical layouts (e.g., split backspace, ISO enter, different bottom row configurations). When a keyboard has layout options, the Keycodes Overlay Panel (§3.14) has a **Layout** tab; open the panel with the panel button in the editor's top-right corner.
+Some keyboards support multiple physical layouts (e.g., split backspace, ISO enter, different bottom row configurations). When a keyboard has layout options, the Keycodes Overlay Panel (§3.14) has a **Layout** tab; open the panel with the **Menu** button in the editor's top-right corner.
 
 ![Layout Options Panel](screenshots/layout-options-open.png)
 
@@ -901,7 +901,7 @@ To edit the View Matrix, open the Keycodes Overlay Panel (§3.14) and click **Ed
 - Ctrl-click (or Cmd-click on macOS) adds or removes a key from the selection; Shift-click selects a contiguous range. All selected keys stay highlighted. With 2 or more keys selected, the **Row** / **Col** selects show a blank placeholder — picking a value bulk-applies that row (or column) to every selected key in one step, each key keeping its own value on the other axis
 - If two or more keys resolve to the same effective view position, those keys are flagged with a shared highlight color until the collision is resolved. Editing isn't blocked, but the Auto Move order between those keys becomes ambiguous
 - A notice below the zoom controls reminds you that the View Matrix is a Pipette-only setting: it changes nothing on the keyboard itself, only the order Pipette walks keys in for Auto Move (including the key popover's next key), Shift+click range selection, and multi-key paste — the View Wires overlay redraws to match, but the keyboard's real matrix wiring is unaffected
-- While the dialog is open, the rest of the window can't be used, and the Key Tester is turned off on opening. Every change is already saved, so there is no Done button: close the dialog with **×** or **Esc**. It also closes automatically when switching or disconnecting the keyboard, and when the Unlock dialog or an MCP approval request (§6.8) needs the screen
+- While the dialog is open, the rest of the window can't be used, and the Key Tester is turned off on opening. Every change is already saved, so there is no Done button: close the dialog with **×** or **Esc**. It also closes automatically when the Key Tester or the Typing Test starts, when switching or disconnecting the keyboard, and when the Unlock dialog or an MCP approval request (§6.8) needs the screen
 
 ![View Matrix — Key Selected](screenshots/view-matrix-selected.png)
 
@@ -1160,7 +1160,7 @@ User-defined keycodes.
 
 The Keyboard tab lets you copy keycodes from other connected keyboards or from saved files.
 
-> **Use case:** While editing a keyboard, you wonder how another keyboard's keymap is set up — but that keyboard isn't connected right now. If you've previously saved its data (via the Save panel), you can load it from the **File** source in this tab to browse its keymap and copy keycodes directly into your current layout.
+> **Use case:** While editing a keyboard, you wonder how another keyboard's keymap is set up — but that keyboard isn't connected right now. If you've previously saved its data (via the **Save** tab of the **Menu**), you can load it from the **File** source in this tab to browse its keymap and copy keycodes directly into your current layout.
 
 **Device List**
 
@@ -1194,7 +1194,7 @@ When clicking a composite key (e.g., `LT1(KC_SPC)`) in the picker, the full keyc
 
 ### 3.14 Keycodes Overlay Panel
 
-The Keycodes Overlay Panel provides quick access to editor tools and save functions. Toggle it with the panel button in the editor's top-right corner. The panel opens just below the button, and its right and bottom edges line up with the keycode palette's; its contents scroll when they don't fit.
+The Keycodes Overlay Panel provides quick access to editor tools and save functions. Toggle it with the **Menu** button (sliders icon) in the editor's top-right corner. The panel opens just below the button, and its right and bottom edges line up with the keycode palette's; its contents scroll when they don't fit.
 
 **Settings / Import Tab**
 
@@ -1214,7 +1214,6 @@ Each setting takes a row of its own.
 - **Separate Shift in Key Picker**: Toggle split display for combined keycodes (e.g., show Mod-Tap as two halves)
 - **Fav Hover Details**: Toggle the tooltip that shows an entry in full while the pointer rests on a macro or Tap Dance key / encoder direction, or on a Tap Dance, Macro, Combo, Key Override or Alt Repeat Key tile (see §2.3 and §3.6–§3.10). Saved and synced per keyboard; on by default
 - **Import**: Restore from `.vil` files or sideload custom JSON definitions. Restoring a `.vil` file writes it to the keyboard field by field; if a write fails partway through, Pipette writes back the keyboard state it was holding just before the restore started — the state shown in the editor, not a fresh read from the device (this assumes the keyboard's shape hasn't changed — it is not a guaranteed byte-exact restore) and shows one of two messages depending on whether that write-back itself succeeded: **"Writing to the keyboard failed. The previous settings were restored."**, or, if the write-back also failed, **"Writing to the keyboard failed and the previous settings could not be restored. Reconnect the keyboard and load a saved snapshot."** This and every other error shown in the bar below the editor (failed save, failed load, failed sideload) clears itself after about 10 seconds, or immediately via its own × button. The red error boxes on the device selection screen (failed device connection, failed file load) and in the Keyboard tab's File source (§3.13) behave the same way, clearing after about 10 seconds or immediately via their own × button
-- **Reset Keyboard Data**: Reset keyboard to factory defaults
 
 **Save Tab**
 
@@ -1223,7 +1222,7 @@ Each setting takes a row of its own.
 - **Export Current State**: Download keymap as `.vil`, `keymap.c`, PDF keymap cheat sheet, or PDF layout export (key outlines with summary pages for Tap Dance, Macro, Combo, Key Override, and Alt Repeat Key entries)
 - **Save Current State**: Save a snapshot of the current keyboard state with a label
 - **Synced Data**: List of saved snapshots with Load, Rename, Delete, and Export actions. A Load that fails partway through is handled the same way as `.vil` Import above — the same pre-load write-back, and the same two possible messages
-- This is the Save panel that §6 describes
+- §6 describes this tab in more detail
 
 **Layout Tab** (when available)
 
@@ -1251,12 +1250,12 @@ Each move is saved right away.
 
 **Leaving reorder mode**
 
-- Press **Enter** or **Esc**, click **Done**, or click anywhere outside the tabs and the hint row (the click still does what it normally does). Opening a dialog also leaves the mode. When a button in the tab bar (such as **Reset** or **Done**) has the focus, Enter presses that button instead. Moving the focus out of the tab bar also leaves the mode, and so does clicking the panel button, which sits outside the tab bar
+- Press **Enter** or **Esc**, click **Done**, or click anywhere outside the tabs and the hint row (the click still does what it normally does). Opening a dialog also leaves the mode. When a button in the tab bar (such as **Reset** or **Done**) has the focus, Enter presses that button instead. Moving the focus out of the tab bar also leaves the mode, and so does clicking the **Menu** button, which sits outside the tab bar
 - Moves already made are kept
 
 **Reset** puts the tabs back in the default order.
 
-The order is saved and synced per keyboard. Tabs a keyboard does not show (for example MIDI) keep their place in the order, and a tab added in a later version of Pipette appears at the end. Reset Keyboard Data (§3.14) also clears the order.
+The order is saved and synced per keyboard. Tabs a keyboard does not show (for example MIDI) keep their place in the order, and a tab added in a later version of Pipette appears at the end. Reset Keyboard Data (**Delete All Data** on a keyboard's page under **Local › Keyboards** in the Data panel, §1.3) also clears the order.
 
 ---
 
@@ -1274,7 +1273,6 @@ Adjusts the keyboard layout display scale. Range: 30%–200% (default 100%).
 
 - (+) button to zoom in
 - (-) button to zoom out
-- Can also be adjusted in editor settings
 - Zoom level is saved per keyboard and restored automatically on reconnect
 
 ### 4.2 Undo / Redo (Keymap History)
@@ -1794,20 +1792,22 @@ For Macros, a warning is displayed indicating that keyboard unlock is required t
 
 ---
 
-## 6. Editor Settings Panel
+## 6. Save Tab and App Settings
 
-Open it from the Save tab of the Keycodes Overlay Panel (§3.14), which the panel button in the editor's top-right corner opens.
+This section covers two places:
 
-![Editor Settings — Save](screenshots/editor-settings-save.png)
+- The **Save** tab of the **Menu** — the Keycodes Overlay Panel (§3.14) that the **Menu** button in the editor's top-right corner opens. It saves and exports the current keyboard state and is described right below.
+- The **Settings** modal, opened with the **Settings** button (gear icon) on the device selection screen. §6.1–§6.8 describe it: Cloud Sync (§6.1) is on its **Connect** tab; the **Defaults** (end of §6.1), Key Labels, Language Packs, Theme Packs, Zoom, the startup and tray toggles, and MCP Integration (§6.2–§6.6, §6.8) are on its **Tools** tab; §6.7 covers the update modal shown at startup and **Check for updates** on its **About** tab. The **Notification** tab lists recent announcements, and Pipette Hub on the **Connect** tab is covered in §7.
 
-The editor settings panel now provides a single **Save** panel with the following features:
+![Menu — Save tab](screenshots/editor-settings-save.png)
+
+The **Save** tab provides the following features:
 
 - **Export Current State**: Download keymap as `.vil`, `keymap.c`, PDF keymap cheat sheet, or PDF layout export (key outlines with summary pages for Tap Dance, Macro, Combo, Key Override, and Alt Repeat Key entries). An "Exported" inline feedback message appears after a successful export.
 - **Save Current State**: Save a snapshot of the current keyboard state with a label. Enter a name in the Label field and click Save. If the Label field is left empty, the Save button is disabled. Saved snapshots appear in the Synced Data list below and can be loaded or deleted later
 - **Synced Data**: List of saved snapshots. Click to load, rename, or delete entries. A Load that fails partway through is handled the same way as `.vil` Import (§3.14) — the same pre-load write-back, and the same two possible messages
-- **Reset Keyboard Data**: Reset keyboard to factory defaults (use with caution)
 
-> **Note**: Tool settings (auto advance, key tester, security) are in the Keycodes Overlay Panel (§3.14). Keyboard layout is available in the status bar quick settings (§9); Basic tab view type is selectable at the bottom of the Basic tab. Zoom is available in the toolbar (§4.1). Layer settings are managed directly via the layer panel on the left side of the editor.
+> **Note**: Editor tools such as **Auto Move**, **Key Tester** and **Security** are on the **Settings / Import** tab of the **Menu** (§3.14). Keyboard layout is available in the status bar quick settings (§9); Basic tab view type is selectable at the bottom of the Basic tab. Zoom is available in the toolbar (§4.1). Layer settings are managed directly via the layer panel on the left side of the editor.
 
 ### 6.1 Cloud Sync (Google Drive appDataFolder)
 
@@ -2394,7 +2394,7 @@ The Tools tab shows a **Zoom** row below Theme Packs. This setting scales the en
 
 > **Note**: This is separate from the per-keyboard zoom in the toolbar (§4.1), which only scales the keymap editor display, and from the **Key Editor Zoom** in the Keycodes Overlay Panel (§3.14), which overrides the window zoom level while in key editor mode. The UI zoom here is the baseline applied on all other screens.
 
-> **Warning**: Changing the zoom level may cause layout issues at extreme values. Use at your own risk.
+> **Warning**: Changing the zoom level may cause layout issues at extreme values.
 
 ### 6.6 Launch at Login / Stay in System Tray / Debug Mode
 
@@ -2515,8 +2515,8 @@ Hub features require Google account authentication. Please complete Google accou
 
 To upload a keymap to Hub:
 
-1. Connect to your keyboard and open the editor settings (gear icon in the keymap editor)
-2. Switch to the **Data** tab
+1. Connect to your keyboard and open the **Menu** (sliders icon in the editor's top-right corner)
+2. Switch to the **Save** tab
 3. Save the current state with a label (e.g., "Default")
 
 ![Save current state](screenshots/hub-01-save-default.png)
@@ -2627,7 +2627,7 @@ See the [Data Guide](Data.md) for details on how Hub authentication works.
 
 ## 8. Modal Interactions
 
-Pipette applies a uniform set of keyboard and dismissal rules to every top-level modal (Settings, Data, Macro, QMK Settings, Tap Dance, Combo, Key Override, Alt Repeat Key, Notification, Language Packs, Theme Packs, Language Selector, Layout Store, Editor Settings, Favorite Store, and the History Toggle dialog).
+Pipette applies a uniform set of keyboard and dismissal rules to every top-level modal (Settings, Data, Macro, QMK Settings, Tap Dance, Combo, Key Override, Alt Repeat Key, Notification, Language Packs, Theme Packs, Language Selector, Layout Store, Favorite Store, and the History Toggle dialog).
 
 ### Escape to Close
 
