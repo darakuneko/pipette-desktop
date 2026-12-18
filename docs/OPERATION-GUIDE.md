@@ -746,6 +746,8 @@ The keymap editor consists of two main areas: the keyboard layout display and th
 
 Drag a key onto another key to swap their keycodes on the current layer. The halves of an encoder (clockwise / counter-clockwise) work the same way, and a key can be swapped with an encoder half.
 
+![Swapping two keys by dragging](screenshots/key-drag-swap.png)
+
 - Press the left mouse button on a key and move the pointer a few pixels to start dragging. The dragged key gets a dashed outline and the key under the pointer is highlighted
 - Release over another key to swap. Releasing over the same key or outside any key, or pressing Escape, cancels without a change
 - The whole keycode moves, also when the drag starts on the inner part of a key like `LT1(KC_SPC)`
