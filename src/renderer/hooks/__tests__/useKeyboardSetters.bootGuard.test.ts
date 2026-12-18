@@ -134,3 +134,34 @@ describe('useKeyboardSetters — boot guard (guardedCall)', () => {
     expect(true).toBe(true)
   })
 })
+
+describe('useKeyboard — pending unlock wait after the unlock dialog completes', () => {
+  it('rejects the pending wait when the unlock status cannot be read', async () => {
+    const { result } = renderHook(() => useKeyboard())
+    let pending!: Promise<void>
+    act(() => { pending = result.current.waitForUnlock() })
+    const settled = pending.then(() => 'resolved', (err: unknown) => err)
+    mockGetUnlockStatus.mockRejectedValue(new Error('read failed'))
+
+    await act(async () => { await result.current.refreshUnlockStatus() })
+
+    expect(await settled).toBeInstanceOf(Error)
+  })
+
+  it('starts a fresh wait after the failed one, which the next successful unlock resolves', async () => {
+    const { result } = renderHook(() => useKeyboard())
+    let first!: Promise<void>
+    act(() => { first = result.current.waitForUnlock() })
+    first.catch(() => {})
+    mockGetUnlockStatus.mockRejectedValueOnce(new Error('read failed'))
+    await act(async () => { await result.current.refreshUnlockStatus() })
+
+    let second!: Promise<void>
+    act(() => { second = result.current.waitForUnlock() })
+    expect(second).not.toBe(first)
+    mockGetUnlockStatus.mockResolvedValue({ unlocked: true, inProgress: false, keys: [] })
+    await act(async () => { await result.current.refreshUnlockStatus() })
+
+    await expect(second).resolves.toBeUndefined()
+  })
+})

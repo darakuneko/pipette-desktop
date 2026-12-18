@@ -742,6 +742,19 @@ The keymap editor consists of two main areas: the keyboard layout display and th
 - Shift+click for range selection
 - Press Escape to deselect all keys
 
+**Swapping two keys by dragging**
+
+Drag a key onto another key to swap their keycodes on the current layer. The halves of an encoder (clockwise / counter-clockwise) work the same way, and a key can be swapped with an encoder half.
+
+![Swapping two keys by dragging](screenshots/key-drag-swap.png)
+
+- Press the left mouse button on a key and move the pointer a few pixels to start dragging. The dragged key gets a dashed outline and the key under the pointer is highlighted
+- Release over another key to swap. Releasing over the same key or outside any key, or pressing Escape, cancels without a change
+- The whole keycode moves, also when the drag starts on the inner part of a key like `LT1(KC_SPC)`
+- Nothing is selected after the swap, and both keys flash. One Undo restores both (§4.2)
+- A swap that writes a reset keycode (`QK_BOOT`) asks for the unlock first, like any other edit
+- Dragging doesn't start while Ctrl, Shift or Cmd is held (those keep selecting keys), while palette keycodes are selected for pasting, in the Key Tester, on the Key Label simulation tab, or during the Typing Test. There is no layer preview while dragging
+
 **Instant Key Selection** controls how keycode assignment behaves:
 
 - **ON** (default): A single click on a keycode immediately assigns it and closes the selection. Fast workflow for quick edits.
@@ -1276,7 +1289,7 @@ The keymap editor automatically records a history of keycode changes. You can na
 
 - History is cleared when switching keyboards, disconnecting, restoring a snapshot / loading a saved layout / importing a `.vil` file, rewriting the keymap from a Key Label (see **Applying a Key Label to the Keymap** in §6.2), or attempting to write a key or encoder change from an MCP client (`set_keys` / `set_encoder`, see §6.8) — each of these replaces some or all of the keymap, so there is nothing left in the old history that still applies. Neither a keymap Rewrite nor an MCP `set_keys` / `set_encoder` write is recorded as an undo step, so nothing is pushed back onto the (now-empty) stack afterward — for the Rewrite, see **Limitations** there
 - The maximum history size can be configured in Settings → Defaults → **Max Keymap History** (see §6.1)
-- Tracked: single key and encoder edits, popover selections, mod-mask changes, and pastes of keycodes selected in the keycode palette or the Keyboard tab (a multi-key paste is undone as one step)
+- Tracked: single key and encoder edits, popover selections, mod-mask changes, and pastes of keycodes selected in the keycode palette or the Keyboard tab (a multi-key paste is undone as one step), and drag-to-swap (both keys are undone as one step)
 
 ### 4.3 Typing Test
 

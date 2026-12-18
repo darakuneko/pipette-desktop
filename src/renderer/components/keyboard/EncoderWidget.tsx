@@ -4,8 +4,6 @@ import { memo, useId } from 'react'
 import { keycodeLabel, isMask, findInnerKeycode } from '../../../shared/keycodes/keycodes'
 import type { KleKey } from '../../../shared/kle/types'
 import {
-  KEY_UNIT,
-  KEY_SPACING,
   KEY_BG_COLOR,
   KEY_BORDER_COLOR,
   KEY_SELECTED_COLOR,
@@ -17,6 +15,7 @@ import {
 } from './constants'
 import { flashAnimationDelayMs } from './key-flash'
 import { KeyFlashOverlay } from './KeyFlashOverlay'
+import { encoderFaceShape, keyRotationTransform } from './key-geometry'
 import { outerPartHoverHandlers } from './outer-part-hover'
 
 interface Props {
@@ -77,16 +76,9 @@ function EncoderWidgetInner({
   scale = 1,
 }: Props) {
   const clipId = useId()
-  const s = KEY_UNIT * scale
-  const spacing = KEY_SPACING * scale
 
-  const x = s * kleKey.x
-  const y = s * kleKey.y
-  const w = s * kleKey.width - spacing
-  const h = s * kleKey.height - spacing
-  const r = Math.min(w, h) / 2
-  const cx = x + w / 2
-  const cy = y + h / 2
+  const face = encoderFaceShape(kleKey, scale)
+  const { cx, cy, r } = face
 
   const masked = isMask(keycode)
   const innerSelected = selected && selectedMaskPart && masked
@@ -97,13 +89,7 @@ function EncoderWidgetInner({
   const fontSize = keyLabelFontSize(scale)
   const outerBorderActive = selected && !innerSelected
 
-  // Rotation transform
-  const hasRotation = kleKey.rotation !== 0
-  const rotX = s * kleKey.rotationX
-  const rotY = s * kleKey.rotationY
-  const groupTransform = hasRotation
-    ? `translate(${rotX}, ${rotY}) rotate(${kleKey.rotation}) translate(${-rotX}, ${-rotY})`
-    : undefined
+  const groupTransform = keyRotationTransform(kleKey, scale)
 
   const handleClick = (e: React.MouseEvent) => {
     if (onClick) { e.stopPropagation(); onClick(kleKey, kleKey.encoderDir, false) }
@@ -130,7 +116,7 @@ function EncoderWidgetInner({
   // circle but below the label text / inner mask rect.
   const flashOverlay = flashed ? (
     <KeyFlashOverlay
-      shape={{ kind: 'circle', cx, cy, r }}
+      shape={face}
       flashGeneration={flashGeneration}
       flashElapsedMs={flashElapsedMs}
       outerStroke={outerBorderActive ? KEY_SELECTED_COLOR : KEY_BORDER_COLOR}

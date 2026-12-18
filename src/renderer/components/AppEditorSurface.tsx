@@ -230,6 +230,7 @@ export function AppEditorSurface({
         isRemapped={devicePrefs.isRemapped}
         remapKind={devicePrefs.remapKind}
         pickerRemapLabel={devicePrefs.pickerRemapLabel}
+        readKeymap={keyboard.readKeymap}
         onSetKey={keyboard.setKey}
         onSetKeysBulk={keyboard.setKeysBulk}
         onSetEncoder={keyboard.setEncoder}

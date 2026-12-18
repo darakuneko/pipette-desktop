@@ -96,7 +96,7 @@ vi.mock('../TypingTestPane', () => ({
   TypingTestPane: () => <div data-testid="typing-test-pane">TypingTestPane</div>,
 }))
 
-import { KeymapEditor } from '../KeymapEditor'
+import { KeymapEditor } from './keymap-editor-harness'
 import type { KeymapEditorHandle } from '../keymap-editor-types'
 import type { KleKey } from '../../../../shared/kle/types'
 

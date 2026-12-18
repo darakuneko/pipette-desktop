@@ -2,14 +2,14 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { emptyState } from './keyboard-types'
-import type { BootGuardRef, KeyboardState } from './keyboard-types'
+import type { BootGuardRef, KeyboardState, LiveKeymap } from './keyboard-types'
 import { useKeyboardReload } from './useKeyboardReload'
 import { useKeyboardLoaders } from './useKeyboardLoaders'
 import { useKeyboardSetters } from './useKeyboardSetters'
 import { useKeyboardLighting } from './useKeyboardLighting'
 import { useKeyboardPersistence } from './useKeyboardPersistence'
 
-export type { BulkKeyEntry, KeyboardState } from './keyboard-types'
+export type { BulkKeyEntry, KeyboardState, LiveKeymap } from './keyboard-types'
 export { BulkKeyWriteError } from './keyboard-types'
 
 export function useKeyboard() {
@@ -75,6 +75,12 @@ export function useKeyboard() {
     bootGuardRef.current.onUnlock?.()
   }, [])
 
+  /** The keymap as of the last write that resolved: a write puts what it
+   *  landed into `stateRef` at once (`useKeyboardSetters.ts`), before React
+   *  renders it into `state`. Any other change (reload, keyboard switch)
+   *  reaches `stateRef` with the render that shows it. */
+  const readKeymap = useCallback((): LiveKeymap => stateRef.current, [])
+
   const { reload } = useKeyboardReload(setState, refs)
   const { loadDummy, loadPipetteFile } = useKeyboardLoaders(setState, refs)
   const {
@@ -90,9 +96,16 @@ export function useKeyboard() {
   } = useKeyboardLighting(setState, stateRef, bumpActivity)
   const {
     serialize, serializeVialGui, applyDefinition, applyVilFile,
-    reset, refreshUnlockStatus,
+    reset, refreshUnlockStatus: readUnlockStatus,
     pipetteFileQmkSettingsGet, pipetteFileQmkSettingsSet, pipetteFileQmkSettingsReset,
   } = useKeyboardPersistence(setState, refs, bumpActivity, bootGuardRef, waitForUnlock)
+
+  // A pending wait settles only when `unlockStatus.unlocked` turns true, so a
+  // status that cannot be read would leave it, and the write waiting on it,
+  // pending for good: reject it instead.
+  const refreshUnlockStatus = useCallback(async () => {
+    if (!(await readUnlockStatus())) rejectPendingUnlock()
+  }, [readUnlockStatus, rejectPendingUnlock])
 
   return {
     ...state,
@@ -109,6 +122,7 @@ export function useKeyboard() {
     pipetteFileQmkSettingsGet,
     pipetteFileQmkSettingsSet,
     pipetteFileQmkSettingsReset,
+    readKeymap,
     setKey,
     setKeysBulk,
     setEncoder,

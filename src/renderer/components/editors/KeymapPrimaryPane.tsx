@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useCallback, useEffect, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react'
 import { KeyboardPane } from './KeyboardPane'
 import { useLayerHoverPreview, type LayerHoverPreviewInput } from './use-layer-hover-preview'
 import { useKeymapEntryHover } from './use-keymap-entry-hover'
@@ -12,6 +12,8 @@ import type { KleKey } from '../../../shared/kle/types'
 import type { MacroAction } from '../../../shared/macro'
 import type { TapDanceEntry } from '../../../shared/types/protocol'
 import type { KeyFlashState } from '../keyboard/key-flash'
+import type { KeyDragSwapHandlers } from '../keyboard/use-key-drag-swap'
+import type { KeymapKeySwap } from './use-keymap-key-swap'
 
 /** The two middle-click undo handlers, bundled so call sites thread a
  *  single field — see `KeyboardWidget`'s `onKeyAuxClick`/`onEncoderAuxClick`
@@ -97,6 +99,8 @@ export interface KeymapPrimaryPaneProps {
    *  `EntryHoverPreviewContext`. */
   hoverMacros?: MacroAction[][]
   hoverTapDance?: TapDanceEntry[]
+  /** Drag to swap on the editable branch. Omitted turns it off. */
+  keySwap?: KeymapKeySwap
 }
 
 /** `handler` with `cancel()` run first, kept referentially stable while
@@ -126,7 +130,7 @@ export function KeymapPrimaryPane({
   primaryRemappedKeys, primaryRemappedEncoders, flash, multiSelectedKeys,
   primaryRemapLabel, matrixWires, auxUndoHandlers,
   handleKeyClick, handleKeyDoubleClick, handleEncoderClick, handleEncoderDoubleClick,
-  handleDeselect, handlePackTabChange, keymapPackName, layerHoverPreview, hoverMacros, hoverTapDance,
+  handleDeselect, handlePackTabChange, keymapPackName, layerHoverPreview, hoverMacros, hoverTapDance, keySwap,
 }: KeymapPrimaryPaneProps): JSX.Element {
   const {
     layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, layerLabel, deviceKey, blocked, enabled = true,
@@ -134,8 +138,13 @@ export function KeymapPrimaryPane({
   } = layerHoverPreview ?? NO_LAYER_HOVER_PREVIEW
   const onBaseTab = showPackTabs && packTab === 'base'
   const surfaceKey = showPackTabs ? packTab : 'none'
+  // No hover starts a preview or a bubble while a key is being dragged: a
+  // preview would redraw the board under the drag, and its auto-switch
+  // would change the layer the drop writes to. Turning `disabled` on also
+  // drops a preview or bubble already showing.
+  const [dragging, setDragging] = useState(false)
   // Modes both hover surfaces stay out of; each also has its own toggle.
-  const hoverBlocked = blocked || multiSelectedKeys.size > 0 || (showPackTabs && packTab === 'pack')
+  const hoverBlocked = blocked || dragging || multiSelectedKeys.size > 0 || (showPackTabs && packTab === 'pack')
   const preview = useLayerHoverPreview({
     layers, currentLayer, keymap, encoderLayout, encoderCount, isRemapped, deviceKey,
     remapLabel, timing, onLayerChange,
@@ -195,6 +204,17 @@ export function KeymapPrimaryPane({
     cancel()
     if (isSelectedEncoderPos(selectedEncoder, pos)) auxUndoHandlers?.onEncoderAuxClick(pos)
   }, [cancel, auxUndoHandlers, selectedEncoder])
+  // A press drops the preview like a click does, so a drag starts from
+  // (and drops onto) the real layer.
+  const dragSwapHandlers = useMemo<KeyDragSwapHandlers | undefined>(() => keySwap && {
+    onPress: () => {
+      cancel()
+      keySwap.onPress()
+    },
+    onDragStart: () => { setDragging(true) },
+    onDragEnd: () => { setDragging(false) },
+    onSwap: keySwap.onSwap,
+  }, [keySwap, cancel])
   return (
     <div className="flex items-stretch">
       {showPackTabs && packTab === 'pack' ? (
@@ -248,6 +268,7 @@ export function KeymapPrimaryPane({
           remapLabel={primaryRemapLabel}
           matrixWires={matrixWires}
           onKeyAuxClick={auxUndoHandlers ? onKeyAuxClick : undefined} onEncoderAuxClick={auxUndoHandlers ? onEncoderAuxClick : undefined}
+          keySwap={dragSwapHandlers}
           layerLabel={previewLabel ?? currentLayerLabel} layerLabelTestId="layer-label"
           preview={previewing}
           onKeyClick={onKeyClick}

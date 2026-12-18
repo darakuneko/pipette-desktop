@@ -137,7 +137,7 @@ vi.mock('../MacroModal', () => ({
   ),
 }))
 
-import { KeymapEditor } from '../KeymapEditor'
+import { KeymapEditor } from './keymap-editor-harness'
 import type { TapDanceEntry } from '../../../../shared/types/protocol'
 import type { KleKey } from '../../../../shared/kle/types'
 

@@ -61,7 +61,7 @@ vi.mock('../../../../shared/macro', () => ({
 vi.mock('../TapDanceModal', () => ({ TapDanceModal: () => null }))
 vi.mock('../MacroModal', () => ({ MacroModal: () => null }))
 
-import { KeymapEditor } from '../KeymapEditor'
+import { KeymapEditor } from './keymap-editor-harness'
 import type { KleKey } from '../../../../shared/kle/types'
 
 beforeEach(() => {

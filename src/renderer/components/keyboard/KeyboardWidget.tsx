@@ -14,13 +14,9 @@ import { flashPropsFor, type KeyFlashState } from './key-flash'
 import { keyCorners } from './key-geometry'
 import { buildMatrixWires, rowLabelPitch, colLabelPitch } from './matrix-wires'
 import { MatrixWiresOverlay } from './MatrixWiresOverlay'
-
-/** A `data-key-pos` / `data-encoder-pos` attribute value (`"<a>,<b>"`) read
- *  back into its two numbers, or null when either side isn't one. */
-function parsePosAttr(raw: string | null): [number, number] | null {
-  const [a, b] = (raw ?? '').split(',').map(Number)
-  return Number.isFinite(a) && Number.isFinite(b) ? [a, b] : null
-}
+import { parsePosAttr } from './key-slot'
+import { useKeyDragSwap, type KeyDragSwapHandlers } from './use-key-drag-swap'
+import { KeyDragSwapOverlay } from './KeyDragSwapOverlay'
 
 interface Props {
   keys: KleKey[]
@@ -91,6 +87,10 @@ interface Props {
   onKeyAuxClick?: (pos: { row: number; col: number }) => void
   /** Encoder analogue of `onKeyAuxClick`. */
   onEncoderAuxClick?: (pos: { idx: number; dir: number }) => void
+  /** Drag a key or encoder slot onto another to swap their keycodes (see
+   *  `use-key-drag-swap.ts`). Opt-in: only the keymap editor's editable
+   *  pane passes it, and `readOnly` drops it like every other edit path. */
+  keySwap?: KeyDragSwapHandlers
   readOnly?: boolean
   scale?: number
   /** View Matrix wiring overlay: each physical key's effective (row, col)
@@ -139,6 +139,7 @@ function KeyboardWidgetInner({
   onEncoderHoverEnd,
   onKeyAuxClick,
   onEncoderAuxClick,
+  keySwap,
   readOnly = false,
   scale = 1,
   matrixWires,
@@ -177,6 +178,8 @@ function KeyboardWidgetInner({
     const pos = parsePosAttr(encEl.getAttribute('data-encoder-pos'))
     if (pos) onEncoderAuxClick?.({ idx: pos[0], dir: pos[1] })
   }
+
+  const { drag, svgHandlers: dragSwapHandlers } = useKeyDragSwap(readOnly ? undefined : keySwap)
 
   // Reposition runs on the full key list (including decals) so option 0's
   // bounding box is computed correctly; decals are dropped afterwards by
@@ -260,7 +263,10 @@ function KeyboardWidgetInner({
       width={bounds.width}
       height={bounds.height}
       viewBox={`${bounds.originX} ${bounds.originY} ${bounds.width} ${bounds.height}`}
-      className="select-none"
+      // `**:` reaches the key groups too, whose inline `cursor: pointer`
+      // would otherwise win under the pointer.
+      className={drag ? 'select-none cursor-grabbing! **:cursor-grabbing!' : 'select-none'}
+      {...dragSwapHandlers}
       onMouseDown={auxUndoEnabled ? cancelMiddleButtonDefault : undefined}
       onMouseUp={auxUndoEnabled ? cancelMiddleButtonDefault : undefined}
       onAuxClick={auxUndoEnabled ? handleAuxClick : undefined}
@@ -386,6 +392,7 @@ function KeyboardWidgetInner({
           />
         )
       })}
+      {drag && <KeyDragSwapOverlay keys={visibleKeys} drag={drag} scale={scale} />}
       {matrixWiresLayout && (
         <MatrixWiresOverlay
           layout={matrixWiresLayout}

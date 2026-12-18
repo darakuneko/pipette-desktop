@@ -74,6 +74,10 @@ interface KeyPopoverProps {
    *  this; `MacroEditor` and `KeycodeEntryModalShell` have no edit-target
    *  concept, so the attribute is omitted for them. */
   targetKey?: string
+  /** Up-front check that the caller would ignore a keycode write — see
+   *  `writesBlocked` in `use-popover-keycode-workflow.ts`. Also gates the
+   *  Code tab's Apply. */
+  writesBlocked?: () => boolean
 }
 
 const POPOVER_WIDTH = 320
@@ -102,6 +106,7 @@ export function KeyPopover({
   onRedo,
   remapLabel,
   targetKey,
+  writesBlocked,
 }: KeyPopoverProps) {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<Tab>('key')
@@ -141,6 +146,7 @@ export function KeyPopover({
     quickSelect,
     closeOnSelect,
     resetSearch,
+    writesBlocked,
   })
 
   const showLayerSidebar = currentLayer != null && onLayerChange != null && layers > 1
@@ -357,7 +363,7 @@ export function KeyPopover({
             currentKeycode={currentKeycode}
             maskOnly={maskOnly}
             // Code tab Apply is a genuine confirm, same as a Key tab pick.
-            onRawKeycodeSelect={(code) => onRawKeycodeSelect(code, true)}
+            onRawKeycodeSelect={(code) => { if (!writesBlocked?.()) onRawKeycodeSelect(code, true) }}
           />
         )}
       </div>

@@ -288,12 +288,15 @@ export function useKeyboardPersistence(
     qmkSettingsBaselineRef.current = {}
   }, [setState, qmkSettingsBaselineRef])
 
-  const refreshUnlockStatus = useCallback(async () => {
+  /** Resolves to whether the status could be read. */
+  const refreshUnlockStatus = useCallback(async (): Promise<boolean> => {
     try {
       const unlockStatus = await window.vialAPI.getUnlockStatus()
       setState((s) => ({ ...s, unlockStatus, unlockStatusKnown: true }))
+      return true
     } catch (err) {
       console.error('[KB] unlock status refresh failed:', err)
+      return false
     }
   }, [setState])
 

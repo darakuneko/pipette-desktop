@@ -28,7 +28,7 @@ import {
   keyLabelFontSize,
 } from './constants'
 import { shouldInvertText } from './fill-luminance'
-import { computeUnionPath } from '../../../shared/kle/rect-union'
+import { keyFaceShape, keyRotationTransform } from './key-geometry'
 import { flashAnimationDelayMs } from './key-flash'
 import type { Props } from './key-widget-types'
 import { KeyFlashOverlay } from './KeyFlashOverlay'
@@ -162,24 +162,9 @@ function KeyWidgetInner({
   const labelLines = outerLabel.split('\n').slice(0, 4)
   const fontSize = keyLabelFontSize(scale)
 
-  // Rotation transform
-  const hasRotation = kleKey.rotation !== 0
-  const rotX = s * kleKey.rotationX
-  const rotY = s * kleKey.rotationY
-
-  // Union path for stepped/ISO keys (two overlapping rects merged into one outline)
-  const hasSecondRect =
-    kleKey.width2 !== kleKey.width ||
-    kleKey.height2 !== kleKey.height ||
-    kleKey.x2 !== 0 ||
-    kleKey.y2 !== 0
-  const gx2 = gx + s * kleKey.x2
-  const gy2 = gy + s * kleKey.y2
-  const gw2 = s * kleKey.width2 - spacing
-  const gh2 = s * kleKey.height2 - spacing
-  const unionPath = hasSecondRect
-    ? computeUnionPath(gx, gy, gw, gh, gx2, gy2, gw2, gh2, corner, inset)
-    : ''
+  // Union path for stepped/ISO keys (two overlapping rects merged into
+  // one outline); otherwise the same rect as `x`/`y`/`w`/`h` above.
+  const face = keyFaceShape(kleKey, scale)
 
   // Inner rect geometry for masked keys (inset on all sides)
   const innerPad = 2 * scale
@@ -253,9 +238,7 @@ function KeyWidgetInner({
       }
     : undefined
 
-  const groupTransform = hasRotation
-    ? `translate(${rotX}, ${rotY}) rotate(${kleKey.rotation}) translate(${-rotX}, ${-rotY})`
-    : undefined
+  const groupTransform = keyRotationTransform(kleKey, scale)
 
   // How far into the shared `key-flash` timeline this overlay is joining.
   // Computed once at render (a re-render is guaranteed at mount; the
@@ -289,9 +272,9 @@ function KeyWidgetInner({
       style={isClickable ? { cursor: 'pointer' } : undefined}
     >
       {/* Key shape: unified path for ISO/stepped keys, simple rect for normal */}
-      {unionPath ? (
+      {face.kind === 'path' ? (
         <path
-          d={unionPath}
+          d={face.d}
           fill={fillColor}
           stroke={outerStroke}
           strokeWidth={outerStrokeWidth}
@@ -312,7 +295,7 @@ function KeyWidgetInner({
 
       {flashed && (
         <KeyFlashOverlay
-          shape={unionPath ? { kind: 'path', d: unionPath } : { kind: 'rect', x, y, w, h, corner }}
+          shape={face}
           flashGeneration={flashGeneration}
           flashElapsedMs={flashElapsedMs}
           outerStroke={outerStroke}

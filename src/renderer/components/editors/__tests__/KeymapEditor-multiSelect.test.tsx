@@ -63,7 +63,7 @@ vi.mock('../../../../shared/macro', () => ({
   deserializeAllMacros: () => [],
 }))
 
-import { KeymapEditor } from '../KeymapEditor'
+import { KeymapEditor } from './keymap-editor-harness'
 import type { KleKey } from '../../../../shared/kle/types'
 
 const KEY_DEFAULTS: KleKey = {
