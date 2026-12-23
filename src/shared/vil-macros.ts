@@ -3,6 +3,7 @@
 // as the bytes written to the keyboard (`macros`) and by name (`macroJson`).
 
 import { VIAL_PROTOCOL_ADVANCED_MACROS } from './constants/protocol'
+import { deserialize, resolve } from './keycodes/keycodes'
 import { withDeserializeProtocol } from './keycodes/with-protocol'
 import { jsonToMacroActions, serializeAction, serializeAllMacros, type MacroAction } from './macro'
 import type { VilFile } from './types/protocol'
@@ -21,28 +22,68 @@ function shiftedMacroBytes(macros: MacroAction[][], vialProtocol: number): numbe
   ])
 }
 
-/** `vil` with macros that have their right numbers.
+/** The keycode of a macro's `name`. A name of a keycode that the connected
+ *  keyboard does not have, or any such name (M1, USER01, ...) when none is
+ *  connected, reads as KC_NO in `deserialize`; the protocol still knows it. */
+function keycodeOf(name: string): number {
+  const code = deserialize(name)
+  if (code !== 0) return code
+  try {
+    return resolve(name)
+  } catch {
+    return 0
+  }
+}
+
+function parseMacros(macroJson: unknown[][]): MacroAction[][] | null {
+  const parsed = macroJson.map((macro) => jsonToMacroActions(JSON.stringify(macro)))
+  return parsed.every((actions) => actions !== null) ? parsed : null
+}
+
+/** `macroJson` with its keycode names as numbers in hex. */
+function withKeycodeNumbers(macroJson: unknown[][]): unknown[][] {
+  const isKeycodeAction = (action: unknown): action is string[] =>
+    Array.isArray(action) && ['tap', 'down', 'up'].includes(action[0] as string)
+  return macroJson.map((macro) => macro.map((action) => isKeycodeAction(action)
+    ? [action[0], ...action.slice(1).map((name) => `0x${keycodeOf(name).toString(16)}`)]
+    : action))
+}
+
+function startsWith(bytes: number[], start: number[]): boolean {
+  return start.length <= bytes.length && start.every((byte, i) => byte === bytes[i])
+}
+
+/** `vil` with macros that are what its keyboard holds: `macros` with the
+ *  right numbers, and `macroJson` only when reading it gives those bytes.
  *
- *  Files exist whose `macros` hold a 0 byte inside a macro, for a KC_NO or
- *  for a delay above the format's maximum. That byte ends the macro, so every
- *  macro after it has the wrong number, while `macroJson` has the macros as
- *  the user made them. Only bytes that are exactly that form of `macroJson`
- *  are rebuilt: a KC_NO in `macroJson` alone can also stand for a name that
- *  was unknown when the file was saved, whose bytes are right. A rebuilt file
- *  loses its `macroJson`, so that the macros shown are those of the bytes.
+ *  - Files exist whose `macros` hold a 0 byte inside a macro, for a KC_NO or
+ *    for a delay above the format's maximum. That byte ends the macro, so
+ *    every macro after it has the wrong number. Bytes that are exactly that
+ *    form of `macroJson` are rebuilt from it.
+ *  - `macroJson` can lack keys that the bytes have: a name that was unknown
+ *    when the file was saved is a KC_NO in it, and one that is unknown now
+ *    reads as KC_NO. It is dropped then, for the macros to be read from the
+ *    bytes. The bytes may go on after the last macro, as a buffer read from
+ *    a keyboard does.
  *
  *  `fallbackProtocol` is for a file without its Vial protocol. */
-export function withMacrosInPlace<T extends Pick<VilFile, 'macros' | 'macroJson' | 'vialProtocol'>>(
+export function withStoredMacros<T extends Pick<VilFile, 'macros' | 'macroJson' | 'vialProtocol'>>(
   vil: T,
   fallbackProtocol: number,
 ): T {
   const { macros, macroJson } = vil
   if (macros.length === 0 || !macroJson) return vil
   const protocol = vil.vialProtocol ?? fallbackProtocol
-  const parsed = withDeserializeProtocol(protocol, () => macroJson.map((m) => jsonToMacroActions(JSON.stringify(m))))
-  if (!parsed.every((actions) => actions !== null)) return vil
-  const same = (a: number[], b: number[]) => a.length === b.length && a.every((byte, i) => byte === b[i])
-  if (!same(macros, shiftedMacroBytes(parsed, protocol))) return vil
-  const inPlace = serializeAllMacros(parsed, protocol)
-  return same(macros, inPlace) ? vil : { ...vil, macros: inPlace, macroJson: undefined }
+
+  const read = parseMacros(macroJson)
+  if (read && startsWith(macros, serializeAllMacros(read, protocol))) return vil
+
+  const named = withDeserializeProtocol(protocol, () => parseMacros(withKeycodeNumbers(macroJson)))
+  if (named) {
+    const shifted = shiftedMacroBytes(named, protocol)
+    if (shifted.length === macros.length && startsWith(macros, shifted)) {
+      return { ...vil, macros: serializeAllMacros(named, protocol), macroJson: undefined }
+    }
+  }
+  return { ...vil, macroJson: undefined }
 }

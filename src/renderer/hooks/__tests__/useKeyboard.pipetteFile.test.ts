@@ -96,13 +96,26 @@ describe('useKeyboard — pipette file mode', () => {
           ...makeV2Vil(),
           vialProtocol: 6,
           featureFlags: 0x02,
-          macros: [0x41, 0, 0x43, 0],
+          macros: [1, 1, 4, 1, 5, 0x01, 0x77, 1, 5, 0x01, 0x7e, 1, 5, 0x7b, 0x7c, 1, 5, 0xe1, 0x52, 0, 0x43, 0],
           macroJson,
           definition: { ...testDefinition, customKeycodes: [{ name: 'A', title: 'A', shortName: 'A' }, { name: 'B', title: 'B', shortName: 'B' }] },
         })
       })
       expect(result.current.parsedMacros?.[0]).toEqual([{ type: 'tap', keycodes: [0x04, 0x7701, 0x7e01, 0x7c7b, 0x52e1] }])
       expect(result.current.serialize().macroJson).toEqual(macroJson)
+    })
+
+    it('takes the keys that macroJson lost from the macro bytes', () => {
+      const { result } = renderHook(() => useKeyboard())
+      act(() => {
+        result.current.loadPipetteFile({
+          ...makeV2Vil(),
+          vialProtocol: 6,
+          macros: [1, 1, 4, 1, 5, 1, 0x77, 0, 0x43, 0],
+          macroJson: [[['tap', 'KC_A', 'KC_NO']], [['text', 'C']]],
+        })
+      })
+      expect(result.current.serialize().macroJson).toEqual([[['tap', 'KC_A', 'M1']], [['text', 'C']]])
     })
 
     it('populates keymap data', () => {

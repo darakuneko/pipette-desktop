@@ -52,11 +52,17 @@ describe('buildSnapshotExportParams', () => {
     expect(params.customKeycodes).toBeUndefined()
   })
 
-  it('prefers macroJson over the raw macro buffer when both are present', () => {
+  it('reads keycodes that need a keyboard from the macro buffer', () => {
+    const vilData = buildVilData({ macros: [1, 5, 1, 0x77, 0], macroJson: [[['tap', 'M1']]] })
+    const params = buildSnapshotExportParams(vilData, { fallbackDefinition: null, macroCount: 1, vialProtocol: 6 })
+    expect(params.macros).toEqual([[{ type: 'tap', keycodes: [0x7701] }]])
+  })
+
+  it('prefers macroJson when it holds the same as the macro buffer', () => {
     const vilData = buildVilData({
       definition: SNAPSHOT_DEFINITION,
-      macros: [104, 105, 0], // would decode to text "hi" if the buffer were used
-      macroJson: [[['text', 'from-json']]],
+      macros: [104, 105, 0], // would decode to one text "hi" if the buffer were used
+      macroJson: [[['text', 'h'], ['text', 'i']]],
     })
 
     const params = buildSnapshotExportParams(vilData, {
@@ -65,7 +71,7 @@ describe('buildSnapshotExportParams', () => {
       vialProtocol: 1,
     })
 
-    expect(params.macros).toEqual([[{ type: 'text', text: 'from-json' }]])
+    expect(params.macros).toEqual([[{ type: 'text', text: 'h' }, { type: 'text', text: 'i' }]])
   })
 
   it('falls back to splitMacroBuffer + deserializeMacro when macroJson is absent', () => {

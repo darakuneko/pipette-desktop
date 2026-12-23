@@ -9,7 +9,7 @@ import {
   macroActionsToJson,
   jsonToMacroActions,
 } from '../../shared/macro'
-import { withMacrosInPlace } from '../../shared/vil-macros'
+import { withStoredMacros } from '../../shared/vil-macros'
 import { serialize as serializeKeycode } from '../../shared/keycodes/keycodes'
 import type { VilFile, KeyboardDefinition } from '../../shared/types/protocol'
 import type { VilExportContext } from '../../shared/vil-compat'
@@ -27,6 +27,7 @@ export interface SnapshotExportParamOpts {
 // comes from one definition: a v2 snapshot's own embedded one, with the
 // fallback definition backfilling v1 snapshots only.
 export function buildSnapshotExportParams(vilData: VilFile, opts: SnapshotExportParamOpts) {
+  const { macros, macroJson } = withStoredMacros(vilData, opts.vialProtocol)
   const def = vilData.definition ?? opts.fallbackDefinition
   const { layout: defLayout, encoderCount: defEncoderCount } = def
     ? parseDefinitionLayout(def)
@@ -49,9 +50,9 @@ export function buildSnapshotExportParams(vilData: VilFile, opts: SnapshotExport
     combo: vilData.combo,
     keyOverride: vilData.keyOverride,
     altRepeatKey: vilData.altRepeatKey,
-    macros: vilData.macroJson
-      ? vilData.macroJson.map((m) => jsonToMacroActions(JSON.stringify(m)) ?? [])
-      : splitMacroBuffer(vilData.macros, opts.macroCount)
+    macros: macroJson
+      ? macroJson.map((m) => jsonToMacroActions(JSON.stringify(m)) ?? [])
+      : splitMacroBuffer(macros, opts.macroCount)
           .map((m) => deserializeMacro(m, opts.vialProtocol)),
   }
 }
@@ -74,7 +75,7 @@ export function buildVilExportContext(
   params: Pick<SnapshotExportParams, 'matrixRows' | 'matrixCols' | 'layers' | 'encoderCount'>,
   opts: VilExportContextOpts,
 ): VilExportContext {
-  const macroActions = splitMacroBuffer(withMacrosInPlace(vilData, opts.vialProtocol).macros, opts.macroCount)
+  const macroActions = splitMacroBuffer(withStoredMacros(vilData, opts.vialProtocol).macros, opts.macroCount)
     .map((m) => JSON.parse(macroActionsToJson(deserializeMacro(m, opts.vialProtocol))) as unknown[])
   return {
     rows: params.matrixRows,
