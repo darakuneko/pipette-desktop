@@ -88,6 +88,23 @@ describe('useKeyboard — pipette file mode', () => {
       expect(result.current.macroCount).toBe(2)
     })
 
+    it('reads macro keycodes that depend on the keyboard of the file', () => {
+      const { result } = renderHook(() => useKeyboard())
+      const macroJson = [[['tap', 'KC_A', 'M1', 'USER01', 'QK_LAYER_LOCK', 'PDF(1)']], [['text', 'C']]]
+      act(() => {
+        result.current.loadPipetteFile({
+          ...makeV2Vil(),
+          vialProtocol: 6,
+          featureFlags: 0x02,
+          macros: [0x41, 0, 0x43, 0],
+          macroJson,
+          definition: { ...testDefinition, customKeycodes: [{ name: 'A', title: 'A', shortName: 'A' }, { name: 'B', title: 'B', shortName: 'B' }] },
+        })
+      })
+      expect(result.current.parsedMacros?.[0]).toEqual([{ type: 'tap', keycodes: [0x04, 0x7701, 0x7e01, 0x7c7b, 0x52e1] }])
+      expect(result.current.serialize().macroJson).toEqual(macroJson)
+    })
+
     it('populates keymap data', () => {
       const { result } = renderHook(() => useKeyboard())
       const vil = makeV2Vil()
