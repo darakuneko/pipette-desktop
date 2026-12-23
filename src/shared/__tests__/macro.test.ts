@@ -657,6 +657,31 @@ describe('macro', () => {
       expect(result).toEqual(macros)
     })
 
+    it.each([['v1', V1], ['v2', V2]])('leaves KC_NO out so that the next macros keep their numbers (%s)', (_, protocol) => {
+      const macros: MacroAction[][] = [
+        [
+          { type: 'tap', keycodes: [0x04, 0x00, 0x05] },
+          { type: 'down', keycodes: [0x00] },
+          { type: 'up', keycodes: [0x06, 0x00] },
+        ],
+        [{ type: 'tap', keycodes: [0x00] }],
+        [{ type: 'text', text: 'C' }],
+      ]
+      const buffer = serializeAllMacros(macros, protocol)
+      expect(buffer.filter((byte) => byte === 0)).toHaveLength(3)
+      expect(deserializeAllMacros(buffer, protocol, 3)).toEqual([
+        [{ type: 'tap', keycodes: [0x04, 0x05] }, { type: 'up', keycodes: [0x06] }],
+        [],
+        [{ type: 'text', text: 'C' }],
+      ])
+    })
+
+    it('leaves out a keycode that v1 truncates to 0', () => {
+      const macros: MacroAction[][] = [[{ type: 'tap', keycodes: [0x0100, 0x04] }], [{ type: 'text', text: 'C' }]]
+      expect(serializeAllMacros(macros, V1)).toEqual([SS_TAP_CODE, 0x04, 0x00, 0x43, 0x00])
+      expect(deserializeAllMacros(serializeAllMacros(macros, V2), V2, 2)).toEqual(macros)
+    })
+
     it('handles empty macros in the list', () => {
       const macros: MacroAction[][] = [
         [{ type: 'text', text: 'A' }],

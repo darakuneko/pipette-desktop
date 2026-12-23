@@ -51,9 +51,8 @@ function parseAction(raw: unknown, protocol: number, at: string): MacroAction {
     case 'up': {
       if (rest.length === 0) throw new Error(`${at}: ${type} needs at least one keycode`)
       const keycodes = rest.map((id, i) => parseKeycode(id, protocol, `${at}[${i + 1}]`))
-      // A keycode is stored as its own byte below 256, and a 0 byte ends the
-      // macro (shared/macro.ts, as vial-gui encodes it); 2-byte keycodes are
-      // encoded without a 0 byte.
+      // serializeMacro leaves KC_NO out, so the keyboard would not hold the
+      // actions that the user approved.
       if (keycodes.includes(0)) throw new Error(`${at}: KC_NO cannot be part of a macro`)
       if (!keycodes.every((code) => isMacroKeycodeValue(code, protocol))) {
         const reason = advanced ? 'a macro cannot hold this keycode' : "this keyboard's macros take only basic keycodes"

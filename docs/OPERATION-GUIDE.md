@@ -1072,7 +1072,7 @@ Opening a macro action brings up the Macro Modal with two display modes that sha
 
 ![Macro Modal — Edit Mode](screenshots/macro-edit-mode.png)
 
-Empty keycode actions are tolerated while editing; they are normalized out silently when the macro is saved or exported to a favorite.
+Empty keycode actions are tolerated while editing; they are normalized out silently when the macro is saved or exported to a favorite. `KC_NO` sends nothing in a macro, so it is left out when the macro is saved to the keyboard.
 
 When the macro contains a **Text** action, a note below the header reads: "Text is typed with the firmware's keyboard layout (usually US). If your OS layout differs, some characters may come out different." It stays visible while a row is being edited.
 
