@@ -88,6 +88,7 @@ export function App() {
   const fileIO = useFileIO({
     deviceUid: keyboard.uid,
     deviceName: `${deviceName}_current`,
+    vialProtocol: keyboard.vialProtocol,
     serialize: keyboard.serialize,
     serializeVialGui: keyboard.serializeVialGui,
     applyVilFile: keyboard.applyVilFile,

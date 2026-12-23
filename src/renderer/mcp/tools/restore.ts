@@ -6,7 +6,7 @@
 // a backup written back through applyVilFile, with approval).
 
 import { isVilFile, isVilFileV1, migrateVilFileToV2 } from '../../../shared/vil-file'
-import { withStoredMacros } from '../../../shared/vil-macros'
+import { vilForKeyboard } from '../../../shared/vil-protocol'
 import type { VilFile } from '../../../shared/types/protocol'
 import { runApprovedWrite } from '../run-approved-write'
 import { buildRestoreRequest, deviceFingerprint, requestHasChanges } from '../restore-diff'
@@ -70,7 +70,7 @@ export async function restoreSnapshot(args: unknown, context: McpToolContext): P
     })
   }
   // As applyVilFile writes them, so that the request shows what is written.
-  target = withStoredMacros(target, state.vialProtocol)
+  target = vilForKeyboard(target, state.vialProtocol)
   const request = buildRestoreRequest(current, target, state.supportedQsids)
   return runApprovedWrite({
     context, writer, actions,
