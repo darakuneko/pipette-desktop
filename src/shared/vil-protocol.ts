@@ -4,11 +4,19 @@
 // every protocol.
 
 import { FAV_KEYCODE_FIELDS } from './favorite-data'
-import { convertKeycode, keycodesDiffer } from './keycodes/convert-keycode'
+import { convertKeycode, isKnownVialProtocol, keycodesDiffer } from './keycodes/convert-keycode'
 import { isMacroKeycodeValue } from './keycodes/keycode-range'
+import { withSerializeProtocol } from './keycodes/with-protocol'
 import { deserializeAllMacros, serializeAllMacros, type MacroAction } from './macro'
 import type { VilFile } from './types/protocol'
 import { macroJsonOf, withStoredMacros } from './vil-macros'
+
+/** Runs `body`, which must be synchronous, with the keycode names of the
+ *  protocol of `vil`, for an export that names its keycodes. Unlike
+ *  `vilForKeyboard`, this loses no key that another protocol lacks. */
+export function withKeycodesOf<T>(vil: Pick<VilFile, 'vialProtocol'>, body: () => T): T {
+  return withSerializeProtocol(isKnownVialProtocol(vil.vialProtocol) ? vil.vialProtocol : undefined, body)
+}
 
 /** `vil` as a keyboard of `vialProtocol` holds it: its macros put right
  *  (`withStoredMacros`), and its keycodes those of the same keys. A file

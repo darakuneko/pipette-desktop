@@ -9,6 +9,8 @@ import {
   migrateVilFileToV2,
 } from '../../shared/vil-file'
 import { vilToVialGuiJson } from '../../shared/vil-compat'
+import { withKeycodesOf } from '../../shared/vil-protocol'
+import { isKnownVialProtocol } from '../../shared/keycodes/convert-keycode'
 import {
   serializeForCExport,
   keycodeLabel,
@@ -102,26 +104,30 @@ export function useEntryOperations(options: Options) {
     return `${deviceName}_${suffix}`
   }, [deviceName, layoutStoreEntries])
 
+  // A snapshot can be of another protocol than the keyboard on screen (the
+  // firmware was updated since).
+  const exportProtocols = useCallback((vilData: VilFile) => (
+    isKnownVialProtocol(vilData.vialProtocol)
+      ? { macroCount, vialProtocol: vilData.vialProtocol, viaProtocol: vilData.viaProtocol ?? viaProtocol }
+      : { macroCount, vialProtocol, viaProtocol }
+  ), [macroCount, vialProtocol, viaProtocol])
+
   const buildEntryParams = useCallback((vilData: VilFile) => (
-    buildSnapshotExportParams(vilData, { fallbackDefinition: definition, macroCount, vialProtocol })
-  ), [definition, macroCount, vialProtocol])
+    buildSnapshotExportParams(vilData, { fallbackDefinition: definition, ...exportProtocols(vilData) })
+  ), [definition, exportProtocols])
 
   const buildVilExportContext = useCallback((
     vilData: VilFile,
     params?: SnapshotExportParams,
   ) => (
-    buildVilExportContextShared(vilData, params ?? buildEntryParams(vilData), {
-      vialProtocol,
-      viaProtocol,
-      macroCount,
-    })
-  ), [macroCount, vialProtocol, viaProtocol, buildEntryParams])
+    buildVilExportContextShared(vilData, params ?? buildEntryParams(vilData), exportProtocols(vilData))
+  ), [exportProtocols, buildEntryParams])
 
   const handleExportEntryVil = useCallback(async (entryId: string) => {
     try {
       const vilData = await loadEntryVilData(entryId)
       if (!vilData) return
-      const json = vilToVialGuiJson(vilData, buildVilExportContext(vilData))
+      const json = withKeycodesOf(vilData, () => vilToVialGuiJson(vilData, buildVilExportContext(vilData)))
       await window.vialAPI.saveLayout(json, entryExportName(entryId))
     } catch {
       // Export errors are non-critical
@@ -132,7 +138,7 @@ export function useEntryOperations(options: Options) {
     try {
       const vilData = await loadEntryVilData(entryId)
       if (!vilData) return
-      const content = generateKeymapC({ ...buildEntryParams(vilData), serializeKeycode: serializeForCExport })
+      const content = withKeycodesOf(vilData, () => generateKeymapC({ ...buildEntryParams(vilData), serializeKeycode: serializeForCExport }))
       await window.vialAPI.exportKeymapC(content, entryExportName(entryId))
     } catch {
       // Export errors are non-critical
@@ -144,14 +150,14 @@ export function useEntryOperations(options: Options) {
       const vilData = await loadEntryVilData(entryId)
       if (!vilData) return
       const exportName = entryExportName(entryId)
-      const base64 = generateKeymapPdf({
+      const base64 = withKeycodesOf(vilData, () => generateKeymapPdf({
         ...buildEntryParams(vilData),
         deviceName,
         keycodeLabel,
         isMask,
         findOuterKeycode,
         findInnerKeycode,
-      })
+      }))
       await window.vialAPI.exportPdf(base64, exportName)
     } catch {
       // Export errors are non-critical
@@ -160,11 +166,11 @@ export function useEntryOperations(options: Options) {
 
   const buildHubPostParams = useCallback(async (entry: { label: string }, vilData: VilFile) => {
     const params = buildEntryParams(vilData)
-    return buildHubPostPayload(vilData, params, { vialProtocol, viaProtocol, macroCount }, {
+    return buildHubPostPayload(vilData, params, exportProtocols(vilData), {
       label: entry.label,
       deviceName,
     })
-  }, [buildEntryParams, vialProtocol, viaProtocol, macroCount, deviceName])
+  }, [buildEntryParams, exportProtocols, deviceName])
 
   return {
     backfillQmkSettings,

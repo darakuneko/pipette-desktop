@@ -11,6 +11,7 @@ import {
   findOuterKeycode,
   findInnerKeycode,
 } from '../../shared/keycodes/keycodes'
+import { withKeycodesOf } from '../../shared/vil-protocol'
 import { buildVilExportContext, type SnapshotExportParams, type VilExportContextOpts } from './snapshot-export-params'
 import type { HubUploadPostParams } from '../../shared/types/hub'
 import type { VilFile } from '../../shared/types/protocol'
@@ -26,22 +27,24 @@ export async function buildHubPostPayload(
   protocols: VilExportContextOpts,
   { label, deviceName }: { label: string; deviceName: string },
 ): Promise<HubUploadPostParams> {
-  const pdfBase64 = generateKeymapPdf({
-    ...params,
-    deviceName,
-    keycodeLabel,
-    isMask,
-    findOuterKeycode,
-    findInnerKeycode,
-  })
-  const thumbnailBase64 = await generatePdfThumbnail(pdfBase64)
+  const files = withKeycodesOf(vilData, () => ({
+    vilJson: vilToVialGuiJson(vilData, buildVilExportContext(vilData, params, protocols)),
+    keymapC: generateKeymapC({ ...params, serializeKeycode: serializeForCExport }),
+    pdfBase64: generateKeymapPdf({
+      ...params,
+      deviceName,
+      keycodeLabel,
+      isMask,
+      findOuterKeycode,
+      findInnerKeycode,
+    }),
+  }))
+  const thumbnailBase64 = await generatePdfThumbnail(files.pdfBase64)
   return {
     title: label || deviceName,
     keyboardName: deviceName,
-    vilJson: vilToVialGuiJson(vilData, buildVilExportContext(vilData, params, protocols)),
+    ...files,
     pipetteJson: JSON.stringify(vilData, null, 2),
-    keymapC: generateKeymapC({ ...params, serializeKeycode: serializeForCExport }),
-    pdfBase64,
     thumbnailBase64,
   }
 }
