@@ -112,7 +112,7 @@ describe('useKeyboardPersistence — applyVilFile keymapRestoreSeq bump', () => 
       })
     })
     expect(result.current.state.macroBuffer).toEqual([1, 1, 4, 0, 0x43, 0])
-    expect(result.current.state.parsedMacros).toBeNull()
+    expect(result.current.state.parsedMacros).toEqual([[{ type: 'tap', keycodes: [4] }], [{ type: 'text', text: 'C' }]])
   })
 
   it('reset() (disconnect) carries the counter forward instead of zeroing it, so it does not look like a fresh restore to consumers watching for a change', async () => {

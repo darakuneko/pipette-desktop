@@ -5,7 +5,10 @@
 import { VIAL_PROTOCOL_ADVANCED_MACROS } from './constants/protocol'
 import { deserialize, resolve } from './keycodes/keycodes'
 import { withDeserializeProtocol } from './keycodes/with-protocol'
-import { jsonToMacroActions, serializeAction, serializeAllMacros, type MacroAction } from './macro'
+import {
+  deserializeMacro, jsonToMacroActions, macroActionsToJson, serializeAction, serializeAllMacros, splitMacroBuffer,
+  type MacroAction,
+} from './macro'
 import type { VilFile } from './types/protocol'
 
 /** The bytes of `macros` with a 0 byte for KC_NO and with delays that
@@ -49,12 +52,19 @@ function withKeycodeNumbers(macroJson: unknown[][]): unknown[][] {
     : action))
 }
 
+/** The macros of `macros` by name, `count` of them. */
+function macroJsonOf(macros: number[], count: number, vialProtocol: number): unknown[][] {
+  const split = splitMacroBuffer(macros, count)
+  return Array.from({ length: count }, (_, i) =>
+    JSON.parse(macroActionsToJson(deserializeMacro(split[i] ?? [], vialProtocol))) as unknown[])
+}
+
 function startsWith(bytes: number[], start: number[]): boolean {
   return start.length <= bytes.length && start.every((byte, i) => byte === bytes[i])
 }
 
 /** `vil` with macros that are what its keyboard holds: `macros` with the
- *  right numbers, and `macroJson` only when reading it gives those bytes.
+ *  right numbers, and a `macroJson` that says the same.
  *
  *  - Files exist whose `macros` hold a 0 byte inside a macro, for a KC_NO or
  *    for a delay above the format's maximum. That byte ends the macro, so
@@ -62,8 +72,7 @@ function startsWith(bytes: number[], start: number[]): boolean {
  *    form of `macroJson` are rebuilt from it.
  *  - `macroJson` can lack keys that the bytes have: a name that was unknown
  *    when the file was saved is a KC_NO in it, and one that is unknown now
- *    reads as KC_NO. It is dropped then, for the macros to be read from the
- *    bytes. The bytes may go on after the last macro, as a buffer read from
+ *    reads as KC_NO. It is made anew from the bytes then. The bytes may go on after the last macro, as a buffer read from
  *    a keyboard does.
  *
  *  `fallbackProtocol` is for a file without its Vial protocol. */
@@ -75,15 +84,13 @@ export function withStoredMacros<T extends Pick<VilFile, 'macros' | 'macroJson' 
   if (macros.length === 0 || !macroJson) return vil
   const protocol = vil.vialProtocol ?? fallbackProtocol
 
-  const read = parseMacros(macroJson)
+  const [read, named] = withDeserializeProtocol(protocol, () =>
+    [parseMacros(macroJson), parseMacros(withKeycodeNumbers(macroJson))])
   if (read && startsWith(macros, serializeAllMacros(read, protocol))) return vil
 
-  const named = withDeserializeProtocol(protocol, () => parseMacros(withKeycodeNumbers(macroJson)))
-  if (named) {
-    const shifted = shiftedMacroBytes(named, protocol)
-    if (shifted.length === macros.length && startsWith(macros, shifted)) {
-      return { ...vil, macros: serializeAllMacros(named, protocol), macroJson: undefined }
-    }
-  }
-  return { ...vil, macroJson: undefined }
+  const shifted = named && shiftedMacroBytes(named, protocol)
+  const inPlace = shifted?.length === macros.length && startsWith(macros, shifted)
+    ? serializeAllMacros(named!, protocol)
+    : macros
+  return { ...vil, macros: inPlace, macroJson: macroJsonOf(inPlace, macroJson.length, protocol) }
 }

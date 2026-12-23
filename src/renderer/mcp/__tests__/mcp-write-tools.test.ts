@@ -550,6 +550,19 @@ describe('snapshots and backups', () => {
     expect(result).toMatchObject({ changed: true, source: 'backup' })
   })
 
+  it('asks for approval with the macros that the restore writes', async () => {
+    const h = run(harness())
+    const vil = { ...h.actions.serialize(), macros: [1, 1, 4, 0], macroJson: [[['tap', 'KC_A']]] }
+    h.actions.serialize.mockReturnValue(vil)
+    // KC_NO stands for a key whose name was lost; the bytes have KC_B.
+    const target = { ...vil, macros: [1, 1, 5, 0], macroJson: [[['tap', 'KC_NO']]] }
+    api.snapshotStoreLoad.mockResolvedValue({ success: true, data: JSON.stringify(target) })
+    await restoreSnapshot({ id: 's1' }, h.context)
+    expect((h.approve.mock.calls[0][0] as McpApprovalRequest).sections).toEqual([
+      { title: 'macros', changes: [{ label: '0', before: '[["tap","KC_A"]]', after: '[["tap","KC_B"]]' }] },
+    ])
+  })
+
   it('restores layer names alone', async () => {
     const h = run(harness())
     const target = { ...h.actions.serialize(), layerNames: ['Base', 'Nav'] }

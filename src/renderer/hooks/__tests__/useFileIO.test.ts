@@ -151,6 +151,13 @@ describe.each(BACKENDS)('useFileIO ($name)', (backend) => {
       )
     })
 
+    it('loads a vial-gui file with the protocol its macro bytes are in', async () => {
+      const { opts } = await load(vialGui({ vial_protocol: 1, macro: [[['tap', 'KC_A', 'KC_B']]] }))
+      expect(opts.applyVilFile).toHaveBeenCalledWith(
+        expect.objectContaining({ vialProtocol: 1, macros: [1, 4, 1, 5, 0] }),
+      )
+    })
+
     it('loads a vial-gui file with -1 for a missing encoder', async () => {
       const { ok, opts } = await load(vialGui({ encoder_layout: [[[-1, -1], ['KC_A', 'KC_B']]] }))
       expect(ok).toBe(true)

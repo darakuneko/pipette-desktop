@@ -58,6 +58,13 @@ describe('buildSnapshotExportParams', () => {
     expect(params.macros).toEqual([[{ type: 'tap', keycodes: [0x7701] }]])
   })
 
+  it('keeps every macro of the file when its names are read from the macro buffer', () => {
+    const rest = Array.from({ length: 19 }, () => [['text', 'C']])
+    const vilData = buildVilData({ macros: [1, 5, 1, 0x77, 0, ...rest.flatMap(() => [0x43, 0])], macroJson: [[['tap', 'M1']], ...rest] })
+    const params = buildSnapshotExportParams(vilData, { fallbackDefinition: null, macroCount: 16, vialProtocol: 6 })
+    expect(params.macros).toHaveLength(20)
+  })
+
   it('prefers macroJson when it holds the same as the macro buffer', () => {
     const vilData = buildVilData({
       definition: SNAPSHOT_DEFINITION,
