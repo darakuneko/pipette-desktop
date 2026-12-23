@@ -6,6 +6,7 @@ import { generateKeymapC } from '../../../shared/keymap-export'
 import { generateKeymapPdf } from '../../../shared/pdf-export'
 import { isVilFile } from '../../../shared/vil-file'
 import { vilToVialGuiJson } from '../../../shared/vil-compat'
+import { withKeycodesOf } from '../../../shared/vil-protocol'
 import { FALLBACK_VIAL_PROTOCOL } from '../../../shared/favorite-data'
 import {
   serializeForCExport,
@@ -79,7 +80,7 @@ export function useSnapshotActions({ uid, deviceName }: Options) {
       const vilData = await loadVilData(uid, entryId)
       if (!vilData) return
       const { params, protocols } = buildExportBundle(vilData)
-      const json = vilToVialGuiJson(vilData, buildVilExportContext(vilData, params, protocols))
+      const json = withKeycodesOf(vilData, () => vilToVialGuiJson(vilData, buildVilExportContext(vilData, params, protocols)))
       await window.vialAPI.saveLayout(json, deviceName)
     } catch { /* non-critical */ }
   }, [uid, deviceName])
@@ -89,7 +90,7 @@ export function useSnapshotActions({ uid, deviceName }: Options) {
       const vilData = await loadVilData(uid, entryId)
       if (!vilData) return
       const { params } = buildExportBundle(vilData)
-      const content = generateKeymapC({ ...params, serializeKeycode: serializeForCExport })
+      const content = withKeycodesOf(vilData, () => generateKeymapC({ ...params, serializeKeycode: serializeForCExport }))
       await window.vialAPI.exportKeymapC(content, deviceName)
     } catch { /* non-critical */ }
   }, [uid, deviceName])
@@ -99,14 +100,14 @@ export function useSnapshotActions({ uid, deviceName }: Options) {
       const vilData = await loadVilData(uid, entryId)
       if (!vilData) return
       const { params } = buildExportBundle(vilData)
-      const base64 = generateKeymapPdf({
+      const base64 = withKeycodesOf(vilData, () => generateKeymapPdf({
         ...params,
         deviceName,
         keycodeLabel,
         isMask,
         findOuterKeycode,
         findInnerKeycode,
-      })
+      }))
       await window.vialAPI.exportPdf(base64, deviceName)
     } catch { /* non-critical */ }
   }, [uid, deviceName])
