@@ -80,8 +80,7 @@ export function useKeyboardLoaders(
     setState(newState)
   }, [setState])
 
-  const loadPipetteFile = useCallback((file: VilFile) => {
-    const vil = withMacrosInPlace(file, file.vialProtocol ?? 9)
+  const loadPipetteFile = useCallback((vil: VilFile) => {
     if (!vil.definition) {
       throw new Error('Loading a .vil file requires a v2 file with an embedded definition')
     }
@@ -118,15 +117,9 @@ export function useKeyboardLoaders(
     newState.keymap = recordToMap(vil.keymap)
     newState.encoderLayout = recordToMap(vil.encoderLayout)
 
-    // Apply macros
-    newState.macroBuffer = vil.macros
-    newState.macroBufferSize = vil.macros.length > 0 ? vil.macros.length : 900
-    newState.parsedMacros = vil.macroJson
-      ? vil.macroJson.map((m) => jsonToMacroActions(JSON.stringify(m)) ?? [])
-      : null
-    // Derive macro count from parsed macros or split buffer
-    if (newState.parsedMacros) {
-      newState.macroCount = newState.parsedMacros.length
+    // Derive macro count from the named macros or split buffer
+    if (vil.macroJson) {
+      newState.macroCount = vil.macroJson.length
     } else if (vil.macros.length > 0) {
       newState.macroCount = splitMacroBuffer(vil.macros, 128).length
     } else {
@@ -182,6 +175,15 @@ export function useKeyboardLoaders(
       midi: definition.vial?.midi ?? '',
       supportedFeatures,
     })
+
+    // Apply macros, whose names (M1, USER01, ...) resolve only with the
+    // keycodes made above: an unknown name reads as KC_NO.
+    const { macros, macroJson } = withMacrosInPlace(vil, newState.vialProtocol)
+    newState.macroBuffer = macros
+    newState.macroBufferSize = macros.length > 0 ? macros.length : 900
+    newState.parsedMacros = macroJson
+      ? macroJson.map((m) => jsonToMacroActions(JSON.stringify(m)) ?? [])
+      : null
 
     setState(newState)
   }, [setState, qmkSettingsBaselineRef])
