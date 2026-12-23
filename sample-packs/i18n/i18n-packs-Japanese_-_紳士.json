@@ -1,5 +1,5 @@
 {
-  "version": "0.1.136",
+  "version": "0.1.137",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -151,6 +151,8 @@
         "hexLabel": "16進符号",
         "hexManual": "手ずから符号を割り当てることも可能でございます",
         "qmkLabel": "鍵符号: {{value}}",
+        "unnamedCode": "この符号に対応する鍵の名はございません。適用の前に、ファームウェアが対応しているかお確かめくださいませ。",
+        "macroCodeUnsupported": "この符号は、この機材の呪文には使えませぬ。",
         "modMask": "修飾の覆い",
         "modTap": "長押しの妙",
         "lt": "階層の移ろい",

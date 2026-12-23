@@ -83,3 +83,21 @@ describe('planFavoriteImport', () => {
     expect(plan).toEqual({ batches: [{ type: 'tapDance', entries: [] }], skipped: 0, failure: 'Invalid favorite type' })
   })
 })
+
+describe('keycode values of an import', () => {
+  const entry = (data: unknown) => file({ td: [{ label: 'a', savedAt: 's', data }] })
+
+  it('imports a value with no keycode name', () => {
+    const raw = entry({ ...td, onTap: '0x7e45' })
+    expect(favoriteDataForCurrent('tapDance', raw)).toMatchObject({ data: { onTap: 0x7e45 } })
+    expect(planFavoriteImport(raw)).toMatchObject({ skipped: 0 })
+  })
+
+  it.each(['0x12345', -1, 0x10000, 1.5])('refuses %s', (onTap) => {
+    const raw = entry({ ...td, onTap })
+    expect(favoriteDataForCurrent('tapDance', raw)).toEqual({ error: 'Invalid keycode value' })
+    const plan = planFavoriteImport(raw)
+    expect(plan.skipped).toBe(1)
+    expect(plan.batches[0].entries).toEqual([])
+  })
+})

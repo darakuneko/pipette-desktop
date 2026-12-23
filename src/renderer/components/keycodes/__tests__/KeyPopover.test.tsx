@@ -469,9 +469,36 @@ describe('PopoverTabCode — hex input', () => {
     expect(onRawKeycodeSelect).not.toHaveBeenCalled()
   })
 
-  it('disables apply button when hex has no matching keycode', () => {
-    renderCodeTab('FFFF')
+  it.each([0x7e45, 0xffff])('applies %i, a value with no keycode name', (code) => {
+    renderCodeTab(code.toString(16))
+    fireEvent.click(screen.getByTestId('popover-code-apply'))
+    expect(onRawKeycodeSelect).toHaveBeenCalledWith(code, true)
+  })
+
+  it('notes that a value has no keycode name', () => {
+    renderCodeTab('7E45')
+    const note = screen.getByRole('status')
+    expect(note).toHaveTextContent('editor.keymap.keyPopover.unnamedCode')
+    expect(note).toHaveClass('text-warning')
+  })
+
+  it('shows no note for a named value', () => {
+    renderCodeTab('0005')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('refuses a value the caller does not allow', () => {
+    render(<KeyPopover {...defaultProps} isRawCodeAllowed={(code) => code !== 0xff05} />)
+    fireEvent.click(screen.getByTestId('popover-tab-code'))
+    fireEvent.change(screen.getByTestId('popover-hex-input'), { target: { value: 'FF05' } })
+
     expect(screen.getByTestId('popover-code-apply')).toBeDisabled()
+    fireEvent.keyDown(screen.getByTestId('popover-hex-input'), { key: 'Enter' })
+    expect(onRawKeycodeSelect).not.toHaveBeenCalled()
+    const note = screen.getByRole('status')
+    expect(note).toHaveTextContent('editor.keymap.keyPopover.macroCodeUnsupported')
+    expect(note).toHaveClass('text-danger')
+    expect(screen.queryByText('editor.keymap.keyPopover.unnamedCode')).not.toBeInTheDocument()
   })
 })
 

@@ -25,7 +25,9 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 
-const KNOWN_KEYCODES: Record<string, number> = { KC_NO: 0, KC_4: 4, KC_5: 5 }
+const KNOWN_KEYCODES: Record<string, number> = {
+  KC_NO: 0, KC_4: 4, KC_5: 5, '0x12345': 0x12345, '-1': -1, '0x17C00': 0x17c00,
+}
 const REVERSE_KEYCODES: Record<number, string> = { 0: 'KC_NO', 4: 'KC_4', 5: 'KC_5' }
 
 vi.mock('../../../../shared/keycodes/keycodes', () => ({
@@ -186,6 +188,16 @@ describe('TapDanceJsonEditor', () => {
     const textarea = screen.getByTestId('tap-dance-json-editor-textarea')
     fireEvent.change(textarea, { target: { value: '[["KC_AAAA","KC_NO","KC_NO","KC_NO",150]]' } })
     expect(screen.getByText('Unknown keycode: KC_AAAA')).toBeInTheDocument()
+    expect(screen.getByTestId('tap-dance-json-editor-apply')).toBeDisabled()
+  })
+
+  it.each(['0x12345', '-1', '0x17C00'])('rejects %s, which is outside 16 bits', (bad) => {
+    render(
+      <TapDanceJsonEditor entries={[makeEntry()]} onApply={onApply} onClose={onClose} />,
+    )
+    const textarea = screen.getByTestId('tap-dance-json-editor-textarea')
+    fireEvent.change(textarea, { target: { value: `[["${bad}","KC_NO","KC_NO","KC_NO",150]]` } })
+    expect(screen.getByText(`Unknown keycode: ${bad}`)).toBeInTheDocument()
     expect(screen.getByTestId('tap-dance-json-editor-apply')).toBeDisabled()
   })
 

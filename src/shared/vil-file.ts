@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import type { KeyboardDefinition, VilFile } from './types/protocol'
+import { hasValidFavKeycodes } from './favorite-data'
+import { isKeycodeValue } from './keycodes/keycode-range'
 
 /** Runtime type guard for plain objects */
 export function isRecord(v: unknown): v is Record<string, unknown> {
@@ -82,6 +84,21 @@ export function isVilFile(data: unknown): data is VilFile {
   if (obj.definition !== undefined && !isKeyboardDefinition(obj.definition)) return false
 
   return true
+}
+
+/**
+ * Whether every keycode of `vil` is a keycode value. Not part of `isVilFile`,
+ * which also reads stored data: this is the check before an imported file is
+ * written to a keyboard. -1 in the encoder layout marks an encoder number
+ * the keyboard does not have.
+ */
+export function hasValidKeycodes(vil: VilFile): boolean {
+  const entryFields = ['tapDance', 'combo', 'keyOverride', 'altRepeatKey'] as const
+  return (
+    Object.values(vil.keymap).every(isKeycodeValue) &&
+    Object.values(vil.encoderLayout).every((v) => v === -1 || isKeycodeValue(v)) &&
+    entryFields.every((type) => vil[type].every((entry) => hasValidFavKeycodes(type, entry)))
+  )
 }
 
 /** Check whether a VilFile needs migration to v2 (i.e. is a legacy v1 file) */

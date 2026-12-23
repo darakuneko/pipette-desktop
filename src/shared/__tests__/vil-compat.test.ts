@@ -226,6 +226,14 @@ describe('encoder layout round-trip', () => {
   })
 })
 
+describe('encoder layout import', () => {
+  it('skips -1 entries', () => {
+    const rawJson = '{"version": 1, "uid": 0, "layout": [], "encoder_layout": [[[-1, -1], ["KC_A", "KC_B"]]]}'
+    const vil = vialGuiToVil(JSON.parse(rawJson), rawJson, [0])
+    expect(vil.encoderLayout).toEqual({ '0,1,0': 0x04, '0,1,1': 0x05 })
+  })
+})
+
 // ---------------------------------------------------------------------------
 // Tap dance
 // ---------------------------------------------------------------------------

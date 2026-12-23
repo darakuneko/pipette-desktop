@@ -3,19 +3,20 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MacroAction } from '../../../shared/macro'
-import { jsonToMacroActions } from '../../../shared/macro'
+import { parseMacroInput } from '../../../shared/macro'
 import { BTN_PRIMARY } from '../../constants/ui-tokens'
 
 interface Props {
   initialJson: string
+  vialProtocol: number
   onApply: (actions: MacroAction[]) => void
   onClose: () => void
 }
 
-export function MacroTextEditor({ initialJson, onApply, onClose }: Props) {
+export function MacroTextEditor({ initialJson, vialProtocol, onApply, onClose }: Props) {
   const { t } = useTranslation()
   const [text, setText] = useState(initialJson)
-  const [error, setError] = useState(() => jsonToMacroActions(initialJson) === null)
+  const [error, setError] = useState(() => parseMacroInput(initialJson, vialProtocol) === null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const titleId = 'macro-text-editor-title'
 
@@ -37,16 +38,16 @@ export function MacroTextEditor({ initialJson, onApply, onClose }: Props) {
   const handleChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
     setText(value)
-    setError(jsonToMacroActions(value) === null)
-  }, [])
+    setError(parseMacroInput(value, vialProtocol) === null)
+  }, [vialProtocol])
 
   const handleApply = useCallback(() => {
-    const actions = jsonToMacroActions(text)
+    const actions = parseMacroInput(text, vialProtocol)
     if (actions !== null) {
       onApply(actions)
       onClose()
     }
-  }, [text, onApply, onClose])
+  }, [text, vialProtocol, onApply, onClose])
 
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {

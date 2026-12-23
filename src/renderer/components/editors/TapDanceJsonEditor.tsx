@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { TapDanceEntry } from '../../../shared/types/protocol'
 import { serialize, deserialize } from '../../../shared/keycodes/keycodes'
 import { JsonEditorModal } from './JsonEditorModal'
+import { isValidKeycode } from './json-entry-serializers'
 
 type TapDanceArray = [string, string, string, string, number]
 
@@ -17,11 +18,6 @@ function entriesToJson(entries: TapDanceEntry[]): string {
     e.tappingTerm,
   ])
   return JSON.stringify(arr, null, 2)
-}
-
-function isValidKeycode(kc: string): boolean {
-  const code = deserialize(kc)
-  return serialize(code) === kc || code !== 0 || kc === 'KC_NO'
 }
 
 function parseJson(

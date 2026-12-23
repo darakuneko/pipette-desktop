@@ -10,6 +10,7 @@ import {
   macroActionsToJson,
   jsonToMacroActions,
   isValidMacroText,
+  macroKeycodesFit,
   type MacroAction,
 } from '../macro'
 import {
@@ -698,6 +699,18 @@ describe('macro', () => {
     it('serializes empty actions', () => {
       const json = macroActionsToJson([])
       expect(JSON.parse(json)).toEqual([])
+    })
+  })
+
+  describe('macroKeycodesFit', () => {
+    it('ignores text and delay actions', () => {
+      expect(macroKeycodesFit([{ type: 'text', text: 'a' }, { type: 'delay', delay: 70000 }], 1)).toBe(true)
+    })
+
+    it('checks every keycode of every tap, down and up action', () => {
+      expect(macroKeycodesFit([{ type: 'tap', keycodes: [4, 0x7e45] }], 6)).toBe(true)
+      expect(macroKeycodesFit([{ type: 'tap', keycodes: [4] }, { type: 'down', keycodes: [4, 0xff05] }], 6)).toBe(false)
+      expect(macroKeycodesFit([{ type: 'up', keycodes: [0x7e45] }], 1)).toBe(false)
     })
   })
 
