@@ -211,6 +211,10 @@ function serializeAction(action: MacroAction, vialProtocol: number): number[] {
       const codeMap = { tap: SS_TAP_CODE, down: SS_DOWN_CODE, up: SS_UP_CODE }
       const extMap = { tap: VIAL_MACRO_EXT_TAP, down: VIAL_MACRO_EXT_DOWN, up: VIAL_MACRO_EXT_UP }
       for (const kc of action.keycodes) {
+        // A 0 byte ends the macro, so writing one for KC_NO, or for a keycode
+        // that v1 truncates to 0, would shift every macro after this one.
+        // The firmware sends nothing for keycode 0.
+        if ((v2 ? kc : kc & 0xff) === 0) continue
         if (v2) bytes.push(SS_QMK_PREFIX)
         if (kc < 256) {
           bytes.push(codeMap[action.type], kc)
