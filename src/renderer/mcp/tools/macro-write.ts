@@ -11,6 +11,7 @@ import {
   isValidMacroText,
   macroActionsToJson,
   serializeAllMacros,
+  MAX_MACRO_DELAY_MS,
   type MacroAction,
 } from '../../../shared/macro'
 import { isMacroKeycodeValue } from '../../../shared/keycodes/keycode-range'
@@ -23,8 +24,6 @@ import { requireWriter, type McpToolContext } from './context'
 import { parseKeycode } from './keycode-ids'
 
 export const MAX_MACRO_ACTIONS = 256
-/** The longest delay the macro editors offer (vial-gui's 64 s). */
-export const MAX_MACRO_DELAY_MS = 64000
 
 /** The keyboard's macros, one list of actions per macro slot. */
 function currentMacros(state: KeyboardState): MacroAction[][] {

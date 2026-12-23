@@ -74,6 +74,20 @@ describe('useKeyboard — pipette file mode', () => {
       expect(result.current.definition).toEqual(testDefinition)
     })
 
+    it('gives the macros of a file with a KC_NO in its bytes their right numbers', () => {
+      const { result } = renderHook(() => useKeyboard())
+      act(() => {
+        result.current.loadPipetteFile({
+          ...makeV2Vil(),
+          vialProtocol: 6,
+          macros: [1, 1, 4, 1, 1, 0, 0, 0x43, 0],
+          macroJson: [[['tap', 'KC_A', 'KC_NO']], [['text', 'C']]],
+        })
+      })
+      expect(result.current.macroBuffer).toEqual([1, 1, 4, 0, 0x43, 0])
+      expect(result.current.macroCount).toBe(2)
+    })
+
     it('populates keymap data', () => {
       const { result } = renderHook(() => useKeyboard())
       const vil = makeV2Vil()

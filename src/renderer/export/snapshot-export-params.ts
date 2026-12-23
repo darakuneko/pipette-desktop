@@ -9,6 +9,7 @@ import {
   macroActionsToJson,
   jsonToMacroActions,
 } from '../../shared/macro'
+import { withMacrosInPlace } from '../../shared/vil-macros'
 import { serialize as serializeKeycode } from '../../shared/keycodes/keycodes'
 import type { VilFile, KeyboardDefinition } from '../../shared/types/protocol'
 import type { VilExportContext } from '../../shared/vil-compat'
@@ -67,13 +68,13 @@ export type VilExportContextOpts =
 // an already-built params object, plus a freshly re-decoded macroActions
 // list (vilToVialGuiJson needs the vial-gui JSON macro shape, not the
 // MacroAction[] shape params.macros carries — unlike params.macros, this
-// always re-decodes the raw macro buffer and ignores macroJson).
+// always re-decodes the raw macro buffer).
 export function buildVilExportContext(
   vilData: VilFile,
   params: Pick<SnapshotExportParams, 'matrixRows' | 'matrixCols' | 'layers' | 'encoderCount'>,
   opts: VilExportContextOpts,
 ): VilExportContext {
-  const macroActions = splitMacroBuffer(vilData.macros, opts.macroCount)
+  const macroActions = splitMacroBuffer(withMacrosInPlace(vilData, opts.vialProtocol).macros, opts.macroCount)
     .map((m) => JSON.parse(macroActionsToJson(deserializeMacro(m, opts.vialProtocol))) as unknown[])
   return {
     rows: params.matrixRows,

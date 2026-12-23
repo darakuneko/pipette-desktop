@@ -7,6 +7,7 @@ import {
 } from '../../shared/constants/protocol'
 import { recordToMap, deriveLayerCount } from '../../shared/vil-file'
 import { splitMacroBuffer, jsonToMacroActions } from '../../shared/macro'
+import { withMacrosInPlace } from '../../shared/vil-macros'
 import { recreateKeyboardKeycodes } from '../../shared/keycodes/keycodes'
 import { emptyState } from './keyboard-types'
 import type { SetState, KeyboardRefs } from './keyboard-types'
@@ -79,7 +80,8 @@ export function useKeyboardLoaders(
     setState(newState)
   }, [setState])
 
-  const loadPipetteFile = useCallback((vil: VilFile) => {
+  const loadPipetteFile = useCallback((file: VilFile) => {
+    const vil = withMacrosInPlace(file, file.vialProtocol ?? 9)
     if (!vil.definition) {
       throw new Error('Loading a .vil file requires a v2 file with an embedded definition')
     }

@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { GripVertical, X } from 'lucide-react'
 import { ICON_SM, ICON_LG } from '../../constants/ui-tokens'
-import { isValidMacroText, type MacroAction } from '../../../shared/macro'
+import { isValidMacroText, MAX_MACRO_DELAY_MS, type MacroAction } from '../../../shared/macro'
 import { INPUT_BASE } from './store-modal-shared'
 import { KeycodeField, KEYCODE_FIELD_SIZE } from './KeycodeField'
 import { Tooltip } from '../ui/Tooltip'
@@ -136,12 +136,12 @@ export function MacroActionItem({
             <input
               type="number"
               min={0}
-              max={65535}
+              max={MAX_MACRO_DELAY_MS}
               value={action.delay}
               onChange={(e) =>
                 onChange(index, {
                   type: 'delay',
-                  delay: Math.max(0, parseInt(e.target.value, 10) || 0),
+                  delay: Math.min(MAX_MACRO_DELAY_MS, Math.max(0, parseInt(e.target.value, 10) || 0)),
                 })
               }
               disabled={disabled}

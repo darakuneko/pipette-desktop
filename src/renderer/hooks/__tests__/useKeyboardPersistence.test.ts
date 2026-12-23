@@ -101,6 +101,20 @@ describe('useKeyboardPersistence — applyVilFile keymapRestoreSeq bump', () => 
     expect(result.current.state.keymapRestoreSeq).toBe(1)
   })
 
+  it('writes the macros of a file whose bytes hold a KC_NO with their right numbers', async () => {
+    const { result } = renderHook(() => useHarness())
+    await act(async () => {
+      await result.current.applyVilFile({
+        ...VALID_VIL,
+        vialProtocol: 6,
+        macros: [1, 1, 4, 1, 1, 0, 0, 0x43, 0],
+        macroJson: [[['tap', 'KC_A', 'KC_NO']], [['text', 'C']]],
+      })
+    })
+    expect(result.current.state.macroBuffer).toEqual([1, 1, 4, 0, 0x43, 0])
+    expect(result.current.state.parsedMacros).toBeNull()
+  })
+
   it('reset() (disconnect) carries the counter forward instead of zeroing it, so it does not look like a fresh restore to consumers watching for a change', async () => {
     const { result } = renderHook(() => useHarness())
 

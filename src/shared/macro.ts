@@ -36,6 +36,13 @@ export type MacroAction =
   | { type: 'up'; keycodes: number[] }
   | { type: 'delay'; delay: number }
 
+/** The longest delay offered for a macro, as in vial-gui (64 s). */
+export const MAX_MACRO_DELAY_MS = 64000
+
+/** The longest delay the macro format can hold: two bytes of up to 254 each,
+ *  stored plus one (see serializeAction). */
+const MAX_STORED_DELAY_MS = 254 + 254 * 255
+
 /** Whether a macro on a `vialProtocol` keyboard can hold every keycode of
  *  `actions`. For actions a person typed or imported; `jsonToMacroActions`
  *  does not check this. */
@@ -195,13 +202,38 @@ export function deserializeAllMacros(buffer: number[], vialProtocol: number, mac
 
 // --- Serialization ---
 
-/** Serialize a single macro action to bytes. */
-function serializeAction(action: MacroAction, vialProtocol: number): number[] {
+/** `actions` as a `vialProtocol` keyboard holds them, without what has no
+ *  bytes in the macro format. A 0 byte ends the macro, so an action that
+ *  would write one would shift every macro after this one: KC_NO, which the
+ *  firmware sends nothing for, and a delay above the format's maximum, whose
+ *  high byte overflows. */
+export function storableMacro(actions: MacroAction[], vialProtocol: number): MacroAction[] {
+  const v2 = vialProtocol >= VIAL_PROTOCOL_ADVANCED_MACROS
+  return actions.flatMap((action): MacroAction[] => {
+    switch (action.type) {
+      case 'text':
+        return action.text !== '' && isValidMacroText(action.text) ? [action] : []
+      case 'tap':
+      case 'down':
+      case 'up': {
+        // v1 can't handle 2-byte keycodes, truncate to 1 byte
+        const keycodes = (v2 ? action.keycodes : action.keycodes.map((kc) => kc & 0xff)).filter((kc) => kc !== 0)
+        return keycodes.length > 0 ? [{ type: action.type, keycodes }] : []
+      }
+      case 'delay':
+        // Delays not supported in v1
+        return v2 ? [{ type: 'delay', delay: Math.min(action.delay, MAX_STORED_DELAY_MS) }] : []
+    }
+  })
+}
+
+/** Serialize a single action to bytes, as it is: `serializeMacro` passes only
+ *  those of `storableMacro`. */
+export function serializeAction(action: MacroAction, vialProtocol: number): number[] {
   const v2 = vialProtocol >= VIAL_PROTOCOL_ADVANCED_MACROS
 
   switch (action.type) {
     case 'text':
-      if (!isValidMacroText(action.text)) return []
       return Array.from(new TextEncoder().encode(action.text))
 
     case 'tap':
@@ -211,10 +243,6 @@ function serializeAction(action: MacroAction, vialProtocol: number): number[] {
       const codeMap = { tap: SS_TAP_CODE, down: SS_DOWN_CODE, up: SS_UP_CODE }
       const extMap = { tap: VIAL_MACRO_EXT_TAP, down: VIAL_MACRO_EXT_DOWN, up: VIAL_MACRO_EXT_UP }
       for (const kc of action.keycodes) {
-        // A 0 byte ends the macro, so writing one for KC_NO, or for a keycode
-        // that v1 truncates to 0, would shift every macro after this one.
-        // The firmware sends nothing for keycode 0.
-        if ((v2 ? kc : kc & 0xff) === 0) continue
         if (v2) bytes.push(SS_QMK_PREFIX)
         if (kc < 256) {
           bytes.push(codeMap[action.type], kc)
@@ -225,19 +253,13 @@ function serializeAction(action: MacroAction, vialProtocol: number): number[] {
           if ((encoded & 0xff) === 0) {
             encoded = 0xff00 | (encoded >> 8)
           }
-          if (v2) {
-            bytes.push(extMap[action.type], encoded & 0xff, (encoded >> 8) & 0xff)
-          } else {
-            // v1 can't handle 2-byte keycodes, truncate to 1 byte
-            bytes.push(codeMap[action.type], kc & 0xff)
-          }
+          bytes.push(extMap[action.type], encoded & 0xff, (encoded >> 8) & 0xff)
         }
       }
       return bytes
     }
 
     case 'delay':
-      if (!v2) return [] // Delays not supported in v1
       return [
         SS_QMK_PREFIX,
         SS_DELAY_CODE,
@@ -250,7 +272,7 @@ function serializeAction(action: MacroAction, vialProtocol: number): number[] {
 /** Serialize a list of actions into a single macro byte array. */
 export function serializeMacro(actions: MacroAction[], vialProtocol: number): number[] {
   const bytes: number[] = []
-  for (const action of actions) {
+  for (const action of storableMacro(actions, vialProtocol)) {
     bytes.push(...serializeAction(action, vialProtocol))
   }
   return bytes

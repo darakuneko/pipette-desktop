@@ -249,6 +249,15 @@ describe('MacroActionItem', () => {
       expect(onChange).toHaveBeenCalledWith(1, { type: 'delay', delay: 500 })
     })
 
+    it('clamps a delay above the maximum', () => {
+      const onChange = vi.fn()
+      render(
+        <MacroActionItem action={delayAction} index={0} {...defaultCallbacks} onChange={onChange} />,
+      )
+      fireEvent.change(screen.getByDisplayValue('250'), { target: { value: '65535' } })
+      expect(onChange).toHaveBeenCalledWith(0, { type: 'delay', delay: 64000 })
+    })
+
     it('clamps negative delay to 0', () => {
       const onChange = vi.fn()
       render(
