@@ -7,7 +7,7 @@ import {
 } from '../../shared/constants/protocol'
 import { recordToMap, deriveLayerCount } from '../../shared/vil-file'
 import { splitMacroBuffer, jsonToMacroActions } from '../../shared/macro'
-import { withMacrosInPlace } from '../../shared/vil-macros'
+import { withStoredMacros } from '../../shared/vil-macros'
 import { recreateKeyboardKeycodes } from '../../shared/keycodes/keycodes'
 import { emptyState } from './keyboard-types'
 import type { SetState, KeyboardRefs } from './keyboard-types'
@@ -178,7 +178,7 @@ export function useKeyboardLoaders(
 
     // Apply macros, whose names (M1, USER01, ...) resolve only with the
     // keycodes made above: an unknown name reads as KC_NO.
-    const { macros, macroJson } = withMacrosInPlace(vil, newState.vialProtocol)
+    const { macros, macroJson } = withStoredMacros(vil, newState.vialProtocol)
     newState.macroBuffer = macros
     newState.macroBufferSize = macros.length > 0 ? macros.length : 900
     newState.parsedMacros = macroJson

@@ -99,6 +99,7 @@ export function useFileIO({
         }
         vil = vialGuiToVil(data, rawJson, macroBuffer)
         vil.macroJson = macroJsonArrays
+        vil.vialProtocol = vialProtocol
       } else {
         setError(t('error.loadFailed'))
         return false
