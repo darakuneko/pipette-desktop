@@ -42,6 +42,8 @@ export function vilForKeyboard(vil: VilFile, vialProtocol: number): VilFile {
   if (stored.macros.length > 0) {
     const macros = deserializeAllMacros(stored.macros, from, stored.macroJson?.length ?? Infinity)
     converted.macros = serializeAllMacros(macros.map((actions) => actions.map(convertAction)), vialProtocol)
+    // Keep the length: the zeros end the macros that only the keyboard has.
+    while (converted.macros.length < stored.macros.length) converted.macros.push(0)
     if (stored.macroJson) converted.macroJson = macroJsonOf(converted.macros, stored.macroJson.length, vialProtocol)
   }
   return converted

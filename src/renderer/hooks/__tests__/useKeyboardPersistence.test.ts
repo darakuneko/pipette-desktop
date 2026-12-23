@@ -115,6 +115,14 @@ describe('useKeyboardPersistence — applyVilFile keymapRestoreSeq bump', () => 
     expect(result.current.state.parsedMacros).toEqual([[{ type: 'tap', keycodes: [4] }], [{ type: 'text', text: 'C' }]])
   })
 
+  it('writes the same keys of a file of another Vial protocol', async () => {
+    const { result } = renderHook(() => useHarness({ vialProtocol: 6 }))
+    await act(async () => {
+      await result.current.applyVilFile({ ...VALID_VIL, vialProtocol: 5, keymap: { '0,0,0': 0x5201 } })
+    })
+    expect(result.current.state.keymap.get('0,0,0')).toBe(0x5241)
+  })
+
   it('reset() (disconnect) carries the counter forward instead of zeroing it, so it does not look like a fresh restore to consumers watching for a change', async () => {
     const { result } = renderHook(() => useHarness())
 

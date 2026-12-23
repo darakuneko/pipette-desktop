@@ -20,11 +20,12 @@ describe('convertKeycode', () => {
   })
 
   it('gives every v6 keycode that v5 has its v5 number, and the others KC_NO', () => {
+    const lacking = /^(M(1[3-9]\d|12[89]|2\d\d)|TO\((1[6-9]|2\d|3[01])\))$/
     const wrong = Object.keys(keycodesV6.kc)
-      .filter((name) => !NOT_A_KEY.test(name) && !/^(M(1[3-9]\d|12[89]|2\d\d)|TO\((1[6-9]|2\d|3[01])\))$/.test(name))
+      .filter((name) => !NOT_A_KEY.test(name) && !name.startsWith('SH_'))
       .filter((name) => {
         const v5 = keycodesV5.kc[name]
-        return convertKeycode(keycodesV6.kc[name], 6, 5) !== (v5 >= 0x9990 ? 0 : v5)
+        return convertKeycode(keycodesV6.kc[name], 6, 5) !== (v5 >= 0x9990 || lacking.test(name) ? 0 : v5)
       })
     expect(wrong).toEqual([])
   })
@@ -59,6 +60,20 @@ describe('convertKeycode', () => {
 
   it('makes a v6 layer-mod key with a right-hand modifier KC_NO, which v5 cannot hold', () => {
     expect(convertKeycode(keycodesV6.kc.QK_LAYER_MOD | (1 << 5) | 0x11, 6, 5)).toBe(0)
+  })
+
+  it.each([
+    ['QK_USER_0, RSAG_T in v5', 0x7e40, 6, 5],
+    ['PB_1, RALT_T in v5', 0x7440, 6, 5],
+    ['an unnamed basic number, a mouse button in v5', 0xf5, 6, 5],
+    ['SH_T with a mouse key, SH_TOGG in v5', 0x56cd, 6, 5],
+  ])('makes %s KC_NO', (_, code, from, to) => {
+    expect(convertKeycode(code, from, to)).toBe(0)
+  })
+
+  it.each([0x56f0, 0x56f6, 0x5604])('keeps the swap-hands key %d both ways', (code) => {
+    expect(convertKeycode(code, 5, 6)).toBe(code)
+    expect(convertKeycode(code, 6, 5)).toBe(code)
   })
 
   it.each([[5, 6, 0x5fff], [4, 5, 0x5201], [6, 6, 0x5241], [-1, 6, 0x5201], [9, 6, 0x5201], [5, -1, 0x5201]])(

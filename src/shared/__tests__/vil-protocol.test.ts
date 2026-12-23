@@ -48,6 +48,11 @@ describe('vilForKeyboard', () => {
     expect(vilForKeyboard({ ...V5_FILE, vialProtocol: from }, to).keymap).toBe(V5_FILE.keymap)
   })
 
+  it('keeps the zeros after the last macro', () => {
+    const macros = [...V5_FILE.macros, 0, 0, 0]
+    expect(vilForKeyboard({ ...V5_FILE, macros }, 6).macros).toEqual([1, 5, 0x41, 0x52, 0, 0x43, 0, 0, 0, 0])
+  })
+
   it('converts the macros of a file without macroJson', () => {
     const vil = vilForKeyboard({ ...V5_FILE, macroJson: undefined }, 6)
     expect(vil.macros).toEqual([1, 5, 0x41, 0x52, 0, 0x43, 0])

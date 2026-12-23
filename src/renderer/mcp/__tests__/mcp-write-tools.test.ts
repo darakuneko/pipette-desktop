@@ -563,6 +563,16 @@ describe('snapshots and backups', () => {
     ])
   })
 
+  it('asks for approval with the keys of a snapshot of another Vial protocol', async () => {
+    const h = run(harness())
+    const current = h.actions.serialize()
+    const target = { ...current, vialProtocol: 5, keymap: { ...current.keymap, '0,0,0': 0xf0 } }
+    h.context.keyboard()!.state.vialProtocol = 6
+    api.snapshotStoreLoad.mockResolvedValue({ success: true, data: JSON.stringify(target) })
+    await restoreSnapshot({ id: 's1' }, h.context)
+    expect((h.approve.mock.calls[0][0] as McpApprovalRequest).keys).toContainEqual({ layer: 0, row: 0, col: 0, before: 'KC_A', after: 'KC_MS_U' })
+  })
+
   it('restores layer names alone', async () => {
     const h = run(harness())
     const target = { ...h.actions.serialize(), layerNames: ['Base', 'Nav'] }

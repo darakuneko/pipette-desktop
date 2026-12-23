@@ -7,8 +7,10 @@ import { keycodesV5, type VersionedKeycodeMap } from './keycodes-v5'
 import { keycodesV6 } from './keycodes-v6'
 
 const V6 = 6
-/** v5 has no keycode for these keys: keycodes-v5.ts gives them stand-ins. */
+/** keycodes-v5.ts gives keys that it has no v5 number for stand-ins from here. */
 const V5_STAND_IN_MIN = 0x9990
+const SWAP_HANDS = 0x5600
+const SWAP_HANDS_KEYS = 0xf0
 
 /** Whether `protocol` is a Vial protocol a keyboard reports. A stored file
  *  can also hold -1 (made from a definition alone) or 9 (made from a file
@@ -22,9 +24,10 @@ export function keycodesDiffer(from: number | undefined, to: number): from is nu
   return isKnownVialProtocol(from) && isKnownVialProtocol(to) && (from === V6) !== (to === V6)
 }
 
-/** Names of the table that are no keycode of their own (parts of keycodes,
- *  the start of the TO range, templates of masked ones), or that firmware does not have (macros from
- *  128, layers from 16 in TO), whose numbers others share. */
+/** Whether `name` of a table is a key with a number of its own. Not so the
+ *  parts of keycodes, the start of the TO range and the templates of masked
+ *  keys, nor macros from 128 and TO from layer 16, which v5 gives numbers
+ *  that other keys have. */
 function isKeycodeName(name: string): boolean {
   if (/^(MOD_|QMK_|QK_TO$)/.test(name) || name.endsWith('(kc)')) return false
   const numbered = /^(M|TO\()(\d+)\)?$/.exec(name)
@@ -43,35 +46,47 @@ function buildNames({ kc }: VersionedKeycodeMap): Map<number, string> {
 let namesV5: Map<number, string> | null = null
 let namesV6: Map<number, string> | null = null
 
-/** `code` of protocol `from` as the same key in protocol `to`. A number
- *  without a name, or of a protocol that is not known, stays as it is; a key
- *  that `to` lacks is KC_NO. */
+function namesOf(protocol: number): Map<number, string> {
+  return protocol === V6 ? (namesV6 ??= buildNames(keycodesV6)) : (namesV5 ??= buildNames(keycodesV5))
+}
+
+function isLayerMod(code: number, { kc }: VersionedKeycodeMap): boolean {
+  return code >= kc.QK_LAYER_MOD && code <= (kc.QK_LAYER_MOD | (0x0f << kc.QMK_LM_SHIFT) | kc.QMK_LM_MASK)
+}
+
+/** `code` of protocol `from` as the same key in protocol `to`: KC_NO when
+ *  `to` lacks the key. A number without a name stays as it is, unless it is
+ *  another key in `to`; so does any number of a protocol that is not known. */
 export function convertKeycode(code: number, from: number, to: number): number {
   if (!keycodesDiffer(from, to)) return code
   const [source, target] = from === V6 ? [keycodesV6, keycodesV5] : [keycodesV5, keycodesV6]
-  const names = from === V6 ? (namesV6 ??= buildNames(keycodesV6)) : (namesV5 ??= buildNames(keycodesV5))
+  const inner = code & 0xff
+  const outer = code - inner
+
+  // SH_T(kc) and, from 0xf0, the SH_ keys have the same numbers in the
+  // firmware of every protocol, although keycodes-v5.ts has stand-ins.
+  if (outer === SWAP_HANDS) {
+    if (inner >= SWAP_HANDS_KEYS) return code
+    const key = convertKeycode(inner, from, to)
+    return key < SWAP_HANDS_KEYS ? outer | key : 0
+  }
 
   // LM(layer, mod) has its own layout: a layer shifted by the mods' width.
-  const { QK_LAYER_MOD: base, QMK_LM_SHIFT: shift, QMK_LM_MASK: mask } = source.kc
-  if (code >= base && code <= (base | (0x0f << shift) | mask)) {
-    const mod = code & mask
+  if (isLayerMod(code, source)) {
+    const mod = code & source.kc.QMK_LM_MASK
     if (mod > target.kc.QMK_LM_MASK) return 0
-    return target.kc.QK_LAYER_MOD | (((code - base) >> shift) << target.kc.QMK_LM_SHIFT) | mod
+    const layer = (code - source.kc.QK_LAYER_MOD) >> source.kc.QMK_LM_SHIFT
+    return target.kc.QK_LAYER_MOD | (layer << target.kc.QMK_LM_SHIFT) | mod
   }
 
-  const inner = code & 0xff
-  const template = source.maskedTemplates.get(code - inner)
-  if (template !== undefined) {
-    const outer = target.kc[template]
-    return isStandIn(outer, target) ? 0 : outer | convertKeycode(inner, from, to)
-  }
+  const template = source.maskedTemplates.get(outer)
+  if (template !== undefined) return target.kc[template] | convertKeycode(inner, from, to)
 
-  const name = names.get(code)
-  if (name === undefined) return code
+  const name = namesOf(from).get(code)
+  if (name === undefined) {
+    const isOtherKey = namesOf(to).has(code) || target.maskedTemplates.has(outer) || isLayerMod(code, target)
+    return isOtherKey ? 0 : code
+  }
   const converted = target.kc[name]
-  return isStandIn(converted, target) ? 0 : converted
-}
-
-function isStandIn(code: number, { kc }: VersionedKeycodeMap): boolean {
-  return kc === keycodesV5.kc && code >= V5_STAND_IN_MIN
+  return to === V6 || converted < V5_STAND_IN_MIN ? converted : 0
 }
