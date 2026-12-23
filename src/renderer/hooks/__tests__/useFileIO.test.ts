@@ -99,6 +99,68 @@ describe.each(BACKENDS)('useFileIO ($name)', (backend) => {
   })
 
   // ---------------------------------------------------------------------------
+  // Keycode range of a loaded file
+  // ---------------------------------------------------------------------------
+
+  describe('useFileIO – loadLayout keycode range', () => {
+    async function load(data: unknown) {
+      mockLoadLayout.mockResolvedValueOnce({ success: true, data: JSON.stringify(data) })
+      const opts = createHookOptions()
+      const { result } = renderHook(() => useFileIO(opts))
+      let ok: boolean | undefined
+      await act(async () => {
+        ok = await result.current.loadLayout()
+      })
+      return { ok, opts, error: result.current.error }
+    }
+
+    const vialGui = (override: Record<string, unknown>) => ({
+      version: 1,
+      uid: 0,
+      vial_protocol: 6,
+      layout: [[['KC_A']]],
+      ...override,
+    })
+
+    beforeEach(() => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+    })
+
+    it.each([
+      ['a native file with an out-of-range keycode', { ...VALID_VIL, keymap: { '0,0,0': 0x10000 } }],
+      ['a native file with a negative combo output', { ...VALID_VIL, combo: [{ ...VALID_VIL.combo[0], output: -1 }] }],
+      ['a vial-gui file with an out-of-range keycode', vialGui({ layout: [[['0x12345']]] })],
+      ['a vial-gui file with an out-of-range encoder', vialGui({ encoder_layout: [[['KC_A', 0x10000]]] })],
+      ['a vial-gui file with a macro keycode the macro cannot hold', vialGui({ macro: [[['tap', '0xff05']]] })],
+      ['a vial-gui v1 file with a two-byte macro keycode', vialGui({ vial_protocol: 1, macro: [[['tap', '0x7e45']]] })],
+    ])('refuses %s without writing', async (_name, data) => {
+      const { ok, opts, error } = await load(data)
+      expect(ok).toBe(false)
+      expect(error).toBe('error.loadFailed')
+      expect(opts.applyVilFile).not.toHaveBeenCalled()
+      expect(window.confirm).not.toHaveBeenCalled()
+    })
+
+    it('loads values with no keycode name', async () => {
+      const native = await load({ ...VALID_VIL, keymap: { '0,0,0': 0x7e45 } })
+      expect(native.ok).toBe(true)
+      const fromVialGui = await load(vialGui({ layout: [[['0x7e45']]], macro: [[['tap', '0x7e45']]] }))
+      expect(fromVialGui.ok).toBe(true)
+      expect(fromVialGui.opts.applyVilFile).toHaveBeenCalledWith(
+        expect.objectContaining({ keymap: { '0,0,0': 0x7e45 } }),
+      )
+    })
+
+    it('loads a vial-gui file with -1 for a missing encoder', async () => {
+      const { ok, opts } = await load(vialGui({ encoder_layout: [[[-1, -1], ['KC_A', 'KC_B']]] }))
+      expect(ok).toBe(true)
+      expect(opts.applyVilFile).toHaveBeenCalledWith(
+        expect.objectContaining({ encoderLayout: { '0,1,0': 0x04, '0,1,1': 0x05 } }),
+      )
+    })
+  })
+
+  // ---------------------------------------------------------------------------
   // Save Layout
   // ---------------------------------------------------------------------------
 

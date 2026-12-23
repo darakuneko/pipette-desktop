@@ -2,14 +2,18 @@
 
 import type { ComboEntry, KeyOverrideEntry, AltRepeatKeyEntry } from '../../../shared/types/protocol'
 import { serialize, deserialize } from '../../../shared/keycodes/keycodes'
-import { macroActionsToJson, jsonToMacroActions, type MacroAction } from '../../../shared/macro'
+import { isKeycodeValue } from '../../../shared/keycodes/keycode-range'
+import { macroActionsToJson, parseMacroInput, type MacroAction } from '../../../shared/macro'
 
 type TFunction = (key: string, opts?: Record<string, unknown>) => string
 
 // --- Keycode validation ---
 
-function isValidKeycode(kc: string): boolean {
+/** Whether JSON editor text `kc` is a keycode: a known name, or an
+ *  expression with a keycode value. */
+export function isValidKeycode(kc: string): boolean {
   const code = deserialize(kc)
+  if (!isKeycodeValue(code)) return false
   return serialize(code) === kc || code !== 0 || kc === 'KC_NO'
 }
 
@@ -243,6 +247,7 @@ export function parseMacro(
   json: string,
   expectedLength: number,
   t: TFunction,
+  vialProtocol: number,
 ): { error: string | null; value?: MacroAction[][] } {
   let parsed: unknown
   try {
@@ -259,7 +264,7 @@ export function parseMacro(
     if (!Array.isArray(item)) {
       return { error: t('editor.macro.invalidMacroEntry', { index: idx }) }
     }
-    const actions = jsonToMacroActions(JSON.stringify(item))
+    const actions = parseMacroInput(JSON.stringify(item), vialProtocol)
     if (actions === null) {
       return { error: t('editor.macro.invalidMacroEntry', { index: idx }) }
     }

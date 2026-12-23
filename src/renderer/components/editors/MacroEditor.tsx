@@ -12,9 +12,10 @@ import {
   serializeAllMacros,
   serializeMacro,
   macroActionsToJson,
-  jsonToMacroActions,
+  parseMacroInput,
   isValidMacroText,
 } from '../../../shared/macro'
+import { isMacroKeycodeValue } from '../../../shared/keycodes/keycode-range'
 import { useUnlockGate } from '../../hooks/useUnlockGate'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { useEscapeClose } from '../../hooks/useEscapeClose'
@@ -79,7 +80,7 @@ export function MacroEditor({
     favoriteType: 'macro',
     serialize: () => JSON.parse(macroActionsToJson(normalizeMacroActions(currentActions))),
     apply: (data) => {
-      const loaded = jsonToMacroActions(JSON.stringify(data))
+      const loaded = parseMacroInput(JSON.stringify(data), vialProtocol)
       if (!loaded) throw new Error('Invalid macro data')
       updateActions(loaded)
     },
@@ -291,6 +292,11 @@ export function MacroEditor({
     [macros],
   )
 
+  const isRawCodeAllowed = useCallback(
+    (code: number) => isMacroKeycodeValue(code, vialProtocol),
+    [vialProtocol],
+  )
+
   const handleTextEditorApply = useCallback(
     (actions: MacroAction[]) => {
       updateActions(actions)
@@ -424,6 +430,7 @@ export function MacroEditor({
               layers={layers}
               onKeycodeSelect={handlePopoverKeycodeSelect}
               onRawKeycodeSelect={applyPopoverKeycode}
+              isRawCodeAllowed={isRawCodeAllowed}
               onClose={closePopover}
               onConfirm={() => { closePopover(); maskedSelection.clearMask() }}
               quickSelect={quickSelect}
@@ -434,6 +441,7 @@ export function MacroEditor({
         {showTextEditor && (
           <MacroTextEditor
             initialJson={macroActionsToJson(currentActions)}
+            vialProtocol={vialProtocol}
             onApply={handleTextEditorApply}
             onClose={() => setShowTextEditor(false)}
           />

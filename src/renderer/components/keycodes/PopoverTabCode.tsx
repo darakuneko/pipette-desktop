@@ -9,6 +9,7 @@ interface Props {
   currentKeycode: number
   maskOnly?: boolean
   onRawKeycodeSelect: (code: number) => void
+  isRawCodeAllowed?: (code: number) => boolean
 }
 
 function parseHexDigits(input: string, maxDigits: number): number | null {
@@ -17,10 +18,6 @@ function parseHexDigits(input: string, maxDigits: number): number | null {
   if (trimmed.length > maxDigits) return null
   if (!/^[0-9a-fA-F]+$/.test(trimmed)) return null
   return parseInt(trimmed, 16)
-}
-
-function hasNamedKeycode(code: number): boolean {
-  return !serialize(code).startsWith('0x')
 }
 
 function extractDisplayCode(code: number, lmMode: boolean, maskOnly: boolean): number {
@@ -38,7 +35,7 @@ function mergeInnerCode(currentCode: number, inner: number, lmMode: boolean, mas
   return inner
 }
 
-export function PopoverTabCode({ currentKeycode, maskOnly, onRawKeycodeSelect }: Props) {
+export function PopoverTabCode({ currentKeycode, maskOnly, onRawKeycodeSelect, isRawCodeAllowed }: Props) {
   const { t } = useTranslation()
   const [hexInput, setHexInput] = useState('')
   const lmMode = maskOnly && isLMKeycode(currentKeycode)
@@ -54,7 +51,10 @@ export function PopoverTabCode({ currentKeycode, maskOnly, onRawKeycodeSelect }:
     ? mergeInnerCode(currentKeycode, parsed, !!lmMode, !!maskOnly)
     : null
   const qmkLabel = fullCode !== null ? serialize(fullCode) : null
-  const canApply = fullCode !== null && fullCode !== currentKeycode && hasNamedKeycode(fullCode)
+  const isRefused = fullCode !== null && isRawCodeAllowed?.(fullCode) === false
+  // `serialize` falls back to hex for a value no keycode names.
+  const isUnnamed = qmkLabel !== null && qmkLabel.startsWith('0x')
+  const canApply = fullCode !== null && fullCode !== currentKeycode && !isRefused
 
   const handleApply = useCallback(() => {
     if (canApply && fullCode !== null) {
@@ -92,6 +92,14 @@ export function PopoverTabCode({ currentKeycode, maskOnly, onRawKeycodeSelect }:
       {qmkLabel !== null && (
         <div className="text-xs text-content-secondary">
           {t('editor.keymap.keyPopover.qmkLabel', { value: qmkLabel })}
+        </div>
+      )}
+
+      {(isRefused || isUnnamed) && (
+        <div className={`text-xs ${isRefused ? 'text-danger' : 'text-warning'}`} role="status">
+          {isRefused
+            ? t('editor.keymap.keyPopover.macroCodeUnsupported')
+            : t('editor.keymap.keyPopover.unnamedCode')}
         </div>
       )}
 

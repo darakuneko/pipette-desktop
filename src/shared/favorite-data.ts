@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import type { FavoriteType, FavoriteExportFile, FavoriteExportEntry } from './types/favorite-store'
+import { isKeycodeValue } from './keycodes/keycode-range'
 
 export const FAVORITE_TYPES: readonly FavoriteType[] = ['tapDance', 'macro', 'combo', 'keyOverride', 'altRepeatKey']
 
@@ -91,6 +92,14 @@ export function buildFavExportFile(
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+/** Whether every keycode field of a `type` entry holds a keycode value.
+ *  True for macro data, whose keycodes are names, not fields. */
+export function hasValidFavKeycodes(type: FavoriteType, data: unknown): boolean {
+  const fields = FAV_KEYCODE_FIELDS[type]
+  if (fields.length === 0) return true
+  return isRecord(data) && fields.every((field) => isKeycodeValue(data[field]))
 }
 
 function hasNumberFields(obj: Record<string, unknown>, keys: string[]): boolean {

@@ -3,9 +3,9 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { VilFile } from '../../shared/types/protocol'
-import { isVilFile } from '../../shared/vil-file'
+import { hasValidKeycodes, isVilFile } from '../../shared/vil-file'
 import { isVialGuiFile, vialGuiToVil } from '../../shared/vil-compat'
-import { serializeMacro, jsonToMacroActions } from '../../shared/macro'
+import { serializeMacro, jsonToMacroActions, macroKeycodesFit } from '../../shared/macro'
 import { applyVilErrorKey, type ApplyVilResult } from './keyboard-types'
 
 export interface UseFileIOOptions {
@@ -93,9 +93,18 @@ export function useFileIO({
         const vialProtocol = (data.vial_protocol as number) ?? 6
         const macroJsonArrays = (data.macro as unknown[][]) ?? []
         const macroBuffer = convertVialGuiMacros(macroJsonArrays, vialProtocol)
+        if (!macroBuffer) {
+          setError(t('error.loadFailed'))
+          return false
+        }
         vil = vialGuiToVil(data, rawJson, macroBuffer)
         vil.macroJson = macroJsonArrays
       } else {
+        setError(t('error.loadFailed'))
+        return false
+      }
+
+      if (!hasValidKeycodes(vil)) {
         setError(t('error.loadFailed'))
         return false
       }
@@ -137,12 +146,15 @@ export function useFileIO({
   return { saveLayout, loadLayout, exportKeymapC, exportPdf, error, saving, loading, clearError }
 }
 
-function convertVialGuiMacros(macroJsonArrays: unknown[][], vialProtocol: number): number[] {
+/** The macro buffer of vial-gui macros, or null when a macro has a keycode
+ *  it cannot hold. A macro that cannot be parsed is left empty. */
+function convertVialGuiMacros(macroJsonArrays: unknown[][], vialProtocol: number): number[] | null {
   const buffer: number[] = []
   for (const macroJson of macroJsonArrays) {
     const json = JSON.stringify(macroJson)
     const actions = jsonToMacroActions(json)
     if (actions) {
+      if (!macroKeycodesFit(actions, vialProtocol)) return null
       buffer.push(...serializeMacro(actions, vialProtocol))
     }
     buffer.push(0) // NUL terminator

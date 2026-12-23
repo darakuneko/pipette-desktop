@@ -11,6 +11,7 @@ import {
   mapToRecord,
   recordToMap,
   deriveLayerCount,
+  hasValidKeycodes,
 } from '../vil-file'
 import type { VilFile, KeyboardDefinition } from '../types/protocol'
 
@@ -354,5 +355,45 @@ describe('deriveLayerCount', () => {
   it('returns 1 for single-layer keymap', () => {
     const keymap = { '0,0,0': 4, '0,1,0': 5 }
     expect(deriveLayerCount(keymap)).toBe(1)
+  })
+})
+
+describe('hasValidKeycodes', () => {
+  const vil: VilFile = {
+    ...validVilV1,
+    keyOverride: [{
+      triggerKey: 0x7e45, replacementKey: 0xffff, layers: 1, triggerMods: 0,
+      negativeMods: 0, suppressedMods: 0, options: 0, enabled: true,
+    }],
+    altRepeatKey: [{ lastKey: 4, altKey: 5, allowedMods: 0, options: 0, enabled: true }],
+  }
+
+  it('accepts keycodes within 16 bits', () => {
+    expect(hasValidKeycodes(vil)).toBe(true)
+    expect(hasValidKeycodes({ ...vil, keymap: { '0,0,0': 0x7e45, '0,0,1': 0xffff } })).toBe(true)
+  })
+
+  it('accepts -1 in the encoder layout only', () => {
+    expect(hasValidKeycodes({ ...vil, encoderLayout: { '0,0,0': -1 } })).toBe(true)
+    expect(hasValidKeycodes({ ...vil, keymap: { '0,0,0': -1 } })).toBe(false)
+  })
+
+  it.each([0x10000, -2, 1.5, '4'])('rejects %s in any keycode field', (value) => {
+    const bad = value as number
+    const cases: Partial<VilFile>[] = [
+      { keymap: { '0,0,0': bad } },
+      { encoderLayout: { '0,0,0': bad } },
+      { tapDance: [{ ...vil.tapDance[0], onTapHold: bad }] },
+      { combo: [{ ...vil.combo[0], output: bad }] },
+      { keyOverride: [{ ...vil.keyOverride[0], replacementKey: bad }] },
+      { altRepeatKey: [{ ...vil.altRepeatKey[0], altKey: bad }] },
+    ]
+    for (const override of cases) {
+      expect(hasValidKeycodes({ ...vil, ...override })).toBe(false)
+    }
+  })
+
+  it('rejects an entry that is not an object', () => {
+    expect(hasValidKeycodes({ ...vil, combo: [null as unknown as VilFile['combo'][number]] })).toBe(false)
   })
 })

@@ -21,11 +21,11 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('../../../../shared/macro', () => ({
-  jsonToMacroActions: (json: string) => {
+  parseMacroInput: (json: string) => {
     try {
       const parsed = JSON.parse(json)
       if (!Array.isArray(parsed)) return null
-      return parsed
+      return parsed.some((a) => a.includes('0xff05')) ? null : parsed
     } catch {
       return null
     }
@@ -35,6 +35,7 @@ vi.mock('../../../../shared/macro', () => ({
 describe('MacroTextEditor', () => {
   const defaultProps = {
     initialJson: '[["text","hello"]]',
+    vialProtocol: 6,
     onApply: vi.fn(),
     onClose: vi.fn(),
   }
@@ -131,5 +132,16 @@ describe('MacroTextEditor', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(dialog).toHaveAttribute('aria-labelledby')
+  })
+
+  it('refuses keycodes the macro cannot hold', () => {
+    render(<MacroTextEditor {...defaultProps} />)
+    fireEvent.change(screen.getByTestId('macro-text-editor-textarea'), {
+      target: { value: '[["tap","0xff05"]]' },
+    })
+    expect(screen.getByTestId('macro-text-editor-error')).toBeInTheDocument()
+    expect(screen.getByTestId('macro-text-editor-apply')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('macro-text-editor-apply'))
+    expect(defaultProps.onApply).not.toHaveBeenCalled()
   })
 })

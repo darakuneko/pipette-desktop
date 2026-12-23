@@ -78,6 +78,9 @@ interface KeyPopoverProps {
    *  `writesBlocked` in `use-popover-keycode-workflow.ts`. Also gates the
    *  Code tab's Apply. */
   writesBlocked?: () => boolean
+  /** Which values the Code tab may apply; every value when omitted. The
+   *  macro editor passes it, as a macro cannot hold every keycode. */
+  isRawCodeAllowed?: (code: number) => boolean
 }
 
 const POPOVER_WIDTH = 320
@@ -107,6 +110,7 @@ export function KeyPopover({
   remapLabel,
   targetKey,
   writesBlocked,
+  isRawCodeAllowed,
 }: KeyPopoverProps) {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<Tab>('key')
@@ -362,6 +366,7 @@ export function KeyPopover({
           <PopoverTabCode
             currentKeycode={currentKeycode}
             maskOnly={maskOnly}
+            isRawCodeAllowed={isRawCodeAllowed}
             // Code tab Apply is a genuine confirm, same as a Key tab pick.
             onRawKeycodeSelect={(code) => { if (!writesBlocked?.()) onRawKeycodeSelect(code, true) }}
           />

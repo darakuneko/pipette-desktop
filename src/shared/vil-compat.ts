@@ -126,8 +126,8 @@ function vialGuiToEncoder(
     for (let e = 0; e < encoderLayout[l].length; e++) {
       const pair = encoderLayout[l][e]
       if (pair.length >= 2) {
-        result[`${l},${e},0`] = toKeycode(pair[0])
-        result[`${l},${e},1`] = toKeycode(pair[1])
+        if (pair[0] !== -1) result[`${l},${e},0`] = toKeycode(pair[0])
+        if (pair[1] !== -1) result[`${l},${e},1`] = toKeycode(pair[1])
       }
     }
   }

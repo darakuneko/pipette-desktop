@@ -178,7 +178,7 @@ export function KeymapEditorModals({
         <JsonEditorModal<MacroAction[][]>
           title={t('editor.tapDance.editJson')}
           initialText={macroToJson(deserializedMacros)}
-          parse={(text) => parseMacro(text, deserializedMacros.length, t)}
+          parse={(text) => parseMacro(text, deserializedMacros.length, t, vialProtocol ?? FALLBACK_VIAL_PROTOCOL)}
           onApply={macroJson.apply}
           onClose={macroJson.close}
           testIdPrefix="macro-json-editor"

@@ -18,6 +18,7 @@ import {
   VIAL_PROTOCOL_ADVANCED_MACROS,
 } from './constants/protocol'
 import { serialize, deserialize } from './keycodes/keycodes'
+import { isMacroKeycodeValue } from './keycodes/keycode-range'
 
 // --- Validation ---
 
@@ -34,6 +35,15 @@ export type MacroAction =
   | { type: 'down'; keycodes: number[] }
   | { type: 'up'; keycodes: number[] }
   | { type: 'delay'; delay: number }
+
+/** Whether a macro on a `vialProtocol` keyboard can hold every keycode of
+ *  `actions`. For actions a person typed or imported; `jsonToMacroActions`
+ *  does not check this. */
+export function macroKeycodesFit(actions: MacroAction[], vialProtocol: number): boolean {
+  return actions.every(
+    (a) => !('keycodes' in a) || a.keycodes.every((kc) => isMacroKeycodeValue(kc, vialProtocol)),
+  )
+}
 
 // --- Deserialization ---
 
@@ -317,4 +327,12 @@ export function jsonToMacroActions(json: string): MacroAction[] | null {
     }
   }
   return actions
+}
+
+/** The macro actions a person typed or imported as `json`, or null when it
+ *  is not macro JSON or has a keycode a macro on a `vialProtocol` keyboard
+ *  cannot hold. */
+export function parseMacroInput(json: string, vialProtocol: number): MacroAction[] | null {
+  const actions = jsonToMacroActions(json)
+  return actions && macroKeycodesFit(actions, vialProtocol) ? actions : null
 }

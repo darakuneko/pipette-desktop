@@ -13,6 +13,7 @@ import {
   FAV_TYPE_TO_EXPORT_KEY,
   buildFavExportFile,
   deserializeFavData,
+  hasValidFavKeycodes,
   isFavoriteDataFile,
   isValidFavExportFile,
   isValidFavoriteType,
@@ -153,7 +154,8 @@ export function readFavoriteExportFile(raw: string): FavoriteExportFile | null {
 export function favoriteDataForCurrent(scope: FavoriteType, file: FavoriteExportFile): { data: unknown } | { error: string } {
   const entries = file.categories[FAV_TYPE_TO_EXPORT_KEY[scope]]
   if (!entries || entries.length === 0) return { error: 'No matching data found for this type' }
-  return { data: withDeserializeProtocol(file.vial_protocol, () => deserializeFavData(scope, entries[0].data, deserializeKeycode)) }
+  const data = withDeserializeProtocol(file.vial_protocol, () => deserializeFavData(scope, entries[0].data, deserializeKeycode))
+  return hasValidFavKeycodes(scope, data) ? { data } : { error: 'Invalid keycode value' }
 }
 
 /** The data of an imported `type` favorite whose exported data is `data`,
@@ -161,7 +163,8 @@ export function favoriteDataForCurrent(scope: FavoriteType, file: FavoriteExport
  *  of that type. */
 export function favoriteImportData(type: FavoriteType, vialProtocol: number | undefined, data: unknown): { data: unknown } | null {
   const normalized = withDeserializeProtocol(vialProtocol, () => deserializeFavData(type, data, deserializeKeycode))
-  return isFavoriteDataFile({ type, data: normalized }, type) ? { data: normalized } : null
+  const valid = isFavoriteDataFile({ type, data: normalized }, type) && hasValidFavKeycodes(type, normalized)
+  return valid ? { data: normalized } : null
 }
 
 /** The body file text of an imported `type` favorite. */

@@ -10,14 +10,17 @@
 
 import { $, browser, expect } from '@wdio/globals'
 import {
+  applyHexKeycode,
   clickInPage,
   closeKeyPopover,
   connectVirtualKeyboard,
   EDITOR_SELECTOR,
   editorKey,
   HEX_INPUT_SELECTOR,
+  openKeycodeHexInput,
   setToolsToggle,
   tid,
+  vialApi,
   waitForGone,
   waitForUncovered,
 } from '../helpers/app'
@@ -95,5 +98,24 @@ describe('Key popover behaviour', () => {
     })
     await expect($(HEX_INPUT_SELECTOR)).toBeDisplayed()
     await closeKeyPopover()
+  })
+
+  it('writes a keycode without a name to the keyboard from the Code tab', async () => {
+    await openPopoverOnFirstKey()
+    // The popover opens on the layer the editor shows.
+    const layer = Number(await popoverAttribute('data-popover-target-layer'))
+    await closeKeyPopover()
+
+    await openKeycodeHexInput(0, 0)
+    await $(HEX_INPUT_SELECTOR).setValue('7E45')
+    await expect($(`${POPOVER} [role="status"]`)).toBeDisplayed()
+    await applyHexKeycode()
+
+    // The first key of a layer starts at layer * rows * cols * 2 bytes.
+    const offset = layer * 5 * 14 * 2
+    await browser.waitUntil(async () => {
+      const [high, low] = await vialApi<number[]>('getKeymapBuffer', offset, 2)
+      return high === 0x7e && low === 0x45
+    }, { timeoutMsg: 'the keyboard does not hold 0x7E45' })
   })
 })

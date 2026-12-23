@@ -230,6 +230,8 @@ describe('set_macro', () => {
     await expect(setMacro({ index: 1, actions: [['delay', 64001]] }, h.context)).rejects.toThrow('0 to 64000')
     await expect(setMacro({ index: 1, actions: [['tap', 'KC_A', 'KC_NO']] }, h.context)).rejects.toThrow('KC_NO cannot be part of a macro')
     await expect(setMacro({ index: 2, actions: [] }, h.context)).rejects.toThrow('index must be an integer from 0 to 1')
+    await expect(setMacro({ index: 1, actions: [['tap', '0xff05']] }, h.context)).rejects.toThrow('a macro cannot hold this keycode')
+    expect(h.actions.setMacroBuffer).not.toHaveBeenCalled()
     expect(h.approve).not.toHaveBeenCalled()
   })
 

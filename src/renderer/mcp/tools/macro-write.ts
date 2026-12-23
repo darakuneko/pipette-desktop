@@ -13,6 +13,7 @@ import {
   serializeAllMacros,
   type MacroAction,
 } from '../../../shared/macro'
+import { isMacroKeycodeValue } from '../../../shared/keycodes/keycode-range'
 import { withSerializeProtocol } from '../../../shared/keycodes/with-protocol'
 import { keyboardMacros } from '../../hooks/keyboard-macros'
 import type { KeyboardState } from '../../hooks/keyboard-types'
@@ -54,8 +55,9 @@ function parseAction(raw: unknown, protocol: number, at: string): MacroAction {
       // macro (shared/macro.ts, as vial-gui encodes it); 2-byte keycodes are
       // encoded without a 0 byte.
       if (keycodes.includes(0)) throw new Error(`${at}: KC_NO cannot be part of a macro`)
-      if (!advanced && keycodes.some((code) => code > 0xff)) {
-        throw new Error(`${at}: this keyboard's macros take only basic keycodes`)
+      if (!keycodes.every((code) => isMacroKeycodeValue(code, protocol))) {
+        const reason = advanced ? 'a macro cannot hold this keycode' : "this keyboard's macros take only basic keycodes"
+        throw new Error(`${at}: ${reason}`)
       }
       return { type, keycodes }
     }

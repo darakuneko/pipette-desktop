@@ -1,5 +1,5 @@
 {
-  "version": "0.1.136",
+  "version": "0.1.137",
   "name": "English",
   "common": {
     "save": "Save",
@@ -151,6 +151,8 @@
         "hexLabel": "HexCode",
         "hexManual": "Manually assign keycode in hex",
         "qmkLabel": "KeyCode: {{value}}",
+        "unnamedCode": "No keycode name matches this value. Check that your firmware supports it before applying.",
+        "macroCodeUnsupported": "A macro on this keyboard cannot hold this value.",
         "modMask": "Mod Mask",
         "modTap": "Mod-Tap",
         "lt": "LT",
