@@ -676,6 +676,12 @@ describe('macro', () => {
       ])
     })
 
+    it.each([65025, 65535])('keeps the next macros in place after a delay of %d ms', (delay) => {
+      const buffer = serializeAllMacros([[{ type: 'delay', delay }], [{ type: 'text', text: 'C' }]], V2)
+      expect(buffer).toEqual([SS_QMK_PREFIX, SS_DELAY_CODE, 255, 255, 0x00, 0x43, 0x00])
+      expect(deserializeAllMacros(buffer, V2, 2)).toEqual([[{ type: 'delay', delay: 65024 }], [{ type: 'text', text: 'C' }]])
+    })
+
     it('leaves out a keycode that v1 truncates to 0', () => {
       const macros: MacroAction[][] = [[{ type: 'tap', keycodes: [0x0100, 0x04] }], [{ type: 'text', text: 'C' }]]
       expect(serializeAllMacros(macros, V1)).toEqual([SS_TAP_CODE, 0x04, 0x00, 0x43, 0x00])

@@ -85,6 +85,16 @@ describe('buildSnapshotExportParams', () => {
 })
 
 describe('buildVilExportContext', () => {
+  it('exports the macros of a file with a KC_NO in its bytes with their right numbers', () => {
+    const vilData = buildVilData({
+      macros: [1, 1, 4, 1, 1, 0, 0, 0x43, 0],
+      macroJson: [[['tap', 'KC_A', 'KC_NO']], [['text', 'C']]],
+    })
+    const params = { matrixRows: 1, matrixCols: 1, layers: 1, encoderCount: 0 }
+    const { macroActions } = buildVilExportContext(vilData, params, { macroCount: 2, vialProtocol: 6, viaProtocol: 9 })
+    expect(macroActions).toEqual([[['tap', 'KC_A']], [['text', 'C']]])
+  })
+
   it('derives rows/cols/layers/encoderCount from the passed-in params, and re-decodes macroActions', () => {
     const vilData = buildVilData({
       definition: SNAPSHOT_DEFINITION,

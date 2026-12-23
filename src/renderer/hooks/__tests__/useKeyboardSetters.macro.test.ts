@@ -78,6 +78,15 @@ describe('useKeyboardSetters — setMacroBuffer (non-dummy)', () => {
     expect(env.bumpActivity).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the macros as the keyboard holds them, without KC_NO', async () => {
+    const env = setup({ vialProtocol: 6 })
+    const { result } = renderSetters(env)
+    await act(async () => {
+      await result.current.setMacroBuffer([1, 1, 4, 0, 0], [[{ type: 'tap', keycodes: [4, 0] }], [{ type: 'tap', keycodes: [0] }]])
+    })
+    expect(env.stateRef.current.parsedMacros).toEqual([[{ type: 'tap', keycodes: [4] }], []])
+  })
+
   it('2: a failed write is followed by a single write-back of the previous buffer zero-padded to macroBufferSize, then rethrows the original error and leaves state unchanged', async () => {
     const originalParsedMacros: MacroAction[][] = [[{ type: 'text', text: 'kept' }]]
     const env = setup({ macroBuffer: [5, 6], macroBufferSize: 4, parsedMacros: originalParsedMacros })
