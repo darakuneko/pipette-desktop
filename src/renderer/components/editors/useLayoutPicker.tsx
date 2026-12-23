@@ -11,7 +11,8 @@ import { useSharedHoverBubble } from '../../hooks/use-shared-hover-bubble'
 import { useKeyboardSettingsReader } from '../../hooks/use-keyboard-settings-reader'
 import { affectsStoredKeyboards, useSyncUnitApplied } from '../../hooks/use-sync-unit-applied'
 import { useTranslation } from 'react-i18next'
-import { serialize, findKeycode } from '../../../shared/keycodes/keycodes'
+import { serialize, findKeycode, getProtocol } from '../../../shared/keycodes/keycodes'
+import { convertKeycode } from '../../../shared/keycodes/convert-keycode'
 import type { Keycode } from '../../../shared/keycodes/keycodes'
 import { parseKle } from '../../../shared/kle/kle-parser'
 import { encoderIndices } from '../../../shared/kle/definition-layout'
@@ -20,6 +21,7 @@ import { posKey } from '../../../shared/kle/pos-key'
 import { filterSelectableKeys } from './selectable-keys'
 import { sortKeysByViewMatrix } from './view-matrix'
 import { isVilFile, isVilFileV1, recordToMap, deriveLayerCount } from '../../../shared/vil-file'
+import { vilForKeyboard } from '../../../shared/vil-protocol'
 import type { KleKey, KeyboardLayout } from '../../../shared/kle/types'
 import type { DeviceInfo } from '../../../shared/types/protocol'
 import type { StoredKeyboardInfo } from '../../../shared/types/sync'
@@ -199,15 +201,16 @@ export function useLayoutPicker({
   // --- Layout picker file loading ---
   const loadPickerFromJson = useCallback((jsonStr: string) => {
     try {
-      const parsed = JSON.parse(jsonStr)
-      if (!isVilFile(parsed)) {
+      const file = JSON.parse(jsonStr)
+      if (!isVilFile(file)) {
         setPickerLoadError(t('error.loadFailed'))
         return false
       }
-      if (isVilFileV1(parsed) || !parsed.definition) {
+      if (isVilFileV1(file) || !file.definition) {
         setPickerLoadError(t('error.vilV1NotSupported'))
         return false
       }
+      const parsed = { ...vilForKeyboard(file, getProtocol()), definition: file.definition }
       const fileLayout = parseKle(parsed.definition.layouts.keymap)
       const fileKeymap = recordToMap(parsed.keymap)
       const fileLayers = deriveLayerCount(parsed.keymap)
@@ -268,12 +271,14 @@ export function useLayoutPicker({
     const seq = ++scaleSeqRef.current
     try {
       const result = await window.vialAPI.probeDevice(vendorId, productId, serialNumber)
+      const toKeyboard = (codes: Record<string, number>): Map<string, number> =>
+        new Map(Object.entries(codes).map(([key, code]) => [key, convertKeycode(code, result.vialProtocol, getProtocol())]))
       const fileLayout = parseKle(result.definition.layouts.keymap)
-      const fileKeymap = new Map<string, number>(Object.entries(result.keymap))
+      const fileKeymap = toKeyboard(result.keymap)
       const remap = remapLabel ?? ((id: string) => id)
       const encoderKeycodes = buildEncoderKeycodesMap(
         fileLayout,
-        new Map<string, number>(Object.entries(result.encoderLayout)),
+        toKeyboard(result.encoderLayout),
         result.layers,
         remap,
       )

@@ -158,6 +158,16 @@ describe.each(BACKENDS)('useFileIO ($name)', (backend) => {
       )
     })
 
+    it('makes a file of the keyboard on screen from the names of a vial-gui file', async () => {
+      mockLoadLayout.mockResolvedValueOnce({ success: true, data: JSON.stringify(vialGui({ vial_protocol: 1, macro: [[['tap', 'KC_A']]] })) })
+      const opts = createHookOptions({ vialProtocol: 6 })
+      const { result } = renderHook(() => useFileIO(opts))
+      await act(async () => { await result.current.loadLayout() })
+      expect(opts.applyVilFile).toHaveBeenCalledWith(
+        expect.objectContaining({ vialProtocol: 6, keymap: { '0,0,0': 0x04 }, macros: [1, 1, 4, 0] }),
+      )
+    })
+
     it('loads a vial-gui file with -1 for a missing encoder', async () => {
       const { ok, opts } = await load(vialGui({ encoder_layout: [[[-1, -1], ['KC_A', 'KC_B']]] }))
       expect(ok).toBe(true)

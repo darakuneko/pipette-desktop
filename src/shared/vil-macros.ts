@@ -53,7 +53,7 @@ function withKeycodeNumbers(macroJson: unknown[][]): unknown[][] {
 }
 
 /** The macros of `macros` by name, `count` of them. */
-function macroJsonOf(macros: number[], count: number, vialProtocol: number): unknown[][] {
+export function macroJsonOf(macros: number[], count: number, vialProtocol: number): unknown[][] {
   const split = splitMacroBuffer(macros, count)
   return Array.from({ length: count }, (_, i) =>
     JSON.parse(macroActionsToJson(deserializeMacro(split[i] ?? [], vialProtocol))) as unknown[])

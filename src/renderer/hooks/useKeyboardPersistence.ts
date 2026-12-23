@@ -5,7 +5,7 @@ import type { KeyboardDefinition, VilFile } from '../../shared/types/protocol'
 import type { VialAPI } from '../../shared/types/vial-api'
 import { mapToRecord, recordToMap, VILFILE_CURRENT_VERSION } from '../../shared/vil-file'
 import { vilToVialGuiJson } from '../../shared/vil-compat'
-import { withStoredMacros } from '../../shared/vil-macros'
+import { vilForKeyboard } from '../../shared/vil-protocol'
 import { splitMacroBuffer, deserializeMacro, macroActionsToJson, jsonToMacroActions } from '../../shared/macro'
 import { parseDefinitionLayout } from '../../shared/kle/definition-layout'
 import type { SetState, KeyboardRefs, BootGuardRef, ApplyVilResult, KeyboardState } from './keyboard-types'
@@ -169,7 +169,7 @@ export function useKeyboardPersistence(
   }, [setState])
 
   const applyVilFile = useCallback(async (file: VilFile): Promise<ApplyVilResult> => {
-    const vil = withStoredMacros(file, stateRef.current.vialProtocol)
+    const vil = vilForKeyboard(file, stateRef.current.vialProtocol)
     const isDummy = stateRef.current.isDummy
 
     const keymap = recordToMap(vil.keymap)
