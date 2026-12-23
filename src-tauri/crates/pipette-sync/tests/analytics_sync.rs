@@ -288,6 +288,9 @@ async fn an_analytics_sync_and_a_pass_that_both_list_no_file_for_today_create_it
     ready.db.call(move |db| db.apply_day_jsonl(&text)).await.unwrap().unwrap();
     e.world.requests();
 
+    // On a slow machine the pass may list Drive only after the create went
+    // through; its listing must not show the file then either.
+    e.world.drive.hide_new(true);
     e.world.drive.hold(DriveOp::Create, None);
     let analytics = e.analytics.execute_analytics_sync(UID);
     let pass = async {
