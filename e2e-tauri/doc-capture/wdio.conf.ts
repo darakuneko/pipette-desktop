@@ -95,6 +95,11 @@ export const config: Options.Testrunner & { capabilities: WebdriverIO.Capabiliti
   port: DRIVER_PORT,
   specs: SPEC_FILES,
   maxInstances: 1,
+  // WebKitWebDriver now and then dies in the middle of a spec. The retry runs
+  // at once: at the end of the queue it would overwrite the screenshots that
+  // later specs retake (SPEC_FILES).
+  specFileRetries: 1,
+  specFileRetriesDeferred: false,
   capabilities: [
     {
       // WebKitWebDriver speaks WebDriver classic only.

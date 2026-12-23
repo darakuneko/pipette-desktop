@@ -20,6 +20,7 @@ import type { Locator, Page } from './page'
 export const VIRTUAL_DEVICE_UID = '0x004b504754524956'
 
 const STARTUP_TIMEOUT_MS = 30_000
+const CONNECT_TIMEOUT_MS = 60_000
 
 export async function isAvailable(locator: Locator): Promise<boolean> {
   return (await locator.count()) > 0
@@ -186,8 +187,27 @@ export async function connectToDevice(page: Page, deviceName: string): Promise<b
   }
   await deviceBtn.click()
   await page.locator('[data-testid="editor-content"]').waitFor({ state: 'visible', timeout: 20_000 })
+  await waitForKeyboardShown()
   await page.waitForTimeout(2000)
   return true
+}
+
+/** Waits until the editor shows the keyboard, or the typing test a restored
+ *  view mode opens, and the connecting overlay is gone. The editor's
+ *  container is there from the start of the connection, long before the
+ *  keyboard's data is read on a slow machine. */
+async function waitForKeyboardShown(): Promise<void> {
+  await browser.waitUntil(
+    () =>
+      browser.execute(
+        () =>
+          document.querySelector('[data-testid="connecting-overlay"]') === null &&
+          document.querySelector(
+            '[data-testid="editor-content"] :is([data-key-pos], [data-testid="typing-test-view"])',
+          ) !== null,
+      ),
+    { timeout: CONNECT_TIMEOUT_MS, timeoutMsg: 'the editor did not show the connected keyboard' },
+  )
 }
 
 /** Connects the virtual keyboard, clears the Unlock dialog it can show

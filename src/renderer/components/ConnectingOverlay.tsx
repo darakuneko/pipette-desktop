@@ -30,7 +30,7 @@ export function ConnectingOverlay({
   }, [])
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center bg-surface">
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-surface" data-testid="connecting-overlay">
       <div className="flex flex-col items-center gap-7">
         <div className="relative flex h-14 w-14 items-center justify-center" aria-hidden="true">
           <div className="animate-pulse-ring absolute h-14 w-14 rounded-full border border-accent/15" />
