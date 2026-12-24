@@ -1,5 +1,5 @@
 {
-  "version": "0.1.137",
+  "version": "0.1.138",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -148,9 +148,9 @@
         "codeTab": "コード",
         "searchPlaceholder": "キーコードを検索...",
         "noResults": "キーコードが見つかりません",
-        "hexLabel": "HexCode",
+        "hexLabel": "キーコード ({{range}})",
         "hexManual": "キーコード(16進数)を手動で割り当てることができます",
-        "qmkLabel": "KeyCode: {{value}}",
+        "qmkLabel": "名前: {{value}}",
         "unnamedCode": "この値に対応するキーコード名はありません。適用する前にファームウェアが対応しているか確認してください。",
         "macroCodeUnsupported": "この値は、このキーボードのマクロでは使えません。",
         "modMask": "Mod Mask",
