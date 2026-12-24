@@ -839,7 +839,7 @@ A vertical layer sidebar appears on the left side of the popover, matching the l
 - Enter a keycode value directly in hexadecimal (e.g., `0x0029` for Escape)
 - The resolved keycode name is displayed below the hex input
 - Click **Apply** to assign the entered keycode
-- A value with no keycode name can be applied too. A note below the hex input says that no name matches it, so check that your firmware supports the value
+- A value with no keycode name can be applied too. Until you apply it, a note below the hex input says that no name matches it, so check that your firmware supports the value
 - In the macro editor, **Apply** stays disabled for a value a macro cannot hold: `0xFF01`–`0xFFFF`, or anything above `0x00FF` on a keyboard with an older macro format (Vial protocol below 2)
 
 **Wrapper Modes**

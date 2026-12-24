@@ -1,5 +1,5 @@
 {
-  "version": "0.1.137",
+  "version": "0.1.138",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -148,9 +148,9 @@
         "codeTab": "コードっしょ",
         "searchPlaceholder": "キーコードを検索☆...",
         "noResults": "キーコード見つかんないじゃん",
-        "hexLabel": "HexCode",
+        "hexLabel": "キーコード ({{range}})",
         "hexManual": "16進数でキーコード割り当てできるよん☆",
-        "qmkLabel": "KeyCode: {{value}}",
+        "qmkLabel": "名前: {{value}}",
         "unnamedCode": "この値、名前のあるキーコードがないっぽい！ファームが対応してるか確認してから適用してね☆",
         "macroCodeUnsupported": "この値、このキーボードのマクロじゃ使えないんだわ…サゲ。。",
         "modMask": "Mod Mask",

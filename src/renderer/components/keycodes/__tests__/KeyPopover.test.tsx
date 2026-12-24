@@ -12,9 +12,9 @@ vi.mock('react-i18next', () => ({
         'editor.keymap.keyPopover.codeTab': 'Code',
         'editor.keymap.keyPopover.searchPlaceholder': 'Search keycodes...',
         'editor.keymap.keyPopover.noResults': 'No keycodes found',
-        'editor.keymap.keyPopover.hexLabel': 'HexCode',
+        'editor.keymap.keyPopover.hexLabel': `Keycode (${opts?.range ?? ''})`,
         'editor.keymap.keyPopover.hexManual': 'Manually assign keycode in hex',
-        'editor.keymap.keyPopover.qmkLabel': `KeyCode: ${opts?.value ?? ''}`,
+        'editor.keymap.keyPopover.qmkLabel': `Name: ${opts?.value ?? ''}`,
         'editor.keymap.keyPopover.modMask': 'Mod Mask',
         'editor.keymap.keyPopover.modTap': 'Mod-Tap',
         'editor.keymap.keyPopover.lt': 'LT',
@@ -448,7 +448,7 @@ describe('PopoverTabCode — hex input', () => {
 
   it('shows keycode label for valid hex input', () => {
     renderCodeTab('0005')
-    expect(screen.getByText('KeyCode: KC_B')).toBeInTheDocument()
+    expect(screen.getByText('Name: KC_B')).toBeInTheDocument()
   })
 
   it('calls onRawKeycodeSelect when apply is clicked (popover stays open)', () => {
@@ -480,6 +480,49 @@ describe('PopoverTabCode — hex input', () => {
     const note = screen.getByRole('status')
     expect(note).toHaveTextContent('editor.keymap.keyPopover.unnamedCode')
     expect(note).toHaveClass('text-warning')
+  })
+
+  it('does not repeat an unnamed value as its name', () => {
+    renderCodeTab('7E45')
+    expect(screen.queryByText(/^Name:/)).not.toBeInTheDocument()
+  })
+
+  it('shows no note for an unnamed value the key already has', () => {
+    render(<KeyPopover {...defaultProps} currentKeycode={0x7e45} />)
+    fireEvent.click(screen.getByTestId('popover-tab-code'))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByTestId('popover-hex-input'), { target: { value: '7E46' } })
+    expect(screen.getByRole('status')).toHaveTextContent('editor.keymap.keyPopover.unnamedCode')
+  })
+
+  it.each([
+    { name: 'a whole keycode', currentKeycode: 0x0004, maskOnly: false, range: '0x0000–0xFFFF' },
+    { name: 'an inner keycode', currentKeycode: 0x5104, maskOnly: true, range: '0x00–0xFF' },
+    { name: 'LM modifiers', currentKeycode: 0x7002, maskOnly: true, range: '0x00–0x1F' },
+  ])('labels the input with the range of $name', ({ currentKeycode, maskOnly, range }) => {
+    render(<KeyPopover {...defaultProps} currentKeycode={currentKeycode} maskOnly={maskOnly} />)
+    fireEvent.click(screen.getByTestId('popover-tab-code'))
+    expect(screen.getByText(`Keycode (${range})`)).toBeInTheDocument()
+  })
+
+  it.each(['20', '22', '3F', 'FF'])('refuses %s, above the LM modifier range', (value) => {
+    render(<KeyPopover {...defaultProps} currentKeycode={0x7002} maskOnly />)
+    fireEvent.click(screen.getByTestId('popover-tab-code'))
+    fireEvent.change(screen.getByTestId('popover-hex-input'), { target: { value } })
+
+    expect(screen.queryByText(/^Name:/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('popover-code-apply')).toBeDisabled()
+    fireEvent.keyDown(screen.getByTestId('popover-hex-input'), { key: 'Enter' })
+    expect(onRawKeycodeSelect).not.toHaveBeenCalled()
+  })
+
+  it('applies the highest LM modifier value', () => {
+    render(<KeyPopover {...defaultProps} currentKeycode={0x7002} maskOnly />)
+    fireEvent.click(screen.getByTestId('popover-tab-code'))
+    fireEvent.change(screen.getByTestId('popover-hex-input'), { target: { value: '1F' } })
+    fireEvent.click(screen.getByTestId('popover-code-apply'))
+    expect(onRawKeycodeSelect).toHaveBeenCalledWith(0x701f, true)
   })
 
   it('shows no note for a named value', () => {

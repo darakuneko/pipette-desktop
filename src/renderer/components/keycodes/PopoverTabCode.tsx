@@ -35,6 +35,10 @@ function mergeInnerCode(currentCode: number, inner: number, lmMode: boolean, mas
   return inner
 }
 
+function formatHex(code: number, digits: number): string {
+  return code.toString(16).padStart(digits, '0').toUpperCase()
+}
+
 export function PopoverTabCode({ currentKeycode, maskOnly, onRawKeycodeSelect, isRawCodeAllowed }: Props) {
   const { t } = useTranslation()
   const [hexInput, setHexInput] = useState('')
@@ -43,18 +47,22 @@ export function PopoverTabCode({ currentKeycode, maskOnly, onRawKeycodeSelect, i
 
   useEffect(() => {
     const displayCode = extractDisplayCode(currentKeycode, !!lmMode, !!maskOnly)
-    setHexInput(displayCode.toString(16).padStart(maxDigits, '0').toUpperCase())
+    setHexInput(formatHex(displayCode, maxDigits))
   }, [currentKeycode, maskOnly, lmMode, maxDigits])
 
+  const maxCode = extractDisplayCode(0xffff, !!lmMode, !!maskOnly)
   const parsed = parseHexDigits(hexInput, maxDigits)
-  const fullCode = parsed !== null
+  const fullCode = parsed !== null && parsed <= maxCode
     ? mergeInnerCode(currentKeycode, parsed, !!lmMode, !!maskOnly)
     : null
+  const range = `0x${formatHex(0, maxDigits)}–0x${formatHex(maxCode, maxDigits)}`
   const qmkLabel = fullCode !== null ? serialize(fullCode) : null
   const isRefused = fullCode !== null && isRawCodeAllowed?.(fullCode) === false
   // `serialize` falls back to hex for a value no keycode names.
   const isUnnamed = qmkLabel !== null && qmkLabel.startsWith('0x')
-  const canApply = fullCode !== null && fullCode !== currentKeycode && !isRefused
+  const isChanged = fullCode !== null && fullCode !== currentKeycode
+  const canApply = isChanged && !isRefused
+  const showUnnamedNote = isUnnamed && isChanged
 
   const handleApply = useCallback(() => {
     if (canApply && fullCode !== null) {
@@ -72,7 +80,7 @@ export function PopoverTabCode({ currentKeycode, maskOnly, onRawKeycodeSelect, i
     <div className="flex flex-col gap-3">
       <div>
         <div className="mb-1 text-xs text-content-secondary">
-          {t('editor.keymap.keyPopover.hexLabel')}
+          {t('editor.keymap.keyPopover.hexLabel', { range })}
         </div>
         <div className="flex items-center gap-1">
           <span className="text-sm font-mono text-content-muted">0x</span>
@@ -89,13 +97,13 @@ export function PopoverTabCode({ currentKeycode, maskOnly, onRawKeycodeSelect, i
         </div>
       </div>
 
-      {qmkLabel !== null && (
+      {qmkLabel !== null && !isUnnamed && (
         <div className="text-xs text-content-secondary">
           {t('editor.keymap.keyPopover.qmkLabel', { value: qmkLabel })}
         </div>
       )}
 
-      {(isRefused || isUnnamed) && (
+      {(isRefused || showUnnamedNote) && (
         <div className={`text-xs ${isRefused ? 'text-danger' : 'text-warning'}`} role="status">
           {isRefused
             ? t('editor.keymap.keyPopover.macroCodeUnsupported')
