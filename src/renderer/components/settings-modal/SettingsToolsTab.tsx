@@ -5,8 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { TIME_STEPS } from './settings-modal-shared'
 import { ROW_CLASS, SettingsToggleRow } from '../editors/modal-controls'
 import { useAppConfig } from '../../hooks/useAppConfig'
-import { useMcpStatus } from '../../mcp/use-mcp-status'
-import { McpClientConfig } from './McpClientConfig'
+import { McpSettings } from './McpSettings'
 import { useKeyLabels } from '../../hooks/useKeyLabels'
 import { useI18nPackStore } from '../../hooks/useI18nPackStore'
 import { useThemePackStore } from '../../hooks/useThemePackStore'
@@ -76,8 +75,6 @@ export function SettingsToolsTab({
   const themePacks = useThemePackStore()
 
   const debugMode = appConfig.config.debugMode ?? false
-  const mcpEnabled = appConfig.config.mcpEnabled ?? false
-  const mcpStatus = useMcpStatus(mcpEnabled)
   const [logDir, setLogDir] = useState<string | null>(null)
 
   // Fetched once per mount; a failure leaves the folder unshown.
@@ -306,28 +303,7 @@ export function SettingsToolsTab({
             onToggle={() => appConfig.set('debugMode', !debugMode)}
           />
 
-          <SettingsToggleRow
-            rowTestId="settings-mcp-row"
-            toggleTestId="settings-mcp-toggle"
-            label={t('settings.mcpEnabled')}
-            description={t('settings.mcpEnabledDescription')}
-            detail={mcpEnabled ? (
-              mcpStatus?.error ? (
-                <span className="block text-danger" data-testid="settings-mcp-status">
-                  {t('settings.mcpStatusFailed', { error: mcpStatus.error })}
-                </span>
-              ) : (
-                <span className="block" data-testid="settings-mcp-status">
-                  {mcpStatus?.listening
-                    ? t('settings.mcpStatusListening', { count: mcpStatus.clients, endpoint: mcpStatus.endpoint })
-                    : t('settings.mcpStatusStarting')}
-                </span>
-              )
-            ) : undefined}
-            on={mcpEnabled}
-            onToggle={() => appConfig.set('mcpEnabled', !mcpEnabled)}
-          />
-          {mcpEnabled && mcpStatus !== null && <McpClientConfig status={mcpStatus} />}
+          <McpSettings />
         </div>
       </section>
 

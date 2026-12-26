@@ -76,7 +76,7 @@ export function AppModals({
 
   return (
     <>
-      <McpApprovalModal />
+      <McpApprovalModal unlockDialogOpen={editorUI.showUnlockDialog && !device.isDummy} />
       {editorUI.showUnlockDialog && !device.isDummy && (
         <UnlockDialog
           keys={keyboard.layout?.keys ?? []}

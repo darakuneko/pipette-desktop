@@ -3,7 +3,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { BulkKeyWriteError, type KeyboardState } from '../../hooks/keyboard-types'
-import type { McpApprovalOutcome, McpApprovalRequest } from '../approval-store'
+import {
+  endMcpApproval,
+  requestMcpApproval,
+  type McpApprovalOutcome,
+  type McpApprovalRequest,
+} from '../approval-store'
 import { CANCELLED, DISCONNECTED, PAGE_DEADLINE_MS, REJECTED, runApprovedWrite, STALE, SUPERSEDED, SWITCHED, type ApprovedWrite } from '../run-approved-write'
 import { MCP_UNLOCK_CLOSE_EVENT } from '../unlock-gate'
 import { setFingerAssignment, setKeys, setLayerName } from '../tools/keymap-write'
@@ -57,6 +62,7 @@ function harness(initial: KeyboardState = keyboardState(), outcome: McpApprovalO
     })),
     requestUnlock: vi.fn(() => order.push('unlock')),
     waitForUnlock: vi.fn(async () => {}),
+    pendingMacroWrites: vi.fn((): Promise<void> | null => null),
     rejectPendingUnlock: vi.fn(),
   }
   const approve = vi.fn(async (_request: McpApprovalRequest, _signal: AbortSignal): Promise<McpApprovalOutcome> => {
@@ -281,6 +287,89 @@ describe('set_keys', () => {
   ])('refuses %j', async (args, message) => {
     const h = run(harness())
     await expect(setKeys(args, h.context)).rejects.toThrow(message)
+  })
+})
+
+describe('an auto-approved write', () => {
+  /** The harness asking through the real store with auto-approve on. */
+  function autoHarness(afterApproval: (h: Harness) => void = () => {}) {
+    const h = run(harness())
+    h.approve.mockImplementation(async (request: McpApprovalRequest, signal: AbortSignal) => {
+      h.order.push('approve')
+      const outcome = await requestMcpApproval(request, signal, true)
+      afterApproval(h)
+      return outcome
+    })
+    h.context.writer!.endApproval = () => {
+      h.order.push('end')
+      endMcpApproval()
+    }
+    return h
+  }
+  const change = { changes: [{ layer: 0, row: 0, col: 0, keycode: 'KC_Z' }] }
+  const boot = { changes: [{ layer: 1, row: 1, col: 1, keycode: 'QK_BOOT' }] }
+
+  it('saves the backup and writes', async () => {
+    const h = autoHarness()
+    await expect(setKeys(change, h.context)).resolves.toMatchObject({ changed: true, backupId: '100' })
+    expect(h.order).toEqual(['approve', 'backup', 'write', 'clearHistory', 'end'])
+  })
+
+  it('refuses a value that changed, and writes nothing', async () => {
+    const h = autoHarness((h) => withKey(h, '0,0,0', 0x10))
+    await expect(setKeys(change, h.context)).rejects.toThrow(STALE)
+    expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
+    expect(api.mcpBackupSave).not.toHaveBeenCalled()
+  })
+
+  it('refuses another keyboard, and writes nothing', async () => {
+    const h = autoHarness((h) => h.setState({ ...keyboardState(), uid: '0xOTHER' }))
+    await expect(setKeys(change, h.context)).rejects.toThrow(SWITCHED)
+    expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
+  })
+
+  it('waits for the unlock before a write that needs it', async () => {
+    const h = autoHarness()
+    await expect(setKeys(boot, h.context)).resolves.toMatchObject({ changed: true })
+    expect(h.order.indexOf('unlock')).toBeLessThan(h.order.indexOf('write'))
+    expect(h.actions.requestUnlock).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits while an unlock is in progress, when the firmware ignores writes', async () => {
+    const h = autoHarness()
+    api.getUnlockStatus.mockResolvedValue({ unlocked: false, inProgress: true, keys: [] })
+    let unlock!: () => void
+    h.actions.waitForUnlock.mockReturnValue(new Promise<void>((resolve) => { unlock = resolve }))
+    const pending = setKeys(change, h.context)
+    await vi.waitFor(() => expect(h.actions.requestUnlock).toHaveBeenCalledTimes(1))
+    expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
+    unlock()
+    await expect(pending).resolves.toMatchObject({ changed: true })
+  })
+
+  it('writes nothing when the unlock status cannot be read', async () => {
+    const h = autoHarness()
+    api.getUnlockStatus.mockRejectedValue(new Error('hid'))
+    await expect(setKeys(change, h.context)).rejects.toThrow('hid')
+    expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
+  })
+
+  it('compares only after a macro save still running has finished and rendered', async () => {
+    const h = autoHarness()
+    let saved!: () => void
+    // A second save is queued behind the first.
+    h.actions.pendingMacroWrites
+      .mockReturnValueOnce(Promise.resolve())
+      .mockReturnValueOnce(new Promise<void>((resolve) => { saved = resolve }))
+    h.context.rendered = async () => {
+      if (h.actions.pendingMacroWrites.mock.calls.length === 2) withKey(h, '0,0,0', 0x10)
+    }
+    const pending = setKeys(change, h.context)
+    const refused = expect(pending).rejects.toThrow(STALE)
+    await vi.waitFor(() => expect(h.actions.pendingMacroWrites).toHaveBeenCalledTimes(2))
+    saved()
+    await refused
+    expect(h.actions.setKeysBulk).not.toHaveBeenCalled()
   })
 })
 

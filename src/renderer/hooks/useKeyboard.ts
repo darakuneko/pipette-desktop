@@ -84,7 +84,7 @@ export function useKeyboard() {
   const { reload } = useKeyboardReload(setState, refs)
   const { loadDummy, loadPipetteFile } = useKeyboardLoaders(setState, refs)
   const {
-    setKey, setKeysBulk, setEncoder, setLayoutOptions, setMacroBuffer,
+    setKey, setKeysBulk, setEncoder, setLayoutOptions, setMacroBuffer, pendingMacroWrites,
     setTapDanceEntry, setComboEntry, setKeyOverrideEntry, setAltRepeatKeyEntry,
     setLayerName, setSaveLayerNamesCallback, replaceLayerNamesFromSync,
   } = useKeyboardSetters(setState, stateRef, bumpActivity, saveLayerNamesRef, bootGuardRef, waitForUnlock)
@@ -128,6 +128,7 @@ export function useKeyboard() {
     setEncoder,
     setLayoutOptions,
     setMacroBuffer,
+    pendingMacroWrites,
     setTapDanceEntry,
     setComboEntry,
     setKeyOverrideEntry,

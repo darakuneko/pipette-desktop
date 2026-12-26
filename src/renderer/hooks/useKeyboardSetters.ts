@@ -211,6 +211,13 @@ export function useKeyboardSetters(
     bumpActivity()
   }, [setState, stateRef, bumpActivity, writeMacroBufferToDevice])
 
+  /** The macro writes queued or running, or null when there are none.
+   *  `macroBuffer` shows a write only at the render after it resolves. */
+  const pendingMacroWrites = useCallback(
+    (): Promise<void> | null => (macroWritesInFlightRef.current > 0 ? macroWriteChainRef.current : null),
+    [],
+  )
+
   const setTapDanceEntry = useCallback(
     async (index: number, entry: TapDanceEntry) => {
       if (!stateRef.current.isDummy) {
@@ -307,6 +314,7 @@ export function useKeyboardSetters(
     setEncoder,
     setLayoutOptions,
     setMacroBuffer,
+    pendingMacroWrites,
     setTapDanceEntry,
     setComboEntry,
     setKeyOverrideEntry,

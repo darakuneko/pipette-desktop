@@ -347,3 +347,20 @@ describe('useKeyboardSetters — setMacroBuffer (isDummy)', () => {
     expect(result.current.macroBuffer).toEqual([3, 4])
   })
 })
+
+describe('useKeyboardSetters — pendingMacroWrites', () => {
+  it('is null unless a write is running, also after one that failed', async () => {
+    const { result } = renderSetters(setup())
+    expect(result.current.pendingMacroWrites()).toBeNull()
+    let fail!: (err: Error) => void
+    mockSetMacroBuffer.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+    const write = result.current.setMacroBuffer([1]).catch(() => {})
+    const pending = result.current.pendingMacroWrites()
+    expect(pending).not.toBeNull()
+    await flush()
+    fail(new Error('hid'))
+    await expect(pending).resolves.toBeUndefined()
+    await write
+    expect(result.current.pendingMacroWrites()).toBeNull()
+  })
+})

@@ -62,7 +62,7 @@ export function useViewMatrixModal({
   }, [matrixMode, typingTestMode])
 
   // The unlock dialog and the MCP approval (`McpApprovalModal.tsx`) must be
-  // seen and answered, and the modal would hide or block them (it makes the
+  // seen, and answered when they ask, and the modal would hide or block them (it makes the
   // rest of the page inert and covers it). Every View Matrix change is
   // already saved, so the modal closes whenever either one is up — also
   // when it is opened while one is.

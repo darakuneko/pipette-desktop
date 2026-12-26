@@ -7,8 +7,10 @@
 //! the user-only ACL of the profile directory userData lives in.
 //!
 //! The threat model is other users and other machines: a process of the
-//! same user can read the token, and every write still needs the user's
-//! approval in the window.
+//! same user can read the token. Every write still needs the user's approval
+//! in the window unless the user turned auto-approve on
+//! (`AppConfig.mcpAutoApprove`), which lets such a process write without
+//! being asked; what needs the keyboard unlocked still asks for the unlock.
 
 use std::collections::HashMap;
 use std::io;

@@ -19,7 +19,7 @@ use crate::{guide, prompts, tools};
 
 const INSTRUCTIONS: &str = "Pipette configures Vial keyboards and records typing statistics. The tools \
 reach the running Pipette app (its MCP integration must be on in Settings → Tools); every change to the \
-keyboard waits for the user's approval there. The keyboard tools act on the keyboard whose keymap Pipette \
+keyboard waits for the user's approval there, unless the user turned auto-approve on in Pipette. The keyboard tools act on the keyboard whose keymap Pipette \
 is showing; when none is shown, ask the user to select a keyboard from the device list in Pipette to show its \
 keymap. The resources pipette://guide/en/index and \
 pipette://guide/ja/index list the sections of the operation guide.";

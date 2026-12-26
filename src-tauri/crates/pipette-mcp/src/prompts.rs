@@ -15,8 +15,8 @@ struct PromptDef {
 }
 
 const WRITES_NEED_APPROVAL: &str = "Every change you make to the keyboard waits for the user's approval in \
-Pipette's window; tell the user to look there, and never claim a change was applied before the tool says so. \
-Pipette saves a backup before each change (list_backups); restore_snapshot with source backup puts one back.";
+Pipette's window, unless the user turned auto-approve on there; tell the user to look there, and never claim \
+a change was applied before the tool says so. Pipette saves a backup before each change (list_backups); restore_snapshot with source backup puts one back.";
 
 const TARGET_KEYBOARD: &str = "The keyboard tools act on the keyboard whose keymap Pipette is showing; if none \
 is shown, ask me to select a keyboard from the device list in Pipette to show its keymap.";

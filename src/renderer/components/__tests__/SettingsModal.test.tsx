@@ -1009,6 +1009,35 @@ describe('SettingsModal', () => {
     })
   })
 
+  describe('MCP auto-approve (Tools tab)', () => {
+    it('is not offered while the integration is off', () => {
+      mockAppConfigState.mcpAutoApprove = true
+      renderAndSwitchToTools()
+      expect(screen.queryByTestId('settings-mcp-auto-approve-row')).not.toBeInTheDocument()
+    })
+
+    it('is off by default, says it writes without asking, and turns on when clicked', () => {
+      mockAppConfigState.mcpEnabled = true
+      renderAndSwitchToTools()
+      const row = screen.getByTestId('settings-mcp-auto-approve-row')
+      expect(row).toHaveTextContent('settings.mcpAutoApproveDescription')
+      const toggle = screen.getByTestId('settings-mcp-auto-approve-toggle')
+      expect(toggle.getAttribute('aria-checked')).toBe('false')
+      fireEvent.click(toggle)
+      expect(mockAppConfigSet).toHaveBeenCalledWith('mcpAutoApprove', true)
+    })
+
+    it('turns off when clicked while on', () => {
+      mockAppConfigState.mcpEnabled = true
+      mockAppConfigState.mcpAutoApprove = true
+      renderAndSwitchToTools()
+      const toggle = screen.getByTestId('settings-mcp-auto-approve-toggle')
+      expect(toggle.getAttribute('aria-checked')).toBe('true')
+      fireEvent.click(toggle)
+      expect(mockAppConfigSet).toHaveBeenCalledWith('mcpAutoApprove', false)
+    })
+  })
+
   describe('Security section (Tools tab)', () => {
     it('renders auto lock time selector with default value', () => {
       renderAndSwitchToTools()

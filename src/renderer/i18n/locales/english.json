@@ -1,5 +1,5 @@
 {
-  "version": "0.1.138",
+  "version": "0.1.139",
   "name": "English",
   "common": {
     "save": "Save",
@@ -1053,7 +1053,9 @@
     "debugModeDescription": "Write a log file for troubleshooting. Turning it off deletes the log files",
     "debugModeLogPath": "Log files: {{path}}",
     "mcpEnabled": "MCP Integration",
-    "mcpEnabledDescription": "Let MCP clients such as Claude Desktop read and, with your approval each time, change your keyboard through Pipette while it runs",
+    "mcpEnabledDescription": "Let MCP clients such as Claude Desktop read and change your keyboard through Pipette while it runs. Changes wait for your approval unless auto-approve is on",
+    "mcpAutoApprove": "Auto-approve MCP changes",
+    "mcpAutoApproveDescription": "Write changes from MCP clients to the keyboard without asking you. You are still asked to unlock the keyboard when a change needs it",
     "mcpStatusListening": "Waiting for MCP clients ({{count}} connected): {{endpoint}}",
     "mcpStatusStarting": "Starting…",
     "mcpStatusFailed": "Could not start: {{error}}. Turn it off and on again to retry.",
@@ -2635,13 +2637,17 @@
   "mcp": {
     "approval": {
       "title": "Approve a change from an MCP client",
+      "autoTitle": "Applying a change from an MCP client (auto-approved)",
       "description": "An MCP client asks to change this keyboard with {{tool}}. Nothing is written until you approve.",
+      "autoDescription": "Auto-approve is on, so the change an MCP client asked for with {{tool}} is applied without asking.",
       "key": "Layer {{layer}} · row {{row}}, col {{col}}",
       "before": "Before",
       "after": "After",
       "none": "(none)",
       "more": "…and {{count}} more",
       "approve": "Approve",
+      "alwaysApprove": "Auto-approve from now on",
+      "hideAuto": "Don't show the auto-approve button again",
       "reject": "Reject",
       "section": {
         "keys": "Keymap",

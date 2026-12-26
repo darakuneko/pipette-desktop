@@ -1,5 +1,5 @@
 {
-  "version": "0.1.138",
+  "version": "0.1.139",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -1043,7 +1043,9 @@
     "debugModeDescription": "不具合の調査のためにログファイルを書き出します。オフにいたしますと、ログファイルを削除いたします",
     "debugModeLogPath": "ログファイルの保管先: {{path}}",
     "mcpEnabled": "MCP 連携",
-    "mcpEnabledDescription": "Pipette の起動中、Claude Desktop などの MCP クライアントからキーボードの読み取りと、都度ご承認いただいた上での変更を可能にいたします",
+    "mcpEnabledDescription": "Pipette の起動中、Claude Desktop などの MCP クライアントからキーボードの読み取りと変更を可能にいたします。自動承認がオフの間は、変更の都度ご承認を頂戴いたします",
+    "mcpAutoApprove": "MCP の変更の自動承認",
+    "mcpAutoApproveDescription": "MCP クライアントからの変更を、ご確認を頂戴することなくキーボードに書き込みます。ロックの解除を要する変更では、引き続き解除の操作をお願いいたします",
     "mcpStatusListening": "MCP クライアントの接続をお待ちしております（接続中 {{count}}）: {{endpoint}}",
     "mcpStatusStarting": "起動しております…",
     "mcpStatusFailed": "起動できませんでした: {{error}}。一度オフにし、再度オンにしていただければ再試行いたします。",
@@ -2259,13 +2261,17 @@
   "mcp": {
     "approval": {
       "title": "MCP クライアントからの変更のご承認",
+      "autoTitle": "MCP クライアントからの変更を適用しております（自動承認）",
       "description": "MCP クライアントが {{tool}} にて本キーボードの変更をお求めです。ご承認いただくまで、何も書き込みはいたしません。",
+      "autoDescription": "自動承認がオンでございますゆえ、MCP クライアントが {{tool}} にてお求めの変更を、ご確認を頂戴せず適用しております。",
       "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
       "before": "変更前",
       "after": "変更後",
       "none": "（なし）",
       "more": "…ほか {{count}} 件にございます",
       "approve": "承認いたします",
+      "alwaysApprove": "次回以降は自動承認いたします",
+      "hideAuto": "次回よりこの自動承認のボタンを表示しない",
       "reject": "ご辞退いたします",
       "section": {
         "keys": "キーマップ",

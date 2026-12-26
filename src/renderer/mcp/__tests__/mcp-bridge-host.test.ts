@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import type { McpRequest } from '../../../shared/types/mcp'
 import { MCP_TOOLS, runMcpTool } from '../mcp-tool-registry'
-import { answerMcpRequest, useMcpBridgeHost } from '../use-mcp-bridge-host'
+import { answerMcpRequest, RENDER_WAIT_MS, useMcpBridgeHost } from '../use-mcp-bridge-host'
 import { runSerializedWrite } from '../run-approved-write'
+import { approveMcpRequest, rejectMcpRequest } from '../approval-store'
 import type { McpToolContext } from '../tools/context'
 import { emptyState } from '../../hooks/keyboard-types'
 
@@ -14,6 +15,7 @@ const context: McpToolContext = { keyboard: () => null, now: () => 0 }
 const MCP_TOOLS_OVERRIDE: Record<string, (args: unknown, ctx: McpToolContext) => unknown> = { ...MCP_TOOLS }
 
 const mcpRespond = vi.fn()
+const windowShow = vi.fn()
 const unsubscribe = vi.fn()
 let listener: ((request: McpRequest) => void) | undefined
 const mcpOnRequest = vi.fn((callback: (request: McpRequest) => void) => {
@@ -30,11 +32,12 @@ const mcpOnCancel = vi.fn((callback: (id: number) => void) => {
 
 beforeEach(() => {
   mcpRespond.mockReset().mockResolvedValue(undefined)
+  windowShow.mockReset().mockResolvedValue(true)
   stopCancels.mockReset()
   unsubscribe.mockReset()
   listener = undefined
   Object.defineProperty(window, 'vialAPI', {
-    value: { mcpRespond, mcpOnRequest, mcpOnCancel },
+    value: { mcpRespond, mcpOnRequest, mcpOnCancel, windowShow },
     configurable: true,
     writable: true,
   })
@@ -81,7 +84,7 @@ describe('runMcpTool', () => {
 
 describe('useMcpBridgeHost', () => {
   it('answers each request by its id and unsubscribes on unmount', async () => {
-    const { unmount } = renderHook(() => useMcpBridgeHost({ keyboard: emptyState(), deviceName: null }))
+    const { unmount } = renderHook(() => useMcpBridgeHost({ keyboard: emptyState(), deviceName: null }, false))
     expect(mcpOnRequest).toHaveBeenCalledTimes(1)
     listener?.({ id: 5, tool: 'ping', args: null })
     listener?.({ id: 6, tool: 'missing', args: null })
@@ -100,7 +103,7 @@ describe('useMcpBridgeHost', () => {
       return new Promise((resolve) => ctx.signal?.addEventListener('abort', () => resolve('stopped')))
     })
     MCP_TOOLS_OVERRIDE.waits = waits
-    renderHook(() => useMcpBridgeHost({ keyboard: emptyState(), deviceName: null }, MCP_TOOLS_OVERRIDE))
+    renderHook(() => useMcpBridgeHost({ keyboard: emptyState(), deviceName: null }, false, MCP_TOOLS_OVERRIDE))
     listener?.({ id: 9, tool: 'waits', args: null })
     await vi.waitFor(() => expect(seen).toBeDefined())
     cancelListener?.(9)
@@ -118,7 +121,7 @@ describe('useMcpBridgeHost', () => {
       }),
       read: (_args: unknown, ctx: McpToolContext) => runSerializedWrite(ctx, async () => ctx.keyboard()?.state.layers),
     }
-    const hook = renderHook(({ layers }) => useMcpBridgeHost(source(layers), tools), { initialProps: { layers: 1 } })
+    const hook = renderHook(({ layers }) => useMcpBridgeHost(source(layers), false, tools), { initialProps: { layers: 1 } })
     rerender = (props) => act(() => hook.rerender(props))
     listener?.({ id: 1, tool: 'write', args: null })
     listener?.({ id: 2, tool: 'read', args: null })
@@ -130,5 +133,57 @@ describe('useMcpBridgeHost', () => {
     mcpRespond.mockRejectedValue(new Error('gone'))
     await expect(answerMcpRequest({ id: 1, tool: 'ping', args: null }, context)).resolves.toBeUndefined()
     expect(error).toHaveBeenCalled()
+  })
+})
+
+describe('useMcpBridgeHost auto-approve', () => {
+  // Asks for approval as a queued write does (run-approved-write.ts).
+  const tools = {
+    ask: (_args: unknown, ctx: McpToolContext) => runSerializedWrite(ctx, async (signal) => {
+      const outcome = await ctx.writer!.approve({ tool: 'set_keys', backup: true }, signal)
+      ctx.writer!.endApproval()
+      return outcome
+    }),
+  }
+  const source = { keyboard: emptyState(), deviceName: null }
+  const host = (autoApprove: boolean) =>
+    renderHook(({ auto }) => useMcpBridgeHost(source, auto, tools), { initialProps: { auto: autoApprove } })
+
+  it('asks the user and brings the window up while it is off', async () => {
+    host(false)
+    listener?.({ id: 1, tool: 'ask', args: null })
+    await vi.waitFor(() => expect(windowShow).toHaveBeenCalledTimes(1), { timeout: RENDER_WAIT_MS * 3 })
+    expect(mcpRespond).not.toHaveBeenCalled()
+    act(() => rejectMcpRequest())
+    await vi.waitFor(() => expect(mcpRespond).toHaveBeenCalledWith(1, { result: 'rejected' }))
+  })
+
+  it('approves without asking and leaves the window alone while it is on', async () => {
+    host(true)
+    listener?.({ id: 1, tool: 'ask', args: null })
+    await vi.waitFor(() => expect(mcpRespond).toHaveBeenCalledWith(1, { result: 'approved' }), { timeout: RENDER_WAIT_MS * 3 })
+    expect(windowShow).not.toHaveBeenCalled()
+  })
+
+  it('takes the setting of the moment each request asks, not of when it arrived', async () => {
+    const hook = host(false)
+    listener?.({ id: 1, tool: 'ask', args: null })
+    listener?.({ id: 2, tool: 'ask', args: null })
+    await vi.waitFor(() => expect(windowShow).toHaveBeenCalledTimes(1), { timeout: RENDER_WAIT_MS * 3 })
+    hook.rerender({ auto: true })
+    act(() => approveMcpRequest())
+    // The second write first waits for the page to render the first one.
+    await vi.waitFor(() => expect(mcpRespond).toHaveBeenCalledWith(2, { result: 'approved' }), { timeout: RENDER_WAIT_MS * 3 })
+    expect(windowShow).toHaveBeenCalledTimes(1)
+  })
+
+  it('still asks when the window cannot be shown', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    windowShow.mockRejectedValue(new Error('no window'))
+    host(false)
+    listener?.({ id: 1, tool: 'ask', args: null })
+    await vi.waitFor(() => expect(error).toHaveBeenCalled(), { timeout: RENDER_WAIT_MS * 3 })
+    act(() => approveMcpRequest())
+    await vi.waitFor(() => expect(mcpRespond).toHaveBeenCalledWith(1, { result: 'approved' }))
   })
 })

@@ -2,7 +2,8 @@
 // The MCP write waiting for the user's approval. run-approved-write.ts asks
 // with requestMcpApproval; McpApprovalModal.tsx shows the request and
 // settles it. Once approved, the request stays shown as "applying" (the
-// modal blocks the window) until the runner calls endMcpApproval. At most
+// modal blocks the window) until the runner calls endMcpApproval. With
+// auto-approve on, a request is shown as applying from the start. At most
 // one request is shown: a new one supersedes the one still waiting.
 
 import { useSyncExternalStore } from 'react'
@@ -31,16 +32,20 @@ export type McpSectionTitle =
   | 'layerNames' | 'fingers' | 'encoders' | 'tapDance' | 'combo' | 'keyOverride'
   | 'altRepeatKey' | 'macros' | 'qmkSettings' | 'layoutOptions' | 'layoutKeys' | 'lighting'
 
-/** How a request ended: approved by the user, rejected by them, replaced
- *  by a newer request, dropped with the connected view (the keyboard
- *  disconnected), or cancelled by the runner (the client stopped waiting
- *  or the time ran out). */
+/** How a request ended: approved (by the user or by auto-approve),
+ *  rejected by the user, replaced by a newer request, dropped with the
+ *  connected view (the keyboard disconnected), or cancelled by the runner
+ *  (the client stopped waiting or the time ran out). */
 export type McpApprovalOutcome = 'approved' | 'rejected' | 'superseded' | 'disconnected' | 'cancelled'
 
 export interface McpApprovalView {
+  /** Distinct for each request shown. */
+  id: number
   request: McpApprovalRequest
   /** Approved and being written. */
   applying: boolean
+  /** Approved without asking (auto-approve). */
+  auto: boolean
 }
 
 interface Pending {
@@ -50,6 +55,7 @@ interface Pending {
 }
 
 let pending: Pending | null = null
+let lastId = 0
 const listeners = new Set<() => void>()
 
 function emit(): void {
@@ -68,12 +74,23 @@ function settle(outcome: McpApprovalOutcome): void {
 }
 
 /** Shows `request` and resolves with how it ended. An aborted `signal`
- *  ends it as cancelled. */
-export function requestMcpApproval(request: McpApprovalRequest, signal?: AbortSignal): Promise<McpApprovalOutcome> {
+ *  ends it as cancelled. With `autoApprove` it is approved at once and shown
+ *  as applying. */
+export function requestMcpApproval(
+  request: McpApprovalRequest,
+  signal?: AbortSignal,
+  autoApprove = false,
+): Promise<McpApprovalOutcome> {
   settle('superseded')
   if (signal?.aborted) return Promise.resolve('cancelled')
+  const view: McpApprovalView = { id: ++lastId, request, applying: autoApprove, auto: autoApprove }
+  if (autoApprove) {
+    pending = { view, settle: null }
+    emit()
+    return Promise.resolve('approved')
+  }
   return new Promise<McpApprovalOutcome>((resolve) => {
-    const entry: Pending = { view: { request, applying: false }, settle: resolve }
+    const entry: Pending = { view, settle: resolve }
     pending = entry
     signal?.addEventListener('abort', () => {
       if (pending === entry) settle('cancelled')

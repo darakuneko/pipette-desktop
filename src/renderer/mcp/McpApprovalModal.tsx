@@ -8,17 +8,26 @@
 // connected view, so a disconnect unmounts it and a waiting request ends
 // as disconnected.
 //
-// It renders into document.body, after every other modal: while waiting it
-// sits above them (z-60) and takes Escape in the capture phase, so another
-// open modal does not close with it. While applying it drops below the
-// unlock dialog (z-40 under its z-50), which a write may bring up.
+// The auto-approve button approves and turns `mcpAutoApprove` on; the
+// checkbox under it (`mcpHideAutoApproveButton`) takes both out of later
+// requests. An auto-approved request only shows what is being applied,
+// with nothing to answer.
+//
+// It renders into document.body, after every other modal: it sits above
+// them (z-60) and, while waiting, takes Escape in the capture phase, so
+// another open modal does not close with it. While applying it drops below
+// the unlock dialog (z-40 under its z-50) whenever that is open: the write
+// may wait for the unlock.
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { useAppConfig } from '../hooks/useAppConfig'
+import { useLatestRef } from '../hooks/use-latest-ref'
 import { useEscapeCloseCapture } from '../hooks/useEscapeClose'
 import { ModalCloseButton } from '../components/editors/ModalCloseButton'
 import { BTN_PRIMARY, BTN_SECONDARY } from '../constants/ui-tokens'
+import { showMcpWindow } from './show-window'
 import {
   approveMcpRequest,
   dropMcpRequest,
@@ -63,9 +72,24 @@ function ChangeTable({ title, rows }: { title: string; rows: McpValueChange[] })
   )
 }
 
-function ApprovalDialog({ view: { request, applying } }: { view: McpApprovalView }) {
+function ApprovalDialog({ view: { request, applying, auto }, unlockDialogOpen }: { view: McpApprovalView; unlockDialogOpen: boolean }) {
   const { t } = useTranslation()
+  const { config, set } = useAppConfig()
+  // Taken when the request opens: checking the box keeps the button and the
+  // box in this modal, so it can be unchecked.
+  const [offerAuto] = useState(() => !auto && config.mcpHideAutoApproveButton !== true)
+  const approveAlways = () => {
+    set('mcpAutoApprove', true)
+    approveMcpRequest()
+  }
   useEscapeCloseCapture(rejectMcpRequest, !applying)
+  const waitsForUnlock = applying && unlockDialogOpen
+  // The dialog needs the user, and an auto-approved write leaves the window
+  // where it was. Here rather than where the runner asks for the unlock: the
+  // keyboard may lock itself later, and the write then opens the dialog.
+  useEffect(() => {
+    if (waitsForUnlock) void showMcpWindow()
+  }, [waitsForUnlock])
   const keyRows: McpValueChange[] = (request.keys ?? []).map((k) => ({
     label: t('mcp.approval.key', { layer: k.layer, row: k.row, col: k.col }),
     before: k.before,
@@ -73,7 +97,7 @@ function ApprovalDialog({ view: { request, applying } }: { view: McpApprovalView
   }))
   return (
     <div
-      className={`fixed inset-0 ${applying ? 'z-40' : 'z-60'} flex items-center justify-center bg-black/50`}
+      className={`fixed inset-0 ${waitsForUnlock ? 'z-40' : 'z-60'} flex items-center justify-center bg-black/50`}
       data-testid="mcp-approval-backdrop"
       // Clicks in or around the modal must not reach click-outside handlers
       // of the page underneath (such as the macro editor's window listener).
@@ -86,10 +110,12 @@ function ApprovalDialog({ view: { request, applying } }: { view: McpApprovalView
         data-testid="mcp-approval-modal"
       >
         <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{t('mcp.approval.title')}</h3>
+          <h3 className="text-lg font-semibold">{t(auto ? 'mcp.approval.autoTitle' : 'mcp.approval.title')}</h3>
           {!applying && <ModalCloseButton testid="mcp-approval-close" onClick={rejectMcpRequest} />}
         </div>
-        <p className="text-sm text-content-secondary">{t('mcp.approval.description', { tool: request.tool })}</p>
+        <p className="text-sm text-content-secondary">
+          {t(auto ? 'mcp.approval.autoDescription' : 'mcp.approval.description', { tool: request.tool })}
+        </p>
         {keyRows.length > 0 && <ChangeTable title={t('mcp.approval.section.keys')} rows={keyRows} />}
         {(request.sections ?? []).map((section) => (
           <ChangeTable key={section.title} title={t(`mcp.approval.section.${section.title}`)} rows={section.changes} />
@@ -110,20 +136,57 @@ function ApprovalDialog({ view: { request, applying } }: { view: McpApprovalView
               {t('mcp.approval.applying')}
             </span>
           )}
-          <button type="button" className={BTN_SECONDARY} onClick={rejectMcpRequest} disabled={applying} data-testid="mcp-approval-reject">
-            {t('mcp.approval.reject')}
-          </button>
-          <button type="button" className={BTN_PRIMARY} onClick={approveMcpRequest} disabled={applying} data-testid="mcp-approval-approve">
-            {t('mcp.approval.approve')}
-          </button>
+          {!auto && (
+            <>
+              <button type="button" className={BTN_SECONDARY} onClick={rejectMcpRequest} disabled={applying} data-testid="mcp-approval-reject">
+                {t('mcp.approval.reject')}
+              </button>
+              {offerAuto && (
+                <button type="button" className={BTN_SECONDARY} onClick={approveAlways} disabled={applying} data-testid="mcp-approval-auto">
+                  {t('mcp.approval.alwaysApprove')}
+                </button>
+              )}
+              <button type="button" className={BTN_PRIMARY} onClick={approveMcpRequest} disabled={applying} data-testid="mcp-approval-approve">
+                {t('mcp.approval.approve')}
+              </button>
+            </>
+          )}
         </div>
+        {offerAuto && (
+          <label className="mt-3 flex items-center justify-end gap-1.5 text-sm text-content-secondary">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={config.mcpHideAutoApproveButton === true}
+              onChange={(e) => set('mcpHideAutoApproveButton', e.target.checked)}
+              disabled={applying}
+              data-testid="mcp-approval-hide-auto"
+            />
+            {t('mcp.approval.hideAuto')}
+          </label>
+        )}
       </div>
     </div>
   )
 }
 
-export function McpApprovalModal() {
+export function McpApprovalModal({ unlockDialogOpen }: { unlockDialogOpen: boolean }) {
   const view = usePendingMcpApproval()
   useEffect(() => dropMcpRequest, [])
-  return view ? createPortal(<ApprovalDialog view={view} />, document.body) : null
+  // No key press reaches the page while a write is applied: an auto-approved
+  // one can appear while the user types there, and the field keeps the focus.
+  // Listening from the mount on puts this ahead of the capture listeners the
+  // page adds later (the key popover's Enter).
+  const applyingRef = useLatestRef(view?.applying ?? false)
+  useEffect(() => {
+    const block = (e: KeyboardEvent) => {
+      if (!applyingRef.current) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', block, true)
+    return () => window.removeEventListener('keydown', block, true)
+  }, [applyingRef])
+  // Keyed by the request, so one that replaces another starts afresh.
+  return view ? createPortal(<ApprovalDialog key={view.id} view={view} unlockDialogOpen={unlockDialogOpen} />, document.body) : null
 }

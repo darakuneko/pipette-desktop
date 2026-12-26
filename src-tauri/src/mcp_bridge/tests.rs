@@ -548,3 +548,22 @@ async fn a_forward_that_queues_its_work_lets_the_page_reload_meanwhile() {
     // The queued work sees the request ended and drops it.
     assert!(!hub.is_waiting(request.id));
 }
+
+#[test]
+fn only_a_stored_true_is_auto_approve() {
+    use pipette_app_config::AppConfigStore;
+
+    let user_data = tempfile::TempDir::new().unwrap();
+    let store = AppConfigStore::open(user_data.path());
+    assert!(!super::auto_approves(&store));
+    for (value, expected) in
+        [("true", true), ("false", false), (r#""true""#, false), ("1", false), ("null", false)]
+    {
+        store.set_from_renderer("mcpAutoApprove", Some(value)).unwrap();
+        assert_eq!(super::auto_approves(&store), expected, "{value}");
+    }
+    // A config that cannot be read shows the window.
+    store.set_from_renderer("mcpAutoApprove", Some("true")).unwrap();
+    std::fs::write(store.path(), "not json").unwrap();
+    assert!(!super::auto_approves(&store));
+}

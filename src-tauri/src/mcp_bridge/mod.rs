@@ -5,7 +5,10 @@
 //! (src/renderer/mcp/use-mcp-bridge-host.ts) runs the tool and answers with
 //! `mcp_respond`. The page calls `mcp_ready` once it listens; until then,
 //! and while it loads again, requests are answered "not ready". A write
-//! request shows and focuses the main window, where the user approves it.
+//! request shows and focuses the main window, where the user approves it,
+//! unless `AppConfig.mcpAutoApprove` is on; the page then shows the window
+//! only for what still needs the user
+//! (src/renderer/mcp/show-window.ts).
 //!
 //! The commands are behind the shim's mcp members
 //! (src/tauri-shim/api/mcp.ts).
@@ -22,6 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use pipette_app_config::{AppConfigStore, Value as ConfigValue};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -29,6 +33,7 @@ use tokio::sync::watch;
 
 use self::hub::{Forwarded, Hub};
 use self::protocol::{BridgeError, ErrorCode, ToolKind};
+use crate::app_config::AppConfig;
 
 /// `IpcChannels.MCP_REQUEST`: a request for the page (`{ id, tool, args }`).
 pub const MCP_REQUEST: &str = "mcp:request";
@@ -168,14 +173,29 @@ pub struct McpStatus {
     pub sidecar_outdated: bool,
 }
 
+/// Whether the stored config has auto-approve on. A read error counts as
+/// off, so the window is shown.
+fn auto_approves(store: &AppConfigStore) -> bool {
+    match store.get("mcpAutoApprove") {
+        Ok(stored) => matches!(stored, Some(ConfigValue::Bool(true))),
+        Err(err) => {
+            log::error!("[mcp] failed to read mcpAutoApprove: {err}");
+            false
+        }
+    }
+}
+
 /// Manages the bridge, which forwards each request to the pages as
-/// `mcp:request` and, for a write, shows and focuses the main window.
+/// `mcp:request` and, for a write without auto-approve, shows and focuses the
+/// main window.
 ///
 /// The hub calls the forward under its pending lock, which the main thread
 /// takes too (`on_page_load`, `set_enabled`), while showing the window (and
 /// emitting, with some runtime features) waits for the main thread. So the
 /// forward only queues the work there without waiting, and the queued work
 /// drops a request that ended in the meantime (closed, reloaded, timed out).
+/// The config is read in that queued work too: a settings change holds the
+/// config's lock while it turns the bridge off, which takes the pending lock.
 pub fn manage<R: Runtime>(app: &AppHandle<R>, user_data: &Path) {
     let handle = app.clone();
     let cancel_handle = app.clone();
@@ -194,12 +214,14 @@ pub fn manage<R: Runtime>(app: &AppHandle<R>, user_data: &Path) {
             let (app, request) = (handle.clone(), request.clone());
             let queued = handle.run_on_main_thread(move || {
                 let Some(bridge) = app.try_state::<McpBridge>() else { return };
+                // Read before the check below: it may wait for the config's
+                // lock while a settings change ends the request.
+                let shows_window = request.kind == ToolKind::Write
+                    && !app.try_state::<AppConfig>().is_some_and(|config| auto_approves(&config));
                 if !bridge.hub.is_waiting(request.id) {
                     return;
                 }
-                if request.kind == ToolKind::Write
-                    && let Some(window) = crate::main_window::main_window(&app)
-                {
+                if shows_window && let Some(window) = crate::main_window::main_window(&app) {
                     crate::main_window::reveal(&window);
                 }
                 crate::events::emit_all(&app, MCP_REQUEST, request);

@@ -5,14 +5,16 @@
 // disconnected view returns, so connecting does not drop the subscription.
 // Every request gets exactly one answer; one the bridge cancels
 // (`mcp:cancel`) has its handler's signal aborted.
-// The keyboard App passes in is kept in a ref: the subscription stays
-// put while handlers read the latest state.
+// The keyboard App passes in and the auto-approve setting are kept in refs:
+// the subscription stays put while handlers read the latest values.
 
 import { useEffect, useRef } from 'react'
 import type { McpRequest } from '../../shared/types/mcp'
 import { MCP_TOOLS, runMcpTool, type McpToolRegistry } from './mcp-tool-registry'
 import { shownKeyboard, type McpKeyboardSource, type McpToolContext } from './tools/context'
 import { endMcpApproval, requestMcpApproval } from './approval-store'
+import { useLatestRef } from '../hooks/use-latest-ref'
+import { showMcpWindow } from './show-window'
 
 export async function answerMcpRequest(
   request: McpRequest,
@@ -32,9 +34,12 @@ export async function answerMcpRequest(
  *  it; a write that changed nothing App renders does not hold it longer. */
 export const RENDER_WAIT_MS = 1000
 
-export function useMcpBridgeHost(source: McpKeyboardSource, tools: McpToolRegistry = MCP_TOOLS): void {
+/** `autoApprove` is read when a write asks for approval, so a change applies
+ *  to the writes still queued. */
+export function useMcpBridgeHost(source: McpKeyboardSource, autoApprove: boolean, tools: McpToolRegistry = MCP_TOOLS): void {
   const sourceRef = useRef(source)
   sourceRef.current = source
+  const autoApproveRef = useLatestRef(autoApprove)
   // Waiters of context.rendered, released after the next commit (sourceRef
   // holds that render's keyboard by then).
   const renderWaitersRef = useRef(new Set<() => void>())
@@ -49,7 +54,11 @@ export function useMcpBridgeHost(source: McpKeyboardSource, tools: McpToolRegist
       now: () => Date.now(),
       writer: {
         actions: () => sourceRef.current.actions ?? null,
-        approve: requestMcpApproval,
+        approve: (approval, signal) => {
+          const auto = autoApproveRef.current
+          if (!auto) void showMcpWindow()
+          return requestMcpApproval(approval, signal, auto)
+        },
         endApproval: endMcpApproval,
         clearKeymapHistory: () => sourceRef.current.keymapEditorRef?.current?.clearHistory(),
       },
@@ -79,5 +88,5 @@ export function useMcpBridgeHost(source: McpKeyboardSource, tools: McpToolRegist
       stopCancels()
       for (const controller of running.values()) controller.abort()
     }
-  }, [tools])
+  }, [tools, autoApproveRef])
 }
