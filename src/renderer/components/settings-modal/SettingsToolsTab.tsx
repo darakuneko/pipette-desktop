@@ -291,6 +291,8 @@ export function SettingsToolsTab({
             disabled={!(appConfig.config.trayResident ?? false)}
           />
 
+          <McpSettings />
+
           <SettingsToggleRow
             rowTestId="settings-debug-mode-row"
             toggleTestId="settings-debug-mode-toggle"
@@ -302,8 +304,6 @@ export function SettingsToolsTab({
             on={debugMode}
             onToggle={() => appConfig.set('debugMode', !debugMode)}
           />
-
-          <McpSettings />
         </div>
       </section>
 
