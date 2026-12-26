@@ -1,5 +1,5 @@
 {
-  "version": "0.1.138",
+  "version": "0.1.139",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -1043,7 +1043,9 @@
     "debugModeDescription": "トラブル調べる用にログファイル書き出すよ☆ オフにしたらログファイル消しちゃうからね",
     "debugModeLogPath": "ログファイルはここだよ☆ {{path}}",
     "mcpEnabled": "MCP 連携っしょ☆",
-    "mcpEnabledDescription": "Pipette 動いてる間、Claude Desktop とかの MCP クライアントがキーボード見れるし、毎回 OK したら変更もできちゃうよ☆",
+    "mcpEnabledDescription": "Pipette 動いてる間、Claude Desktop とかの MCP クライアントがキーボード見れるし、変更もできちゃうよ☆ 自動 OK がオフなら、変更のたびに OK してね",
+    "mcpAutoApprove": "MCP の変更は自動で OK☆",
+    "mcpAutoApproveDescription": "MCP クライアントの変更、確認なしでキーボードに書き込んじゃうよ！ ロック解除が必要な変更のときは、解除だけお願いね☆",
     "mcpStatusListening": "MCP クライアント待ちだよ☆（いま {{count}} 個つながってる）: {{endpoint}}",
     "mcpStatusStarting": "起動中だよ☆…",
     "mcpStatusFailed": "起動できなかった…: {{error}}。いったんオフにしてまたオンにすれば再チャレンジだよ☆",
@@ -2259,13 +2261,17 @@
   "mcp": {
     "approval": {
       "title": "MCP クライアントからの変更、OK する？",
+      "autoTitle": "MCP クライアントの変更を書き込み中だよ（自動 OK）",
       "description": "MCP クライアントが {{tool}} でこのキーボードいじりたいって言ってるよ☆ OK するまで何も書き込まないから安心してね",
+      "autoDescription": "自動 OK がオンだから、MCP クライアントが {{tool}} でお願いしてきた変更を確認なしで書き込んでるよ☆",
       "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
       "before": "前",
       "after": "後",
       "none": "（なし）",
       "more": "…あと {{count}} 件あるよ",
       "approve": "OK☆",
+      "alwaysApprove": "次から自動で OK☆",
+      "hideAuto": "この自動 OK ボタン、次から出さなくていいよ",
       "reject": "ムリ",
       "section": {
         "keys": "キーマップ",

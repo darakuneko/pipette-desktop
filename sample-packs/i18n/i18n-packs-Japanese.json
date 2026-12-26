@@ -1,5 +1,5 @@
 {
-  "version": "0.1.138",
+  "version": "0.1.139",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -1053,7 +1053,9 @@
     "debugModeDescription": "不具合の調査用にログファイルを書き出します。オフにするとログファイルを削除します",
     "debugModeLogPath": "ログファイル: {{path}}",
     "mcpEnabled": "MCP 連携",
-    "mcpEnabledDescription": "Pipette の起動中、Claude Desktop などの MCP クライアントからキーボードの読み取りと、毎回の承認を経た変更ができるようにします",
+    "mcpEnabledDescription": "Pipette の起動中、Claude Desktop などの MCP クライアントからキーボードの読み取りと変更ができるようにします。自動承認がオフの間は、変更のたびに承認が必要です",
+    "mcpAutoApprove": "MCP の変更を自動承認",
+    "mcpAutoApproveDescription": "MCP クライアントからの変更を、確認なしでキーボードに書き込みます。ロックの解除が必要な変更では、解除操作は引き続き必要です",
     "mcpStatusListening": "MCP クライアントの接続を待っています（接続中 {{count}}）: {{endpoint}}",
     "mcpStatusStarting": "起動しています…",
     "mcpStatusFailed": "起動できませんでした: {{error}}。オフにしてからもう一度オンにすると再試行します。",
@@ -2259,13 +2261,17 @@
   "mcp": {
     "approval": {
       "title": "MCP クライアントからの変更の承認",
+      "autoTitle": "MCP クライアントからの変更を適用中（自動承認）",
       "description": "MCP クライアントが {{tool}} でこのキーボードの変更を求めています。承認するまで何も書き込みません。",
+      "autoDescription": "自動承認がオンのため、MCP クライアントが {{tool}} で求めた変更を確認なしで適用しています。",
       "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
       "before": "変更前",
       "after": "変更後",
       "none": "（なし）",
       "more": "…ほか {{count}} 件",
       "approve": "承認",
+      "alwaysApprove": "次回以降は自動承認",
+      "hideAuto": "次回からこの自動承認ボタンを表示しない",
       "reject": "拒否",
       "section": {
         "keys": "キーマップ",

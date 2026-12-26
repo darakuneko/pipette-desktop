@@ -96,7 +96,7 @@ What you can do depends on whether you connect a Google account. Editing and mos
 | Offline editing (`.pipette` without a keyboard) | ✅ | ✅ |
 | Typing Test & Typing View | ✅ | ✅ |
 | Analyze — typing analytics (heatmaps · ergonomics · bigrams · layout comparison · per-app) | ✅ | ✅ |
-| MCP Integration — an AI assistant reads the keyboard and typing statistics, and changes the keyboard with your approval each time | ✅ | ✅ |
+| MCP Integration — an AI assistant reads the keyboard and typing statistics, and changes the keyboard with your approval (or automatically, if you turn auto-approve on) | ✅ | ✅ |
 | Download community language / theme / key-label packs from Hub | ✅ | ✅ |
 | Cloud Sync — snapshots / favorites / settings across devices | ❌ | ✅ |
 | Download remote-only keyboards on demand | ❌ | ✅ |
@@ -2437,7 +2437,7 @@ A pre-release (beta) of Pipette is offered both betas and releases; a release is
 
 ### 6.8 MCP Integration
 
-**MCP Integration** in the Tools tab lets an MCP client — an AI assistant app such as Claude Desktop or Claude Code — read your keyboard and typing statistics through Pipette and, with your approval each time, change the keyboard. The client talks to Pipette only while Pipette is running and the toggle is ON (default OFF). It is a machine-local setting — it is not synced to other devices via Cloud Sync.
+**MCP Integration** in the Tools tab lets an MCP client — an AI assistant app such as Claude Desktop or Claude Code — read your keyboard and typing statistics through Pipette and change the keyboard. Each change waits for your approval unless you turn on auto-approve (see [Auto-Approving Changes](#auto-approving-changes)). The client talks to Pipette only while Pipette is running and the toggle is ON (default OFF). It is a machine-local setting — it is not synced to other devices via Cloud Sync.
 
 ![Settings — MCP Integration](screenshots/settings-mcp.png)
 
@@ -2456,8 +2456,8 @@ Turning the toggle OFF stops the connection at once; the client's calls fail unt
 | Read the keyboard | `list_keyboards`, `get_status`, `get_keymap`, `get_dynamic_entries`, `get_macros`, `get_qmk_settings`, `get_lighting`, `get_encoders`, `get_layout_options` | No |
 | Read typing statistics | `get_typing_summary`, `get_wpm_trend`, `get_key_heatmap`, `get_bigram_stats`, `get_ergonomics`, `get_layer_usage`, `get_tapping_term_analysis`, `get_rollover`, `get_typing_profile`, `get_weekly_report`, `get_streak_goal`, `compare_layouts` | No |
 | Snapshots and backups | `list_snapshots`, `diff_snapshot`, `list_backups` | No |
-| Change the keyboard | `set_keys`, `set_combo`, `set_tap_dance`, `set_key_override`, `set_alt_repeat_key`, `set_macro`, `set_qmk_setting`, `set_lighting`, `set_encoder`, `set_layout_options`, `restore_snapshot` | Every time |
-| Change Pipette's settings for the keyboard | `set_layer_name`, `set_finger_assignment` | Every time |
+| Change the keyboard | `set_keys`, `set_combo`, `set_tap_dance`, `set_key_override`, `set_alt_repeat_key`, `set_macro`, `set_qmk_setting`, `set_lighting`, `set_encoder`, `set_layout_options`, `restore_snapshot` | Every time, unless auto-approve is on |
+| Change Pipette's settings for the keyboard | `set_layer_name`, `set_finger_assignment` | Every time, unless auto-approve is on |
 | Save | `save_snapshot` (a named snapshot in the snapshot list, synced like yours), `save_practice_text` (a Typing Test text), `export_keymap` (opens the save dialog: `.vil`, PDF or `keymap.c`; you pick where to save) | No |
 
 The keyboard tools act on the keyboard whose keymap Pipette is showing. A keyboard that is only listed on the device selection screen does not count, so select a keyboard from the device list in Pipette to show its keymap first. While no keymap is shown, `get_status` returns `{ shown: false }`, the other keyboard tools return an error, and the typing statistics tools need a keyboard's `uid` (from `list_keyboards`).
@@ -2468,11 +2468,13 @@ The client also gets two prompts — **optimize-keymap** (suggest keymap changes
 
 #### Approving a Change
 
-Nothing is written to the keyboard until you approve it in Pipette's window. A change request opens the **Approve a change from an MCP client** modal, which names the tool and lists the changes with their **Before** and **After** values (up to 200 rows per section; the rest are counted as **…and N more**):
+Unless auto-approve is on, nothing is written to the keyboard until you approve it in Pipette's window. A change request opens the **Approve a change from an MCP client** modal, which names the tool and lists the changes with their **Before** and **After** values (up to 200 rows per section; the rest are counted as **…and N more**):
 
 ![MCP approval](screenshots/mcp-approval.png)
 
 - **Approve** writes the change. The modal stays open showing **Applying…** until the write ends, and the window cannot be used meanwhile.
+- **Auto-approve from now on** approves this change and turns auto-approve on (see [Auto-Approving Changes](#auto-approving-changes)).
+- **Don't show the auto-approve button again** takes the button and this checkbox out of the modal from the next request on. You can still turn auto-approve on in Settings.
 - **Reject** writes nothing; the client is told you rejected it. Closing the modal (the close button or Escape) rejects the change the same way; a click outside the modal does nothing.
 - Before asking, Pipette checks that the values the request was built from still match. If they no longer match (for example after an earlier request or an edit in the window), or the keyboard was switched or disconnected, the request ends without asking and without writing anything; the client has to read again and retry.
 - A request that changes nothing (every value already matches) returns without asking.
@@ -2480,11 +2482,22 @@ Nothing is written to the keyboard until you approve it in Pipette's window. A c
 - If you edit the same values in the window while the request waits, the request is refused rather than written over your edit; the client has to read again and retry.
 - Pipette cancels a request when the client cancels the call or disconnects, or when its own time limit passes (about 4 minutes before the write must have started; 5 minutes for the whole request). A cancelled request leaves the queue, and its approval window or Unlock dialog closes without writing anything. A write that has already started always runs to the end.
 
-**Unlocking:** Pipette never unlocks the keyboard by itself. When a change needs the keyboard unlocked, the Unlock dialog opens after you approve, and you unlock it with the keys it shows. While the keyboard is locked, this is needed for a macro change (Vial requires it for macros), for `restore_snapshot`, and for a change that puts `QK_BOOT` or another reset keycode on a key, combo, tap dance, key override, alt repeat key or encoder. Cancelling the Unlock dialog cancels the change.
+**Unlocking:** Pipette never unlocks the keyboard by itself, also with auto-approve on. When a change needs the keyboard unlocked, the Unlock dialog opens after the approval, and you unlock it with the keys it shows. While the keyboard is locked, this is needed for a macro change (Vial requires it for macros), for `restore_snapshot`, and for a change that puts `QK_BOOT` or another reset keycode on a key, combo, tap dance, key override, alt repeat key or encoder. If an unlock is already in progress, any change to the keyboard waits for it, because the keyboard ignores changes until it ends. Cancelling the Unlock dialog cancels the change.
+
+#### Auto-Approving Changes
+
+**Auto-approve MCP changes** in the Tools tab (default OFF, shown while **MCP Integration** is ON) writes every change from an MCP client without asking you, `restore_snapshot` and tapping term changes included. The approval modal's **Auto-approve from now on** button turns on the same setting. To turn it OFF, disconnect the keyboard to go back to the device selection screen, then use the toggle in Settings.
+
+- While a change is written, a modal shows what is being applied, and the window cannot be used meanwhile. It has nothing to answer.
+- Pipette does not bring its window to the front for an auto-approved change. It does when it needs you: for the Unlock dialog, or for the save dialog of `export_keymap`.
+- The other checks stay: if the values no longer match the ones the request was built from, or the keyboard was switched, nothing is written and the client gets an error. Backups are saved as usual.
+- It is a machine-local setting and is not synced. Turning **MCP Integration** OFF keeps it, so it applies again when you turn the integration back ON.
+
+> **Note**: With auto-approve ON, you do not see a change before it is written, and any program running as your user on this PC that connects to Pipette's MCP integration can change the keyboard without being asked. Turn it on only if you trust the clients you use.
 
 #### Backups
 
-Before writing the keyboard, Pipette saves a backup of the keyboard's current state. A client can list them with `list_backups` and put one back with `restore_snapshot` (which asks for your approval again).
+Before writing the keyboard, Pipette saves a backup of the keyboard's current state. A client can list them with `list_backups` and put one back with `restore_snapshot` (which asks for your approval again unless auto-approve is on).
 
 > **Note**: MCP backups are stored only on this PC, in the `mcp/backups/` folder of the data folder, and are not synced. Only the last 10 per keyboard are kept; older ones are deleted. They are not your snapshots: they do not appear in the snapshot list and do not use up its slots. To keep a state for good, or on other devices, ask for `save_snapshot`, or save a snapshot yourself. Turning MCP Integration OFF keeps the backups; Reset Keyboard Data (for that keyboard) and Reset Local Data with keyboard data selected delete them (see the [Data Guide](Data.md#mcp-integration)).
 
@@ -2494,9 +2507,9 @@ Lighting changes (`set_lighting`) are not in the backups. The answer to the clie
 
 #### Tapping Term Suggestions
 
-`get_tapping_term_analysis` reads how long you held your tap-hold keys (on this computer only) and may suggest a lower `TAPPING_TERM`. A client can apply it with `set_qmk_setting`, and the approval modal then shows a caution.
+`get_tapping_term_analysis` reads how long you held your tap-hold keys (on this computer only) and may suggest a lower `TAPPING_TERM`. A client can apply it with `set_qmk_setting`, and the modal then shows a caution.
 
-> **Note**: A suggested tapping term is an estimate from typing data, not a safety guarantee. Every change still needs your approval. Try it, and change it back if taps or holds feel wrong.
+> **Note**: A suggested tapping term is an estimate from typing data, not a safety guarantee. It still needs your approval unless auto-approve is on. Try it, and change it back if taps or holds feel wrong.
 
 ---
 

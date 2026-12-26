@@ -49,7 +49,9 @@ pub fn endpoint(user_data: &Path) -> String {
 }
 
 /// Whether a tool only reads, changes a store without asking, or changes
-/// the keyboard or its settings after the user's approval in the window.
+/// the keyboard or its settings after the user's approval in the window (the
+/// app's auto-approve setting gives it without asking). `export_keymap` is a
+/// write too: the user answers its save dialog.
 /// Saves and writes run one at a time; only a write shows the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolKind {
@@ -60,7 +62,7 @@ pub enum ToolKind {
 
 impl ToolKind {
     /// How long a request may wait for the page's answer; a write includes
-    /// the user's approval. The page gives up on a write sooner
+    /// the user's approval when it is asked. The page gives up on a write sooner
     /// (src/renderer/mcp/run-approved-write.ts), so it never writes after
     /// the bridge has answered.
     pub fn timeout(self) -> Duration {

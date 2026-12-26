@@ -101,6 +101,7 @@ function harness(initial: KeyboardState = deviceState(), outcome: McpApprovalOut
     setVialRGB: vi.fn(async (mode, speed, h, s, v) => update({ vialRGBMode: mode, vialRGBSpeed: speed, vialRGBHue: h, vialRGBSat: s, vialRGBVal: v })),
     requestUnlock: vi.fn(() => order.push('unlock')),
     waitForUnlock: vi.fn(async () => {}),
+    pendingMacroWrites: vi.fn(() => null),
     rejectPendingUnlock: vi.fn(),
   }
   const actions = fake as unknown as Actions
@@ -442,6 +443,30 @@ describe('export_keymap', () => {
     await expect(exportKeymap({ format: 'doc' }, h.context)).rejects.toThrow('vil, pdf or c')
   })
 
+  it('brings the window up before it opens the save dialog', async () => {
+    const h = harness()
+    const order: string[] = []
+    api.windowShow.mockImplementation(async () => {
+      order.push('show')
+      return true
+    })
+    api.saveLayout.mockImplementation(async () => {
+      order.push('dialog')
+      return { success: true, filePath: '/x.vil' }
+    })
+    await exportKeymap({ format: 'vil' }, h.context)
+    expect(order).toEqual(['show', 'dialog'])
+  })
+
+  it('opens the save dialog also when the window cannot be shown', async () => {
+    const h = harness()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.windowShow.mockRejectedValue(new Error('no window'))
+    api.saveLayout.mockResolvedValue({ success: true, filePath: '/x.vil' })
+    await expect(exportKeymap({ format: 'vil' }, h.context)).resolves.toMatchObject({ saved: true })
+    expect(error).toHaveBeenCalled()
+  })
+
   it('exports the keyboard as it is when its queued turn comes', async () => {
     const h = harness()
     api.exportKeymapC.mockResolvedValue({ success: true, filePath: '/x.c' })
@@ -458,6 +483,7 @@ describe('export_keymap', () => {
     cancelled.abort()
     await expect(exportKeymap({ format: 'vil' }, { ...h.context, signal: cancelled.signal })).rejects.toThrow(CANCELLED)
     expect(api.saveLayout).not.toHaveBeenCalled()
+    expect(api.windowShow).not.toHaveBeenCalled()
     const later = new AbortController()
     api.saveLayout.mockImplementation(async () => {
       later.abort()

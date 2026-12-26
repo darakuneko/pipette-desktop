@@ -1,5 +1,5 @@
 {
-  "version": "0.1.138",
+  "version": "0.1.139",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -1043,7 +1043,9 @@
     "debugModeDescription": "不具合を調べるためにログファイルを書き出しますえ。オフにしはったらログファイルを消しますえ",
     "debugModeLogPath": "ログファイルはこちらどすえ: {{path}}",
     "mcpEnabled": "MCP 連携どすえ",
-    "mcpEnabledDescription": "Pipette が動いてる間、Claude Desktop なんかの MCP クライアントからキーボードを読んだり、毎回承認しはったら変えたりできますえ",
+    "mcpEnabledDescription": "Pipette が動いてる間、Claude Desktop なんかの MCP クライアントからキーボードを読んだり変えたりできますえ。自動承認がオフの間は、変えるたんびに承認が要りますえ",
+    "mcpAutoApprove": "MCP の変更は自動で承認しますえ",
+    "mcpAutoApproveDescription": "MCP クライアントからの変更を、確認せんとキーボードに書き込みますえ。ロックを外さなあかん変更のときは、外すのだけはお願いしますえ",
     "mcpStatusListening": "MCP クライアントのお越しを待ってますえ（接続中 {{count}}）: {{endpoint}}",
     "mcpStatusStarting": "起動してますえ…",
     "mcpStatusFailed": "起動できしまへんどした: {{error}}。いっぺんオフにして、もういっぺんオンにしたら試し直しますえ。",
@@ -2259,13 +2261,17 @@
   "mcp": {
     "approval": {
       "title": "MCP クライアントからの変更、承認しはりますか",
+      "autoTitle": "MCP クライアントからの変更を書き込んでますえ（自動承認）",
       "description": "MCP クライアントが {{tool}} でこのキーボードを変えたい言うてはります。承認しはるまで何も書き込みまへん。",
+      "autoDescription": "自動承認がオンどすさかい、MCP クライアントが {{tool}} で言うてきはった変更を、確認せんと書き込んでますえ。",
       "key": "レイヤー {{layer}} · 行 {{row}}、列 {{col}}",
       "before": "変更前",
       "after": "変更後",
       "none": "（なし）",
       "more": "…ほかに {{count}} 件おすえ",
       "approve": "承認しますえ",
+      "alwaysApprove": "次からは自動で承認しますえ",
+      "hideAuto": "次からこの自動承認のボタンは出さんといておくれやす",
       "reject": "お断りします",
       "section": {
         "keys": "キーマップ",

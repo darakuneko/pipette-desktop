@@ -2,6 +2,7 @@
 
 import { useMcpBridgeHost } from '../mcp/use-mcp-bridge-host'
 import type { McpKeyboardSource } from '../mcp/tools/context'
+import { useAppConfig } from './useAppConfig'
 import { useStartupNotification } from './useStartupNotification'
 import { useUpdateCheck } from './useUpdateCheck'
 
@@ -11,7 +12,9 @@ import { useUpdateCheck } from './useUpdateCheck'
  *  before its disconnected view returns, and passes the keyboard the MCP
  *  tools read. */
 export function useStartupPrompts(mcpSource: McpKeyboardSource) {
-  useMcpBridgeHost(mcpSource)
+  const { config } = useAppConfig()
+  // Unset, also while the config is still loading, means the user is asked.
+  useMcpBridgeHost(mcpSource, config.mcpAutoApprove === true)
   const startupNotification = useStartupNotification()
   const updateCheck = useUpdateCheck(startupNotification)
   return { startupNotification, updateCheck }

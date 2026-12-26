@@ -14,6 +14,7 @@ import { keyboardMacros } from '../../hooks/keyboard-macros'
 import { buildKeymapC, buildKeymapPdf } from '../../hooks/keymap-file-builders'
 import { emitTypingTestTextsChanged } from '../../hooks/useTypingTestTexts'
 import { CANCELLED, runSerializedWrite, SWITCHED } from '../run-approved-write'
+import { showMcpWindow } from '../show-window'
 import { asArgs, optionalString } from './args'
 import { requireWriter, type McpToolContext } from './context'
 
@@ -66,10 +67,18 @@ export async function exportKeymap(args: unknown, context: McpToolContext): Prom
   if (!FORMATS.includes(format as Format)) throw new Error('format must be vil, pdf or c')
   // Queued with the writes, so the dialog never opens over an approval.
   return runSerializedWrite(context, async (signal) => {
-    if (signal.aborted) throw new Error(CANCELLED)
-    // Read again: a write queued before this one may have changed it.
-    const keyboard = context.keyboard()
-    if (keyboard?.state.uid !== requested.state.uid) throw new Error(SWITCHED)
+    const current = () => {
+      if (signal.aborted) throw new Error(CANCELLED)
+      const keyboard = context.keyboard()
+      if (keyboard?.state.uid !== requested.state.uid) throw new Error(SWITCHED)
+      return keyboard
+    }
+    current()
+    // The user answers the save dialog, so the window must be up.
+    await showMcpWindow()
+    // Read again: a write queued before this one, or a switch while the
+    // window came up, may have changed it.
+    const keyboard = current()
     const { state } = keyboard
     // The editor's exports name the file after the device (useFileIO in App).
     const fileName = `${keyboard.deviceName}_current`

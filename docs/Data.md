@@ -70,6 +70,7 @@ General preferences that apply across all keyboards.
 | Monitor App enabled | Whether to capture the active application name during typing-analytics recording. Required for the App filter and By App tab in Analyze |
 | Debug Mode | Whether the app writes its log files (see [Logs](#logs)) |
 | MCP Integration | Whether MCP clients can connect (see [MCP Integration](#mcp-integration)) |
+| MCP auto-approve | Whether changes from MCP clients are written without asking, and whether the approval window offers it |
 
 ### Per-Keyboard Settings
 

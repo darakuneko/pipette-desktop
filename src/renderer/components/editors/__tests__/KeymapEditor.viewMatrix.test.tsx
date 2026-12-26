@@ -434,7 +434,7 @@ describe('KeymapEditor — View Matrix modal', () => {
   })
 
   it('closes when an MCP write asks for approval; Escape then rejects only the request', async () => {
-    render(<><KeymapEditor {...defaultProps} /><McpApprovalModal /></>)
+    render(<><KeymapEditor {...defaultProps} /><McpApprovalModal unlockDialogOpen={false} /></>)
     openFromCard()
     let outcome: Promise<string> | undefined
     act(() => { outcome = requestMcpApproval({ tool: 'set_keys', backup: false }) })
@@ -481,7 +481,7 @@ describe('KeymapEditor — View Matrix modal', () => {
   })
 
   it('does not focus the overlay menu button behind an MCP approval that closed the modal', () => {
-    render(<><KeymapEditor {...defaultProps} /><McpApprovalModal /></>)
+    render(<><KeymapEditor {...defaultProps} /><McpApprovalModal unlockDialogOpen={false} /></>)
     openFromCard()
     act(() => { void requestMcpApproval({ tool: 'set_keys', backup: false }) })
     expect(screen.queryByTestId('view-matrix-modal')).not.toBeInTheDocument()

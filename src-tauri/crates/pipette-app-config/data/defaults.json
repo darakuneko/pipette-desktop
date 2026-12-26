@@ -51,7 +51,9 @@
     "packsPulledOnce",
     "updateSkippedVersion",
     "debugMode",
-    "mcpEnabled"
+    "mcpEnabled",
+    "mcpAutoApprove",
+    "mcpHideAutoApproveButton"
   ],
   "zoomFactor": {
     "min": 50,

@@ -38,6 +38,8 @@ export interface McpKeyboardActions {
   setKeyOverrideEntry: (index: number, entry: KeyOverrideEntry) => Promise<void>
   setAltRepeatKeyEntry: (index: number, entry: AltRepeatKeyEntry) => Promise<void>
   setMacroBuffer: (buffer: number[], parsedMacros?: MacroAction[][]) => Promise<void>
+  /** The macro writes still running (a save in the window), or null. */
+  pendingMacroWrites: () => Promise<void> | null
   /** Records a QMK setting the caller wrote to the device. */
   updateQmkSettingsValue: (qsid: number, data: number[]) => void
   setEncoder: (layer: number, idx: number, direction: number, keycode: number) => Promise<void>
@@ -62,7 +64,8 @@ export interface McpKeyboardActions {
 export interface McpWriter {
   /** The writers, or null while App has not passed them. */
   actions: () => McpKeyboardActions | null
-  /** Asks the user in the approval modal; an aborted `signal` cancels. */
+  /** Asks the user in the approval modal, or approves at once while
+   *  auto-approve is on; an aborted `signal` cancels. */
   approve: (request: McpApprovalRequest, signal: AbortSignal) => Promise<McpApprovalOutcome>
   /** Closes the modal an approved request kept open while it was written. */
   endApproval: () => void

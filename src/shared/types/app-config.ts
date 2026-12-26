@@ -128,6 +128,14 @@ export interface AppConfig {
    * `debugMode` it has no stored default, so the config file keeps the
    * bytes the 0.4 build's store wrote. Per machine, not synced. */
   mcpEnabled?: boolean
+  /** Write an MCP client's changes without asking in the approval modal
+   * (the keyboard unlock is still asked). Unset means off, with no stored
+   * default, as for `mcpEnabled`. Per machine, not synced. */
+  mcpAutoApprove?: boolean
+  /** Leave the auto-approve button and its checkbox out of the MCP approval
+   * modal (`McpApprovalModal.tsx`). Unset means off, with no stored default,
+   * as for `mcpEnabled`. Per machine, not synced. */
+  mcpHideAutoApproveButton?: boolean
 }
 
 // src-tauri/crates/pipette-app-config/data/defaults.json copies the zoom
@@ -162,6 +170,8 @@ export const SETTABLE_APP_CONFIG_KEYS: ReadonlySet<keyof AppConfig> = new Set([
   'updateSkippedVersion',
   'debugMode',
   'mcpEnabled',
+  'mcpAutoApprove',
+  'mcpHideAutoApproveButton',
 ])
 
 export const DEFAULT_APP_CONFIG: AppConfig = {

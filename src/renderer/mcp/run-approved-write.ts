@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The steps every MCP write takes: show what changes and wait for the
-// user's approval, check nothing moved meanwhile, unlock when needed,
-// check again, save a backup, write, and report. The approval modal stays
-// open (applying) from the approval until the write ends, so the window
-// cannot be used meanwhile.
+// user's approval (auto-approve answers it at once), check nothing moved
+// meanwhile, unlock when needed, check again, save a backup, write, and
+// report. The approval modal stays open (applying) from the approval until
+// the write ends, so the window cannot be used meanwhile.
 //
 // The "before" fingerprint the tool read when it was called is compared
 // with a fresh read when the write's turn comes, after the approval and
@@ -103,6 +103,16 @@ function shownUid(context: McpToolContext): string | null {
   return context.keyboard()?.state.uid ?? null
 }
 
+/** Whether the keyboard is in the middle of an unlock. The firmware then
+ *  ignores every write and echoes it back, which looks like a success. The
+ *  state's own unlock status is not refreshed when an unlock starts. */
+async function unlockInProgress(context: McpToolContext): Promise<boolean> {
+  // A VIA-only keyboard has no unlock.
+  if ((context.keyboard()?.state.vialProtocol ?? -1) < 0) return false
+  const status = await window.vialAPI.getUnlockStatus()
+  return status.inProgress && !status.unlocked
+}
+
 async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record<string, unknown>> {
   const { context, writer, actions, uid, request } = write
   const throwIfCancelled = () => {
@@ -120,13 +130,21 @@ async function runOne(write: ApprovedWrite, signal: AbortSignal): Promise<Record
     checkShown()
     if (current !== write.before) throw new Error(STALE)
   }
+  // A macro save made in the window shows in the state only once it has
+  // finished and rendered. Without waiting, the check would compare the old
+  // macros with themselves, and the write or its backup would lose the save.
+  // Another save may be queued meanwhile, so it asks again after each.
+  for (let saves = actions.pendingMacroWrites(); saves; saves = actions.pendingMacroWrites()) {
+    await saves
+    await context.rendered?.()
+  }
   await checkUnchanged()
   if (!write.hasChanges) return { changed: false }
   const outcome = await writer.approve(request, signal)
   if (outcome !== 'approved') throw new Error(OUTCOME_ERRORS[outcome])
   try {
     await checkUnchanged()
-    if (write.needsUnlock()) {
+    if (write.needsUnlock() || await unlockInProgress(context)) {
       await waitForMcpUnlock({ actions, signal, stillShown: () => shownUid(context) === uid })
     }
     await checkUnchanged()

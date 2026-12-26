@@ -6,7 +6,9 @@
 // approval modal, reads the key back with get_keymap, and restores the
 // backup the write saved with restore_snapshot (approved, then unlocked).
 // It then sets a combo (approved, read back with get_dynamic_entries) and
-// saves a practice text, which needs no approval.
+// saves a practice text, which needs no approval. Last, it approves a write
+// with the auto-approve button, after which set_keys writes with nothing to
+// answer.
 // The tests share one app session and run in order.
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -22,6 +24,8 @@ interface Keymap { keys: { row: number; col: number }[]; layers: { layer: number
 
 /** A keycode no key of the virtual keyboard holds. */
 const NEW_KEYCODE = 'KC_F24'
+/** Another, for the writes that turn auto-approve on and use it. */
+const AUTO_KEYCODE = 'KC_F23'
 const CALL_TIMEOUT_MS = 60_000
 
 /** A minimal MCP client over the sidecar's stdio: one JSON-RPC message per
@@ -192,5 +196,20 @@ describe('MCP writes', () => {
     expect(saved).toMatchObject({ saved: true, name, wordCount: 4 })
     const texts = await vialApi<{ success: boolean; data?: { name: string }[] }>('typingTestTextStoreList')
     expect(texts.data?.some((text) => text.name === name)).toBe(true)
+  })
+
+  it('writes without asking once the auto-approve button was used', async () => {
+    const set = (keycode: string) =>
+      startCall<{ changed: boolean }>('set_keys', { changes: [{ layer: 0, row: target.row, col: target.col, keycode }] })
+    const first = set(AUTO_KEYCODE)
+    await $(tid('mcp-approval-modal')).waitForDisplayed({ timeout: CALL_TIMEOUT_MS })
+    await clickInPage(tid('mcp-approval-auto'))
+    expect((await first).changed).toBe(true)
+    // Nothing is clicked from here on: the call answers by itself.
+    expect((await set(NEW_KEYCODE)).changed).toBe(true)
+    expect(await keycodeAt(target.row, target.col)).toBe(NEW_KEYCODE)
+    await $(tid('mcp-approval-modal')).waitForExist({ reverse: true, timeout: CALL_TIMEOUT_MS })
+    const config = await vialApi<{ mcpAutoApprove?: boolean }>('appConfigGetAll')
+    expect(config.mcpAutoApprove).toBe(true)
   })
 })
