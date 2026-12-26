@@ -55,7 +55,7 @@ export function McpClientConfig({ status }: { status: McpStatus }) {
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-edge bg-surface/20 px-4 py-3" data-testid="settings-mcp-client-config">
+    <div className="col-span-2 flex flex-col gap-2 rounded-lg border border-edge bg-surface/20 px-4 py-3" data-testid="settings-mcp-client-config">
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-sm font-medium text-content-secondary">{t('settings.mcpClientConfig')}</span>
