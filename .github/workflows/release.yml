@@ -137,7 +137,7 @@ jobs:
       # cargo-nextest runs the test binaries side by side, one process per
       # test; cargo test runs one binary at a time, and a few slow ones keep
       # the rest waiting. A prebuilt binary, checked against its checksum.
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9.146
           fallback: none
@@ -483,7 +483,7 @@ jobs:
         run: npx tsx scripts/update-manifest/cli.ts build --version "${GITHUB_REF_NAME#v}" --dir release-files
 
       # A version with a pre-release part (0.5.0-alpha.1) is a pre-release.
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           draft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
