@@ -8,7 +8,7 @@ import type {
   AltRepeatKeyEntry,
 } from './types/protocol'
 import { serialize as serializeKeycode, deserialize as deserializeKeycode } from './keycodes/keycodes'
-import { MAX_SETTING_WIDTH } from './qmk-settings-normalize'
+import { MAX_SETTING_WIDTH, qmkSettingWidth } from './qmk-settings-normalize'
 
 // --- Helpers ---
 
@@ -263,22 +263,13 @@ function qmkSettingsToVialGui(settings: Record<string, number[]>): Record<string
   return result
 }
 
+/** The settings as the keyboard returns them: each with all the bytes it
+ *  has, not only as many as the number needs. */
 function vialGuiToQmkSettings(settings: Record<string, number>): Record<string, number[]> {
-  const result: Record<string, number[]> = {}
-  for (const [key, value] of Object.entries(settings)) {
-    if (value === 0) {
-      result[key] = [0]
-    } else {
-      const bytes: number[] = []
-      let v = value
-      while (v > 0) {
-        bytes.push(v & 0xff)
-        v = v >>> 8
-      }
-      result[key] = bytes
-    }
-  }
-  return result
+  return Object.fromEntries(Object.entries(settings).map(([qsid, value]) => [
+    qsid,
+    Array.from({ length: qmkSettingWidth(Number(qsid)) }, (_, i) => (value >>> (i * 8)) & 0xff),
+  ]))
 }
 
 // --- Format detection ---

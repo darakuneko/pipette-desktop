@@ -262,6 +262,22 @@ describe.each(backends)('useLayoutStore ($name)', (backend) => {
       expect(result.current.error).toBe('error.applyRolledBack')
     })
 
+    it('says that the macros do not fit when applyVilFile refuses the file', async () => {
+      mockSnapshotStoreLoad.mockResolvedValueOnce({ success: true, data: VALID_VIL_JSON })
+      const opts = createHookOptions({
+        applyVilFile: vi.fn(async (): Promise<ApplyVilResult> => ({ ok: false, reason: 'macrosTooLarge' })),
+      })
+      const { result } = renderHook(() => useLayoutStore(opts))
+
+      let ok: boolean | undefined
+      await act(async () => {
+        ok = await result.current.loadLayout('entry-1')
+      })
+
+      expect(ok).toBe(false)
+      expect(result.current.error).toBe('error.macrosTooLarge')
+    })
+
     it('sets error.applyNotRolledBack when applyVilFile resolves rolledBack: false', async () => {
       mockSnapshotStoreLoad.mockResolvedValueOnce({ success: true, data: VALID_VIL_JSON })
       const opts = createHookOptions({

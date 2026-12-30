@@ -199,6 +199,9 @@ describe('applyVilFile HID backup and rollback', () => {
       isDummy: false,
       unlockStatus: { unlocked: true, inProgress: false, keys: [] },
       supportedQsids: new Set([1, 2]),
+      // The keyboard has every key of VALID_VIL, with another keycode.
+      keymap: new Map(Object.keys(VALID_VIL.keymap).map((position) => [position, 5])),
+      macroCount: 1,
       // parsedMacros: [] sidesteps splitMacroBuffer/deserializeMacro entirely
       // for serialize()'s macroJson field — irrelevant to these tests, which
       // only care about the raw macroBuffer array passed to setMacroBuffer.
@@ -225,17 +228,20 @@ describe('applyVilFile HID backup and rollback', () => {
   })
 
   it('B2: a mid-apply setKeycode failure rewrites the backup keymap and reports rolledBack: true, leaving state unchanged', async () => {
+    let failed = false
     const setKeycode = vi.fn(async (_layer: number, row: number, col: number) => {
-      // Fails on the 5th distinct keymap entry (layer 0, row 1, col 5 —
-      // VALID_VIL's keycode for '0,1,5') so the first four keys and the
-      // rollback's own (single) backup key are all still observable.
-      if (row === 1 && col === 5) throw new Error('device write failed')
+      // Fails once, on VALID_VIL's keycode for '0,1,5', after it wrote
+      // '0,0,0'.
+      if (!failed && row === 1 && col === 5) {
+        failed = true
+        throw new Error('device write failed')
+      }
     })
     window.vialAPI = stubVialAPI({ setKeycode })
 
     const { result } = renderHook(() =>
       useHarness(baseHidState({
-        keymap: new Map([['0,0,0', 5]]),
+        keymap: new Map([['0,1,5', 6], ['0,0,0', 5]]),
         macroBufferSize: 0,
       })),
     )
@@ -273,11 +279,11 @@ describe('applyVilFile HID backup and rollback', () => {
 
     expect(applyResult).toEqual({ ok: false, rolledBack: false })
     expect(result.current.state.keymapRestoreSeq).toBe(1)
-    expect(result.current.state.keymap.size).toBe(0)
+    expect(result.current.state.keymap.get('0,0,0')).toBe(5)
   })
 
   it('B4: rollback pads a shorter backup macro buffer with zeros up to macroBufferSize', async () => {
-    const setKeycode = vi.fn(async () => { throw new Error('apply failed') })
+    const setKeycode = vi.fn(async () => {}).mockRejectedValueOnce(new Error('apply failed'))
     const setMacroBuffer = vi.fn(async () => {})
     window.vialAPI = stubVialAPI({ setKeycode, setMacroBuffer })
 
@@ -305,7 +311,7 @@ describe('applyVilFile HID backup and rollback', () => {
     // the ref directly (rather than going through setState) sidesteps
     // React's update-flush timing, which otherwise makes this race hard
     // to reproduce deterministically in a test.
-    const setKeycode = vi.fn(async () => {
+    const setKeycode = vi.fn(async () => {}).mockImplementationOnce(async () => {
       if (capturedStateRef) capturedStateRef.current = { ...capturedStateRef.current, macroBufferSize: 0 }
       throw new Error('device write failed')
     })
@@ -428,7 +434,7 @@ describe('applyVilFile HID backup and rollback', () => {
       await result.current.applyVilFile(VALID_VIL)
     })
 
-    expect(setMacroBuffer).toHaveBeenCalledWith(VALID_VIL.macros)
-    expect(result.current.state.macroBuffer).toEqual(VALID_VIL.macros)
+    expect(setMacroBuffer).toHaveBeenCalledWith([0, 0])
+    expect(result.current.state.macroBuffer).toEqual([0, 0])
   })
 })

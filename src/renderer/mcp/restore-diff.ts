@@ -4,7 +4,8 @@
 // the approval request of restore_snapshot. It covers what applyVilFile
 // (useKeyboardPersistence.ts) writes: keymap, encoders, macros, layout
 // options, the dynamic entries, the QMK settings the keyboard supports, and
-// the layer names (a name the file lacks becomes empty).
+// the layer names. Both files are ones that `limitVilToKeyboard`
+// (hooks/limit-vil-to-keyboard.ts) has narrowed.
 
 import { serialize } from '../../shared/keycodes/keycodes'
 import { withSerializeProtocol } from '../../shared/keycodes/with-protocol'
@@ -37,10 +38,11 @@ function keyChanges(current: VilFile, target: VilFile): McpKeyChange[] {
   })
 }
 
-/** Over the current layer count, as applyVilFile writes them. */
+/** Over the current layer count; as in applyVilFile, a layer the file has no
+ *  name for keeps its own. */
 function layerNameChanges(current: VilFile, target: VilFile): McpValueChange[] {
   return (current.layerNames ?? []).flatMap((name, i) => {
-    const after = target.layerNames?.[i] ?? ''
+    const after = target.layerNames?.[i] ?? name
     return name === after ? [] : [{ label: String(i), before: name, after }]
   })
 }
@@ -65,9 +67,8 @@ function macroChanges(current: VilFile, target: VilFile): McpValueChange[] {
   return [{ label: '*', before: json(current.macros), after: json(target.macros) }]
 }
 
-function qmkChanges(current: VilFile, target: VilFile, supported: ReadonlySet<number>): McpValueChange[] {
+function qmkChanges(current: VilFile, target: VilFile): McpValueChange[] {
   return Object.entries(target.qmkSettings).flatMap(([qsid, value]) => {
-    if (!supported.has(Number(qsid))) return []
     const before = (current.qmkSettings[qsid] ?? []).join(',')
     const after = value.join(',')
     return before === after ? [] : [{ label: qsid, before, after }]
@@ -75,7 +76,7 @@ function qmkChanges(current: VilFile, target: VilFile, supported: ReadonlySet<nu
 }
 
 /** The approval request for writing `target` over `current`. */
-export function buildRestoreRequest(current: VilFile, target: VilFile, supportedQsids: ReadonlySet<number>): McpApprovalRequest {
+export function buildRestoreRequest(current: VilFile, target: VilFile): McpApprovalRequest {
   const groups: [McpSectionTitle, McpValueChange[]][] = [
     ['layerNames', layerNameChanges(current, target)],
     ['encoders', idChanges(current.encoderLayout, target.encoderLayout, current.vialProtocol, target.vialProtocol)],
@@ -84,7 +85,7 @@ export function buildRestoreRequest(current: VilFile, target: VilFile, supported
     ['keyOverride', listChanges(current.keyOverride, target.keyOverride)],
     ['altRepeatKey', listChanges(current.altRepeatKey, target.altRepeatKey)],
     ['macros', macroChanges(current, target)],
-    ['qmkSettings', qmkChanges(current, target, supportedQsids)],
+    ['qmkSettings', qmkChanges(current, target)],
     ['layoutOptions', current.layoutOptions === target.layoutOptions ? [] : [{ label: '', before: String(current.layoutOptions), after: String(target.layoutOptions) }]],
   ]
   return {

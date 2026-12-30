@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { resolveTappingTermMs } from '../qmk-settings-tapping-term'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -519,7 +520,7 @@ describe('QMK settings conversion', () => {
       combo: [],
       keyOverride: [],
       altRepeatKey: [],
-      qmkSettings: { '1': [0], '2': [50] },
+      qmkSettings: { '1': [0], '2': [50, 0] },
     }
     const json = vilToVialGuiJson(vil, ctx)
     const parsed = JSON.parse(json)
@@ -562,8 +563,15 @@ describe('QMK settings conversion', () => {
     const vil = vialGuiToVil(data, rawJson, [0])
 
     expect(vil.qmkSettings['1']).toEqual([0])
-    expect(vil.qmkSettings['2']).toEqual([50])
+    expect(vil.qmkSettings['2']).toEqual([50, 0])
     expect(vil.qmkSettings['6']).toEqual([0x88, 0x13])
+  })
+
+  it('gives each setting all the bytes it has on the keyboard', () => {
+    const rawJson = JSON.stringify({ version: 1, uid: 0, layout: [[['KC_NO']]], settings: { '7': 150, '20': 5, '21': 128, '999': 1 } })
+    const vil = vialGuiToVil(JSON.parse(rawJson), rawJson, [0])
+    expect(vil.qmkSettings).toEqual({ '7': [150, 0], '20': [5], '21': [128, 0, 0, 0], '999': [1, 0, 0, 0] })
+    expect(resolveTappingTermMs(vil.qmkSettings)).toBe(150)
   })
 })
 
@@ -596,7 +604,7 @@ describe('full VilFile → vial-gui → VilFile round-trip', () => {
       enabled: true,
     }],
     altRepeatKey: [{ lastKey: 0x04, altKey: 0x05, allowedMods: 0, options: 0, enabled: true }],
-    qmkSettings: { '1': [0], '2': [50] },
+    qmkSettings: { '1': [0], '2': [50, 0] },
   }
 
   const CTX: VilExportContext = {
@@ -690,7 +698,7 @@ describe('real vial-gui file import', () => {
 
     // Check QMK settings
     expect(vil.qmkSettings['1']).toEqual([0])
-    expect(vil.qmkSettings['2']).toEqual([50])
+    expect(vil.qmkSettings['2']).toEqual([50, 0])
     expect(vil.qmkSettings['6']).toEqual([0x88, 0x13]) // 5000
   })
 })

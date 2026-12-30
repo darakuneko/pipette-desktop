@@ -27,6 +27,11 @@ export function isValidMacroText(text: string): boolean {
   return /^[\x20-\x7e]*$/.test(text)
 }
 
+/** `text` without the characters that `isValidMacroText` refuses. */
+export function macroTextWithoutInvalid(text: string): string {
+  return text.replace(/[^\x20-\x7e]/g, '')
+}
+
 // --- Action types ---
 
 export type MacroAction =
