@@ -448,8 +448,8 @@ mod tests {
         assert_eq!((icon.width(), icon.height()), (36, 36));
         let pixels = icon.rgba();
         assert_eq!(pixels.len(), 36 * 36 * 4);
-        assert!(pixels.chunks_exact(4).all(|pixel| pixel[..3] == [0, 0, 0]));
-        let alphas: Vec<u8> = pixels.chunks_exact(4).map(|pixel| pixel[3]).collect();
+        assert!(pixels.as_chunks::<4>().0.iter().all(|pixel| pixel[..3] == [0, 0, 0]));
+        let alphas: Vec<u8> = pixels.as_chunks::<4>().0.iter().map(|pixel| pixel[3]).collect();
         let covered = alphas.iter().filter(|&&alpha| alpha > 0).count();
         assert!((36 * 36 / 8..36 * 36 / 2).contains(&covered), "{covered} pixels drawn");
         let opaque = alphas.iter().filter(|&&alpha| alpha == 255).count();

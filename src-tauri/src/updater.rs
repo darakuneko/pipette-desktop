@@ -670,7 +670,9 @@ mod tests {
         let record = dir.path().join("installed.json");
         let fake = FakeInstaller { version: "0.5.0-beta.3".into(), record: record.clone() };
         assert_eq!(install_after_quit(&fake, &[0; 12], dir.path()), Ending::Exit);
-        assert_eq!(std::fs::read_to_string(&record).unwrap(), r#"{"size":12,"version":"0.5.0-beta.3"}"#);
+        let written: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
+        assert_eq!(written, serde_json::json!({ "size": 12, "version": "0.5.0-beta.3" }));
         // A record that cannot be written is a failure of the install.
         let unwritable =
             FakeInstaller { version: "0.5.0-beta.3".into(), record: dir.path().join("missing/dir/x.json") };
