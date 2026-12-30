@@ -85,3 +85,22 @@ fn a_context_is_of_the_default_protocol() {
     assert_eq!(context.vial_protocol, KeycodeTable::default().protocol());
     assert_eq!(KeycodeTable::for_keyboard(&context).unwrap().serialize(0x7c00_u16), "QK_BOOT");
 }
+
+#[test]
+fn the_nkro_and_ee_hands_keys_have_their_names_and_labels() {
+    for protocol in [5, 6] {
+        let t = KeycodeTable::new(protocol);
+        for (name, c_name, label) in [
+            ("MAGIC_HOST_NKRO", "NK_ON", "NKRO On"),
+            ("MAGIC_UNHOST_NKRO", "NK_OFF", "NKRO Off"),
+            ("MAGIC_TOGGLE_NKRO", "NK_TOGG", "NKRO Toggle"),
+            ("MAGIC_EE_HANDS_LEFT", "EH_LEFT", "EEH Left"),
+            ("MAGIC_EE_HANDS_RIGHT", "EH_RGHT", "EEH Right"),
+        ] {
+            let code = t.deserialize(name);
+            assert_eq!(t.serialize(code), name, "protocol {protocol}");
+            assert_eq!(t.serialize_for_c_export(code), c_name, "protocol {protocol}");
+            assert_eq!(t.code_to_label(code), label, "protocol {protocol}");
+        }
+    }
+}
