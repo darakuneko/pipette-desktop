@@ -6958,6 +6958,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "pipette-vial"
+version = "0.0.0"
+dependencies = [
+ "hex",
+ "lzma-rs",
+ "pipette-hid",
+ "pipette-js-json",
+ "pipette-protocol",
+ "pipette-virtual-device",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "xz4rust",
+]
+
+[[package]]
 name = "pipette-virtual-device"
 version = "0.0.0"
 dependencies = [
