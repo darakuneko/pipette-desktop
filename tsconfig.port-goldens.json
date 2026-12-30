@@ -1,0 +1,6 @@
+{
+  // The scripts that record fixtures for the Rust crates. They import
+  // renderer modules, so they need the renderer's options (JSX, DOM).
+  "extends": "./tsconfig.renderer.json",
+  "include": ["scripts/port-goldens/**/*.ts", "src/renderer/*.d.ts"]
+}
