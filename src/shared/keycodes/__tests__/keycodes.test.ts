@@ -17,6 +17,7 @@ import {
   findByRecorderAlias,
   findByQmkId,
   keycodeLabel,
+  codeToLabel,
   keycodeTooltip,
   recreateKeycodes,
   recreateKeyboardKeycodes,
@@ -1185,6 +1186,42 @@ describe('createCustomUserKeycodes()', () => {
     expect(kc0).toBeDefined()
     // When name is missing, cExportId should be undefined so it falls back to qmkId (USER00)
     expect(kc0!.cExportId).toBeUndefined()
+  })
+})
+
+// --- Behavior mode keycodes ---
+
+describe('NKRO and EE_HANDS keycodes', () => {
+  describe.each([
+    ['v5', 5, [0x5c09, 0x5c12, 0x5c14, 0x5d01, 0x5d02]],
+    ['v6', 6, [0x7011, 0x7012, 0x7013, 0x701e, 0x701f]],
+  ] as const)('%s', (_label, vialProtocol, codes) => {
+    beforeEach(() => {
+      recreateKeyboardKeycodes({
+        vialProtocol,
+        layers: 4,
+        macroCount: 16,
+        tapDanceCount: 0,
+        customKeycodes: null,
+        midi: '',
+        supportedFeatures: new Set(),
+      })
+    })
+
+    it.each([
+      ['MAGIC_HOST_NKRO', 'NK_ON', 'NKRO On', codes[0]],
+      ['MAGIC_UNHOST_NKRO', 'NK_OFF', 'NKRO Off', codes[1]],
+      ['MAGIC_TOGGLE_NKRO', 'NK_TOGG', 'NKRO Toggle', codes[2]],
+      ['MAGIC_EE_HANDS_LEFT', 'EH_LEFT', 'EEH Left', codes[3]],
+      ['MAGIC_EE_HANDS_RIGHT', 'EH_RGHT', 'EEH Right', codes[4]],
+    ])('%s has a name, a C export name and a label', (qmkId, cExportId, label, code) => {
+      expect(deserialize(qmkId)).toBe(code)
+      expect(serialize(code)).toBe(qmkId)
+      expect(serializeForCExport(code)).toBe(cExportId)
+      expect(codeToLabel(code)).toBe(label)
+      // Files can hold the keycode as hex text.
+      expect(normalize(`0x${code.toString(16)}`)).toBe(qmkId)
+    })
   })
 })
 
