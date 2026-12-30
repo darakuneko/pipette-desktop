@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The Pipette desktop interface on GPUI: the foundation every screen is
+//! built from.
+//!
+//! - [`app`]: setting up the application and opening windows;
+//! - [`theme`]: the colour tokens, theme packs and light / dark;
+//! - [`i18n`]: the UI texts;
+//! - [`metrics`] and [`zoom`]: sizes in rem and the UI zoom;
+//! - [`components`]: the controls;
+//! - [`keyboard`]: the keyboard widget and keycode tiles;
+//! - [`shell`]: the window's frame and status bar;
+//! - [`assets`]: the icons.
+//!
+//! # Redrawing
+//!
+//! GPUI draws a window from its root: a view that changes (a hover style, a
+//! bubble opening, a sliding toggle) is rendered again with every view above
+//! it, and every other view that is not cached. Make each heavy pane (the
+//! keymap, a picker, a long list) a view of its own and draw it with
+//! `AnyView::cached`, so that it is rendered again only when it changes, and
+//! draw the shared [`components::HoverBubble`] outside it. The spinner turns
+//! without any view being rendered.
+
+pub mod app;
+pub mod assets;
+pub mod components;
+pub mod data_dir;
+pub mod i18n;
+pub mod keyboard;
+pub mod metrics;
+pub mod shell;
+pub mod theme;
+mod title_bar;
+pub mod trial;
+pub mod zoom;

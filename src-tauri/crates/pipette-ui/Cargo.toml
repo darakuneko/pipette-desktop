@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 [package]
 name = "pipette-ui"
 description = "Pipette desktop user interface (GPUI)"
@@ -8,12 +9,35 @@ publish.workspace = true
 rust-version = "1.90"
 
 [dependencies]
-gpui-kit = "=1.2.0"
+# Without the "assets" feature: the app draws its own icons (assets/icons),
+# and the components used here need none of the Kit's.
+gpui-kit = { version = "=1.2.0", default-features = false, features = ["gpui-pre", "component", "x11", "web-threads"] }
 pipette-hid = { path = "../pipette-hid" }
+# The UI texts.
+pipette-i18n = { path = "../pipette-i18n" }
+# Theme pack files are read as the pack store reads and checks them.
+pipette-js-json = { path = "../pipette-js-json" }
+# The keyboard widget: key shapes and hit test, keycode labels.
+pipette-keycodes = { path = "../pipette-keycodes" }
+pipette-layout = { path = "../pipette-layout" }
+pipette-pack-stores = { path = "../pipette-pack-stores" }
 
 # The position of the pressed key (vendor/gpui_platform_linux).
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform_linux = "=0.3.0"
+
+[features]
+# Forcing the app's own title bar on a decorated window, for the tests and the
+# gallery.
+test-support = []
+
+[dev-dependencies]
+# The tests and the gallery are built with "test-support".
+pipette-ui = { path = ".", features = ["test-support"] }
+# Headless windows with element lookup and simulated input.
+gpui-kit = { version = "=1.2.0", default-features = false, features = ["test-support"] }
+# The recorded goldens and test keyboard definitions.
+serde_json = "=1.0.154"
 
 [lints]
 workspace = true
