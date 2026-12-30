@@ -209,6 +209,9 @@ unwrap_used = "warn"
 # dev builds fast.
 [profile.dev.package.pipette-sync-format]
 opt-level = 3
+# Its tests go through every 16-bit code under every protocol.
+[profile.dev.package.pipette-keycodes]
+opt-level = 3
 [profile.dev.package.pbkdf2]
 opt-level = 3
 [profile.dev.package.sha2]

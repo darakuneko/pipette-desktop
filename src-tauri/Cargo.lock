@@ -6693,6 +6693,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pipette-keycodes"
+version = "0.0.0"
+dependencies = [
+ "indexmap 2.14.2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pipette-layout"
 version = "0.0.0"
 dependencies = [
