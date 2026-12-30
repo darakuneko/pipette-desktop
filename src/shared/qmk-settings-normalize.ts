@@ -20,6 +20,11 @@ for (const tab of tabs) {
 /** Maximum byte width for any QMK setting (defensive upper bound) */
 export const MAX_SETTING_WIDTH = 4
 
+/** The bytes a QMK setting takes on the keyboard. */
+export function qmkSettingWidth(qsid: number): number {
+  return qsidWidthMap.get(qsid) ?? MAX_SETTING_WIDTH
+}
+
 /**
  * Trim a raw HID response (up to 31 bytes) to the declared width for the QSID.
  *
@@ -29,6 +34,5 @@ export const MAX_SETTING_WIDTH = 4
  * `data[0:fields[0]["width"]]` in QmkSettings.qsid_deserialize().
  */
 export function normalizeQmkSettingData(qsid: number, data: number[]): number[] {
-  const width = qsidWidthMap.get(qsid) ?? MAX_SETTING_WIDTH
-  return data.slice(0, width)
+  return data.slice(0, qmkSettingWidth(qsid))
 }

@@ -22,7 +22,7 @@ import {
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, values?: { macros?: string }) => (values?.macros ? `${key} ${values.macros}` : key),
   }),
 }))
 
@@ -166,6 +166,28 @@ describe.each(BACKENDS)('useFileIO ($name)', (backend) => {
       expect(opts.applyVilFile).toHaveBeenCalledWith(
         expect.objectContaining({ vialProtocol: 6, keymap: { '0,0,0': 0x04 }, macros: [1, 1, 4, 0] }),
       )
+    })
+
+    describe('macro text that a macro cannot type', () => {
+      const file = vialGui({ macro: [[['text', 'ok']], [['tap', 'KC_A'], ['text', 'é'], ['text', 'x\ty'], ['tap', 'KC_B']]] })
+
+      it('names the macros before anything is written, then loads the rest of them', async () => {
+        const { ok, opts } = await load(file)
+        expect(window.confirm).toHaveBeenCalledWith('fileIO.macroTextConfirm M1')
+        expect(ok).toBe(true)
+        expect(opts.applyVilFile).toHaveBeenCalledWith(expect.objectContaining({
+          macros: [0x6f, 0x6b, 0, 1, 1, 4, 0x78, 0x79, 1, 1, 5, 0],
+          macroJson: [[['text', 'ok']], [['tap', 'KC_A'], ['text', 'xy'], ['tap', 'KC_B']]],
+        }))
+      })
+
+      it('loads nothing when the user cancels', async () => {
+        vi.mocked(window.confirm).mockImplementation((message) => !message?.startsWith('fileIO.macroTextConfirm'))
+        const { ok, opts, error } = await load(file)
+        expect(ok).toBe(false)
+        expect(error).toBeNull()
+        expect(opts.applyVilFile).not.toHaveBeenCalled()
+      })
     })
 
     it('loads a vial-gui file with -1 for a missing encoder', async () => {
@@ -429,6 +451,22 @@ describe.each(BACKENDS)('useFileIO ($name)', (backend) => {
 
       expect(ok).toBe(false)
       expect(result.current.error).toBe('error.applyRolledBack')
+    })
+
+    it('says that the macros do not fit when applyVilFile refuses the file', async () => {
+      mockLoadLayout.mockResolvedValueOnce({ success: true, data: VALID_VIL_JSON })
+      const opts = createHookOptions({
+        applyVilFile: vi.fn(async (): Promise<ApplyVilResult> => ({ ok: false, reason: 'macrosTooLarge' })),
+      })
+      const { result } = renderHook(() => useFileIO(opts))
+
+      let ok: boolean | undefined
+      await act(async () => {
+        ok = await result.current.loadLayout()
+      })
+
+      expect(ok).toBe(false)
+      expect(result.current.error).toBe('error.macrosTooLarge')
     })
 
     it('sets error.applyNotRolledBack when applyVilFile resolves rolledBack: false', async () => {

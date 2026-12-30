@@ -1,5 +1,5 @@
 {
-  "version": "0.1.139",
+  "version": "0.1.140",
   "name": "English",
   "common": {
     "save": "Save",
@@ -693,7 +693,8 @@
     "deviceOpenFailed": "Couldn't open the keyboard. Another app may be using it, or access may be denied. Reconnect it and try again.",
     "deviceListFailed": "Couldn't list connected keyboards.",
     "applyRolledBack": "Writing to the keyboard failed. The previous settings were restored.",
-    "applyNotRolledBack": "Writing to the keyboard failed and the previous settings could not be restored. Reconnect the keyboard and load a saved snapshot."
+    "applyNotRolledBack": "Writing to the keyboard failed and the previous settings could not be restored. Reconnect the keyboard and load a saved snapshot.",
+    "macrosTooLarge": "The macros in this file do not fit in the keyboard's macro memory. Nothing was written."
   },
   "warning": {
     "echoDetected": "Communication error detected. Please check your USB cable and reconnect the device.",
@@ -794,7 +795,8 @@
     "importing": "Importing...",
     "exporting": "Exporting...",
     "importSuccess": "Import complete",
-    "uidMismatchConfirm": "The layout file was created for a different keyboard. Load anyway?"
+    "uidMismatchConfirm": "The layout file was created for a different keyboard. Load anyway?",
+    "macroTextConfirm": "These macros have characters a macro cannot type: {{macros}}. The characters will be left out. Load anyway?"
   },
   "statusBar": {
     "autoAdvance": "Auto Move",

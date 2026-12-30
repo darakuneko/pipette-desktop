@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { VilFile } from '../../shared/types/protocol'
 import { hasValidKeycodes, isVilFile } from '../../shared/vil-file'
 import { isVialGuiFile, vialGuiToVil } from '../../shared/vil-compat'
+import { withoutInvalidMacroText } from '../../shared/vial-gui-dialect'
 import { isKnownVialProtocol } from '../../shared/keycodes/convert-keycode'
 import { serializeMacro, jsonToMacroActions, macroKeycodesFit } from '../../shared/macro'
 import { applyVilErrorKey, type ApplyVilResult } from './keyboard-types'
@@ -88,6 +89,7 @@ export function useFileIO({
       const parsed: unknown = JSON.parse(rawJson)
 
       let vil: VilFile
+      let macrosWithInvalidText: number[] = []
       if (isVilFile(parsed)) {
         // Pipette native format
         vil = parsed
@@ -97,7 +99,8 @@ export function useFileIO({
         // Its keycodes are names, read as the keycodes of the keyboard on
         // screen, so the file made of them is one of that keyboard's protocol.
         const vialProtocol = isKnownVialProtocol(keyboardProtocol) ? keyboardProtocol : (data.vial_protocol as number) ?? 6
-        const macroJsonArrays = (data.macro as unknown[][]) ?? []
+        const { macros: macroJsonArrays, changed } = withoutInvalidMacroText((data.macro as unknown[][]) ?? [])
+        macrosWithInvalidText = changed
         const macroBuffer = convertVialGuiMacros(macroJsonArrays, vialProtocol)
         if (!macroBuffer) {
           setError(t('error.loadFailed'))
@@ -122,6 +125,11 @@ export function useFileIO({
         if (!confirmed) {
           return false
         }
+      }
+
+      if (macrosWithInvalidText.length > 0) {
+        const macros = macrosWithInvalidText.map((index) => `M${index}`).join(', ')
+        if (!window.confirm(t('fileIO.macroTextConfirm', { macros }))) return false
       }
 
       const r = await applyVilFile(vil)
