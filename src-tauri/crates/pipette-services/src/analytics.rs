@@ -52,7 +52,9 @@ pub struct Analytics {
     pub sync_runtime: SyncRuntime,
 }
 
-/// Builds the analytics of `deps.user_data`, without initializing them.
+/// Builds the analytics of `deps.user_data`, without initializing them. The
+/// recorder's flush chain, a task waiting for something to write, is running
+/// when this returns.
 pub fn build(deps: AnalyticsDeps<'_>) -> Analytics {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let analytics = Arc::new(TypingAnalytics::new(

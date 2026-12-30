@@ -19,13 +19,9 @@ tauri-build = { version = "=2.7.1", features = [] }
 [dependencies]
 # "tray-icon": the tray of src/lifecycle.rs.
 tauri = { version = "=2.12.1", features = ["tray-icon"] }
-# The quit sequence (src/shutdown.rs) times its phases on the Tokio runtime
-# Tauri already runs, and src/lifecycle.rs listens for SIGTERM / SIGINT.
-# The MCP bridge (src/mcp_bridge/) serves its local socket on it: "net",
-# "io-util", "sync" and "macros" (its `select!`).
-tokio = { version = "=1.53.3", features = ["rt", "time", "signal", "net", "io-util", "sync", "macros"] }
-# The MCP bridge's token (src/mcp_bridge/server.rs).
-getrandom = "=0.3.4"
+# The timeouts and blocking tasks of the Tokio runtime Tauri already runs;
+# src/lifecycle.rs listens for SIGTERM / SIGINT on it.
+tokio = { version = "=1.53.3", features = ["rt", "time", "signal", "sync"] }
 pipette-hid = { path = "crates/pipette-hid" }
 # The services the commands work on (src/app_services.rs).
 pipette-services = { path = "crates/pipette-services" }
@@ -68,11 +64,9 @@ pipette-autostart = { path = "crates/pipette-autostart" }
 # The opacity and the aspect ratio of the window on Windows and macOS
 # (src/window_ops/native.rs).
 pipette-native = { path = "crates/pipette-native" }
-# The MCP bridge's wire format, shared with the sidecar (src/mcp_bridge/).
-pipette-mcp-wire = { path = "crates/pipette-mcp-wire" }
 log = "=0.4.34"
 serde = { workspace = true }
-# The pending marker of the quit sequence (src/shutdown.rs).
+# The JSON values the commands take and answer.
 serde_json = { workspace = true }
 # Keyboard definition decompression (src/definition.rs): LZMA-alone with
 # lzma-rs; XZ with xz4rust, whose decoder streams its output so the size

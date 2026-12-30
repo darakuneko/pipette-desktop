@@ -6470,7 +6470,6 @@ name = "pipette-app"
 version = "0.0.0"
 dependencies = [
  "cairo-rs",
- "getrandom 0.3.4",
  "gtk",
  "hex",
  "log",
@@ -6487,7 +6486,6 @@ dependencies = [
  "pipette-js-json",
  "pipette-keyboard-stores",
  "pipette-logger",
- "pipette-mcp-wire",
  "pipette-native",
  "pipette-net",
  "pipette-notification",
@@ -6847,16 +6845,20 @@ dependencies = [
 name = "pipette-services"
 version = "0.0.0"
 dependencies = [
+ "getrandom 0.3.4",
  "log",
  "pipette-active-window",
  "pipette-app-config",
  "pipette-drive",
  "pipette-entry-store",
+ "pipette-fs",
  "pipette-google-auth",
  "pipette-hub",
  "pipette-js-json",
  "pipette-keyboard-stores",
  "pipette-logger",
+ "pipette-mcp-wire",
+ "pipette-native",
  "pipette-net",
  "pipette-pack-stores",
  "pipette-secret-store",
@@ -6866,9 +6868,11 @@ dependencies = [
  "pipette-time",
  "pipette-typing-analytics",
  "pipette-typing-datasets",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "zeroize",
 ]

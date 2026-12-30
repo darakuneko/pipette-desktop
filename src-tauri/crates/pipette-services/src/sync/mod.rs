@@ -17,6 +17,7 @@ use tokio::runtime::Handle;
 
 use crate::e2e_run;
 
+pub mod account;
 pub mod passes;
 pub mod password_change;
 pub mod preflight;

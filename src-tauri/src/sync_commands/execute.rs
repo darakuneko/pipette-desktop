@@ -61,12 +61,14 @@ pub async fn sync_execute(
     })
 }
 
-/// Manages the unit sync, the passes and their triggers on a test app.
+/// Manages the unit sync, the passes, their triggers and the account steps on
+/// a test app.
 /// Needs the preflight ([`super::preflight::manage_for_tests`]), the stores,
 /// the typing analytics and the pending units to be managed first.
 #[cfg(test)]
 pub fn manage<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use pipette_keyboard_stores::StoreContext;
+    use pipette_services::sync::account::SyncAccount;
     use pipette_services::sync::passes::{PassDeps, Passes, build, stored_auto_sync};
     use pipette_sync::execute::PassAccount;
     use pipette_sync::preflight::Preflight;
@@ -87,6 +89,12 @@ pub fn manage<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         events: crate::events::sink(app),
         runtime: tauri::async_runtime::handle().inner().clone(),
     });
+    app.manage(SyncAccount::new(
+        Arc::clone(&app.state::<super::SyncSecrets>().auth),
+        Arc::clone(app.state::<Arc<Preflight>>().inner()),
+        app.state::<PendingStore>().inner().clone(),
+        Arc::clone(&triggers),
+    ));
     app.manage(triggers);
     app.manage(units);
     app.manage(executor);

@@ -177,10 +177,9 @@ pub async fn run_startup_sync(
     outcome
 }
 
-/// Starts the Hub's background work on `runtime` without waiting for it:
-/// the startup update of the Hub-linked language packs, not in an e2e run
-/// whose Hub is blocked. The quit does not wait for it.
-pub fn start_background(
+/// [`Services::start_hub_background`](crate::Services::start_hub_background)
+/// on the runtime.
+pub(crate) fn start_background(
     hub: Arc<Hub>,
     stores: StoreContext,
     runtime: &Handle,

@@ -116,14 +116,17 @@ impl AppConfigStore {
         Ok(self.get_all()?.get(key).cloned())
     }
 
-    /// `store.set(key, value)`: writes even when the value is the same. A
-    /// new key goes last, unless it is an array index. Only top-level keys:
-    /// a key conf would read as a property path is refused, as is
-    /// `__internal__`.
+    /// `store.set(key, value)`: writes even when the value is the same, then
+    /// tells the listeners, under the same store lock
+    /// ([`subscribe`](Self::subscribe)). A new key goes last, unless it is an
+    /// array index. Only top-level keys: a key conf would read as a property
+    /// path is refused, as is `__internal__`.
     pub fn set(&self, key: &str, value: Value) -> Result<(), AppConfigError> {
         check_key(key)?;
         let _guard = self.lock();
-        self.set_locked(key, value)
+        self.set_locked(key, value.clone())?;
+        self.notify(key, &value);
+        Ok(())
     }
 
     /// [`set`](Self::set) for a caller holding the store lock.
@@ -135,23 +138,15 @@ impl AppConfigStore {
 
     /// The `appConfigSet` IPC handler: a key outside
     /// `SETTABLE_APP_CONFIG_KEYS` is ignored; otherwise the value (the
-    /// renderer's `JSON.stringify` of it, `None` for `undefined`) is set and
-    /// the listeners are told, even when it did not change.
-    ///
-    /// The listeners run under the store lock, so they hear concurrent sets
-    /// in the order the sets were saved, and the last one heard is the one
-    /// stored.
+    /// renderer's `JSON.stringify` of it, `None` for `undefined`) is
+    /// [`set`](Self::set).
     pub fn set_from_renderer(&self, key: &str, value_json: Option<&str>) -> Result<(), AppConfigError> {
         if !DEFAULTS.is_settable(key) {
             return Ok(());
         }
         let value_json = value_json.ok_or(AppConfigError::Undefined)?;
         let value = pipette_js_json::parse(value_json).map_err(AppConfigError::InvalidValue)?;
-        check_key(key)?;
-        let _guard = self.lock();
-        self.set_locked(key, value.clone())?;
-        self.notify(key, &value);
-        Ok(())
+        self.set(key, value)
     }
 
     /// Tells the listeners `key` and `value`. The caller holds the store lock.
@@ -170,7 +165,7 @@ impl AppConfigStore {
 
     /// [`clear`](Self::clear), then tells the listeners each default key
     /// with the value written for it, under the same store lock as
-    /// [`set_from_renderer`](Self::set_from_renderer), so what they apply
+    /// [`set`](Self::set), so what they apply
     /// follows the cleared config. A key without a default that was set
     /// before the clear (and is now unset) is told after them as `null`, so
     /// a listener reading it with `is_truthy` turns it off.
@@ -198,11 +193,13 @@ impl AppConfigStore {
         write_store(&self.path, with_current_internal(&self.path, config))
     }
 
-    /// `listener` gets each key and value
-    /// [`set_from_renderer`](Self::set_from_renderer) stores and
-    /// [`clear_and_notify`](Self::clear_and_notify) writes, and nothing
-    /// else. It runs under the store lock: it must not use the store, which
-    /// would deadlock, nor wait for work that does.
+    /// `listener` gets each key and value [`set`](Self::set) (and so
+    /// [`set_from_renderer`](Self::set_from_renderer)) stores and
+    /// [`clear_and_notify`](Self::clear_and_notify) writes; [`clear`](Self::clear),
+    /// [`replace`](Self::replace) and [`open`](Self::open) tell it nothing. It
+    /// runs under the store lock, so it hears concurrent sets in the order
+    /// they were saved and the last one heard is the one stored; it must not
+    /// use the store, which would deadlock, nor wait for work that does.
     pub fn subscribe(&self, listener: impl Fn(&str, &Value) + Send + Sync + 'static) {
         self.listeners.lock().unwrap_or_else(PoisonError::into_inner).push(Box::new(listener));
     }
@@ -240,8 +237,10 @@ mod tests {
         assert!(matches!(store.set("__internal__.x", Value::Null), Err(AppConfigError::ReservedKey)));
     }
 
+    /// Every set is told, a key the renderer may not set only when it is set
+    /// directly; `clear` tells nothing.
     #[test]
-    fn only_renderer_sets_reach_the_listeners() {
+    fn every_set_reaches_the_listeners() {
         let tmp = TempDir::new().unwrap();
         let dir = tmp.path().to_path_buf();
         let store = AppConfigStore::open(&dir);
@@ -249,12 +248,17 @@ mod tests {
         let sink = Arc::clone(&seen);
         store.subscribe(move |key, value| sink.lock().unwrap().push((key.to_owned(), value.clone())));
         store.set("zoomFactor", 120.0.into()).unwrap();
+        store.set("packsPulledOnce", true.into()).unwrap();
         store.clear().unwrap();
         store.set_from_renderer("windowState", Some("{}")).unwrap();
         store.set_from_renderer("zoomFactor", Some("150")).unwrap();
         store.set_from_renderer("zoomFactor", Some("150")).unwrap();
         let seen = seen.lock().unwrap().clone();
-        assert_eq!(seen, [("zoomFactor".to_owned(), 150.0.into()), ("zoomFactor".to_owned(), 150.0.into())]);
+        let zoom = |percent: f64| ("zoomFactor".to_owned(), Value::from(percent));
+        assert_eq!(
+            seen,
+            [zoom(120.0), ("packsPulledOnce".to_owned(), true.into()), zoom(150.0), zoom(150.0)]
+        );
     }
 
     /// `clear_and_notify` writes the defaults as `clear` does and tells the

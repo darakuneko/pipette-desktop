@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The sync password: its status, the first set,
-//! the re-enter of a password changed on another machine, and whether
+//! the re-enter of a password changed on another machine (both the services'
+//! account steps, `pipette_services::sync::account`), and whether
 //! Drive has a password-check. The password never leaves the backend.
 
 use std::sync::Arc;
 
 use pipette_secret_store::{SecretFailure, SecretKind, SecretStore};
+use pipette_services::sync::account::SyncAccount;
 use pipette_sync::preflight::Preflight;
 use serde::Serialize;
 use tauri::State;
@@ -14,7 +16,6 @@ use zeroize::Zeroizing;
 
 use super::SyncSecrets;
 use super::result::SyncOperationResult;
-use super::triggers::SyncTriggers;
 use crate::command_error::CommandError;
 
 /// `StoredPasswordStatus` of src/shared/types/sync.ts.
@@ -53,42 +54,25 @@ pub async fn sync_password_status(
     Ok(stored_password_status(&sync.secrets).await)
 }
 
-/// Sets the first sync password: stored once it opens the password-check
-/// on Drive, which is created (after the sync-format marker) when Drive
-/// has none. Once stored, the pending changes are scheduled and polling
-/// starts when auto sync is on.
+/// Sets the first sync password (`SyncAccount::set_password`).
 #[tauri::command]
 pub async fn sync_set_password(
-    preflight: State<'_, Arc<Preflight>>,
-    triggers: State<'_, Arc<SyncTriggers>>,
+    account: State<'_, SyncAccount>,
     password: String,
 ) -> Result<SyncOperationResult, CommandError> {
     let password = Zeroizing::new(password);
-    let result = preflight.set_password_and_validate(&password).await;
-    if result.is_ok() {
-        triggers.credentials_ready();
-    }
-    Ok(result.into())
+    Ok(account.set_password(&password).await.into())
 }
 
-/// Replaces the stored password with one changed on another machine:
-/// stored only once it opens the password-check on Drive, then schedules
-/// the pending changes and starts polling as a set does.
+/// Replaces the stored password with one changed on another machine
+/// (`SyncAccount::replace_password`).
 #[tauri::command]
 pub async fn sync_replace_password(
-    preflight: State<'_, Arc<Preflight>>,
-    triggers: State<'_, Arc<SyncTriggers>>,
+    account: State<'_, SyncAccount>,
     password: String,
 ) -> Result<SyncOperationResult, CommandError> {
     let password = Zeroizing::new(password);
-    if password.is_empty() {
-        return Ok(SyncOperationResult::failure("Invalid password".to_owned(), None));
-    }
-    let result = preflight.replace_password_and_validate(&password).await;
-    if result.is_ok() {
-        triggers.credentials_ready();
-    }
-    Ok(result.into())
+    Ok(account.replace_password(&password).await.into())
 }
 
 /// Whether Drive has a password-check; a Drive failure is the command's

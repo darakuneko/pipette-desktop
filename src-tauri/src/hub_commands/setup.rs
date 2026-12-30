@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Hub the services build (`pipette_services::hub`) as the app's
-//! commands see it, and its background work asked for from the app's
-//! managed state.
+//! commands see it. Its background work is started by
+//! `Services::start_hub_background`.
 
+#[cfg(test)]
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "dev-tools"))]
 use pipette_keyboard_stores::StoreContext;
-use tauri::{AppHandle, Manager, Runtime};
+#[cfg(test)]
+use tauri::Manager;
+#[cfg(any(test, feature = "dev-tools"))]
+use tauri::{AppHandle, Runtime};
 
+#[cfg(any(test, feature = "dev-tools"))]
 use crate::events;
 
 pub use pipette_services::hub::Hub;
@@ -23,28 +29,6 @@ pub async fn run_startup_sync<R: Runtime>(
     let runtime = tauri::async_runtime::handle().inner().clone();
     let quitting = || crate::lifecycle::is_quitting(app);
     pipette_services::hub::run_startup_sync(hub, stores, runtime, &*events::sink(app), &quitting).await
-}
-
-/// Starts the Hub's background work without waiting for it: the startup
-/// update of the Hub-linked language packs, not in an e2e run whose Hub is
-/// blocked. Runs at the end of the app's setup, after the services built the
-/// Hub and so settled its destination. The quit does not wait for it.
-pub fn start_background<R: Runtime>(app: &AppHandle<R>) {
-    let Some(hub) = app.try_state::<Arc<Hub>>().map(|hub| Arc::clone(&hub)) else { return };
-    let Some(stores) = app.try_state::<StoreContext>().map(|stores| stores.inner().clone()) else {
-        log::error!(
-            "[hub] the stores are not managed; the startup update of the language packs does not run"
-        );
-        return;
-    };
-    let quit = app.clone();
-    pipette_services::hub::start_background(
-        hub,
-        stores,
-        tauri::async_runtime::handle().inner(),
-        events::sink(app),
-        Arc::new(move || crate::lifecycle::is_quitting(&quit)),
-    );
 }
 
 /// Manages a Hub on `destination` through `requesters`, exchanging the
@@ -94,14 +78,13 @@ mod tests {
     }
 
     mod startup_sync {
-        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-        use std::time::{Duration, Instant};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::time::Duration;
 
         use pipette_hub::IdTokenSource;
         use pipette_hub::fake::FakeHub;
         use pipette_hub::packs::{self, PackKind};
         use pipette_js_json::{JsString, parse};
-        use pipette_net::{HttpRequest, HttpRequester, RequestFuture};
         use pipette_pack_stores::Cached;
         use pipette_pack_stores::i18n::SavePackInput;
         use tauri::Listener;
@@ -111,46 +94,18 @@ mod tests {
         use crate::events::I18N_PACK_CHANGED;
 
         const LOOPBACK: &[(&str, &str)] = &[("PIPETTE_HUB_URL", "http://127.0.0.1:9")];
-        const DEADLINE: Duration = Duration::from_secs(10);
 
-        /// The fake Hub behind a gate: requests wait until it opens.
-        struct Gated {
-            fake: Arc<FakeHub>,
-            open: AtomicBool,
-            sent: AtomicUsize,
-        }
-
-        impl HttpRequester for Gated {
-            fn request(&self, request: HttpRequest) -> RequestFuture<'_> {
-                self.sent.fetch_add(1, Ordering::SeqCst);
-                Box::pin(async move {
-                    while !self.open.load(Ordering::SeqCst) {
-                        tokio::time::sleep(Duration::from_millis(5)).await;
-                    }
-                    self.fake.request(request).await
-                })
-            }
-        }
-
-        fn gated(open: bool) -> Arc<Gated> {
+        /// An app with the stores on `user_data` and a Hub on a fake one.
+        fn app(user_data: &std::path::Path) -> (tauri::App<MockRuntime>, Arc<Hub>) {
             let fake = Arc::new(FakeHub::new());
             fake.set_user("alice@example.com", Some("Alice"), None);
-            Arc::new(Gated { fake, open: AtomicBool::new(open), sent: AtomicUsize::new(0) })
-        }
-
-        /// An app with the stores on `user_data` and a Hub on `gate`.
-        fn app(
-            user_data: &std::path::Path,
-            vars: &'static [(&'static str, &'static str)],
-            gate: &Arc<Gated>,
-        ) -> (tauri::App<MockRuntime>, Arc<Hub>) {
             let app = mock_app();
             crate::store_commands::keyboard_data::manage(app.handle(), user_data);
             let id_tokens: Arc<dyn IdTokenSource> = Arc::new(|| Some("test:alice@example.com".to_owned()));
             let hub = manage_with(
                 app.handle(),
-                destination(vars, true),
-                HubRequesters::single(gate.clone()),
+                destination(LOOPBACK, true),
+                HubRequesters::single(fake),
                 id_tokens,
             );
             (app, hub)
@@ -202,64 +157,10 @@ mod tests {
             count
         }
 
-        async fn until(what: &str, done: impl Fn() -> bool) {
-            let start = Instant::now();
-            while !done() {
-                assert!(start.elapsed() < DEADLINE, "timed out waiting for {what}");
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-        }
-
-        #[tokio::test]
-        async fn the_launch_does_not_wait_for_the_update() {
-            let user_data = tempfile::tempdir().unwrap();
-            let gate = gated(true);
-            let (app, hub) = app(user_data.path(), LOOPBACK, &gate);
-            stale_pack(&app, &hub).await;
-            let changed = changes(&app);
-            gate.open.store(false, Ordering::SeqCst);
-            gate.sent.store(0, Ordering::SeqCst);
-
-            start_background(app.handle());
-            // The timestamps request waits at the gate while the start has
-            // returned.
-            until("the timestamps request", || gate.sent.load(Ordering::SeqCst) > 0).await;
-            assert!(hub.startup_sync_result().is_none());
-
-            gate.open.store(true, Ordering::SeqCst);
-            until("the update", || hub.startup_sync_result().is_some()).await;
-            let result = hub.startup_sync_result().unwrap();
-            assert_eq!((result.checked, result.updated, result.errors.len()), (1, 1, 0));
-            until("the event", || changed.load(Ordering::SeqCst) == 1).await;
-            let index = std::fs::read_to_string(user_data.path().join("sync/i18n/index.json")).unwrap();
-            assert!(!index.contains("2000-01-01"), "{index}");
-        }
-
-        #[tokio::test]
-        async fn a_blocked_e2e_hub_starts_no_update() {
-            let user_data = tempfile::tempdir().unwrap();
-            let gate = gated(true);
-            let (app, hub) = app(user_data.path(), &[("PIPETTE_E2E", "1")], &gate);
-            assert!(!hub.background_allowed());
-            start_background(app.handle());
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            assert_eq!(gate.sent.load(Ordering::SeqCst), 0);
-            assert!(hub.startup_sync_result().is_none());
-        }
-
-        #[tokio::test]
-        async fn no_update_starts_before_the_hub_is_settled() {
-            let app = mock_app();
-            // Without the Hub managed there is nothing to start.
-            start_background(app.handle());
-            assert!(app.try_state::<Arc<Hub>>().is_none());
-        }
-
         #[tokio::test]
         async fn a_quit_stops_the_update_before_it_saves() {
             let user_data = tempfile::tempdir().unwrap();
-            let gate = gated(true);
-            let (app, hub) = app(user_data.path(), LOOPBACK, &gate);
+            let (app, hub) = app(user_data.path());
             stale_pack(&app, &hub).await;
             let changed = changes(&app);
             let before = std::fs::read_to_string(user_data.path().join("sync/i18n/index.json")).unwrap();

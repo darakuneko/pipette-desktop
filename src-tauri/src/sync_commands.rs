@@ -15,6 +15,7 @@ pub mod preflight;
 pub mod reset;
 pub mod result;
 pub mod trash;
+#[cfg(any(test, feature = "dev-tools"))]
 pub mod triggers;
 
 pub use pipette_services::sync::SyncSecrets;

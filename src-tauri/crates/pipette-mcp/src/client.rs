@@ -28,7 +28,8 @@ Start Pipette and turn on the MCP integration in Settings → Tools, then try ag
 const REPLY_GRACE: Duration = Duration::from_secs(5);
 
 /// The lines a connection may hold unsent, as many as the bridge lets one
-/// connection have waiting (MAX_QUEUED in the app's src/mcp_bridge/server.rs).
+/// connection have waiting (MAX_QUEUED of the bridge,
+/// pipette-services' src/mcp/server.rs).
 const MAX_QUEUED_LINES: usize = 64;
 
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Outcome>>>>;

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The recording commands of the shim's `typingAnalyticsEvent` and
 //! `typingAnalyticsFlush` members (src/tauri-shim/api/typing-analytics-record.ts),
-//! on the recorder of crates/pipette-typing-analytics (pipeline/), and the
-//! flush the quit sequence runs.
+//! on the recorder of crates/pipette-typing-analytics (pipeline/).
 //!
 //! The renderer sends the events one after another, each after the last
 //! one's answer, so the recorder takes them in the order they were typed.
@@ -10,29 +9,12 @@
 //! is not a keyboard uid does nothing.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use pipette_js_json::Value;
 use pipette_typing_analytics::Recorder;
 use tauri::State;
 
 use crate::command_error::CommandError;
-use crate::shutdown::QuitPhase;
-
-/// The quit sequence's preSyncFinalizers phase: when anything is buffered,
-/// queued or being written, closes every session and writes everything,
-/// before the pending sync units are written so the days it announces go
-/// with them. The flush is queued on the recorder's chain, so a deadline
-/// that drops this phase does not cut it short. `then` is how long the
-/// phase waits afterwards.
-pub fn quit_phase(recorder: Arc<Recorder>, name: &'static str, then: Duration) -> QuitPhase {
-    QuitPhase::new(name, async move {
-        if recorder.has_pending_work() {
-            recorder.flush_before_quit().await;
-        }
-        tokio::time::sleep(then).await;
-    })
-}
 
 /// An argument as the handler gets it; an absent one is undefined.
 fn arg(value: Option<serde_json::Value>) -> Value {

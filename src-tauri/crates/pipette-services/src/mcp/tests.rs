@@ -7,8 +7,10 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 use super::hub::{Forwarded, Hub};
-use super::protocol::ErrorCode;
+use super::protocol::{BridgeError, ErrorCode, ToolKind};
 use super::server::{MAX_IN_FLIGHT, pipe_name, serve_connection};
+#[cfg(unix)]
+use super::{McpBridge, McpUi};
 
 const TOKEN: &str = "secret";
 /// The generation of [`hub`]'s one opening.
@@ -93,7 +95,7 @@ async fn colliding_client_ids_get_their_own_answers() {
     assert_ne!(ids[0], ids[1]);
     assert_eq!(forwarded.lock().unwrap()[0].args, json!({ "a": 1 }));
     assert!(hub.respond(ids[0], Ok(json!("one"))));
-    assert!(hub.respond(ids[1], Err(super::protocol::BridgeError::new(ErrorCode::ToolFailed, "boom"))));
+    assert!(hub.respond(ids[1], Err(BridgeError::new(ErrorCode::ToolFailed, "boom"))));
     let mut replies = [parse(&first.await.unwrap()), parse(&second.await.unwrap())];
     replies.sort_by_key(|reply| reply["ok"].as_bool());
     assert_eq!(replies[0]["error"], json!({ "code": "toolFailed", "message": "boom" }));
@@ -405,16 +407,30 @@ fn the_pipe_name_depends_on_the_user_data_directory_only() {
     assert_ne!(a, pipe_name(std::path::Path::new(r"C:\Users\b\AppData\Roaming\pipette-desktop")));
 }
 
+/// A user interface that answers nothing.
+#[cfg(unix)]
+struct NoUi;
+
+#[cfg(unix)]
+impl McpUi for NoUi {
+    fn forward(&self, _: &Forwarded) {}
+    fn cancel(&self, _: u64) {}
+}
+
+#[cfg(unix)]
+fn bridge(user_data: &std::path::Path) -> McpBridge {
+    McpBridge::new(user_data, tokio::runtime::Handle::current(), Arc::new(NoUi))
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn the_socket_and_token_exist_only_while_enabled() {
     use std::os::unix::fs::PermissionsExt;
 
-    use super::McpBridge;
     use super::server::{socket_path, token_path};
 
     let user_data = tempfile::TempDir::new().unwrap();
-    let bridge = McpBridge::new(user_data.path(), |_| {}, |_| {});
+    let bridge = bridge(user_data.path());
     let socket = socket_path(user_data.path());
     let mode = |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
 
@@ -456,11 +472,10 @@ async fn wait_until(mut done: impl FnMut() -> bool) -> bool {
 #[cfg(unix)]
 #[tokio::test]
 async fn turning_off_and_on_quickly_leaves_one_working_socket() {
-    use super::McpBridge;
     use super::server::socket_path;
 
     let user_data = tempfile::TempDir::new().unwrap();
-    let bridge = McpBridge::new(user_data.path(), |_| {}, |_| {});
+    let bridge = bridge(user_data.path());
     let socket = socket_path(user_data.path());
 
     // On then off before the listener ran: no socket is left behind.
@@ -485,13 +500,12 @@ async fn turning_off_and_on_quickly_leaves_one_working_socket() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_socket_that_cannot_be_bound_shows_its_error() {
-    use super::McpBridge;
     use super::server::socket_path;
 
     let user_data = tempfile::TempDir::new().unwrap();
     // A directory where the socket goes cannot be removed nor bound over.
     std::fs::create_dir_all(socket_path(user_data.path())).unwrap();
-    let bridge = McpBridge::new(user_data.path(), |_| {}, |_| {});
+    let bridge = bridge(user_data.path());
     bridge.set_enabled(true);
     assert!(wait_until(|| bridge.status().error.is_some()).await);
     assert!(!bridge.status().listening);
@@ -523,8 +537,9 @@ async fn a_connection_of_an_earlier_opening_gets_no_request_in() {
 
 /// The forward runs under the pending lock, so a forward that waits for a
 /// thread taking that lock (the main thread in `set_ready(false)` or
-/// `close`) would never return. The forward the app installs only queues its
-/// work; this one hands the request to another thread the same way.
+/// `close`) would never return. A user interface's forward only queues its
+/// work ([`McpUi::forward`](super::McpUi)); this one hands the request to
+/// another thread the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_forward_that_queues_its_work_lets_the_page_reload_meanwhile() {
     let (queue, queued) = std::sync::mpsc::channel::<Forwarded>();
@@ -566,4 +581,76 @@ fn only_a_stored_true_is_auto_approve() {
     store.set_from_renderer("mcpAutoApprove", Some("true")).unwrap();
     std::fs::write(store.path(), "not json").unwrap();
     assert!(!super::auto_approves(&store));
+}
+
+/// Records what the bridge asks of the user interface.
+#[cfg(unix)]
+#[derive(Default)]
+struct RecordingUi {
+    forwarded: Mutex<Vec<Forwarded>>,
+    cancelled: Mutex<Vec<u64>>,
+}
+
+#[cfg(unix)]
+impl McpUi for RecordingUi {
+    fn forward(&self, request: &Forwarded) {
+        self.forwarded.lock().unwrap().push(request.clone());
+    }
+
+    fn cancel(&self, id: u64) {
+        self.cancelled.lock().unwrap().push(id);
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn the_bridge_hands_requests_to_its_interface_and_sends_back_its_answers() {
+    let user_data = tempfile::TempDir::new().unwrap();
+    let ui = Arc::new(RecordingUi::default());
+    let bridge = McpBridge::new(user_data.path(), tokio::runtime::Handle::current(), ui.clone());
+    bridge.set_enabled(true);
+    assert!(wait_until(|| bridge.status().listening).await);
+    let token = std::fs::read_to_string(super::server::token_path(user_data.path())).unwrap();
+    let stream = tokio::net::UnixStream::connect(super::server::socket_path(user_data.path())).await.unwrap();
+    let (read, mut write) = tokio::io::split(stream);
+    let mut replies = BufReader::new(read).lines();
+    let send = |id: i64| format!("{}\n", line(json!(id), &token, "ping"));
+
+    write.write_all(send(1).as_bytes()).await.unwrap();
+    let reply = parse(&replies.next_line().await.unwrap().unwrap());
+    assert_eq!(error_code(&reply), json!("notReady"));
+
+    bridge.set_ready(true);
+    write.write_all(send(2).as_bytes()).await.unwrap();
+    let id = forwarded_ids(&ui.forwarded, 1).await[0];
+    assert!(bridge.is_waiting(id));
+    bridge.respond(id, Some(json!("pong")), None);
+    let reply = parse(&replies.next_line().await.unwrap().unwrap());
+    assert_eq!(reply, json!({ "id": 2, "ok": true, "result": "pong" }));
+    assert!(!bridge.is_waiting(id));
+
+    write.write_all(send(3).as_bytes()).await.unwrap();
+    let id = forwarded_ids(&ui.forwarded, 2).await[1];
+    bridge.respond(id, Some(json!("ignored")), Some("boom".into()));
+    let reply = parse(&replies.next_line().await.unwrap().unwrap());
+    assert_eq!(reply["error"], json!({ "code": "toolFailed", "message": "boom" }));
+    assert!(ui.cancelled.lock().unwrap().is_empty());
+
+    write.write_all(send(4).as_bytes()).await.unwrap();
+    let id = forwarded_ids(&ui.forwarded, 3).await[2];
+    bridge.set_enabled(false);
+    assert_eq!(*ui.cancelled.lock().unwrap(), [id]);
+}
+
+#[test]
+fn only_a_write_without_auto_approve_shows_the_window() {
+    use pipette_app_config::AppConfigStore;
+
+    let user_data = tempfile::TempDir::new().unwrap();
+    let config = AppConfigStore::open(user_data.path());
+    let request = |kind| Forwarded { id: 1, tool: "tool".into(), args: Value::Null, kind };
+    assert!(super::shows_window(&request(ToolKind::Write), &config));
+    assert!(!super::shows_window(&request(ToolKind::Read), &config));
+    config.set_from_renderer("mcpAutoApprove", Some("true")).unwrap();
+    assert!(!super::shows_window(&request(ToolKind::Write), &config));
 }

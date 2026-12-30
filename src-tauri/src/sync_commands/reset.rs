@@ -119,18 +119,16 @@ mod tests {
         std::fs::write(user_data.path().join("local/auth/oauth-tokens.enc"), "0.4").unwrap();
         app.state::<AppConfig>().set("autoSync", true.into()).unwrap();
         app.state::<AppConfig>().set("trayResident", true.into()).unwrap();
-        // A listener as the app's (app_config.rs `listen_for_changes`) for
-        // autoSync, which also records what it heard.
+        // The services' following of autoSync, and a listener that records
+        // what the config told.
         let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
         let sink = Arc::clone(&heard);
-        let handle = app.handle().clone();
         app.state::<AppConfig>().subscribe(move |key, value| {
-            if key == "autoSync" {
-                crate::sync_commands::triggers::on_auto_sync_changed(&handle, value.is_truthy());
-            }
             sink.lock().unwrap().push((key.to_owned(), value.clone()));
         });
         let triggers = Arc::clone(app.state::<Arc<SyncTriggers>>().inner());
+        let _following =
+            pipette_services::sync::passes::follow_auto_sync(&app.state::<AppConfig>(), &triggers);
         triggers.set_auto_sync(true);
         assert!(triggers.poller().is_polling());
 

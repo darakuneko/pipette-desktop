@@ -3,31 +3,40 @@
 //! and the code that builds and drives it. Nothing here knows a window or a
 //! UI toolkit: events go to an [`EventSink`], async work runs on the Tokio
 //! runtime [`Handle`] the shell passes in, and what only a shell can do
-//! (opening a browser, file dialogs, the quit sequence) stays with it.
+//! (opening a browser, file dialogs, telling exit requests apart and ending
+//! the process) stays with it.
 //!
-//! [`Services::new`] builds everything and starts no task;
+//! A shell first takes the userData directory for the process
+//! ([`owner::UserDataLock`]), before it writes anything into it.
+//! [`Services::new`] requires that lock and builds everything, starting no
+//! background work (only the recorder's flush chain, which waits for
+//! something to write);
 //! [`Services::start`] starts the background work, and
 //! [`Services::start_hub_background`] the Hub's once the shell is up. A
-//! shell calls them in that order.
+//! shell calls them in that order, and keeps the services until the process
+//! ends: dropping them stops the automatic sync.
 //!
 //! Each part also has its own builder, taking what it needs as arguments,
 //! for a caller that needs only some of them (a test).
 
+use std::future::Future;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
 use pipette_app_config::AppConfigStore;
 use pipette_drive::DriveApi;
 use pipette_entry_store::RandomUuid;
-use pipette_google_auth::{AuthConfig, GoogleAuth};
+use pipette_google_auth::{AuthConfig, AuthError, BrowserOpener, GoogleAuth};
 use pipette_keyboard_stores::{StoreContext, TypingTextStore};
 use pipette_net::Http;
 use pipette_secret_store::Keystore;
+use pipette_sync::account::AccountSwitchError;
 use pipette_sync::analytics::AnalyticsSync;
 use pipette_sync::dispatch::UnitSync;
 use pipette_sync::execute::{PassAccount, SyncExecutor};
 use pipette_sync::password::change::PasswordChange;
-use pipette_sync::preflight::Preflight;
+use pipette_sync::preflight::{Preflight, PreflightError};
 use pipette_sync::reset::Resets;
 use pipette_sync::triggers::SyncTriggers;
 use pipette_sync::typing_remote::RemoteTyping;
@@ -35,16 +44,25 @@ use pipette_sync_pending::PendingStore;
 use pipette_typing_analytics::{DataOps, MachineIdentity, Recorder, SyncRuntime, TypingAnalytics};
 use pipette_typing_datasets::LanguageStore;
 use tokio::runtime::Handle;
+use tokio::task::JoinHandle;
 
 use crate::events::EventSink;
 use crate::hub::Hub;
+use crate::owner::{OtherDirectory, UserDataLock};
+use crate::shutdown::QuitGuard;
+use crate::sync::account::SyncAccount;
+use crate::sync::passes::AutoSyncFollower;
 use crate::sync::{PendingAdoption, SyncSecrets};
 
 pub mod analytics;
 pub mod e2e_run;
 pub mod events;
 pub mod hub;
+pub mod mcp;
+pub mod owner;
 pub mod pending;
+mod quit;
+pub mod shutdown;
 pub mod stores;
 pub mod sync;
 pub mod typing_datasets;
@@ -56,28 +74,35 @@ mod tests;
 /// (the `dev-tools` feature).
 pub const DEV_TOOLS: bool = cfg!(feature = "dev-tools");
 
-/// Whether the shell's quit sequence has started.
-pub type Quitting = Arc<dyn Fn() -> bool + Send + Sync>;
-
 /// What the shell brings to [`Services::new`].
 pub struct ServicesDeps {
     /// The userData directory, the root of all that is kept on disk.
     pub user_data: PathBuf,
+    /// The process's hold on `user_data`.
+    pub lock: UserDataLock,
     /// The app's version, sent in the user agent of the Google and Hub
     /// requests.
     pub app_version: String,
-    /// Where every task and timer of the services runs.
+    /// Where every task and timer of the services runs. The runtime must be
+    /// driven for as long as the services are used: a multi-thread runtime,
+    /// or a current-thread one that a thread keeps inside `block_on`. The
+    /// async methods of the services and of their parts use Tokio's timers
+    /// and blocking threads, so they must be polled inside this runtime; a
+    /// user interface with an executor of its own goes through
+    /// [`Services::spawn`].
     pub runtime: Handle,
     pub events: Arc<dyn EventSink>,
-    /// The app config, open for the whole process.
+    /// The app config, open for the whole process. The services follow its
+    /// `autoSync` ([`sync::passes::follow_auto_sync`]).
     pub config: Arc<AppConfigStore>,
     /// The client of the word list and dataset requests.
     pub http: Http,
-    pub quitting: Quitting,
 }
 
 /// The services of one process; there is one per userData directory. The
-/// parts are shared: a clone of one works on the same state.
+/// parts are shared: a clone of one works on the same state. Dropping the
+/// services stops the automatic sync (polling, the flush and the following
+/// of autoSync) and leaves the sync counting as quitting.
 pub struct Services {
     pub pending: PendingStore,
     pub secrets: SyncSecrets,
@@ -97,12 +122,26 @@ pub struct Services {
     pub remote_typing: Arc<RemoteTyping>,
     pub password_change: Arc<PasswordChange>,
     pub resets: Arc<Resets>,
+    /// The sign-in, sign-out and password steps.
+    pub account: SyncAccount,
     pub hub: Arc<Hub>,
+    user_data: PathBuf,
     runtime: Handle,
     events: Arc<dyn EventSink>,
-    quitting: Quitting,
+    /// The guard of the quit ([`Services::quit_guard`]).
+    quit: Arc<QuitGuard>,
     /// Taken by [`Services::start`].
     adoption: Mutex<Option<PendingAdoption>>,
+    hub_started: AtomicBool,
+    _auto_sync: AutoSyncFollower,
+}
+
+impl Drop for Services {
+    fn drop(&mut self) {
+        // Off first: a pass still running then starts no polling.
+        self.triggers.set_auto_sync(false);
+        self.triggers.begin_quit();
+    }
 }
 
 /// A part built once the sync's sign-in exists.
@@ -134,10 +173,17 @@ impl Backends {
 }
 
 impl Services {
-    /// Builds the services of `deps`, starting no task.
-    pub fn new(deps: ServicesDeps) -> Self {
+    /// Builds the services of `deps`. Nothing is built when its lock is on
+    /// another directory than its userData.
+    pub fn new(deps: ServicesDeps) -> Result<Self, OtherDirectory> {
+        if deps.lock.user_data() != deps.user_data {
+            return Err(OtherDirectory {
+                locked: deps.lock.user_data().to_path_buf(),
+                user_data: deps.user_data,
+            });
+        }
         let backends = Backends::system(&deps);
-        Self::assemble(deps, backends)
+        Ok(Self::assemble(deps, backends))
     }
 
     /// The one order of construction. Each step needs only what the steps
@@ -154,18 +200,19 @@ impl Services {
     ///    the sync runtime (the sync lock) every later sync part shares.
     /// 6. The preflight, which owns the Drive client.
     /// 7. The one unit sync, the triggers and the executor, on the
-    ///    preflight's Drive.
+    ///    preflight's Drive; the triggers follow the config's autoSync.
     /// 8. The analytics on Drive, sharing the unit sync and the triggers.
     /// 9. The handover of the pending units to their account.
     /// 10. The password change.
-    /// 11. The resets, which reach every part above.
+    /// 11. The resets and the account steps, which reach the parts above.
     /// 12. The Hub, its destination settled before any Hub request.
     ///
     /// The sign-in tells its account listeners in the order they were added:
     /// the preflight forgets its caches (6), the handover counts the change
     /// (9), the Hub forgets its token (12).
     fn assemble(deps: ServicesDeps, backends: Backends) -> Self {
-        let ServicesDeps { user_data, app_version: _, runtime, events, config, http, quitting } = deps;
+        // Dropping the lock's value releases nothing.
+        let ServicesDeps { user_data, lock: _, app_version: _, runtime, events, config, http } = deps;
         let pending = pending::restore(&user_data, runtime.clone(), Arc::clone(&events));
         let secrets = SyncSecrets::new(&user_data, backends.keystore, backends.auth);
         let datasets = typing_datasets::build(&user_data, http);
@@ -212,6 +259,7 @@ impl Services {
             });
         // Set once, here.
         let _ = late_triggers.set(Arc::downgrade(&triggers));
+        let auto_sync = sync::passes::follow_auto_sync(&config, &triggers);
         let (analytics_sync, remote_typing) = sync::passes::typing_on_drive(&preflight, &units, &executor);
 
         let adoption = PendingAdoption::new(sync_runtime.clone(), pending.clone(), &secrets.auth);
@@ -229,6 +277,12 @@ impl Services {
             triggers: Arc::clone(&triggers),
             config,
         });
+        let account = SyncAccount::new(
+            Arc::clone(&secrets.auth),
+            Arc::clone(&preflight),
+            pending.clone(),
+            Arc::clone(&triggers),
+        );
         let hub = (backends.hub)(&secrets.auth);
 
         Self {
@@ -249,11 +303,15 @@ impl Services {
             remote_typing,
             password_change,
             resets,
+            account,
             hub,
+            user_data,
             runtime,
             events,
-            quitting,
+            quit: Arc::default(),
             adoption: Mutex::new(Some(adoption)),
+            hub_started: AtomicBool::new(false),
+            _auto_sync: auto_sync,
         }
     }
 
@@ -274,15 +332,53 @@ impl Services {
         analytics::start(&self.analytics, &self.runtime);
     }
 
-    /// Starts the Hub's background work ([`hub::start_background`]). The
-    /// shell calls it once its quit can be asked about.
+    /// Starts the Hub's background work without waiting for it: the startup
+    /// update of the Hub-linked language packs, not in an e2e run whose Hub
+    /// is blocked. It stops at a save boundary once the quit has started,
+    /// and the quit does not wait for it. The shell calls it once it is up.
+    /// Only the first call does anything.
     pub fn start_hub_background(&self) {
+        if self.hub_started.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let quit = Arc::clone(&self.quit);
         hub::start_background(
             Arc::clone(&self.hub),
             self.stores.clone(),
             &self.runtime,
             Arc::clone(&self.events),
-            Arc::clone(&self.quitting),
+            Arc::new(move || quit.is_quitting()),
         );
+    }
+
+    /// Runs `future` on the services' runtime. The handle it returns is
+    /// awaited by any executor, so a user interface outside Tokio calls the
+    /// async methods through this.
+    pub fn spawn<F>(&self, future: F) -> JoinHandle<F::Output>
+    where
+        F: Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
+        self.runtime.spawn(future)
+    }
+
+    /// [`SyncAccount::sign_in`].
+    pub async fn sign_in(&self, browser: &dyn BrowserOpener) -> Result<(), AuthError> {
+        self.account.sign_in(browser).await
+    }
+
+    /// [`SyncAccount::sign_out`].
+    pub async fn sign_out(&self) -> Result<(), AccountSwitchError> {
+        self.account.sign_out().await
+    }
+
+    /// [`SyncAccount::set_password`].
+    pub async fn set_password(&self, password: &str) -> Result<(), PreflightError> {
+        self.account.set_password(password).await
+    }
+
+    /// [`SyncAccount::replace_password`].
+    pub async fn replace_password(&self, password: &str) -> Result<(), PreflightError> {
+        self.account.replace_password(password).await
     }
 }

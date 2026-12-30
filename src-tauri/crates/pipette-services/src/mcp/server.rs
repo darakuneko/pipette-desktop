@@ -8,7 +8,7 @@
 //!
 //! The threat model is other users and other machines: a process of the
 //! same user can read the token. Every write still needs the user's approval
-//! in the window unless the user turned auto-approve on
+//! in the user interface unless the user turned auto-approve on
 //! (`AppConfig.mcpAutoApprove`), which lets such a process write without
 //! being asked; what needs the keyboard unlocked still asks for the unlock.
 
@@ -38,7 +38,9 @@ pub const WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10
 
 #[cfg_attr(not(windows), allow(unused_imports))]
 pub use pipette_mcp_wire::pipe_name;
-pub use pipette_mcp_wire::{endpoint, mcp_dir, socket_path, token_path};
+#[cfg(unix)]
+pub use pipette_mcp_wire::socket_path;
+pub use pipette_mcp_wire::{endpoint, mcp_dir, token_path};
 
 /// A new random token, 64 hex digits.
 pub fn new_token() -> io::Result<String> {
@@ -64,6 +66,7 @@ pub fn write_token(user_data: &Path, token: &str) -> io::Result<()> {
 /// Removes the token file and, on Unix, the socket file. Missing files are
 /// fine.
 pub fn remove_files(user_data: &Path) {
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut paths = vec![token_path(user_data)];
     #[cfg(unix)]
     paths.push(socket_path(user_data));
@@ -219,7 +222,7 @@ where
         written = &mut writer => return written,
     }
     // The client is gone: its requests still in flight are dropped, which
-    // drops their pending entries and cancels them on the page (`mcp:cancel`)
+    // drops their pending entries and cancels them on the user interface
     // so nothing is approved or written for a client no longer listening.
     tasks.abort_all();
     while tasks.join_next().await.is_some() {}

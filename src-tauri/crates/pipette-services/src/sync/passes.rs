@@ -45,8 +45,7 @@ impl MergeEvents for Merges {
 }
 
 /// `Boolean(config.autoSync)` of the stored config; off when it cannot be
-/// read. Later values come from the config's change listener, which runs
-/// under the config's lock, so the triggers never read the config.
+/// read. Later values come from [`follow_auto_sync`].
 pub fn stored_auto_sync(config: &AppConfigStore) -> bool {
     match config.get("autoSync") {
         Ok(value) => value.as_ref().is_some_and(pipette_app_config::Value::is_truthy),
@@ -55,6 +54,33 @@ pub fn stored_auto_sync(config: &AppConfigStore) -> bool {
             false
         }
     }
+}
+
+/// The following of `autoSync` ([`follow_auto_sync`]); dropping it ends it.
+#[must_use = "autoSync is followed only while this lives"]
+pub struct AutoSyncFollower {
+    _alive: Arc<()>,
+}
+
+/// Turns the triggers' auto sync on and off as `autoSync` of the config
+/// changes, while the returned value lives. Each change the config tells its
+/// listeners counts (`AppConfigStore::subscribe`).
+pub fn follow_auto_sync(config: &AppConfigStore, triggers: &Arc<SyncTriggers>) -> AutoSyncFollower {
+    // The other parts keep the triggers alive, so the following has a mark of
+    // its own.
+    let alive = Arc::new(());
+    let (following, triggers) = (Arc::downgrade(&alive), Arc::downgrade(triggers));
+    // Runs under the config's lock: the triggers keep the value they are
+    // told and never read the config.
+    config.subscribe(move |key, value| {
+        if key == "autoSync"
+            && following.upgrade().is_some()
+            && let Some(triggers) = triggers.upgrade()
+        {
+            triggers.set_auto_sync(value.is_truthy());
+        }
+    });
+    AutoSyncFollower { _alive: alive }
 }
 
 /// What [`build`] takes.

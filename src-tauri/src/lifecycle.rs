@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Window and app behavior: closing the window into the tray (src/tray.rs),
 //! a launch of the app while it runs, and the quit sequence every exit path
-//! goes through (src/shutdown.rs).
+//! goes through (`Services::quit` of pipette-services, on its guard and
+//! `shutdown` module).
 //!
 //! Closing the last window does not end the app on macOS, nor anywhere while
 //! the tray is active; a launch of the app or a click on its Dock icon
@@ -26,8 +27,8 @@
 //! The first request is stopped and starts the sequence. A request while it
 //! runs (the tray's Quit again, the window closed, a second signal) ends the
 //! app at once: it writes the pending marker naming the running phase,
-//! waiting at most `MARKER_TIMEOUT` (src/shutdown.rs), and lets the exit
-//! through; the sequence then leaves the marker alone. A request after the
+//! waiting at most `MARKER_TIMEOUT` (the services' `shutdown`), and lets the
+//! exit through; the sequence then leaves the marker alone. A request after the
 //! sequence has started its own marker update waits for that update instead,
 //! at most `MARKER_TIMEOUT`, and writes nothing. The exit the sequence
 //! requests when it ends goes through.
@@ -47,52 +48,20 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 use pipette_hid::HidService;
-use pipette_sync_pending::PendingStore;
-use pipette_typing_analytics::{Recorder, SyncRuntime};
+use pipette_services::Services;
+use pipette_services::shutdown::{
+    ExitDecision, MARKER_TIMEOUT, QUIT_DEADLINE, QuitGuard, record_interruption,
+};
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{App, AppHandle, Manager, RunEvent, Runtime, State, Webview, Window, WindowEvent, Wry};
 
 use crate::UserDataDir;
-use crate::analytics_commands;
 use crate::app_config::AppConfig;
 use crate::hid_commands::Hid;
 use crate::main_window::{self, MAIN_WINDOW};
-use crate::shutdown::{
-    ExitDecision, MARKER_TIMEOUT, QUIT_DEADLINE, QuitGuard, QuitOutcome, QuitPhase, record_interruption,
-    run_quit_sequence,
-};
-use crate::store_commands::sync_pending::persist_after_quit;
-use crate::sync_commands::triggers::{SyncTriggers, triggers};
 use crate::tray;
-
-/// Builds with debug assertions: how many milliseconds the stub of the
-/// [`DEV_DELAYED_PHASE`] phase takes, to run the quit sequence into its
-/// deadline. The other phases take no time.
-#[cfg(debug_assertions)]
-const DEV_QUIT_DELAY_MS_ENV: &str = "PIPETTE_DEV_QUIT_DELAY_MS";
-
-/// The passwordChange phase, which stops a running sync password change.
-const PASSWORD_CHANGE_PHASE: usize = 0;
-
-/// The preSyncFinalizers phase, which writes the typing analytics.
-const PRE_SYNC_FINALIZERS_PHASE: usize = 1;
-
-/// The inFlightSync phase, which waits for the sync pass holding the lock.
-const IN_FLIGHT_SYNC_PHASE: usize = 2;
-
-/// The flushPending phase, which sends the pending sync units.
-const FLUSH_PENDING_PHASE: usize = 3;
-
-/// The phase `PIPETTE_DEV_QUIT_DELAY_MS` delays: flushPending.
-const DEV_DELAYED_PHASE: usize = FLUSH_PENDING_PHASE;
-
-/// The phases of the quit sequence, in order. extraFinalizers has nothing to
-/// run in this build and only waits for its configured time.
-const QUIT_PHASES: [&str; 5] =
-    ["passwordChange", "preSyncFinalizers", "inFlightSync", "flushPending", "extraFinalizers"];
 
 /// What follows the quit sequence.
 pub enum AfterQuit {
@@ -128,7 +97,8 @@ pub(crate) fn ending_after(after: AfterQuit, save_state: impl FnOnce()) -> Endin
 /// of a second launch.
 #[derive(Default)]
 pub struct Lifecycle {
-    quit: QuitGuard,
+    /// The services' guard (`Services::quit_guard`).
+    quit: Arc<QuitGuard>,
     /// Whether an exit request has gone through, having waited for the
     /// sequence's marker update already.
     exit_let_through: AtomicBool,
@@ -141,6 +111,11 @@ pub struct Lifecycle {
 }
 
 impl Lifecycle {
+    /// The quit state on the guard of `services`.
+    fn of(services: &Services) -> Self {
+        Self { quit: Arc::clone(services.quit_guard()), ..Self::default() }
+    }
+
     /// Starts the quit with `after` following it, unless a quit has started.
     fn start_quit_for_update(&self, after: AfterQuit) -> bool {
         if !self.quit.start_if_idle() {
@@ -160,10 +135,10 @@ fn lifecycle_state<R: Runtime, M: Manager<R>>(manager: &M) -> Option<State<'_, A
     manager.try_state::<Arc<Lifecycle>>()
 }
 
-/// Manages the quit guard and starts listening for the termination signals.
-/// Called from the app's setup hook.
-pub fn setup(app: &mut App<Wry>) {
-    app.manage(Arc::new(Lifecycle::default()));
+/// Manages the quit state on the services' guard and starts listening for the
+/// termination signals. Called from the app's setup hook.
+pub fn setup(app: &mut App<Wry>, services: &Services) {
+    app.manage(Arc::new(Lifecycle::of(services)));
     #[cfg(unix)]
     listen_for_termination(app.handle().clone());
 }
@@ -395,7 +370,7 @@ fn on_loop_ended(app: &AppHandle<Wry>) {
             // process within the deadline leaves it for the next launch.
             let data_dir = user_data_dir(app);
             tauri::async_runtime::block_on(record_interruption(None, QUIT_DEADLINE, &data_dir));
-            tauri::async_runtime::block_on(quit_sequence(app, lifecycle));
+            tauri::async_runtime::block_on(quit_sequence(app));
             main_window::save_main_window_state(app);
         }
         ExitDecision::ExitNow => exit_now(app, &lifecycle, None),
@@ -413,7 +388,7 @@ fn user_data_dir(app: &AppHandle<Wry>) -> PathBuf {
 }
 
 fn start_quit_sequence(app: AppHandle<Wry>, lifecycle: Arc<Lifecycle>) {
-    let sequence = quit_sequence(&app, Arc::clone(&lifecycle));
+    let sequence = quit_sequence(&app);
     tauri::async_runtime::spawn(async move {
         sequence.await;
         after_quit_sequence(&app, &lifecycle);
@@ -478,123 +453,14 @@ fn relaunch_bundle_if_asked(app: &AppHandle<Wry>) {
     }
 }
 
-/// The quit sequence, ending with the guard marked finished. Polling stops
-/// and the app counts as quitting when this is called, before the sequence
-/// runs.
-fn quit_sequence(
-    app: &AppHandle<Wry>,
-    lifecycle: Arc<Lifecycle>,
-) -> impl Future<Output = ()> + Send + 'static {
-    let data_dir = user_data_dir(app);
-    let durations = phase_durations();
-    let pending = app.state::<PendingStore>().inner().clone();
-    let recorder = app.state::<Arc<Recorder>>().inner().clone();
-    let runtime = app.state::<SyncRuntime>().inner().clone();
-    let sync = triggers(app);
-    let sync_work = sync.as_ref().is_some_and(|sync| sync.begin_quit());
-    let work = sync_work
-        || runtime.password_change_running()
-        || recorder.has_pending_work()
-        || dev_quit_delay().is_some();
+/// The services' quit sequence, which ends with the guard marked finished.
+/// Polling stops and the app counts as quitting when this is called, before
+/// the sequence runs.
+fn quit_sequence(app: &AppHandle<Wry>) -> impl Future<Output = ()> + Send + 'static {
+    let sequence = app.state::<Arc<Services>>().quit(QUIT_DEADLINE);
     async move {
-        // With nothing to wait for, the phases are skipped and only the
-        // pending units are written.
-        let phases = if work { quit_phases(durations, recorder, runtime, sync) } else { Vec::new() };
-        let outcome = quit(phases, QUIT_DEADLINE, &data_dir, &lifecycle.quit, pending).await;
-        log::info!("[quit] sequence ended: {outcome:?}");
-        lifecycle.quit.finish();
+        sequence.await;
     }
-}
-
-/// The phases of the quit sequence: passwordChange stops the running
-/// password change and waits for it, the typing analytics are written, then
-/// inFlightSync and flushPending wait for the running pass and flush what is
-/// pending (neither when the sync is not managed). extraFinalizers has
-/// nothing to run. Each phase other than passwordChange then waits for its
-/// configured time.
-fn quit_phases(
-    durations: [Duration; QUIT_PHASES.len()],
-    recorder: Arc<Recorder>,
-    runtime: SyncRuntime,
-    sync: Option<Arc<SyncTriggers>>,
-) -> Vec<QuitPhase> {
-    let mut phases = stub_phases(durations);
-    phases[PASSWORD_CHANGE_PHASE] =
-        crate::sync_commands::password_change::quit_phase(runtime, QUIT_PHASES[PASSWORD_CHANGE_PHASE]);
-    phases[PRE_SYNC_FINALIZERS_PHASE] = analytics_commands::record::quit_phase(
-        recorder,
-        QUIT_PHASES[PRE_SYNC_FINALIZERS_PHASE],
-        durations[PRE_SYNC_FINALIZERS_PHASE],
-    );
-    if let Some(sync) = sync {
-        let for_pass = Arc::clone(&sync);
-        phases[IN_FLIGHT_SYNC_PHASE] =
-            then_wait(IN_FLIGHT_SYNC_PHASE, durations, async move { for_pass.in_flight_pass_ended().await });
-        phases[FLUSH_PENDING_PHASE] =
-            then_wait(FLUSH_PENDING_PHASE, durations, async move { sync.flush_pending().await });
-    }
-    phases
-}
-
-/// Runs the quit phases within `deadline`, then writes the pending sync
-/// units whether the phases completed or not.
-async fn quit(
-    phases: Vec<QuitPhase>,
-    deadline: Duration,
-    data_dir: &Path,
-    guard: &QuitGuard,
-    pending: PendingStore,
-) -> QuitOutcome {
-    let outcome = run_quit_sequence(phases, deadline, data_dir, guard).await;
-    persist_after_quit(pending, MARKER_TIMEOUT).await;
-    outcome
-}
-
-/// The phase `index` running `run`, then waiting for its duration.
-fn then_wait(
-    index: usize,
-    durations: [Duration; QUIT_PHASES.len()],
-    run: impl Future<Output = ()> + Send + 'static,
-) -> QuitPhase {
-    let then = durations[index];
-    QuitPhase::new(QUIT_PHASES[index], async move {
-        run.await;
-        tokio::time::sleep(then).await;
-    })
-}
-
-/// The quit phases as stubs that each wait for their duration.
-fn stub_phases(durations: [Duration; QUIT_PHASES.len()]) -> Vec<QuitPhase> {
-    QUIT_PHASES
-        .iter()
-        .zip(durations)
-        .map(|(&name, duration)| QuitPhase::new(name, async move { tokio::time::sleep(duration).await }))
-        .collect()
-}
-
-fn phase_durations() -> [Duration; QUIT_PHASES.len()] {
-    let mut durations = [Duration::ZERO; QUIT_PHASES.len()];
-    if let Some(delay) = dev_quit_delay() {
-        durations[DEV_DELAYED_PHASE] = delay;
-    }
-    durations
-}
-
-#[cfg(debug_assertions)]
-fn dev_quit_delay() -> Option<Duration> {
-    let value = std::env::var_os(DEV_QUIT_DELAY_MS_ENV)?;
-    match value.to_string_lossy().trim().parse::<u64>() {
-        Ok(ms) => Some(Duration::from_millis(ms)),
-        Err(_) => {
-            log::warn!("[quit] ignoring {DEV_QUIT_DELAY_MS_ENV}: {value:?} is not a number of milliseconds");
-            None
-        }
-    }
-}
-
-#[cfg(not(debug_assertions))]
-fn dev_quit_delay() -> Option<Duration> {
-    None
 }
 
 /// Turns SIGTERM and SIGINT into an exit request, so they run the quit
@@ -634,44 +500,6 @@ fn listen_for_termination(app: AppHandle<Wry>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_pending_units_are_written_when_the_deadline_cuts_the_sequence_short() {
-        let user_data = tempfile::TempDir::new().unwrap();
-        let pending = crate::store_commands::sync_pending::store_without_delayed_writes(user_data.path());
-        let unit = "keyboards/0xA1/devices/h/days/2026-04-14";
-        let phases = vec![
-            QuitPhase::new("preSyncFinalizers", {
-                let pending = pending.clone();
-                async move { pending.notify_change(unit) }
-            }),
-            QuitPhase::new("inFlightSync", std::future::pending()),
-            QuitPhase::new("flushPending", async {}),
-        ];
-        let outcome = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(
-            quit(phases, Duration::from_millis(20), user_data.path(), &QuitGuard::default(), pending),
-        );
-        assert_eq!(outcome, QuitOutcome::DeadlineReached { unfinished: Some("inFlightSync") });
-        let written =
-            std::fs::read_to_string(user_data.path().join("local").join("sync-pending.json")).unwrap();
-        assert!(written.contains(unit), "{written}");
-    }
-
-    #[test]
-    fn the_stub_phases_wait_one_after_another() {
-        let durations = [100, 200, 300, 400, 500].map(Duration::from_millis);
-        // A completed sequence only removes the marker, so the directory
-        // need not exist.
-        let dir = std::env::temp_dir().join(format!("pipette-lifecycle-{}", std::process::id()));
-        let outcome = tokio::runtime::Builder::new_current_thread()
-            .enable_time()
-            .start_paused(true)
-            .build()
-            .unwrap()
-            .block_on(run_quit_sequence(stub_phases(durations), QUIT_DEADLINE, &dir, &QuitGuard::default()));
-        assert_eq!(outcome, QuitOutcome::Completed { elapsed: Duration::from_millis(1500) });
-        assert!(!dir.exists());
-    }
 
     #[test]
     fn a_page_load_starting_in_the_main_window_closes_the_probe() {
@@ -748,9 +576,18 @@ mod tests {
     }
 
     #[test]
-    fn the_delay_applies_to_flush_pending() {
-        assert_eq!(QUIT_PHASES[DEV_DELAYED_PHASE], "flushPending");
-        assert_eq!(QUIT_PHASES[PASSWORD_CHANGE_PHASE], "passwordChange");
+    fn the_quit_state_is_on_the_services_guard() {
+        let user_data = tempfile::TempDir::new().unwrap();
+        let app = tauri::test::mock_app();
+        let config: AppConfig = Arc::new(pipette_app_config::AppConfigStore::open(user_data.path()));
+        app.manage(config);
+        app.manage(pipette_net::Http::new(|_: &str| Err(pipette_net::HttpError::Network("offline".into()))));
+        let lock = pipette_services::owner::UserDataLock::take(user_data.path()).unwrap();
+        let services = crate::app_services::manage(app.handle(), user_data.path(), lock).unwrap();
+
+        let lifecycle = Lifecycle::of(&services);
+
+        assert!(Arc::ptr_eq(&lifecycle.quit, services.quit_guard()));
     }
 
     /// Runs the second instance handling on a mock app, counting the

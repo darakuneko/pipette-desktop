@@ -4,9 +4,8 @@
 //! password opens, the Drive lock's status and release, and the list of
 //! the files the stored password does not open. The services build it and
 //! recover the change of this machine once at startup
-//! (`pipette_services::sync::password_change`), and the quit sequence stops
-//! a running one at its next batch (`quit_phase`). Neither password reaches
-//! the page.
+//! (`pipette_services::sync::password_change`), and the services' quit stops
+//! a running one at its next batch. Neither password reaches the page.
 
 use std::sync::Arc;
 
@@ -16,7 +15,6 @@ use pipette_sync::password::change_error::PasswordChangeError;
 use pipette_sync::password::lock_release::PasswordChangeLockStatus;
 use pipette_sync::preflight::Preflight;
 use pipette_sync::scan::{UndecryptableFile, list_undecryptable_files};
-use pipette_typing_analytics::SyncRuntime;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::State;
@@ -24,7 +22,6 @@ use zeroize::Zeroizing;
 
 use super::result::SyncOperationResult;
 use crate::command_error::CommandError;
-use crate::shutdown::QuitPhase;
 
 impl From<Result<(), PasswordChangeError>> for SyncOperationResult {
     fn from(result: Result<(), PasswordChangeError>) -> Self {
@@ -53,16 +50,6 @@ pub fn manage_for_tests<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         tuning: PasswordChangeTuning::default(),
     });
     app.manage(change);
-}
-
-/// The quit sequence's `passwordChange` phase: marks the app as quitting,
-/// so a running change stops at its next batch with its state kept for the
-/// next launch, and waits for it to end. Ends at once when none runs.
-pub fn quit_phase(runtime: SyncRuntime, name: &'static str) -> QuitPhase {
-    QuitPhase::new(name, async move {
-        runtime.set_quitting();
-        runtime.password_change_ended().await;
-    })
 }
 
 /// Starts changing the sync password to `new_password`.
@@ -253,21 +240,5 @@ mod tests {
             json!({ "kind": "keysUnavailable", "reason": "invalidContent", "target": "new", "step": "locking", "startedAt": 5.0 })
         );
         assert_eq!(serde_json::to_value(PasswordChangeStatus::None).unwrap(), json!({ "kind": "none" }));
-    }
-
-    #[tokio::test]
-    async fn the_quit_phase_stops_a_running_change_and_waits_for_it() {
-        let runtime = SyncRuntime::new();
-        let run = runtime.try_start_password_change().unwrap();
-        let watcher = runtime.clone();
-        let ender = tokio::spawn(async move {
-            watcher.quitting().await;
-            drop(run);
-        });
-        quit_phase(runtime.clone(), "passwordChange").run.await;
-        assert!(runtime.is_quitting() && !runtime.password_change_running());
-        ender.await.unwrap();
-        // Without a change it ends at once.
-        quit_phase(SyncRuntime::new(), "passwordChange").run.await;
     }
 }

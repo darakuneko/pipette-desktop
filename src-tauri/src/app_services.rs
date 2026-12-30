@@ -1,31 +1,38 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The services of the app (crates/pipette-services) on this Tauri app: what
-//! they take from it, and their parts managed for the commands.
+//! they take from it, and they and their parts managed for the commands.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use pipette_net::Http;
+use pipette_services::owner::{OtherDirectory, UserDataLock};
 use pipette_services::{Services, ServicesDeps};
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::app_config::AppConfig;
 use crate::events;
 
-/// Builds the services of `user_data` and manages each part for the
-/// commands, starting nothing: `Services::start` does that. The app config
-/// and the HTTP client (dev_commands.rs) must be managed already.
-pub fn manage<R: Runtime>(app: &AppHandle<R>, user_data: &Path) -> Services {
-    let quit = app.clone();
-    let services = Services::new(ServicesDeps {
+/// Builds the services of `user_data` and manages them, for the whole run,
+/// and each part for the commands. No background work starts:
+/// `Services::start` does that. The app config and the HTTP client
+/// (dev_commands.rs) must be managed already, and `lock` must be on
+/// `user_data`.
+pub fn manage<R: Runtime>(
+    app: &AppHandle<R>,
+    user_data: &Path,
+    lock: UserDataLock,
+) -> Result<Arc<Services>, OtherDirectory> {
+    let services = Arc::new(Services::new(ServicesDeps {
         user_data: user_data.to_path_buf(),
+        lock,
         app_version: app.package_info().version.to_string(),
         runtime: tauri::async_runtime::handle().inner().clone(),
         events: events::sink(app),
         config: Arc::clone(app.state::<AppConfig>().inner()),
         http: app.state::<Http>().inner().clone(),
-        quitting: Arc::new(move || crate::lifecycle::is_quitting(&quit)),
-    });
+    })?);
+    app.manage(Arc::clone(&services));
     app.manage(services.pending.clone());
     app.manage(services.secrets.clone());
     app.manage(services.datasets.clone());
@@ -43,8 +50,9 @@ pub fn manage<R: Runtime>(app: &AppHandle<R>, user_data: &Path) -> Services {
     app.manage(Arc::clone(&services.remote_typing));
     app.manage(Arc::clone(&services.password_change));
     app.manage(Arc::clone(&services.resets));
+    app.manage(services.account.clone());
     app.manage(Arc::clone(&services.hub));
-    services
+    Ok(services)
 }
 
 #[cfg(test)]
@@ -58,7 +66,8 @@ mod tests {
 
     /// Every state a command reads is managed by [`manage`], which the
     /// other tests' apps do not go through. Nothing is started, so nothing
-    /// reaches the network or the key store.
+    /// reaches the network or the key store. The services stay managed when
+    /// the caller lets go of them, or their automatic sync would stop.
     #[test]
     fn every_part_of_the_services_is_managed() {
         let user_data = tempfile::tempdir().unwrap();
@@ -67,14 +76,18 @@ mod tests {
         app.manage(config);
         app.manage(Http::new(|_: &str| Err(pipette_net::HttpError::Network("offline".into()))));
 
-        manage(app.handle(), user_data.path());
+        let lock = UserDataLock::take(user_data.path()).unwrap();
+        drop(manage(app.handle(), user_data.path(), lock).unwrap());
 
+        assert!(!app.state::<pipette_typing_analytics::SyncRuntime>().is_quitting());
         macro_rules! managed {
             ($($state:ty),+ $(,)?) => {$(
                 assert!(app.try_state::<$state>().is_some(), "{} is not managed", stringify!($state));
             )+};
         }
         managed!(
+            Arc<Services>,
+            pipette_services::sync::account::SyncAccount,
             pipette_sync_pending::PendingStore,
             crate::sync_commands::SyncSecrets,
             pipette_typing_datasets::LanguageStore,

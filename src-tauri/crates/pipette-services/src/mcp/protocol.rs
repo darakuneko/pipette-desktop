@@ -30,7 +30,8 @@ mod tests {
     #[test]
     fn the_tools_are_the_ones_the_page_registers() {
         let registry = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/renderer/mcp/mcp-tool-registry.ts"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../../src/renderer/mcp/mcp-tool-registry.ts"),
         )
         .unwrap();
         let mut page: Vec<&str> = registry

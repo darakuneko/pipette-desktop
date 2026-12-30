@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The requests between the socket and the page: each gets an id of its own
-//! (clients' ids may collide across connections), waits in the pending
-//! table for the page's `mcp_respond`, and ends with the page's answer, a
-//! timeout, or the bridge stopping. Writes run one at a time so approval
-//! dialogs never overlap; reads run side by side. A request enters the
-//! table only while the hub is open, the page ready and the request's
+//! The request table between the socket and the user interface: each request
+//! gets an id of its own (clients' ids may collide across connections), waits
+//! in the pending table for the interface's answer, and ends with that
+//! answer, a timeout, or the bridge stopping. Writes run one at a time so
+//! approval dialogs never overlap; reads run side by side. A request enters
+//! the table only while the hub is open, the interface ready and the request's
 //! connection from the current opening (its generation), all checked under
 //! the table's lock, so closing it (or the page reloading) ends every
 //! request it will ever hand to the page, and a connection of an earlier
@@ -22,7 +22,8 @@ use super::protocol::{
     BridgeError, ClientRequest, ErrorCode, Outcome, ToolKind, reply_line, token_matches, tool_kind,
 };
 
-/// A request handed to the page (the `mcp:request` event's payload).
+/// A request handed to the user interface; serialized, the payload of the
+/// Tauri app's `mcp:request` event.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Forwarded {
     pub id: u64,
@@ -35,7 +36,7 @@ pub struct Forwarded {
 type Forward = Box<dyn Fn(&Forwarded) + Send + Sync>;
 type Cancel = Box<dyn Fn(u64) + Send + Sync>;
 
-/// The requests waiting for the page, and whether new ones may enter.
+/// The requests waiting for their answer, and whether new ones may enter.
 #[derive(Default)]
 struct Pending {
     open: bool,

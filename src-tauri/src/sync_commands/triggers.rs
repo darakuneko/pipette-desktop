@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The app's side of the automatic sync triggers (`pipette_sync::triggers`,
-//! built and started by the services): the app config's `autoSync` turns
-//! them on and off ([`on_auto_sync_changed`]), and the sign-in, the
-//! sign-out, a stored password, the passes and the quit sequence call them
-//! directly. The sync-format status of an account that signs in is checked
-//! by the sign-in's account listener (`pipette_services::sync::preflight`).
+//! The automatic sync triggers (`pipette_sync::triggers`, built and started
+//! by the services) as the development commands and the test apps reach
+//! them.
 
 use std::sync::Arc;
 
@@ -25,12 +22,5 @@ pub fn notify_change<R: Runtime>(app: &AppHandle<R>, unit: &str) {
         triggers.notify_change(unit);
     } else if let Some(pending) = app.try_state::<pipette_sync_pending::PendingStore>() {
         pending.notify_change(unit);
-    }
-}
-
-/// The app config's `autoSync` changed.
-pub fn on_auto_sync_changed<R: Runtime>(app: &AppHandle<R>, on: bool) {
-    if let Some(triggers) = triggers(app) {
-        triggers.set_auto_sync(on);
     }
 }
