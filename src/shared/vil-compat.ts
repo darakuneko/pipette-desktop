@@ -7,8 +7,9 @@ import type {
   KeyOverrideEntry,
   AltRepeatKeyEntry,
 } from './types/protocol'
-import { serialize as serializeKeycode, deserialize as deserializeKeycode } from './keycodes/keycodes'
+import { deserialize as deserializeKeycode } from './keycodes/keycodes'
 import { MAX_SETTING_WIDTH, qmkSettingWidth } from './qmk-settings-normalize'
+import { vialGuiKeycode, vialGuiMacro } from './vial-gui-dialect'
 
 // --- Helpers ---
 
@@ -70,7 +71,7 @@ function keymapToLayout(
       const rowArr: (string | number)[] = []
       for (let c = 0; c < cols; c++) {
         const key = `${l},${r},${c}`
-        rowArr.push(key in keymap ? serializeKeycode(keymap[key]) : -1)
+        rowArr.push(key in keymap ? vialGuiKeycode(keymap[key]) : -1)
       }
       layerArr.push(rowArr)
     }
@@ -109,8 +110,8 @@ function encoderToVialGui(
       const cw = encoderLayout[`${l},${e},0`]
       const ccw = encoderLayout[`${l},${e},1`]
       layerArr.push([
-        cw !== undefined ? serializeKeycode(cw) : 'KC_NO',
-        ccw !== undefined ? serializeKeycode(ccw) : 'KC_NO',
+        cw !== undefined ? vialGuiKeycode(cw) : 'KC_NO',
+        ccw !== undefined ? vialGuiKeycode(ccw) : 'KC_NO',
       ])
     }
     result.push(layerArr)
@@ -138,10 +139,10 @@ function vialGuiToEncoder(
 
 function tapDanceToVialGui(entries: TapDanceEntry[]): (string | number)[][] {
   return entries.map((e) => [
-    serializeKeycode(e.onTap),
-    serializeKeycode(e.onHold),
-    serializeKeycode(e.onDoubleTap),
-    serializeKeycode(e.onTapHold),
+    vialGuiKeycode(e.onTap),
+    vialGuiKeycode(e.onHold),
+    vialGuiKeycode(e.onDoubleTap),
+    vialGuiKeycode(e.onTapHold),
     e.tappingTerm,
   ])
 }
@@ -160,11 +161,11 @@ function vialGuiToTapDance(entries: (string | number)[][]): TapDanceEntry[] {
 
 function comboToVialGui(entries: ComboEntry[]): (string | number)[][] {
   return entries.map((e) => [
-    serializeKeycode(e.key1),
-    serializeKeycode(e.key2),
-    serializeKeycode(e.key3),
-    serializeKeycode(e.key4),
-    serializeKeycode(e.output),
+    vialGuiKeycode(e.key1),
+    vialGuiKeycode(e.key2),
+    vialGuiKeycode(e.key3),
+    vialGuiKeycode(e.key4),
+    vialGuiKeycode(e.output),
   ])
 }
 
@@ -186,8 +187,8 @@ function keyOverrideToVialGui(
   entries: KeyOverrideEntry[],
 ): Record<string, unknown>[] {
   return entries.map((e) => ({
-    trigger: serializeKeycode(e.triggerKey),
-    replacement: serializeKeycode(e.replacementKey),
+    trigger: vialGuiKeycode(e.triggerKey),
+    replacement: vialGuiKeycode(e.replacementKey),
     layers: e.layers,
     trigger_mods: e.triggerMods,
     negative_mod_mask: e.negativeMods,
@@ -222,8 +223,8 @@ function altRepeatKeyToVialGui(
   entries: AltRepeatKeyEntry[],
 ): Record<string, unknown>[] {
   return entries.map((e) => ({
-    keycode: serializeKeycode(e.lastKey),
-    alt_keycode: serializeKeycode(e.altKey),
+    keycode: vialGuiKeycode(e.lastKey),
+    alt_keycode: vialGuiKeycode(e.altKey),
     allowed_mods: e.allowedMods,
     options: e.enabled ? (e.options | ALT_REPEAT_KEY_ENABLED_BIT) : (e.options & ~ALT_REPEAT_KEY_ENABLED_BIT),
   }))
@@ -291,7 +292,7 @@ export function vilToVialGuiJson(vil: VilFile, ctx: VilExportContext): string {
     layout: keymapToLayout(vil.keymap, ctx.layers, ctx.rows, ctx.cols),
     encoder_layout: encoderToVialGui(vil.encoderLayout, ctx.layers, ctx.encoderCount),
     layout_options: vil.layoutOptions,
-    macro: ctx.macroActions,
+    macro: ctx.macroActions.map(vialGuiMacro),
     vial_protocol: ctx.vialProtocol,
     via_protocol: ctx.viaProtocol,
     tap_dance: tapDanceToVialGui(vil.tapDance),
