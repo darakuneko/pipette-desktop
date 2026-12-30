@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The favorite commands of the shim's `favoriteStore*` members
 //! (src/tauri-shim/api/favorites.ts), on the favorite store of
-//! crates/pipette-keyboard-stores (managed by store_commands/keyboard_data.rs).
+//! crates/pipette-keyboard-stores (managed by app_services.rs).
 //!
 //! The store commands answer the handler's `{success, …}` object as JSON
 //! text written by `pipette_js_json`, so the entries' fields this build

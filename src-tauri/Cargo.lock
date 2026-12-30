@@ -6476,7 +6476,6 @@ dependencies = [
  "log",
  "lzma-rs",
  "muda",
- "pipette-active-window",
  "pipette-app-config",
  "pipette-autostart",
  "pipette-drive",
@@ -6494,6 +6493,7 @@ dependencies = [
  "pipette-notification",
  "pipette-pack-stores",
  "pipette-secret-store",
+ "pipette-services",
  "pipette-sync",
  "pipette-sync-pending",
  "pipette-sync-runtime",
@@ -6814,6 +6814,36 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
+name = "pipette-services"
+version = "0.0.0"
+dependencies = [
+ "log",
+ "pipette-active-window",
+ "pipette-app-config",
+ "pipette-drive",
+ "pipette-entry-store",
+ "pipette-google-auth",
+ "pipette-hub",
+ "pipette-js-json",
+ "pipette-keyboard-stores",
+ "pipette-logger",
+ "pipette-net",
+ "pipette-pack-stores",
+ "pipette-secret-store",
+ "pipette-sync",
+ "pipette-sync-pending",
+ "pipette-sync-runtime",
+ "pipette-time",
+ "pipette-typing-analytics",
+ "pipette-typing-datasets",
+ "serde",
+ "serde_json",
+ "tempfile",
  "tokio",
  "zeroize",
 ]

@@ -27,6 +27,8 @@ tokio = { version = "=1.53.3", features = ["rt", "time", "signal", "net", "io-ut
 # The MCP bridge's token (src/mcp_bridge/server.rs).
 getrandom = "=0.3.4"
 pipette-hid = { path = "crates/pipette-hid" }
+# The services the commands work on (src/app_services.rs).
+pipette-services = { path = "crates/pipette-services" }
 pipette-fs = { path = "crates/pipette-fs" }
 pipette-logger = { path = "crates/pipette-logger" }
 pipette-app-config = { path = "crates/pipette-app-config" }
@@ -44,20 +46,16 @@ pipette-net = { path = "crates/pipette-net" }
 pipette-hub = { path = "crates/pipette-hub" }
 # The Typing Test word lists and datasets (src/typing_dataset_commands.rs).
 pipette-typing-datasets = { path = "crates/pipette-typing-datasets" }
-# The typing analytics and the sync lock (src/analytics_commands.rs).
+# The typing analytics and the sync lock (src/analytics_commands/).
 pipette-typing-analytics = { path = "crates/pipette-typing-analytics" }
-# The application in focus that the recording tags its minutes with
-# (src/analytics_commands/record.rs).
-pipette-active-window = { path = "crates/pipette-active-window" }
 # The rows and filters of the analytics queries (src/analytics_commands/).
 pipette-typing-analytics-db = { path = "crates/pipette-typing-analytics-db" }
 # The sync's secrets and its Google sign-in (src/sync_commands.rs).
 pipette-secret-store = { path = "crates/pipette-secret-store" }
 pipette-google-auth = { path = "crates/pipette-google-auth" }
-# The Drive client, the parts every sync entry point runs before it
-# touches data (src/sync_commands/preflight.rs) and the account switch of
-# the sign-in and sign-out commands (src/sync_commands/auth.rs).
-pipette-drive = { path = "crates/pipette-drive" }
+# The parts every sync entry point runs before it touches data
+# (src/sync_commands/preflight.rs) and the account switch of the sign-in and
+# sign-out commands (src/sync_commands/auth.rs).
 pipette-sync = { path = "crates/pipette-sync" }
 pipette-sync-runtime = { path = "crates/pipette-sync-runtime" }
 # The sync password the page sends is zeroed once the command is done.
@@ -135,7 +133,13 @@ cairo-rs = { version = "0.18", features = ["png"], optional = true }
 # (src/dev_commands/sync_auth.rs). build.rs rejects the feature in the
 # release profile, so a bundled binary never has these commands, never reads
 # those variables, and does not link WebKitGTK's bindings or cairo.
-dev-tools = ["dep:webkit2gtk", "dep:cairo-rs", "pipette-net/url-override", "pipette-secret-store/dev-keystore"]
+dev-tools = [
+    "dep:webkit2gtk",
+    "dep:cairo-rs",
+    "pipette-net/url-override",
+    "pipette-secret-store/dev-keystore",
+    "pipette-services/dev-tools",
+]
 
 [dev-dependencies]
 # A scripted hardware keyboard behind the IPC contract tests' HID service

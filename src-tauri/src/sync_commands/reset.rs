@@ -1,119 +1,41 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The resets of the Data modal and the settings, on crates/pipette-sync's
-//! `reset`, with the rest of the app as the resets need it: the sign-out
-//! that keeps the pending units, polling, the app config, the key store,
-//! the log files and the typing analytics. Each answers a `SyncOperationResult`
-//! (result.rs); an argument the handler would refuse is refused before the
-//! lock is taken.
+//! The resets of the Data modal and the settings, on the resets the services
+//! build (`pipette_services::sync::reset`). Each answers a
+//! `SyncOperationResult` (result.rs); an argument the handler would refuse is
+//! refused before the lock is taken.
 
 use std::sync::Arc;
 
-use pipette_keyboard_stores::StoreContext;
-use pipette_sync::account::AccountSwitcher;
-use pipette_sync::preflight::{BoxFuture, Preflight};
+use pipette_sync::reset::Resets;
 use pipette_sync::reset::targets::{LocalResetTargets, SyncResetTargets, uid_arg};
-use pipette_sync::reset::{ResetDeps, ResetHooks, Resets};
-use pipette_sync_pending::PendingStore;
-use pipette_typing_analytics::{DataOps, DeleteScope, SyncRuntime, TypingAnalytics};
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::State;
 
-use super::SyncSecrets;
 use super::result::SyncOperationResult;
-use super::triggers::triggers;
-use crate::app_config::AppConfig;
 use crate::command_error::CommandError;
 
-/// The app as the resets see it.
-struct AppResetHooks<R: Runtime> {
-    app: AppHandle<R>,
-}
+/// Manages the resets of a test app. Needs the app config, the sync's
+/// secrets, the preflight, the pending units, the stores, the typing
+/// analytics and the triggers ([`super::execute::manage`]) to be managed
+/// first.
+#[cfg(test)]
+pub fn manage<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use pipette_keyboard_stores::StoreContext;
+    use pipette_services::sync::reset::{ResetServices, build};
+    use pipette_sync::preflight::Preflight;
+    use pipette_sync::triggers::SyncTriggers;
+    use pipette_sync_pending::PendingStore;
+    use pipette_typing_analytics::DataOps;
+    use tauri::Manager;
 
-impl<R: Runtime> AppResetHooks<R> {
-    fn ops(&self) -> Arc<DataOps> {
-        Arc::clone(self.app.state::<Arc<DataOps>>().inner())
-    }
-}
-
-impl<R: Runtime> ResetHooks for AppResetHooks<R> {
-    fn sign_out_keeping_pending_locked(&self) -> BoxFuture<'_, Result<(), String>> {
-        let switcher = AccountSwitcher::new(
-            self.app.state::<SyncRuntime>().inner().clone(),
-            self.app.state::<PendingStore>().inner().clone(),
-            Arc::clone(&self.app.state::<SyncSecrets>().auth),
-        );
-        Box::pin(
-            async move { switcher.sign_out_keeping_pending_locked().await.map_err(|err| err.to_string()) },
-        )
-    }
-
-    fn stop_polling(&self) {
-        if let Some(triggers) = triggers(&self.app) {
-            triggers.poller().stop_polling();
-        }
-    }
-
-    fn clear_app_config(&self) -> Result<(), String> {
-        // The listeners (app_config.rs `listen_for_changes`) apply the cleared
-        // values: the sync's autoSync, the zoom, the tray and the sign-in
-        // registration, and the keys without a default it unsets (mcpEnabled
-        // stops the MCP bridge).
-        self.app.state::<AppConfig>().clear_and_notify().map_err(|err| err.to_string())
-    }
-
-    fn forget_secret_key(&self) -> BoxFuture<'_, ()> {
-        let secrets = Arc::clone(&self.app.state::<SyncSecrets>().secrets);
-        Box::pin(async move {
-            if let Err(err) = secrets.delete_key().await {
-                log::warn!("[sync] the key store entry of the removed secrets stays: {err}");
-            }
-        })
-    }
-
-    fn clear_logs(&self) {
-        // The cleared config has Debug Mode off (unset), and the clear tells
-        // the listeners only the keys with a default, which debugMode lacks:
-        // the files stop and are removed here, under one lock.
-        if let Err(err) = pipette_logger::set_file_enabled(false) {
-            log::warn!("[sync] some log files were not removed: {err}");
-        }
-    }
-
-    fn typing_keyboards(&self) -> BoxFuture<'_, Result<Vec<String>, String>> {
-        let analytics = Arc::clone(self.app.state::<Arc<TypingAnalytics>>().inner());
-        Box::pin(async move {
-            let ready = analytics.ready().await.map_err(|err| err.to_string())?;
-            let keyboards = ready
-                .db
-                .call(|db| db.keyboards_with_typing_data())
-                .await
-                .map_err(|err| err.to_string())?
-                .map_err(|err| err.to_string())?;
-            Ok(keyboards.into_iter().map(|keyboard| keyboard.uid).collect())
-        })
-    }
-
-    fn delete_all_typing_for_keyboard<'a>(&'a self, uid: &'a str) -> BoxFuture<'a, Result<(), String>> {
-        let ops = self.ops();
-        Box::pin(async move {
-            let cutoff = ops.analytics().now_ms();
-            ops.delete_all_for_keyboard(uid, cutoff, DeleteScope::All)
-                .await
-                .map(|_| ())
-                .map_err(|err| err.to_string())
-        })
-    }
-}
-
-/// Manages the resets. Needs the sync's secrets, the preflight, the
-/// pending units, the stores, the typing analytics and the triggers
-/// ([`super::execute::manage`]) to be managed first.
-pub fn manage<R: Runtime>(app: &AppHandle<R>) {
-    let resets = Resets::new(ResetDeps {
+    let resets = build(ResetServices {
         preflight: Arc::clone(app.state::<Arc<Preflight>>().inner()),
         pending: app.state::<PendingStore>().inner().clone(),
-        ctx: app.state::<StoreContext>().inner().clone(),
-        hooks: Arc::new(AppResetHooks { app: app.clone() }),
+        stores: app.state::<StoreContext>().inner().clone(),
+        ops: Arc::clone(app.state::<Arc<DataOps>>().inner()),
+        sync: app.state::<super::SyncSecrets>().inner().clone(),
+        triggers: Arc::clone(app.state::<Arc<SyncTriggers>>().inner()),
+        config: Arc::clone(app.state::<crate::app_config::AppConfig>().inner()),
     });
     app.manage(resets);
 }
@@ -159,9 +81,12 @@ mod tests {
     use pipette_app_config::AppConfigStore;
     use pipette_secret_store::SecretKind;
     use pipette_sync::reset::targets::LocalResetTargets;
+    use tauri::Manager;
     use tauri::test::{MockRuntime, mock_app};
 
     use super::*;
+    use crate::app_config::AppConfig;
+    use crate::sync_commands::SyncSecrets;
     use crate::sync_commands::triggers::SyncTriggers;
 
     /// An app with the sync, its triggers and the resets on `user_data`,

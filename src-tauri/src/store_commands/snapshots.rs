@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The snapshot commands of the shim's `snapshotStore*` members
 //! (src/tauri-shim/api/snapshots.ts), on the snapshot store of
-//! crates/pipette-keyboard-stores (managed by store_commands/keyboard_data.rs).
+//! crates/pipette-keyboard-stores (managed by app_services.rs).
 //!
 //! Each answers the handler's `{success, …}` object as JSON text written by
 //! `pipette_js_json`, so the entries' fields this build does not know reach

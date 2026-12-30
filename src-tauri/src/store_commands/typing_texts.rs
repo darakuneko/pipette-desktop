@@ -2,7 +2,7 @@
 //! The typing test text commands of the shim's `typingTestTextStore*`
 //! members (src/tauri-shim/api/typing-texts.ts), on the typing test text
 //! store of crates/pipette-keyboard-stores (its state managed by
-//! store_commands/keyboard_data.rs).
+//! app_services.rs).
 //!
 //! Each answers the handler's `{success, data?, errorCode?, error?}` object
 //! as JSON text written by `pipette_js_json`, so the entries' fields this

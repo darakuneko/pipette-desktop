@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The key label commands of the shim's `keyLabelStore*` members
 //! (src/tauri-shim/api/key-labels.ts), on the key label store of
-//! crates/pipette-keyboard-stores (managed by store_commands/keyboard_data.rs).
+//! crates/pipette-keyboard-stores (managed by app_services.rs).
 //!
 //! Each answers the handler's `{success, data?, errorCode?, error?}` object
 //! as JSON text written by `pipette_js_json`, so the entries' fields this

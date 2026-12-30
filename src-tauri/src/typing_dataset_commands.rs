@@ -3,24 +3,21 @@
 //! (`lang{List,Get,Download,Delete}`, `checkTypingDatasetUpdate`,
 //! `updateTypingDataset`, `aozoraImport`;
 //! src/tauri-shim/api/typing-datasets.ts), on the language store of
-//! crates/pipette-typing-datasets. Its requests go through the app's HTTP
-//! client (dev_commands.rs). The Aozora Bunko import saves into the typing
-//! test text store (store_commands/keyboard_data.rs).
+//! crates/pipette-typing-datasets, which the services build. Its requests go
+//! through the app's HTTP client (dev_commands.rs). The Aozora Bunko import
+//! saves into the typing test text store.
 //!
 //! The arguments are taken as any JSON value: like the handlers, a name or
 //! work id that is not a string is not a valid one, and a provider that is
 //! not a string is no provider (the default one).
 
-use std::path::Path;
-
 use pipette_js_json::Value as JsValue;
 use pipette_keyboard_stores::{StoreContext, TypingTextStore};
-use pipette_net::Http;
 use pipette_typing_datasets::LanguageStore;
 use serde::Serialize;
 use serde_json::Value;
+use tauri::State;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, Runtime, State};
 use ts_rs::TS;
 
 use crate::command_error::CommandError;
@@ -50,17 +47,17 @@ pub struct TypingDatasetCheckResult {
     update_available: bool,
 }
 
-/// Manages the language store of `user_data` on the app's HTTP client,
+/// Manages the language store of `user_data` on a test app's HTTP client,
 /// which must be managed already, and starts the move of the legacy
 /// downloads, which the word list commands wait for.
-pub fn manage<R: Runtime>(app: &AppHandle<R>, user_data: &Path) {
-    let http = app.state::<Http>().inner().clone();
-    // The Hub URL override is read only in builds with the development
-    // tools.
-    let store =
-        LanguageStore::new(user_data, http, || pipette_net::hub_api_base(cfg!(feature = "dev-tools")));
-    app.manage(store.clone());
-    tauri::async_runtime::spawn(async move { store.migrated().await });
+#[cfg(test)]
+pub fn manage<R: tauri::Runtime>(app: &tauri::AppHandle<R>, user_data: &std::path::Path) {
+    use tauri::Manager;
+
+    let http = app.state::<pipette_net::Http>().inner().clone();
+    let store = pipette_services::typing_datasets::build(user_data, http);
+    pipette_services::typing_datasets::start_migration(&store, tauri::async_runtime::handle().inner());
+    app.manage(store);
 }
 
 fn text(value: Option<Value>) -> Option<String> {

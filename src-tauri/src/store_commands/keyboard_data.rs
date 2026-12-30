@@ -1,34 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The keyboard data commands of the shim's `listStoredKeyboards` and
 //! `keyboardMetaNameIfMissing` (src/tauri-shim/api/keyboard-data.ts), on
-//! the stores of crates/pipette-keyboard-stores. Their changes are recorded
-//! as pending sync units (store_commands/sync_pending.rs) and flushed by
-//! the sync (sync_commands/triggers.rs).
+//! the stores of crates/pipette-keyboard-stores, which the services build.
+//! Their changes are recorded as pending sync units and flushed by the sync
+//! (`pipette_services::sync::passes`).
 
-use std::path::Path;
-use std::sync::Arc;
-
-use pipette_entry_store::{SystemClock, WriteLocks};
-use pipette_keyboard_stores::{StoreContext, TypingTextStore};
+use pipette_keyboard_stores::StoreContext;
 use serde_json::Value;
+use tauri::State;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::command_error::CommandError;
 use crate::store_commands::blocking;
 
-/// Manages the stores of `user_data` (the context every store command
-/// shares, the pack stores' included, and the state of the typing test
-/// texts), reporting their changes to the sync (the pending units, which
+/// Manages the stores of `user_data` on a test app (the context every store
+/// command shares, the pack stores' included, and the state of the typing
+/// test texts), reporting their changes to the sync (the pending units, which
 /// must be managed already, and the flush of them).
-pub fn manage<R: Runtime>(app: &AppHandle<R>, user_data: &Path) {
+#[cfg(test)]
+pub fn manage<R: tauri::Runtime>(app: &tauri::AppHandle<R>, user_data: &std::path::Path) {
+    use std::sync::Arc;
+
+    use pipette_keyboard_stores::TypingTextStore;
+    use tauri::Manager;
+
     let handle = app.clone();
-    app.manage(StoreContext::new(
-        user_data,
-        Arc::new(SystemClock),
-        Arc::new(WriteLocks::new()),
-        Arc::new(move |unit: &str| crate::sync_commands::triggers::notify_change(&handle, unit)),
-    ));
+    let notify = Arc::new(move |unit: &str| crate::sync_commands::triggers::notify_change(&handle, unit));
+    app.manage(pipette_services::stores::context(user_data, notify));
     app.manage(TypingTextStore::default());
 }
 
@@ -65,6 +63,7 @@ mod tests {
     use super::*;
     use pipette_keyboard_stores::KEYBOARD_META_SYNC_UNIT;
     use pipette_sync_pending::PendingStore;
+    use tauri::Manager;
     use tempfile::TempDir;
 
     #[test]

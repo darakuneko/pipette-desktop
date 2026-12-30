@@ -13,31 +13,31 @@
 use std::sync::Arc;
 
 use pipette_entry_store::is_safe_path_segment;
-use pipette_sync::analytics::{AnalyticsSync, AnalyticsSyncDeps};
-use pipette_sync::dispatch::UnitSync;
-use pipette_sync::execute::SyncExecutor;
-use pipette_sync::preflight::Preflight;
+use pipette_sync::analytics::AnalyticsSync;
 use pipette_sync::typing_remote::RemoteTyping;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::State;
 
 use crate::command_error::CommandError;
 
 type Arg = Option<serde_json::Value>;
 
-/// Manages the Analyze sync and the reads. Needs the passes
+/// Manages the Analyze sync and the reads on a test app. Needs the passes
 /// ([`super::execute::manage`]) to be managed first: they share its unit
 /// sync and its hooks.
-pub fn manage<R: Runtime>(app: &AppHandle<R>) {
-    let preflight = Arc::clone(app.state::<Arc<Preflight>>().inner());
-    let units = Arc::clone(app.state::<Arc<UnitSync>>().inner());
-    let hooks = Arc::clone(app.state::<Arc<SyncExecutor>>().hooks());
-    let analytics = AnalyticsSync::new(AnalyticsSyncDeps {
-        preflight: Arc::clone(&preflight),
-        units: Arc::clone(&units),
-        hooks,
-    });
-    app.manage(Arc::new(analytics));
-    app.manage(Arc::new(RemoteTyping::new(preflight, units)));
+#[cfg(test)]
+pub fn manage<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use pipette_sync::dispatch::UnitSync;
+    use pipette_sync::execute::SyncExecutor;
+    use pipette_sync::preflight::Preflight;
+    use tauri::Manager;
+
+    let (analytics, remote) = pipette_services::sync::passes::typing_on_drive(
+        app.state::<Arc<Preflight>>().inner(),
+        app.state::<Arc<UnitSync>>().inner(),
+        app.state::<Arc<SyncExecutor>>().inner(),
+    );
+    app.manage(analytics);
+    app.manage(remote);
 }
 
 /// A uid or machine hash the handlers take: a non-empty string of one path

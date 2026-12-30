@@ -85,5 +85,6 @@ mod tests {
     #[test]
     fn reads_the_google_endpoint_variables_only_with_the_development_tools() {
         assert_eq!(pipette_net::ENDPOINT_OVERRIDES_COMPILED, cfg!(feature = "dev-tools"));
+        assert_eq!(pipette_services::DEV_TOOLS, cfg!(feature = "dev-tools"));
     }
 }

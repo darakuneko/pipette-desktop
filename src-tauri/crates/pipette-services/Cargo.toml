@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-services"
+description = "The application's services without a UI: the state the commands work on (stores, sync, typing analytics, datasets, Hub), how it is built and started, and the events it sends"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The application in focus that the recording tags its minutes with.
+pipette-active-window = { path = "../pipette-active-window" }
+# The settings the services read: autoSync and Monitor App.
+pipette-app-config = { path = "../pipette-app-config" }
+# The Drive client of the sync.
+pipette-drive = { path = "../pipette-drive" }
+# The clock, new ids and the write locks the stores share.
+pipette-entry-store = { path = "../pipette-entry-store" }
+# The sync's Google sign-in and its secrets.
+pipette-google-auth = { path = "../pipette-google-auth" }
+pipette-secret-store = { path = "../pipette-secret-store" }
+pipette-hub = { path = "../pipette-hub" }
+# The application name of a recorded minute.
+pipette-js-json = { path = "../pipette-js-json" }
+pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
+# The log files the resets remove.
+pipette-logger = { path = "../pipette-logger" }
+# The HTTP clients and the Google and Hub endpoints.
+pipette-net = { path = "../pipette-net" }
+# The language packs the Hub's startup update reads and saves.
+pipette-pack-stores = { path = "../pipette-pack-stores" }
+pipette-sync = { path = "../pipette-sync" }
+pipette-sync-pending = { path = "../pipette-sync-pending" }
+# The progress reports of the sync passes.
+pipette-sync-runtime = { path = "../pipette-sync-runtime" }
+pipette-time = { path = "../pipette-time" }
+pipette-typing-analytics = { path = "../pipette-typing-analytics" }
+pipette-typing-datasets = { path = "../pipette-typing-datasets" }
+log = "=0.4.34"
+# The payloads of the events.
+serde = { workspace = true }
+# The delayed writes and timers, on the runtime the shell passes in.
+tokio = { version = "=1.53.3", features = ["rt", "time"] }
+# The Google id_token the Hub token is exchanged for.
+zeroize = "=1.9.0"
+
+[features]
+# What builds with the development tools read from the environment: the
+# Google endpoint variables, the plain-text key file of
+# PIPETTE_DEV_KEYSTORE=file, the Hub URL override, the Hub test account and
+# the PIPETTE_E2E mark. A release build must not turn this on.
+dev-tools = ["pipette-net/url-override", "pipette-secret-store/dev-keystore"]
+
+[dev-dependencies]
+pipette-drive = { path = "../pipette-drive", features = ["test-util"] }
+pipette-hub = { path = "../pipette-hub", features = ["test-util"] }
+pipette-secret-store = { path = "../pipette-secret-store", features = ["test-util"] }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+tokio = { version = "=1.53.3", features = ["rt", "rt-multi-thread", "time", "macros"] }
+
+[lints]
+workspace = true

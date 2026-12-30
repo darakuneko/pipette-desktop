@@ -2,10 +2,10 @@
 //! The automated test runs: a build with the development tools started
 //! with `PIPETTE_E2E=1` (the e2e harness sets it for every session). In
 //! such a run nothing may reach the real Hub or the real Google: the Hub
-//! is closed off by its destination (src/hub_commands/setup.rs), the
-//! sync's Google endpoints must be replaced by loopback servers, or the
-//! sync gets none and every Google request is refused, and the startup
-//! notices are fetched only from a destination on the loopback interface.
+//! is closed off by its destination (hub.rs), the sync's Google endpoints
+//! must be replaced by loopback servers, or the sync gets none and every
+//! Google request is refused, and the startup notices are fetched only from
+//! a destination on the loopback interface.
 
 use pipette_net::{GoogleEndpoints, is_loopback_url};
 

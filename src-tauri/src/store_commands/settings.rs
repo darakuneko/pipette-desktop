@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The pipette settings commands of the shim's `pipetteSettings*` members
 //! (src/tauri-shim/api/settings.ts), on the settings storage of
-//! crates/pipette-keyboard-stores (managed by store_commands/keyboard_data.rs).
+//! crates/pipette-keyboard-stores (managed by app_services.rs).
 //!
 //! The commands store text: the shim reads a file with its etag, applies
 //! the content rules of src/shared/pipette-settings-normalize.ts, and writes
