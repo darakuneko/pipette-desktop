@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-keyboard-data"
+description = "The saved keyboard files and their rules: .vil and .pipette, favorites, macros, pipette settings, keymap.c and CSV"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+pipette-keycodes = { path = "../pipette-keycodes" }
+pipette-layout = { path = "../pipette-layout" }
+pipette-vial = { path = "../pipette-vial" }
+# Every file is read with JSON.parse's semantics and written as
+# JSON.stringify writes it: property order and number format included.
+pipette-js-json = { path = "../pipette-js-json" }
+# File names, favorite types and the imports the stores take.
+pipette-entry-store = { path = "../pipette-entry-store" }
+pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
+pipette-time = { path = "../pipette-time" }
+indexmap = "=2.14.2"
+thiserror = "=2.0.21"
+
+[dev-dependencies]
+# The keyboard the files of the tests are made of and applied to.
+pipette-virtual-device = { workspace = true }
+# The same keyboard behind the HID service, for failing reports.
+pipette-hid = { path = "../pipette-hid", features = ["test-util"] }
+
+[lints]
+workspace = true
