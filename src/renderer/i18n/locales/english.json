@@ -1,5 +1,5 @@
 {
-  "version": "0.1.139",
+  "version": "0.1.140",
   "name": "English",
   "common": {
     "save": "Save",
@@ -812,6 +812,11 @@
       "error": "Error",
       "partial": "Partial"
     }
+  },
+  "titleBar": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore"
   },
   "security": {
     "lock": "Lock",

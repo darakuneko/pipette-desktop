@@ -1,5 +1,5 @@
 {
-  "version": "0.1.139",
+  "version": "0.1.140",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -812,6 +812,11 @@
       "error": "あきまへんでしたえ",
       "partial": "一部あきまへんでしたえ"
     }
+  },
+  "titleBar": {
+    "minimize": "小そうしますえ",
+    "maximize": "大きゅうしますえ",
+    "restore": "元に戻しますえ"
   },
   "security": {
     "lock": "ロック",

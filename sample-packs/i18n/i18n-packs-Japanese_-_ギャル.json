@@ -1,5 +1,5 @@
 {
-  "version": "0.1.139",
+  "version": "0.1.140",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -812,6 +812,11 @@
       "error": "エラー！サゲ。。",
       "partial": "一部ダメだったｗ"
     }
+  },
+  "titleBar": {
+    "minimize": "ちっちゃくするっしょ",
+    "maximize": "おっきくするっしょ",
+    "restore": "元に戻すっしょ"
   },
   "security": {
     "lock": "ロック☆",

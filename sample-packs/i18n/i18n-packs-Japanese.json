@@ -1,5 +1,5 @@
 {
-  "version": "0.1.139",
+  "version": "0.1.140",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -812,6 +812,11 @@
       "error": "エラー",
       "partial": "一部失敗"
     }
+  },
+  "titleBar": {
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "元に戻す"
   },
   "security": {
     "lock": "ロック",
