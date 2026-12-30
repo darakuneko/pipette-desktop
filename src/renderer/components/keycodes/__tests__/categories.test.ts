@@ -2,6 +2,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { KEYCODE_CATEGORIES, groupByLayoutRow } from '../categories'
+import { KEYCODES, recreateKeyboardKeycodes } from '../../../../shared/keycodes/keycodes'
 
 describe('system tab groups', () => {
   const systemCategory = KEYCODE_CATEGORIES.find((cat) => cat.id === 'system')
@@ -33,5 +34,28 @@ describe('system tab groups', () => {
       ['keycodes.group.mediaPlayback', 'keycodes.group.browser'],
       ['keycodes.group.systemControl', 'keycodes.group.lockingKeys', 'keycodes.group.app'],
     ])
+  })
+})
+
+describe('keycodes offered by the picker', () => {
+  // `serialize` finds names only in KEYCODES, so a key missing there shows as a number once assigned.
+  it.each([5, 6])('are all in KEYCODES on protocol %i', (vialProtocol) => {
+    recreateKeyboardKeycodes({
+      vialProtocol,
+      layers: 4,
+      macroCount: 16,
+      tapDanceCount: 4,
+      customKeycodes: null,
+      midi: 'advanced',
+      supportedFeatures: new Set(),
+    })
+    const known = new Set(KEYCODES)
+    for (const category of KEYCODE_CATEGORIES) {
+      const grouped = [undefined, 'ansi', 'iso', 'jis'].flatMap((view) =>
+        (category.getGroups?.(view) ?? []).flatMap((group) => [...group.keycodes, ...(group.sections ?? []).flat()]))
+      const offered = [...new Set([...category.getKeycodes(), ...grouped])]
+      expect(offered.length, category.id).toBeGreaterThan(0)
+      expect(offered.filter((kc) => !known.has(kc)).map((kc) => kc.qmkId), category.id).toEqual([])
+    }
   })
 })
