@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-layout"
+description = "Keyboard definition, KLE parsing, layout options and key drawing geometry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The sets and maps that keep JavaScript's insertion order.
+indexmap = "=2.14.2"
+# KLE rows and definitions are read with JSON.parse's semantics, and a
+# definition keeps its properties in their original order.
+pipette-js-json = { path = "../pipette-js-json" }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+lzma-rs = { workspace = true }
+
+[lints]
+workspace = true

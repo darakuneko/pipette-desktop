@@ -6693,6 +6693,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pipette-layout"
+version = "0.0.0"
+dependencies = [
+ "indexmap 2.14.2",
+ "lzma-rs",
+ "pipette-js-json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "pipette-logger"
 version = "0.0.0"
 dependencies = [
