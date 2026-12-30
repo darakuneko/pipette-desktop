@@ -169,6 +169,7 @@ workspace = true
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.0.0"
@@ -187,6 +188,11 @@ lzma-rs = "=0.3.0"
 # Self-removing temporary directories for the tests. 3.23 is the newest
 # release that accepts the rustix pinned by crates/pipette-fs.
 tempfile = "=3.23.0"
+
+# The published crate plus one function, `last_key_code`: GPUI's key events
+# carry characters only, and the kana typing test judges by key position.
+[patch.crates-io]
+gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
 
 [workspace.lints.rust]
 # Every crate takes these lints but crates/pipette-native, the one crate

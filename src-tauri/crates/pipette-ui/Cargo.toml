@@ -11,5 +11,9 @@ rust-version = "1.90"
 gpui-kit = "=1.2.0"
 pipette-hid = { path = "../pipette-hid" }
 
+# The position of the pressed key (vendor/gpui_platform_linux).
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform_linux = "=0.3.0"
+
 [lints]
 workspace = true
