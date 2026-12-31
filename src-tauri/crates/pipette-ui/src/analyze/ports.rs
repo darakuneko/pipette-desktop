@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! What the screen is given: the data it reads ([`AnalyzeServices`]), where
+//! its settings go ([`AnalyzeSettings`]) and the local clock.
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use pipette_analyze::bigram::BigramEntry;
+use pipette_analyze::filters::DeviceScope;
+use pipette_analyze::labels::DeviceInfos;
+use pipette_analyze::snapshot::KeymapSnapshot;
+use pipette_js_json::Value;
+use pipette_session::{AnalyzeUpdate, Clock};
+use pipette_stats::locale::Locale;
+use pipette_stats::results::TypingTestResult;
+use pipette_stats::{LocalZone, RangeMs};
+use pipette_typing_analytics_db::{
+    BksMinuteRow, DailySummary, KeyboardSummary, MinuteStatsRow, PeakRecords, TypingTestRun,
+};
+
+/// What a service answers later.
+pub type Answer<T> = Pin<Box<dyn Future<Output = T> + Send>>;
+
+/// A range of whole milliseconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Window {
+    pub from_ms: i64,
+    pub to_ms: i64,
+}
+
+impl From<RangeMs> for Window {
+    fn from(range: RangeMs) -> Self {
+        Self { from_ms: range.from_ms as i64, to_ms: range.to_ms as i64 }
+    }
+}
+
+impl From<Window> for RangeMs {
+    fn from(window: Window) -> Self {
+        RangeMs::new(window.from_ms as f64, window.to_ms as f64)
+    }
+}
+
+/// The app, typing test and run filters; empty lists do not filter.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct Filters {
+    pub apps: Vec<String>,
+    pub tests: Vec<String>,
+    pub runs: Vec<String>,
+}
+
+/// The rows of one keyboard a query reads: of which devices, narrowed how.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Scope {
+    pub uid: String,
+    pub device: DeviceScope,
+    pub filters: Filters,
+}
+
+/// One read. Equal queries have the same answer until the data changes.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Query {
+    /// The keyboards with typing data.
+    Keyboards,
+    /// What the screen reads of a keyboard's settings file.
+    Settings {
+        uid: String,
+    },
+    /// This device and the others with data of the keyboard.
+    Devices {
+        uid: String,
+    },
+    /// When this device saved the keyboard's keymap, oldest first.
+    Snapshots {
+        uid: String,
+    },
+    /// The keymap in use in the window.
+    Snapshot {
+        uid: String,
+        window: Window,
+    },
+    Apps {
+        uid: String,
+        device: DeviceScope,
+        window: Window,
+    },
+    TypingTests {
+        uid: String,
+        device: DeviceScope,
+        window: Window,
+    },
+    Runs {
+        uid: String,
+        device: DeviceScope,
+        window: Window,
+        tests: Vec<String>,
+    },
+    /// Totals of every local day.
+    Daily {
+        scope: Scope,
+    },
+    Minutes {
+        scope: Scope,
+        window: Window,
+    },
+    Backspaces {
+        scope: Scope,
+        window: Window,
+    },
+    Peaks {
+        scope: Scope,
+        window: Window,
+    },
+    /// The most frequent key pairs, `limit` at most.
+    Bigrams {
+        scope: Scope,
+        window: Window,
+        limit: u32,
+    },
+}
+
+/// The part of a keyboard's settings the screen reads, with what cannot be
+/// read left out.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StoredSettings {
+    pub analyze: Option<Value>,
+    pub results: Vec<TypingTestResult>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Data {
+    Keyboards(Vec<KeyboardSummary>),
+    Settings(StoredSettings),
+    Devices(DeviceInfos),
+    Snapshots(Vec<f64>),
+    Snapshot(Option<Box<KeymapSnapshot>>),
+    /// App names or typing test labels.
+    Names(Vec<String>),
+    Runs(Vec<TypingTestRun>),
+    Daily(Vec<DailySummary>),
+    Minutes(Vec<MinuteStatsRow>),
+    Backspaces(Vec<BksMinuteRow>),
+    Peaks(PeakRecords),
+    Bigrams(Vec<BigramEntry>),
+}
+
+/// The reads and the sync, which run off the window's thread.
+pub trait AnalyzeServices: Send + Sync {
+    /// Dropping the answer may drop a read that has not started.
+    fn query(&self, query: Query) -> Answer<Result<Data, String>>;
+
+    /// Pulls and pushes the keyboard's typing data; whether all of it synced.
+    fn sync(&self, uid: String) -> Answer<bool>;
+}
+
+pub trait AnalyzeSettings: Send + Sync {
+    /// Changes the `analyze` field of the keyboard's settings. It is not
+    /// waited for.
+    fn change(&self, uid: &str, update: AnalyzeUpdate);
+}
+
+pub struct AnalyzePorts {
+    pub services: Arc<dyn AnalyzeServices>,
+    pub settings: Arc<dyn AnalyzeSettings>,
+    pub clock: Arc<dyn Clock>,
+    pub zone: LocalZone,
+    /// How numbers are grouped, the system's.
+    pub locale: Locale,
+}

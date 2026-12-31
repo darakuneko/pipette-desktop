@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The ports over the app's services: reads of the typing analytics database
+//! and of the keyboard's files, off the window's thread, with the narrowing
+//! and rounding the query handlers apply.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use pipette_analyze::bigram::BigramEntry;
+use pipette_analyze::filters::DeviceScope;
+use pipette_analyze::labels::DeviceInfos;
+use pipette_analyze::snapshot::KeymapSnapshot;
+use pipette_js_json::Value;
+use pipette_keyboard_data::pipette_settings::parse_pipette_settings;
+use pipette_keyboard_stores::{StoreContext, read_pipette_settings};
+use pipette_services::Services;
+use pipette_session::{AnalyzeUpdate, SessionHandle, SettingsChange};
+use pipette_stats::results::TypingTestResult;
+use pipette_typing_analytics::TypingAnalytics;
+use pipette_typing_analytics::bigram_aggregate::{aggregate_pair_totals, rank_by_count};
+use pipette_typing_analytics::identity::{os_platform, os_release};
+use pipette_typing_analytics::keymap_snapshots::{
+    get_keymap_snapshot_for_range, list_keymap_snapshot_summaries,
+};
+use pipette_typing_analytics_db::{AppAggregate, Gram, RemoteDeviceInfo, ScopeFilters, TypingAnalyticsDb};
+use tokio::runtime::Handle;
+
+use super::ports::{AnalyzeServices, AnalyzeSettings, Answer, Data, Filters, Query, Scope, StoredSettings};
+
+/// Pulls and pushes a keyboard's typing data.
+pub type Sync = Arc<dyn Fn(String) -> Answer<bool> + Send + std::marker::Sync>;
+
+const MINUTE_MS: f64 = 60_000.0;
+/// `Number.MAX_SAFE_INTEGER`, the open end of a window.
+const NO_END: f64 = 9_007_199_254_740_991.0;
+
+#[derive(Clone)]
+pub struct Backend {
+    runtime: Handle,
+    analytics: Arc<TypingAnalytics>,
+    stores: StoreContext,
+    sync: Option<Sync>,
+}
+
+impl Backend {
+    /// `runtime` runs the reads and must be driven while the screen is used.
+    pub fn new(
+        runtime: Handle,
+        analytics: Arc<TypingAnalytics>,
+        stores: StoreContext,
+        sync: Option<Sync>,
+    ) -> Self {
+        Self { runtime, analytics, stores, sync }
+    }
+
+    /// The reads of `services`, with its typing data sync.
+    pub fn of(services: &Arc<Services>, runtime: Handle) -> Self {
+        let synced = Arc::clone(services);
+        let sync: Sync = Arc::new(move |uid| {
+            let services = Arc::clone(&synced);
+            let task =
+                synced.spawn(async move { services.analytics_sync.execute_analytics_sync(&uid).await });
+            Box::pin(async move { task.await.unwrap_or(false) })
+        });
+        Self::new(runtime, Arc::clone(&services.analytics), services.stores.clone(), Some(sync))
+    }
+}
+
+/// Settings writes through the session, which orders them with its own.
+pub struct SessionSettings(pub SessionHandle);
+
+impl AnalyzeSettings for SessionSettings {
+    fn change(&self, uid: &str, update: AnalyzeUpdate) {
+        // The write's outcome is logged by the session.
+        drop(self.0.change_settings(uid, SettingsChange::Analyze(update)));
+    }
+}
+
+/// Marks a read as no longer wanted when the answer is dropped.
+struct Abandon(Arc<AtomicBool>);
+
+impl Drop for Abandon {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+fn device_hash(device: &DeviceScope, own: &str) -> Option<String> {
+    match device {
+        DeviceScope::Own => Some(own.to_owned()),
+        DeviceScope::All => None,
+        DeviceScope::Hash(hash) => Some(hash.clone()),
+    }
+}
+
+fn scope_filters(filters: &Filters) -> ScopeFilters {
+    ScopeFilters {
+        app_names: filters.apps.clone(),
+        typing_tests: filters.tests.clone(),
+        run_ids: filters.runs.clone(),
+    }
+}
+
+/// The bounds of an Analyze window as the minute reads take them.
+fn bounds(from_ms: i64, to_ms: i64) -> (f64, f64) {
+    let since = (from_ms as f64).max(0.0);
+    let until = to_ms as f64;
+    (since, if until > since { until } else { NO_END })
+}
+
+/// A window widened to whole minutes, as the lists of names read it.
+fn minutes(from_ms: i64, to_ms: i64) -> (f64, f64) {
+    ((from_ms as f64 / MINUTE_MS).floor() * MINUTE_MS, (to_ms as f64 / MINUTE_MS).ceil() * MINUTE_MS)
+}
+
+/// The settings file of `uid`, without what cannot be read.
+fn stored_settings(stores: &StoreContext, uid: &str) -> Result<StoredSettings, String> {
+    let file = read_pipette_settings(stores, uid).map_err(|e| e.to_string())?;
+    let Some(settings) = file.content.as_deref().and_then(parse_pipette_settings) else {
+        return Ok(StoredSettings::default());
+    };
+    let readable = settings.readable();
+    let field = |key| readable.as_object().and_then(|o| o.get(key));
+    let results = match field("typingTestResults") {
+        Some(Value::Array(items)) => items.iter().filter_map(TypingTestResult::from_value).collect(),
+        _ => Vec::new(),
+    };
+    Ok(StoredSettings { analyze: field("analyze").cloned(), results })
+}
+
+/// Answers `query` from the database; `own` is this device's hash.
+fn read(
+    db: &TypingAnalyticsDb,
+    own: &str,
+    query: &Query,
+) -> Result<Data, pipette_typing_analytics_db::Error> {
+    let narrowed = |scope: &Scope| (device_hash(&scope.device, own), scope_filters(&scope.filters));
+    Ok(match query {
+        Query::Keyboards => Data::Keyboards(db.keyboards_with_typing_data()?),
+        Query::Devices { uid } => {
+            let this = RemoteDeviceInfo {
+                machine_hash: own.to_owned(),
+                os_platform: os_platform().to_owned(),
+                os_release: os_release(),
+            };
+            Data::Devices(DeviceInfos { own: Some(this), remotes: db.remote_device_infos(uid, own)? })
+        }
+        Query::Apps { uid, device, window } | Query::TypingTests { uid, device, window } => {
+            let kind = match query {
+                Query::Apps { .. } => AppAggregate::Apps,
+                _ => AppAggregate::TypingTests,
+            };
+            let (since, until) = minutes(window.from_ms, window.to_ms);
+            let hash = device_hash(device, own);
+            let rows = db.app_aggregate(kind, uid, hash.as_deref(), since, until)?;
+            Data::Names(rows.into_iter().map(|row| row.name).collect())
+        }
+        Query::Runs { uid, device, window, tests } => {
+            let (since, until) = minutes(window.from_ms, window.to_ms);
+            let hash = device_hash(device, own);
+            Data::Runs(db.typing_test_runs(uid, hash.as_deref(), since, until, tests)?)
+        }
+        Query::Daily { scope } => {
+            let (hash, filters) = narrowed(scope);
+            Data::Daily(db.daily_summaries(&scope.uid, hash.as_deref(), &filters)?)
+        }
+        Query::Minutes { scope, window } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = bounds(window.from_ms, window.to_ms);
+            Data::Minutes(db.minute_stats_in_range(&scope.uid, hash.as_deref(), since, until, &filters)?)
+        }
+        Query::Backspaces { scope, window } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = bounds(window.from_ms, window.to_ms);
+            Data::Backspaces(db.backspace_minutes(&scope.uid, hash.as_deref(), since, until, &filters)?)
+        }
+        Query::Peaks { scope, window } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = bounds(window.from_ms, window.to_ms);
+            Data::Peaks(db.peak_records(&scope.uid, hash.as_deref(), since, until, &filters)?)
+        }
+        Query::Bigrams { scope, window, limit } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = (window.from_ms as f64, window.to_ms as f64);
+            let rows =
+                db.ngram_minutes_in_range(Gram::Bigram, &scope.uid, hash.as_deref(), since, until, &filters)?;
+            let entries = rank_by_count(&aggregate_pair_totals(&rows), f64::from(*limit));
+            Data::Bigrams(entries.iter().filter_map(BigramEntry::from_value).collect())
+        }
+        // Read from files, not from the database.
+        Query::Settings { .. } | Query::Snapshots { .. } | Query::Snapshot { .. } => Data::Snapshot(None),
+    })
+}
+
+/// Answers a query about the keyboard's files; `own` is this device's hash.
+fn read_files(
+    stores: &StoreContext,
+    user_data: &std::path::Path,
+    own: &str,
+    query: &Query,
+) -> Option<Result<Data, String>> {
+    Some(match query {
+        Query::Settings { uid } => stored_settings(stores, uid).map(Data::Settings),
+        Query::Snapshots { uid } => list_keymap_snapshot_summaries(user_data, uid, own)
+            .map(|list| {
+                let saved = list.iter().filter_map(|s| match s.as_object()?.get("savedAt")? {
+                    Value::Number(at) => Some(*at),
+                    _ => None,
+                });
+                Data::Snapshots(saved.collect())
+            })
+            .map_err(|e| e.to_string()),
+        Query::Snapshot { uid, window } => {
+            let (from, to) = (window.from_ms as f64, window.to_ms as f64);
+            get_keymap_snapshot_for_range(user_data, uid, own, from, to)
+                .map(|value| Data::Snapshot(KeymapSnapshot::from_value(&value).map(Box::new)))
+                .map_err(|e| e.to_string())
+        }
+        _ => return None,
+    })
+}
+
+impl AnalyzeServices for Backend {
+    fn query(&self, query: Query) -> Answer<Result<Data, String>> {
+        let abandoned = Arc::new(AtomicBool::new(false));
+        let guard = Abandon(Arc::clone(&abandoned));
+        let (analytics, stores) = (Arc::clone(&self.analytics), self.stores.clone());
+        let task = self.runtime.spawn(async move {
+            let ready = analytics.ready().await.map_err(|e| e.to_string())?;
+            let own = ready.machine_hash.clone();
+            if matches!(query, Query::Settings { .. } | Query::Snapshots { .. } | Query::Snapshot { .. }) {
+                let user_data = analytics.user_data().to_path_buf();
+                let read = tokio::task::spawn_blocking(move || read_files(&stores, &user_data, &own, &query));
+                return read.await.map_err(|e| e.to_string())?.unwrap_or(Ok(Data::Snapshot(None)));
+            }
+            let answer = ready.db.call(move |db| {
+                if abandoned.load(Ordering::Relaxed) {
+                    return Err("abandoned".to_owned());
+                }
+                read(db, &own, &query).map_err(|e| e.to_string())
+            });
+            answer.await.map_err(|e| e.to_string())?
+        });
+        Box::pin(async move {
+            let _guard = guard;
+            task.await.map_err(|e| e.to_string())?
+        })
+    }
+
+    fn sync(&self, uid: String) -> Answer<bool> {
+        match &self.sync {
+            Some(sync) => sync(uid),
+            None => Box::pin(async { false }),
+        }
+    }
+}

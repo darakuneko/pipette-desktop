@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The Analyze screen: what it reads and when, the Summary and WPM views,
+//! the filters and what is saved.
+
+mod analyze_support;
+
+use analyze_support::{Stub, lock, open, open_with};
+use gpui_kit::TestAppContext;
+use pipette_analyze::filters::{DeviceScope, WpmViewMode};
+use pipette_js_json::Value;
+use pipette_ui::analyze::Query;
+
+fn stat(key: &str) -> gpui_kit::SharedString {
+    format!("analyze-stat-{key}").into()
+}
+
+const TODAY_KEYS: &str = "analyze.summary.today.keystrokesLabel";
+
+#[gpui_kit::test]
+fn opens_on_the_summary_of_the_first_keyboard(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    assert_eq!(fixture.label(cx, stat(TODAY_KEYS)), "Keystrokes: 3,384 keys");
+    assert_eq!(fixture.label(cx, stat("analyze.summary.today.wpmLabel")), "WPM: 75.2");
+    let chip = fixture.label(cx, "analyze-filter-chip");
+    assert!(chip.contains("Board One · linux - 6.1 (aaaaaaaa) · All apps"), "{chip}");
+    assert!(fixture.exists(cx, "analyze-streak-goal"));
+}
+
+#[gpui_kit::test]
+fn a_query_is_sent_once(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    let daily = |q: &Query| matches!(q, Query::Daily { .. });
+    fixture.click(cx, "analyze-tab-wpm");
+    fixture.click(cx, "analyze-tab-summary");
+    fixture.click(cx, "analyze-tab-wpm");
+    assert!(fixture.exists(cx, "analyze-wpm-chart"));
+    assert_eq!(fixture.stub.asked(daily), 1);
+    assert_eq!(fixture.stub.asked(|q| matches!(q, Query::Peaks { .. })), 1);
+}
+
+#[gpui_kit::test]
+fn an_answer_for_a_keyboard_left_behind_is_not_shown(cx: &mut TestAppContext) {
+    let stub = Stub { hold: true.into(), ..Stub::default() };
+    let fixture = open_with(cx, stub);
+    assert_eq!(fixture.label(cx, "analyze-loading"), "Loading keyboards…");
+    let rows = |q: &Query| matches!(q, Query::Daily { .. } | Query::Minutes { .. } | Query::Bigrams { .. });
+    // Everything but the first keyboard's rows.
+    for _ in 0..4 {
+        fixture.stub.release(|q| !rows(q));
+        fixture.frame(cx);
+    }
+    assert!(fixture.exists(cx, "analyze-loading"));
+    let screen = fixture.screen.clone();
+    fixture.with(cx, |window, cx| {
+        screen.update(cx, |screen, cx| screen.show_keyboard("kb2".into(), window, cx));
+    });
+    for _ in 0..4 {
+        fixture.stub.release(|q| !matches!(q, Query::Daily { scope } if scope.uid == "kb1"));
+        fixture.frame(cx);
+    }
+    assert_eq!(fixture.label(cx, stat(TODAY_KEYS)), "Keystrokes: 1,692 keys");
+    fixture.stub.release(|_| true);
+    fixture.frame(cx);
+    assert_eq!(fixture.label(cx, stat(TODAY_KEYS)), "Keystrokes: 1,692 keys");
+}
+
+#[gpui_kit::test]
+fn the_wpm_view_draws_a_trend_or_the_hours(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-wpm");
+    assert!(fixture.exists(cx, "analyze-wpm-chart"));
+    assert!(fixture.exists(cx, "analyze-wpm-chart-legend-bksPercent"));
+    assert_eq!(
+        fixture.label(cx, stat("analyze.wpm.timeSeries.summary.totalKeystrokes")),
+        "Total keystrokes: 900"
+    );
+    fixture.choose(cx, "analyze-filter-wpm-view-mode", &["down", "enter"]);
+    assert!(!fixture.exists(cx, "analyze-wpm-chart-legend-wpm"));
+    assert_eq!(fixture.label(cx, stat("analyze.wpm.timeOfDay.summary.activeHours")), "Active hours: 1 / 24");
+    let written = fixture.stub.last_written();
+    let mode = written.as_object().and_then(|a| a.get("filters")?.as_object()?.get("wpm")?.as_object());
+    assert_eq!(mode.and_then(|w| w.get("viewMode")?.as_str()), Some(WpmViewMode::TimeOfDay.as_str()));
+}
+
+#[gpui_kit::test]
+fn a_pointer_move_shows_the_point_and_builds_nothing(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-wpm");
+    let built = fixture.screen.read_with(cx, |screen, _| screen.models_built());
+    let asked = lock(&fixture.stub.asked).len();
+    fixture.hover(cx, "analyze-wpm-chart-plot");
+    let tip = fixture.label(cx, "analyze-chart-tip");
+    // The point nearest the middle of the week is three days old.
+    assert_eq!(tip, "10-16 00:00\nWPM: 50\nBksp %: 0.0%");
+    fixture.hover(cx, "analyze-tab-wpm");
+    assert!(!fixture.exists(cx, "analyze-chart-tip"));
+    assert_eq!(fixture.screen.read_with(cx, |screen, _| screen.models_built()), built);
+    assert_eq!(lock(&fixture.stub.asked).len(), asked);
+}
+
+#[gpui_kit::test]
+fn a_click_on_the_legend_hides_its_series(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-wpm");
+    fixture.click(cx, "analyze-wpm-chart-legend-bksPercent");
+    fixture.hover(cx, "analyze-wpm-chart-plot");
+    let tip = fixture.label(cx, "analyze-chart-tip");
+    assert!(tip.contains("WPM: ") && !tip.contains("Bksp"), "{tip}");
+}
+
+#[gpui_kit::test]
+fn the_dialog_changes_the_device_and_saves_it(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-filter-chip");
+    fixture.choose(cx, "analyze-filter-device", &["down", "enter"]);
+    assert!(lock(&fixture.stub.written).is_empty());
+    fixture.click(cx, "analyze-filter-modal-apply");
+    assert!(!fixture.exists(cx, "analyze-filter-modal-apply"));
+    let hash = DeviceScope::Hash("bbbbbbbbbbbb".into());
+    let narrowed = |q: &Query| matches!(q, Query::Daily { scope } if scope.device == hash);
+    assert_eq!(fixture.stub.asked(narrowed), 1);
+    let chip = fixture.label(cx, "analyze-filter-chip");
+    assert!(chip.contains("win32 - 10 (bbbbbbbb)"), "{chip}");
+    let written = fixture.stub.last_written();
+    let scopes = written.as_object().and_then(|a| a.get("filters")?.as_object()?.get("deviceScopes"));
+    assert_eq!(
+        scopes.map(pipette_js_json::stringify).as_deref(),
+        Some(r#"[{"kind":"hash","machineHash":"bbbbbbbbbbbb"}]"#)
+    );
+}
+
+#[gpui_kit::test]
+fn a_confirmed_goal_retires_the_old_one(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    assert!(!fixture.exists(cx, "analyze-streak-goal-warning"));
+    fixture.click(cx, "analyze-streak-goal-days");
+    fixture.with(cx, |window, cx| {
+        use gpui_kit::test::TestWindowExt as _;
+        window.press("ctrl-a", cx);
+        window.input("3", cx);
+    });
+    fixture.frame(cx);
+    assert!(fixture.exists(cx, "analyze-streak-goal-warning"));
+    fixture.click(cx, "analyze-streak-goal-days-confirm");
+    let written = fixture.stub.last_written();
+    let analyze = written.as_object().expect("an object");
+    assert_eq!(analyze.get("goalDays"), Some(&Value::Number(3.)));
+    let history = analyze.get("goalHistory").map(pipette_js_json::stringify);
+    assert_eq!(
+        history.as_deref(),
+        Some(r#"[{"days":10,"keystrokes":1000,"effectiveFrom":"2026-10-19T02:49:00.000Z"}]"#)
+    );
+    assert!(!fixture.exists(cx, "analyze-streak-goal-warning"));
+}
+
+#[gpui_kit::test]
+fn a_period_without_typing_says_so(cx: &mut TestAppContext) {
+    let fixture = open_with(cx, Stub { empty: true.into(), ..Stub::default() });
+    fixture.click(cx, "analyze-tab-wpm");
+    assert_eq!(fixture.label(cx, "analyze-wpm-empty"), "No data for the selected period.");
+}
+
+#[gpui_kit::test]
+fn a_failed_read_is_reported(cx: &mut TestAppContext) {
+    let fixture = open_with(cx, Stub { failing: true.into(), ..Stub::default() });
+    assert_eq!(fixture.label(cx, "analyze-error"), "the cache is broken");
+}
+
+#[gpui_kit::test]
+fn the_trend_does_not_wait_for_the_backspaces(cx: &mut TestAppContext) {
+    let fixture = open_with(cx, Stub { hold: true.into(), ..Stub::default() });
+    let slow = |q: &Query| matches!(q, Query::Backspaces { .. } | Query::Peaks { .. });
+    let answer_the_rest = |cx: &mut TestAppContext| {
+        for _ in 0..4 {
+            fixture.stub.release(|q| !slow(q));
+            fixture.frame(cx);
+        }
+    };
+    answer_the_rest(cx);
+    fixture.click(cx, "analyze-tab-wpm");
+    answer_the_rest(cx);
+    assert!(fixture.exists(cx, "analyze-wpm-chart"));
+    let bksp = stat("analyze.wpm.timeSeries.summary.totalBackspaces");
+    assert!(!fixture.exists(cx, bksp.clone()));
+    fixture.hover(cx, "analyze-wpm-chart-plot");
+    let tip = fixture.label(cx, "analyze-chart-tip");
+    assert!(tip.ends_with("Bksp %: —"), "{tip}");
+    fixture.stub.release(slow);
+    fixture.frame(cx);
+    assert_eq!(fixture.label(cx, bksp), "Total Bksp: 7");
+}

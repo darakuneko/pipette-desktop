@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The Analyze screen in a headless window over stand-in services: fixed
+//! rows, a record of the queries asked and of the settings written.
+
+#![allow(dead_code)] // each test uses a part of it
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use gpui_kit::base::Root;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{
+    App, AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, Window, WindowHandle, px,
+    size,
+};
+use pipette_analyze::labels::DeviceInfos;
+use pipette_js_json::Value;
+use pipette_session::{
+    AnalyzeUpdate, KeyboardFiles, ManualClock, NewFileDefaults, SettingsChange, SettingsText, WriteOutcome,
+    patch_settings_file,
+};
+use pipette_stats::LocalZone;
+use pipette_stats::locale::Locale;
+use pipette_typing_analytics_db::{
+    BksMinuteRow, DailySummary, KeyboardSummary, MinuteStatsRow, PeakRecords, RemoteDeviceInfo,
+};
+use pipette_ui::analyze::{
+    AnalyzePorts, AnalyzeScreen, AnalyzeServices, AnalyzeSettings, Answer, Data, Query, StoredSettings,
+};
+use tokio::sync::oneshot;
+
+/// 2026-10-19 02:49 UTC.
+pub const NOW: u64 = 1_792_378_140_000;
+const DAY: f64 = 86_400_000.0;
+
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub fn json(text: &str) -> Value {
+    pipette_js_json::parse(text).expect("json")
+}
+
+fn keyboard(uid: &str, name: &str) -> KeyboardSummary {
+    KeyboardSummary { uid: uid.into(), product_name: name.into(), vendor_id: 1., product_id: 2. }
+}
+
+fn day(date: &str, keystrokes: f64, active_ms: f64) -> DailySummary {
+    DailySummary { date: Some(date.into()), keystrokes, active_ms }
+}
+
+fn minute(ago_ms: f64, keystrokes: f64) -> MinuteStatsRow {
+    let at = ((NOW as f64 - ago_ms) / 60_000.0).floor() * 60_000.0;
+    MinuteStatsRow {
+        minute_ms: at,
+        keystrokes,
+        active_ms: 60_000.0,
+        interval_min_ms: None,
+        interval_p25_ms: None,
+        interval_p50_ms: None,
+        interval_p75_ms: None,
+        interval_max_ms: None,
+        poll_p50_ms: None,
+        poll_p95_ms: None,
+    }
+}
+
+/// The rows of the keyboard `uid`: the second one types half as much.
+fn answer(query: &Query, analyze: Option<Value>, empty: bool) -> Data {
+    let factor = |uid: &str| if uid == "kb2" { 0.5 } else { 1. };
+    match query {
+        Query::Keyboards => Data::Keyboards(vec![keyboard("kb1", "Board One"), keyboard("kb2", "Board Two")]),
+        Query::Settings { .. } => Data::Settings(StoredSettings { analyze, results: Vec::new() }),
+        Query::Devices { .. } => Data::Devices(DeviceInfos {
+            own: Some(RemoteDeviceInfo {
+                machine_hash: "aaaaaaaaaaaa".into(),
+                os_platform: "linux".into(),
+                os_release: "6.1".into(),
+            }),
+            remotes: vec![RemoteDeviceInfo {
+                machine_hash: "bbbbbbbbbbbb".into(),
+                os_platform: "win32".into(),
+                os_release: "10".into(),
+            }],
+        }),
+        Query::Snapshots { .. } => Data::Snapshots(Vec::new()),
+        Query::Snapshot { .. } => Data::Snapshot(None),
+        Query::Apps { .. } => Data::Names(vec!["Code".into(), "Slack".into()]),
+        Query::TypingTests { .. } => Data::Names(Vec::new()),
+        Query::Runs { .. } => Data::Runs(Vec::new()),
+        Query::Daily { scope } if !empty => Data::Daily(vec![
+            day("2026-10-18", 2000. * factor(&scope.uid), 300_000.),
+            day("2026-10-19", 3384. * factor(&scope.uid), 540_000.),
+        ]),
+        Query::Daily { .. } => Data::Daily(Vec::new()),
+        Query::Minutes { scope, .. } if !empty => Data::Minutes(vec![
+            minute(3. * DAY, 250. * factor(&scope.uid)),
+            minute(2. * DAY, 300. * factor(&scope.uid)),
+            minute(DAY, 350. * factor(&scope.uid)),
+        ]),
+        Query::Minutes { .. } => Data::Minutes(Vec::new()),
+        Query::Backspaces { .. } if !empty => {
+            Data::Backspaces(vec![BksMinuteRow { minute_ms: minute(DAY, 1.).minute_ms, backspace_count: 7. }])
+        }
+        Query::Backspaces { .. } => Data::Backspaces(Vec::new()),
+        Query::Peaks { .. } => Data::Peaks(PeakRecords {
+            peak_wpm: None,
+            lowest_wpm: None,
+            peak_keystrokes_per_min: None,
+            peak_keystrokes_per_day: None,
+            longest_session: None,
+        }),
+        Query::Bigrams { .. } => Data::Bigrams(Vec::new()),
+    }
+}
+
+/// An answer held back: its query and what sends it.
+pub type Held = (Query, oneshot::Sender<Result<Data, String>>);
+
+#[derive(Default)]
+pub struct Stub {
+    pub asked: Mutex<Vec<Query>>,
+    /// While set, answers wait for [`Stub::release`].
+    pub hold: Mutex<bool>,
+    pub held: Mutex<Vec<Held>>,
+    /// Queries answered with an error.
+    pub failing: Mutex<bool>,
+    pub empty: Mutex<bool>,
+    pub analyze: Mutex<Option<Value>>,
+    pub written: Mutex<Vec<String>>,
+}
+
+impl Stub {
+    fn answer(&self, query: &Query) -> Result<Data, String> {
+        if *lock(&self.failing) && matches!(query, Query::Daily { .. }) {
+            return Err("the cache is broken".into());
+        }
+        Ok(answer(query, lock(&self.analyze).clone(), *lock(&self.empty)))
+    }
+
+    /// Answers the held queries that `which` picks.
+    pub fn release(&self, which: impl Fn(&Query) -> bool) {
+        let held = std::mem::take(&mut *lock(&self.held));
+        for (query, send) in held {
+            if which(&query) {
+                drop(send.send(self.answer(&query)));
+            } else {
+                lock(&self.held).push((query, send));
+            }
+        }
+    }
+
+    pub fn asked(&self, pick: impl Fn(&Query) -> bool) -> usize {
+        lock(&self.asked).iter().filter(|q| pick(q)).count()
+    }
+
+    pub fn last_written(&self) -> Value {
+        json(lock(&self.written).last().expect("a write"))
+    }
+}
+
+impl AnalyzeServices for Stub {
+    fn query(&self, query: Query) -> Answer<Result<Data, String>> {
+        lock(&self.asked).push(query.clone());
+        if *lock(&self.hold) {
+            let (send, receive) = oneshot::channel();
+            lock(&self.held).push((query, send));
+            return Box::pin(async move { receive.await.unwrap_or_else(|_| Err("dropped".into())) });
+        }
+        let answer = self.answer(&query);
+        Box::pin(async move { answer })
+    }
+
+    fn sync(&self, _: String) -> Answer<bool> {
+        Box::pin(async { true })
+    }
+}
+
+/// One settings file in memory.
+struct File(Mutex<Option<String>>);
+
+impl KeyboardFiles for File {
+    fn read_settings(&self, _: &str) -> Result<SettingsText, String> {
+        Ok(SettingsText { content: lock(&self.0).clone(), etag: String::new() })
+    }
+
+    fn write_settings(&self, _: &str, content: &str, _: &str) -> Result<WriteOutcome, String> {
+        *lock(&self.0) = Some(content.to_owned());
+        Ok(WriteOutcome::Written)
+    }
+
+    fn ensure_dir(&self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn name_if_missing(&self, _: &str, _: &str) {}
+}
+
+impl AnalyzeSettings for Stub {
+    /// Writes as the session does, over the `analyze` the stub holds.
+    fn change(&self, uid: &str, update: AnalyzeUpdate) {
+        let mut stored = json(r#"{"_rev":1,"keyboardLayout":"qwerty","autoAdvance":true,"layerNames":[]}"#);
+        if let (Value::Object(o), Some(analyze)) = (&mut stored, lock(&self.analyze).clone()) {
+            o.insert("analyze", analyze);
+        }
+        let file = File(Mutex::new(Some(pipette_js_json::stringify(&stored))));
+        let defaults = NewFileDefaults { keyboard_layout: None, auto_advance: None };
+        patch_settings_file(&file, uid, &SettingsChange::Analyze(update), &defaults, NOW)
+            .expect("a valid change");
+        let written = json(&lock(&file.0).clone().expect("written"));
+        let analyze = written.as_object().and_then(|o| o.get("analyze")).cloned();
+        if let Some(analyze) = &analyze {
+            lock(&self.written).push(pipette_js_json::stringify(analyze));
+        }
+        *lock(&self.analyze) = analyze;
+    }
+}
+
+pub struct Fixture {
+    pub window: WindowHandle<Root>,
+    pub screen: Entity<AnalyzeScreen>,
+    pub stub: Arc<Stub>,
+}
+
+pub fn open_with(cx: &mut TestAppContext, stub: Stub) -> Fixture {
+    cx.update(pipette_ui::app::init);
+    let stub = Arc::new(stub);
+    let ports = AnalyzePorts {
+        services: Arc::clone(&stub) as Arc<dyn AnalyzeServices>,
+        settings: Arc::clone(&stub) as Arc<dyn AnalyzeSettings>,
+        clock: Arc::new(ManualClock::new(NOW)),
+        zone: LocalZone::utc(),
+        locale: Locale::from_tag("en-US"),
+    };
+    let mut screen = None;
+    let window = cx.open_window(size(px(1440.), px(1024.)), |window, cx| {
+        let view = cx.new(|cx| AnalyzeScreen::new(None, ports, window, cx));
+        screen = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    let fixture = Fixture { window, screen: screen.expect("built"), stub };
+    VisualTestContext::from_window(window.into(), cx).update(|window, _| window.activate_window());
+    fixture.frame(cx);
+    fixture
+}
+
+pub fn open(cx: &mut TestAppContext) -> Fixture {
+    open_with(cx, Stub::default())
+}
+
+impl Fixture {
+    pub fn with<R>(&self, cx: &mut TestAppContext, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
+        let result = cx.update_window(self.window.into(), |_, window, cx| act(window, cx)).expect("open");
+        cx.run_until_parked();
+        result
+    }
+
+    pub fn frame(&self, cx: &mut TestAppContext) {
+        cx.run_until_parked();
+        self.with(cx, |window, cx| window.render_frame(cx));
+        self.with(cx, |window, cx| window.render_frame(cx));
+    }
+
+    pub fn exists(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) -> bool {
+        let id = id.into();
+        self.with(cx, |window, _| window.try_find(id).is_some())
+    }
+
+    pub fn label(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) -> String {
+        let id = id.into();
+        self.with(cx, |window, _| window.find(id).label().unwrap_or_default().to_owned())
+    }
+
+    pub fn click(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) {
+        let id = id.into();
+        self.with(cx, |window, cx| window.click(id, cx));
+        self.frame(cx);
+    }
+
+    pub fn hover(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) {
+        let id = id.into();
+        self.with(cx, |window, cx| window.hover(id, cx));
+        self.frame(cx);
+    }
+
+    /// Picks the option at `down` steps below the current one of a select.
+    pub fn choose(&self, cx: &mut TestAppContext, id: &'static str, keys: &[&'static str]) {
+        self.click(cx, id);
+        for key in keys {
+            self.with(cx, |window, cx| window.press(key, cx));
+            self.frame(cx);
+        }
+    }
+}

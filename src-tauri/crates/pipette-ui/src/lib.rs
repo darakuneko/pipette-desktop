@@ -27,6 +27,7 @@
 //! draw the shared [`components::HoverBubble`] outside it. The spinner turns
 //! without any view being rendered.
 
+pub mod analyze;
 pub mod app;
 pub mod assets;
 pub mod components;
