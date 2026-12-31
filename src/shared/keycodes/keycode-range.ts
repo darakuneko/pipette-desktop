@@ -19,11 +19,11 @@ export function isKeycodeValue(v: unknown): v is number {
 }
 
 /** Whether a macro on a `vialProtocol` keyboard can hold `v`. The macro
- *  format reads a stored 0xFFxx as `xx << 8` (macro.ts), so 0xFF01-0xFFFF
- *  cannot be written; below the advanced macro protocol a keycode is one
- *  byte. */
+ *  format holds 16 bits, so not a v5 stand-in, and reads a stored 0xFFxx as
+ *  `xx << 8` (macro.ts), so 0xFF01-0xFFFF cannot be written either; below the
+ *  advanced macro protocol a keycode is one byte. */
 export function isMacroKeycodeValue(v: unknown, vialProtocol: number): v is number {
   if (!isKeycodeValue(v)) return false
   if (vialProtocol < VIAL_PROTOCOL_ADVANCED_MACROS) return v <= 0xff
-  return v <= 0xff00 || v > UINT16_MAX
+  return v <= 0xff00
 }

@@ -291,8 +291,18 @@ function withoutEmptyActions(actions: MacroAction[]): MacroAction[] {
   })
 }
 
+/** Whether the actions that `bytes` read as stand for every one of them. A
+ *  macro with more, such as an unknown control sequence, cannot be edited
+ *  without losing it. */
+export function macroShowsAll(bytes: number[], vialProtocol: number): boolean {
+  const written = deserializeMacro(bytes, vialProtocol).flatMap((action) =>
+    // Text is read one byte to a character.
+    action.type === 'text' ? Array.from(action.text, (c) => c.charCodeAt(0)) : serializeAction(action, vialProtocol))
+  return written.length === bytes.length && written.every((byte, i) => byte === bytes[i])
+}
+
 /** Whether the macro bytes `bytes` read as `actions`, empty actions aside. */
-function readsAs(bytes: number[], actions: MacroAction[], vialProtocol: number): boolean {
+export function macroReadsAs(bytes: number[], actions: MacroAction[], vialProtocol: number): boolean {
   const content = (list: MacroAction[]): string => JSON.stringify(withoutEmptyActions(list).map((action) => {
     if (action.type === 'delay') return [action.type, action.delay]
     return action.type === 'text' ? [action.type, action.text] : [action.type, ...action.keycodes]
@@ -303,12 +313,15 @@ function readsAs(bytes: number[], actions: MacroAction[], vialProtocol: number):
 /** `macros` as a NUL-separated buffer to replace `stored`. A macro whose
  *  bytes in `stored` read as its actions keeps those bytes: they can hold
  *  what no action stands for, such as an unknown control sequence, and text
- *  that `storableMacro` leaves out. */
-export function serializeMacrosOver(stored: number[], macros: MacroAction[][], vialProtocol: number): number[] {
+ *  that `storableMacro` leaves out. A macro in `cleared` keeps none, though
+ *  bytes that no action stands for read as no actions. */
+export function serializeMacrosOver(
+  stored: number[], macros: MacroAction[][], vialProtocol: number, cleared?: ReadonlySet<number>,
+): number[] {
   const old = splitMacroBuffer(stored, macros.length)
   return macros.flatMap((actions, i) => {
     const bytes = old[i]
-    const kept = bytes && readsAs(bytes, actions, vialProtocol)
+    const kept = bytes && !cleared?.has(i) && macroReadsAs(bytes, actions, vialProtocol)
     return [...(kept ? bytes : serializeMacro(actions, vialProtocol)), 0]
   })
 }
@@ -319,7 +332,7 @@ export function heldMacros(written: number[], macros: MacroAction[][], vialProto
   const split = splitMacroBuffer(written, macros.length)
   return macros.map((actions, i) => {
     const content = withoutEmptyActions(actions)
-    return readsAs(split[i] ?? [], content, vialProtocol) ? content : storableMacro(actions, vialProtocol)
+    return macroReadsAs(split[i] ?? [], content, vialProtocol) ? content : storableMacro(actions, vialProtocol)
   })
 }
 

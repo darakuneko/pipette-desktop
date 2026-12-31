@@ -37,3 +37,18 @@ describe('macro JSON editor', () => {
     expect(onSaveMacros).toHaveBeenCalled()
   })
 })
+
+describe('macro JSON editor and a macro that holds data it cannot show', () => {
+  // `a`, then a control sequence that no action stands for.
+  const BUFFER = { macroBuffer: [0x61, 1, 8, 0, 0x62, 0], macroBufferSize: 64 }
+
+  it('refuses a change of it', async () => {
+    await expect(apply([text('x'), text('b')], BUFFER))
+      .rejects.toThrow('editor.macro.editTitle: editor.macro.unshownContent')
+  })
+
+  it('takes an empty list for it as Clear', async () => {
+    const onSaveMacros = await apply([[], text('b')], BUFFER)
+    expect(onSaveMacros.mock.calls[0][0]).toEqual([0, 0x62, 0])
+  })
+})

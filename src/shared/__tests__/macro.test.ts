@@ -14,6 +14,7 @@ import {
   parseMacroInput,
   serializeMacrosOver,
   macrosOfFile,
+  macroShowsAll,
   type MacroAction,
 } from '../macro'
 import {
@@ -953,5 +954,31 @@ describe('macrosOfFile and a name it does not know', () => {
 
   it('keeps the keys it knows of a file without bytes', () => {
     expect(macrosOfFile(macroJson, [], V2)).toEqual([[{ type: 'tap', keycodes: [4, 0] }]])
+  })
+})
+
+describe('macroShowsAll', () => {
+  it.each([
+    ['text', [0x61, 0x0a], V2],
+    ['a tap, a delay and a two-byte key', [1, 1, 4, 1, 4, 2, 1, 1, 5, 0x45, 0x7e], V2],
+    ['nothing', [], V2],
+    ['a tap without the prefix', [1, 4], V1],
+  ])('is true of %s', (_name, bytes, protocol) => {
+    expect(macroShowsAll(bytes, protocol)).toBe(true)
+  })
+
+  it.each([
+    ['an unknown control sequence', [0x61, 1, 8], V2],
+    ['a tap code without its key', [0x61, 1, 1], V2],
+    ['a tap code without its key, below the advanced protocol', [0x61, 1], V1],
+  ])('is false of %s', (_name, bytes, protocol) => {
+    expect(macroShowsAll(bytes, protocol)).toBe(false)
+  })
+})
+
+describe('serializeMacrosOver and a cleared macro', () => {
+  it('does not keep the bytes of a macro that was cleared', () => {
+    expect(serializeMacrosOver([1, 8, 0], [[]], V2)).toEqual([1, 8, 0])
+    expect(serializeMacrosOver([1, 8, 0], [[]], V2, new Set([0]))).toEqual([0])
   })
 })

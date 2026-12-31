@@ -8,7 +8,7 @@
 import { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useUnlockGate } from '../../hooks/useUnlockGate'
-import { serializeMacrosOver, type MacroAction } from '../../../shared/macro'
+import { serializeMacrosOver, splitMacroBuffer, macroShowsAll, macroReadsAs, type MacroAction } from '../../../shared/macro'
 import type { TapDanceEntry, ComboEntry, KeyOverrideEntry, AltRepeatKeyEntry } from '../../../shared/types/protocol'
 
 /** Extracts the raw keycodes an entry holds, for the QK_BOOT unlock check. */
@@ -202,7 +202,17 @@ export function useKeymapJsonEditors({
     async (macros: MacroAction[][]) => {
       if (!onSaveMacros || !macroBufferSize) return
       await macroJsonGate.guardAll(async () => {
-        const buffer = serializeMacrosOver(macroBuffer ?? [], macros, vialProtocol ?? 0)
+        const protocol = vialProtocol ?? 0
+        // A macro holding data that no action stands for takes no change but
+        // to nothing, which clears it.
+        const held = splitMacroBuffer(macroBuffer ?? [], macros.length)
+        const edited = macros.findIndex((actions, i) =>
+          held[i] !== undefined && actions.length > 0
+          && !macroShowsAll(held[i], protocol) && !macroReadsAs(held[i], actions, protocol))
+        if (edited >= 0) {
+          throw new Error(`${t('editor.macro.editTitle', { index: edited })}: ${t('editor.macro.unshownContent', { bytes: '…' })}`)
+        }
+        const buffer = serializeMacrosOver(macroBuffer ?? [], macros, protocol)
         if (macroSizeKnown && buffer.length > macroBufferSize) {
           throw new Error(t('editor.macro.memoryUsage', { used: buffer.length, total: macroBufferSize }))
         }

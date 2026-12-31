@@ -1078,6 +1078,12 @@ All macros share the keyboard's macro memory; the **Memory** line at the top of 
 
 When the macro contains a **Text** action, a note below the header reads: "Text is typed with the firmware's keyboard layout (usually US). If your OS layout differs, some characters may come out different." It stays visible while a row is being edited.
 
+#### Data the Editor Cannot Show
+
+- A macro can hold data the editor has no action for, such as a control sequence written by another tool. Such a macro cannot be edited: a note shows its bytes, its actions are disabled, and only **Clear** removes the data. Saving other macros keeps it as it is, and in the macro JSON editor the only change it takes is to an empty list. The same holds for the `set_macro` tool of the MCP server: it is refused unless the list of actions is empty
+- Text with characters a macro cannot type (such as a line feed) is kept in a macro you have not changed, so you can still save the others. A changed macro with such text blocks **Save** until the characters are removed
+- On a keyboard with a Vial protocol below 2 a macro holds one-byte keycodes only. A key that needs two bytes is not taken, and "A macro on this keyboard cannot hold this value." is shown below the list of actions. A key that the keyboard's keycodes have no number for is refused in the same way
+
 #### Recording Lock
 
 While the built-in recorder is capturing keystrokes, the Macro Modal enters a strict disabled state to prevent accidental edits:
