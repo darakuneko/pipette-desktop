@@ -107,3 +107,34 @@ describe('StreakGoalCard sync reload', () => {
     expect(screen.queryByTestId('analyze-streak-goal-warning')).toBeNull()
   })
 })
+
+describe('StreakGoalCard with settings that cannot be read', () => {
+  it('saves no goal when the stored one cannot be read', async () => {
+    await renderCard(settings(3, 1000))
+    getSpy.mockRejectedValueOnce(new Error('unreadable'))
+    fireEvent.change(daysInput(), { target: { value: '5' } })
+    fireEvent.keyDown(daysInput(), { key: 'Enter' })
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByTestId('analyze-streak-goal-days-confirm'))
+    })
+    expect(getSpy).toHaveBeenCalledTimes(2)
+    expect(patchSpy).not.toHaveBeenCalled()
+  })
+
+  it('keeps the stored value of the field not changed when the first read had failed', async () => {
+    getSpy.mockRejectedValueOnce(new Error('unreadable'))
+    getSpy.mockResolvedValue(settings(3, 2500))
+    render(<StreakGoalCard uid="selected" daily={[]} today="2026-10-08" />)
+    await waitFor(() => expect(getSpy).toHaveBeenCalledTimes(1))
+    await act(async () => { await Promise.resolve() })
+
+    fireEvent.change(daysInput(), { target: { value: '5' } })
+    fireEvent.keyDown(daysInput(), { key: 'Enter' })
+    await act(async () => {
+      fireEvent.mouseDown(screen.getByTestId('analyze-streak-goal-days-confirm'))
+    })
+    await waitFor(() => expect(patchSpy).toHaveBeenCalledOnce())
+    expect(patchSpy.mock.calls[0][1].analyze).toMatchObject({ goalDays: 5, goalKeystrokes: 2500 })
+    await waitFor(() => expect(keystrokesInput().value).toBe('2500'))
+  })
+})
