@@ -7,7 +7,7 @@ import { hasValidKeycodes, isVilFile } from '../../shared/vil-file'
 import { isVialGuiFile, vialGuiToVil } from '../../shared/vil-compat'
 import { withHexKeycodesOf, withoutInvalidMacroText } from '../../shared/vial-gui-dialect'
 import { isKnownVialProtocol } from '../../shared/keycodes/convert-keycode'
-import { serializeMacro, jsonToMacroActions, macroKeycodesFit } from '../../shared/macro'
+import { serializeMacro, parseMacroInput } from '../../shared/macro'
 import { applyVilErrorKey, type ApplyVilResult } from './keyboard-types'
 
 export interface UseFileIOOptions {
@@ -162,18 +162,14 @@ export function useFileIO({
   return { saveLayout, loadLayout, exportKeymapC, exportPdf, error, saving, loading, clearError }
 }
 
-/** The macro buffer of vial-gui macros, or null when a macro has a keycode
- *  it cannot hold. A macro that cannot be parsed is left empty. */
+/** The macro buffer of vial-gui macros, or null when `parseMacroInput` refuses
+ *  one of them. */
 function convertVialGuiMacros(macroJsonArrays: unknown[][], vialProtocol: number): number[] | null {
   const buffer: number[] = []
   for (const macroJson of macroJsonArrays) {
-    const json = JSON.stringify(macroJson)
-    const actions = jsonToMacroActions(json)
-    if (actions) {
-      if (!macroKeycodesFit(actions, vialProtocol)) return null
-      buffer.push(...serializeMacro(actions, vialProtocol))
-    }
-    buffer.push(0) // NUL terminator
+    const actions = parseMacroInput(JSON.stringify(macroJson), vialProtocol)
+    if (!actions) return null
+    buffer.push(...serializeMacro(actions, vialProtocol), 0)
   }
   return buffer
 }

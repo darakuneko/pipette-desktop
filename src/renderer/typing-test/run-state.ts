@@ -33,8 +33,19 @@ export interface TypingTestState {
   currentInput: string
   compositionText: string
   wordResults: WordResult[]
+  /** When the run started and ended, on `performance.now()`. */
   startTime: number | null
   endTime: number | null
+  /** The wall time of `startTime`, for the keystroke log and for comparing
+   *  with the dates of saved results. */
+  startedAt?: number
+  /** When the run was last updated, on `performance.now()` and on the wall
+   *  clock. */
+  seenAt?: number
+  seenWallAt?: number
+  /** A gap came into the run (`takeOutGap`), so the times of its keystroke
+   *  log no longer match it. */
+  gapped?: boolean
   correctChars: number
   incorrectChars: number
   /** Total physical keystrokes observed this run — one per key event
@@ -216,6 +227,41 @@ export function handleChar(state: TypingTestState, char: string): TypingTestStat
   }
 }
 
+/** The start fields of a run that has `elapsedMs` of it behind it. Runs are
+ *  timed on `performance.now()`, which setting the wall clock does not move. */
+export function runStart(elapsedMs = 0): { startTime: number; startedAt: number; seenAt: number; seenWallAt: number } {
+  const now = performance.now()
+  const wall = Date.now()
+  return { startTime: now - elapsedMs, startedAt: wall - elapsedMs, seenAt: now, seenWallAt: wall }
+}
+
+/** A running run is updated every second; a gap this long between two
+ *  updates is not typing: the computer slept, or the timers of a window in the
+ *  background were slowed. */
+export const RUN_GAP_MS = 5000
+const RUN_UPDATE_MS = 1000
+
+/** The run updated now. In a run without a time limit, a gap since the last
+ *  update is left out of its time, as a pause is, but for the one update that
+ *  was due. A run with a time limit ends at its limit instead. A sleep during
+ *  which `performance.now()` stops is in neither; the keystroke log, timed on
+ *  the wall clock, no longer matches the run then, nor once that clock is set. */
+export function takeOutGap(state: TypingTestState, config: TypingTestConfig): TypingTestState {
+  if (state.status !== 'running' || state.startTime === null) return state
+  const now = performance.now()
+  const wall = Date.now()
+  const gap = now - (state.seenAt ?? now)
+  const removed = gap >= RUN_GAP_MS && !isTimeBoundedRun(config) ? gap - RUN_UPDATE_MS : 0
+  const wallApart = Math.abs(wall - (state.seenWallAt ?? wall) - gap) >= RUN_GAP_MS
+  return {
+    ...state,
+    startTime: state.startTime + removed,
+    seenAt: now,
+    seenWallAt: wall,
+    ...(removed > 0 || wallApart ? { gapped: true } : {}),
+  }
+}
+
 /** If the last word is fully typed, finalize it and finish the test. */
 export function tryFinishLastWord(state: TypingTestState): TypingTestState | null {
   if (state.currentWordIndex !== state.words.length - 1) return null
@@ -239,7 +285,7 @@ export function tryFinishLastWord(state: TypingTestState): TypingTestState | nul
     // always 0 at this point (currentInput === currentWord, checked above).
     confirmedChars: state.confirmedChars + correct,
     status: 'finished',
-    endTime: Date.now(),
+    endTime: performance.now(),
     // currentInput === currentWord here (checked above), so there is
     // nothing left to tally at submit — mistakes already recorded via
     // Backspace (if any) are carried through unchanged. Reset both
@@ -271,7 +317,7 @@ export function advanceAfterWord(base: TypingTestState, config: TypingTestConfig
 
   // Words and quote modes: finish when all words typed
   if (nextIndex >= base.words.length) {
-    return { ...base, status: 'finished', endTime: Date.now() }
+    return { ...base, status: 'finished', endTime: performance.now() }
   }
   return base
 }

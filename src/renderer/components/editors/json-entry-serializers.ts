@@ -243,11 +243,14 @@ export function macroToJson(macros: MacroAction[][]): string {
   return JSON.stringify(arr, null, 2)
 }
 
+/** `held` are the macros as the editor showed them: one that `json` leaves as
+ *  it was is taken as it is, without the checks of typed input. */
 export function parseMacro(
   json: string,
   expectedLength: number,
   t: TFunction,
   vialProtocol: number,
+  held?: MacroAction[][],
 ): { error: string | null; value?: MacroAction[][] } {
   let parsed: unknown
   try {
@@ -264,7 +267,9 @@ export function parseMacro(
     if (!Array.isArray(item)) {
       return { error: t('editor.macro.invalidMacroEntry', { index: idx }) }
     }
-    const actions = parseMacroInput(JSON.stringify(item), vialProtocol)
+    const unchanged = held?.[idx] !== undefined
+      && JSON.stringify(item) === JSON.stringify(JSON.parse(macroActionsToJson(held[idx])))
+    const actions = unchanged ? held[idx] : parseMacroInput(JSON.stringify(item), vialProtocol)
     if (actions === null) {
       return { error: t('editor.macro.invalidMacroEntry', { index: idx }) }
     }

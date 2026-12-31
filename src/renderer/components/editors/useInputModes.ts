@@ -346,7 +346,7 @@ export function useInputModes({
       // Pre-mark the config as synced so the config-sync effect doesn't
       // clobber the restored snapshot with a fresh test.
       lastSyncedConfigRef.current = JSON.stringify(cfg)
-      void typingTest.restoreState(mem, false)
+      void typingTest.restoreState(mem, false, cfg)
     } else if (withCountdown) {
       restartWithCountdown()
     } else {
@@ -463,11 +463,17 @@ export function useInputModes({
       e.stopPropagation()
       // code/shiftKey are used only by kana mode's stroke resolution
       // (kana-input.ts) — see processKeyEvent's own doc comment.
-      processKeyEvent(key, e.ctrlKey, e.altKey, e.metaKey, e.code, e.shiftKey)
+      processKeyEvent(key, e.ctrlKey, e.altKey, e.metaKey, e.code, e.shiftKey, e.repeat)
     }
     document.addEventListener('keydown', handler, true)
     return () => document.removeEventListener('keydown', handler, true)
   }, [typingTestMode, typingTestViewOnly, processKeyEvent])
+
+  // The log of a run that had a gap taken out is discarded, as on pause.
+  // Declared before the result save, which finishes the log.
+  useEffect(() => {
+    if (typingTest.state.gapped) runLog.discardRun(typingTest.state.runId)
+  }, [typingTest.state.gapped, typingTest.state.runId, runLog.discardRun])
 
   const { finishedResult, nameFinishedResult, lastFinishedLog } = useTypingTestResultSave({
     typingTest,
@@ -528,7 +534,7 @@ export function useInputModes({
     // Discard (never save) the run-log buffer for THIS run on pause, and
     // block it from being re-buffered once typing resumes under the same
     // runId (see run-log-recorder.ts's `discardRun()`): resume rebases
-    // `startTime` to `Date.now() - elapsedMs`, so this run's raw timeline
+    // the run's start to now less the time typed, so this run's raw timeline
     // is already broken by the pause gap — the summary result above still
     // saves/resumes normally, just not this run's raw log.
     runLog.discardRun(typingTest.state.runId)

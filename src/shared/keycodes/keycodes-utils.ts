@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Logic / utility functions.
 
-import { keycodesV5 } from './keycodes-v5'
+import { keycodesV5, swapHandsFromStandIn } from './keycodes-v5'
 import { keycodesV6 } from './keycodes-v6'
 import type { CustomKeycodeDefinition, KeyboardKeycodeContext } from './keycodes-types'
 import {
@@ -149,14 +149,17 @@ function toHex(code: number): string {
 
 /** Shared serialization logic. getName controls how a Keycode is stringified. */
 function serializeInternal(
-  code: number,
+  value: number,
   getName: (kc: Keycode) => string,
 ): string {
-  // LM needs custom handling before standard masked path
+  const protocol = getProtocolValue()
+  const code = protocol === 6 ? value : swapHandsFromStandIn(value)
+  // The SH_ keys are inside SH_T's range, whatever key their low byte is; LM
+  // needs custom handling before the standard masked path.
+  const swap = code >= resolve('SH_TOGG') && code <= resolve('SH_OS') ? RAWCODES_MAP.get(code) : undefined
+  if (swap !== undefined) return getName(swap)
   const lmResult = serializeLM(code)
   if (lmResult) return lmResult
-
-  const protocol = getProtocolValue()
   const masked = protocol === 6 ? keycodesV6.masked : keycodesV5.masked
 
   if (!masked.has(code & 0xff00)) {

@@ -37,6 +37,18 @@ describe('vilForKeyboard', () => {
     })
   })
 
+  it('keeps the bytes of a macro that the conversion does not change', () => {
+    // A line feed, which the firmware types, and a control sequence that no
+    // action stands for.
+    const file: VilFile = {
+      ...V5_FILE,
+      macros: [0x61, 0x0a, 1, 8, 0, 1, 5, 0x01, 0x52, 0],
+      macroJson: [[['text', 'a\n']], [['tap', 'DF(1)']]],
+    }
+    const vil = withSerializeProtocol(6, () => vilForKeyboard(file, 6))
+    expect(vil.macros).toEqual([0x61, 0x0a, 1, 8, 0, 1, 5, 0x41, 0x52, 0])
+  })
+
   it('does not convert twice', () => {
     withSerializeProtocol(6, () => {
       const once = vilForKeyboard(V5_FILE, 6)

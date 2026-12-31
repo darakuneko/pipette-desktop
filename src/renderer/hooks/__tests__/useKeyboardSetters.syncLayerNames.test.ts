@@ -52,7 +52,7 @@ describe('replaceLayerNamesFromSync', () => {
       env.result.current.setLayerName(2, 'Sym')
     })
 
-    expect(env.save).toHaveBeenCalledWith(['Base', 'Nav', 'Sym'])
+    expect(env.save).toHaveBeenCalledWith(['Base', 'Nav', 'Sym'], [2])
     expect(env.committed.state.layerNames).toEqual(['Base', 'Nav', 'Sym'])
   })
 })

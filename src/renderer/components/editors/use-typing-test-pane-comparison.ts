@@ -22,7 +22,7 @@ export function useTypingTestPaneComparison({
 }: UseTypingTestPaneComparisonParams) {
   // Measurement-row comparison: pool every keyboard's saved results, then pick
   // the baseline for the current condition. Refetched when this keyboard's
-  // history changes so a just-saved run joins the pool. `state.startTime`
+  // history changes so a just-saved run joins the pool. `state.startedAt`
   // excludes the in-flight run from previous/best/average.
   const [comparisonPool, setComparisonPool] = useState<PooledTypingTestResult[]>([])
   useEffect(() => {
@@ -53,10 +53,10 @@ export function useTypingTestPaneComparison({
   // pool), so the picked result resolves from the full pool.
   const comparison = useMemo(() => {
     const pool = comparisonBaselineValue.kind === 'pinned' ? comparisonPool : (typingTestHistory ?? [])
-    // startTime is null before the first run; computeComparison's `beforeMs`
+    // startedAt is unset before the first run; computeComparison's `beforeMs`
     // guard (`!= null`) treats null and undefined identically.
-    return computeComparison(pool, typingTest.config, typingTest.language, comparisonBaselineValue, typingTest.state.startTime ?? undefined, { weakSpotActive })
-  }, [comparisonPool, typingTestHistory, typingTest.config, typingTest.language, comparisonBaselineValue, typingTest.state.startTime, weakSpotActive])
+    return computeComparison(pool, typingTest.config, typingTest.language, comparisonBaselineValue, typingTest.state.startedAt, { weakSpotActive })
+  }, [comparisonPool, typingTestHistory, typingTest.config, typingTest.language, comparisonBaselineValue, typingTest.state.startedAt, weakSpotActive])
   // Same-condition results only — the choices for a pinned baseline. No
   // `beforeMs`: the user is pinning a past result, not measuring a live run.
   const sameConditionResults = useMemo(

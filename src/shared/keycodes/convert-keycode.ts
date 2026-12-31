@@ -3,7 +3,7 @@
 // numbers most keycodes above the basic ones, and the mouse keys, differently
 // from the protocols before it; the names are the same.
 
-import { keycodesV5, type VersionedKeycodeMap } from './keycodes-v5'
+import { keycodesV5, swapHandsFromStandIn, type VersionedKeycodeMap } from './keycodes-v5'
 import { keycodesV6 } from './keycodes-v6'
 
 const V6 = 6
@@ -60,11 +60,12 @@ function isLayerMod(code: number, { kc }: VersionedKeycodeMap): boolean {
 export function convertKeycode(code: number, from: number, to: number): number {
   if (!keycodesDiffer(from, to)) return code
   const [source, target] = from === V6 ? [keycodesV6, keycodesV5] : [keycodesV5, keycodesV6]
+  if (from !== V6 && swapHandsFromStandIn(code) !== code) return swapHandsFromStandIn(code)
   const inner = code & 0xff
   const outer = code - inner
 
-  // SH_T(kc) and, from 0xf0, the SH_ keys have the same numbers in the
-  // firmware of every protocol, although keycodes-v5.ts has stand-ins.
+  // SH_T(kc) and, from 0xf0, the SH_ keys have the same numbers in every
+  // protocol; the key inside SH_T(kc) may not.
   if (outer === SWAP_HANDS) {
     if (inner >= SWAP_HANDS_KEYS) return code
     const key = convertKeycode(inner, from, to)

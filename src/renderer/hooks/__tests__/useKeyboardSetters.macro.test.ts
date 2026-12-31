@@ -78,6 +78,16 @@ describe('useKeyboardSetters — setMacroBuffer (non-dummy)', () => {
     expect(env.bumpActivity).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the actions of a macro whose bytes were written back as they were', async () => {
+    const env = setup({ vialProtocol: 6 })
+    const { result } = renderSetters(env)
+    const macros: MacroAction[][] = [[{ type: 'text', text: 'a\n' }], [{ type: 'text', text: 'b' }]]
+    await act(async () => {
+      await result.current.setMacroBuffer([0x61, 0x0a, 0, 0x62, 0], macros)
+    })
+    expect(env.stateRef.current.parsedMacros).toEqual(macros)
+  })
+
   it('keeps the macros as the keyboard holds them, without KC_NO', async () => {
     const env = setup({ vialProtocol: 6 })
     const { result } = renderSetters(env)

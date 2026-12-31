@@ -11,6 +11,10 @@ import {
   jsonToMacroActions,
   isValidMacroText,
   macroKeycodesFit,
+  parseMacroInput,
+  serializeMacrosOver,
+  macrosOfFile,
+  macroShowsAll,
   type MacroAction,
 } from '../macro'
 import {
@@ -24,6 +28,7 @@ import {
   VIAL_MACRO_EXT_UP,
   VIAL_PROTOCOL_ADVANCED_MACROS,
 } from '../constants/protocol'
+import { withSerializeProtocol } from '../keycodes/with-protocol'
 
 // Convenience: v1 protocol version (below VIAL_PROTOCOL_ADVANCED_MACROS)
 const V1 = VIAL_PROTOCOL_ADVANCED_MACROS - 1
@@ -906,5 +911,74 @@ describe('macro', () => {
       expect(result![0]).toEqual({ type: 'text', text: 'abc' })
       expect(result![2]).toEqual({ type: 'delay', delay: 200 })
     })
+  })
+})
+
+describe('parseMacroInput and keycode names', () => {
+  it.each(['KC_NOPE', 'LSFT(KC_NOPE)', 'M99999', ''])('refuses the unknown name %j', (name) => {
+    expect(parseMacroInput(JSON.stringify([['tap', 'KC_A', name]]), 6)).toBeNull()
+  })
+
+  it.each(['KC_NO', '0x0', '0', 'KC_A', 'LSFT(KC_A)', '0x7e45'])('takes %j', (name) => {
+    expect(parseMacroInput(JSON.stringify([['tap', name]]), 6)).not.toBeNull()
+  })
+
+  // The text editor opens on `macroActionsToJson`, so every name it writes
+  // has to be one that is taken back.
+  it.each([5, 6])('takes every keycode name of protocol %d that it writes', (protocol) => {
+    const refused = withSerializeProtocol(protocol, () => {
+      const codes = Array.from({ length: 0xff00 }, (_, i) => i + 1)
+      return codes.filter((code) => parseMacroInput(macroActionsToJson([{ type: 'tap', keycodes: [code] }]), protocol) === null)
+    })
+    expect(refused).toEqual([])
+  }, 120_000)
+})
+
+describe('serializeMacrosOver and empty actions', () => {
+  // Below the advanced macro protocol a tap code that ends a macro reads as a
+  // tap of no keys.
+  it('keeps the bytes of a macro whose stored form reads with an empty action', () => {
+    const stored = [0x41, SS_TAP_CODE, 0, 0x42, 0]
+    const over = serializeMacrosOver(stored, [[{ type: 'text', text: 'A' }], [{ type: 'text', text: 'C' }]], V1)
+    expect(over).toEqual([0x41, SS_TAP_CODE, 0, 0x43, 0])
+  })
+})
+
+describe('macrosOfFile and a name it does not know', () => {
+  const macroJson = [[['tap', 'KC_A', 'KC_FUTURE']]]
+  const bytes = [SS_QMK_PREFIX, SS_TAP_CODE, 4, SS_QMK_PREFIX, SS_TAP_CODE, 5, 0]
+
+  it('reads that macro from the bytes', () => {
+    expect(macrosOfFile(macroJson, bytes, V2)).toEqual([[{ type: 'tap', keycodes: [4, 5] }]])
+  })
+
+  it('keeps the keys it knows of a file without bytes', () => {
+    expect(macrosOfFile(macroJson, [], V2)).toEqual([[{ type: 'tap', keycodes: [4, 0] }]])
+  })
+})
+
+describe('macroShowsAll', () => {
+  it.each([
+    ['text', [0x61, 0x0a], V2],
+    ['a tap, a delay and a two-byte key', [1, 1, 4, 1, 4, 2, 1, 1, 5, 0x45, 0x7e], V2],
+    ['nothing', [], V2],
+    ['a tap without the prefix', [1, 4], V1],
+  ])('is true of %s', (_name, bytes, protocol) => {
+    expect(macroShowsAll(bytes, protocol)).toBe(true)
+  })
+
+  it.each([
+    ['an unknown control sequence', [0x61, 1, 8], V2],
+    ['a tap code without its key', [0x61, 1, 1], V2],
+    ['a tap code without its key, below the advanced protocol', [0x61, 1], V1],
+  ])('is false of %s', (_name, bytes, protocol) => {
+    expect(macroShowsAll(bytes, protocol)).toBe(false)
+  })
+})
+
+describe('serializeMacrosOver and a cleared macro', () => {
+  it('does not keep the bytes of a macro that was cleared', () => {
+    expect(serializeMacrosOver([1, 8, 0], [[]], V2)).toEqual([1, 8, 0])
+    expect(serializeMacrosOver([1, 8, 0], [[]], V2, new Set([0]))).toEqual([0])
   })
 })

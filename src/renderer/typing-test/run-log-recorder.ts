@@ -59,7 +59,13 @@
  *     had registered (the usual ordering). `recordMatrixPress` checks
  *     this queue first and applies the verdict immediately; only when
  *     empty does the press fall back to waiting in `awaitingChar`.
- *  Two mitigations keep both queues bounded rather than exhaustive:
+ *  A matrix poll can miss a press, and some presses type nothing the window
+ *  sees, so what waits longer than `PAIRING_WINDOW_MS` is dropped instead of
+ *  being paired with a later keystroke. A key held for its character (Auto
+ *  Shift sends it at the release) still waits while it is down, and a key
+ *  repeat never takes part. Typing faster than the window can keep a shift
+ *  going until the next short pause.
+ *  Two more mitigations keep both queues bounded rather than exhaustive:
  *   1. Only keystrokes classified as char-producing (`producesChar`,
  *      and never a masked key resolved as `hold`) ever touch either
  *      queue — a bare modifier or a hold action would otherwise jam
@@ -104,10 +110,13 @@ import { producesChar } from './keycode-char-map'
 import { isKanaPhysicalPositionKeycode } from './kana-input'
 import type { WordResult } from './run-state'
 import { qualifyingHoldMs } from './keystroke-hold'
+import { MAX_TAP_HOLD_DEFER_MS } from '../../shared/qmk-settings-tapping-term'
 import {
   approxByteSize,
   MAX_PARKED_RELEASES,
   MAX_PENDING_CHAR_CONFIRMATIONS,
+  PAIRING_WINDOW_MS,
+  RELEASE_SLACK_MS,
   pressKey,
   registrationKey,
 } from './run-log-recorder-model'
@@ -234,8 +243,10 @@ export class RunLogRecorder {
 
   /** Record one analytics event already destined for the per-minute
    *  pipeline — this module's own gate (see {@link RunLogRecordContext})
-   *  decides independently whether it also belongs in a run log. */
-  record(context: RunLogRecordContext, payload: TypingAnalyticsEventPayload): void {
+   *  decides independently whether it also belongs in a run log. `sentMs` is
+   *  when the event is shipped, later than its `ts` for a matrix press held
+   *  back behind a tap-hold key. */
+  record(context: RunLogRecordContext, payload: TypingAnalyticsEventPayload, sentMs = payload.ts): void {
     if (!context.typingTestLabel) return
     if (!context.consentAccepted) return
     if (!context.windowFocused) return
@@ -255,7 +266,7 @@ export class RunLogRecorder {
     if (buf.exceeded) return
     switch (payload.kind) {
       case 'matrix':
-        this.recordMatrixPress(buf, payload, context)
+        this.recordMatrixPress(buf, payload, context, sentMs)
         break
       case 'matrix-release':
         this.recordMatrixRelease(buf, payload)
@@ -278,6 +289,7 @@ export class RunLogRecorder {
 
   private recordMatrixPress(
     buf: RunLogBuffer, payload: Extract<TypingAnalyticsEventPayload, { kind: 'matrix' }>, context: RunLogRecordContext,
+    sentMs: number,
   ): void {
     const key = registrationKey(payload.row, payload.col, payload.ts)
     const reg = buf.registrations.get(key)
@@ -334,6 +346,11 @@ export class RunLogRecorder {
       // module doc comment) is char-before-matrix, so the char this
       // press should confirm has very likely already arrived and is
       // waiting here, not the other way around.
+      // Since the press itself: the character of a press held back behind a
+      // tap-hold key can have been sent long before the press is shipped.
+      while (buf.pendingChars.length > 0 && payload.ts - buf.pendingChars[0].ts > PAIRING_WINDOW_MS) {
+        buf.pendingChars.shift()
+      }
       const pendingChar = buf.pendingChars.shift()
       if (pendingChar) {
         // Override the registration-time snapshot with the char's own
@@ -352,7 +369,7 @@ export class RunLogRecorder {
         }
         this.applyCharVerdict(keystroke, pendingChar.key, pendingChar.correctOverride)
       } else {
-        buf.awaitingChar.push(keystroke)
+        buf.awaitingChar.push({ keystroke, sentMs })
         // The single push above can grow the queue past the cap by at
         // most one, so a single shift (not a loop) suffices to restore it.
         if (buf.awaitingChar.length > MAX_PENDING_CHAR_CONFIRMATIONS) buf.awaitingChar.shift()
@@ -431,6 +448,13 @@ export class RunLogRecorder {
     }
   }
 
+  /** Whether the key of a waiting press can still send a char at `ts`. */
+  private mayStillType({ keystroke, sentMs }: RunLogBuffer['awaitingChar'][number], ts: number): boolean {
+    if (ts - sentMs <= PAIRING_WINDOW_MS) return true
+    const { pressMs, releaseMs } = keystroke
+    return ts - pressMs <= MAX_TAP_HOLD_DEFER_MS && (releaseMs === undefined || ts - releaseMs <= RELEASE_SLACK_MS)
+  }
+
   private recordChar(buf: RunLogBuffer, payload: Extract<TypingAnalyticsEventPayload, { kind: 'char' }>): void {
     // Consume the pre-advance annotation `noteCharContext` stashed for
     // THIS exact char, called synchronously right before this same
@@ -438,8 +462,12 @@ export class RunLogRecorder {
     // preceded this one.
     const annotation = this.pendingCharAnnotation
     this.pendingCharAnnotation = null
+    if (payload.repeat) return
 
-    const keystroke = buf.awaitingChar.shift()
+    while (buf.awaitingChar.length > 0 && !this.mayStillType(buf.awaitingChar[0], payload.ts)) {
+      buf.awaitingChar.shift()
+    }
+    const keystroke = buf.awaitingChar.shift()?.keystroke
     if (!keystroke) {
       // No press waiting to confirm — this is the REAL, usual ordering
       // (see the module doc comment): the char arrived first. Queue it
@@ -448,7 +476,7 @@ export class RunLogRecorder {
       // queue exists to fix — pairing this char to whatever unrelated
       // press happens to come next).
       buf.pendingChars.push({
-        key: payload.key, wordIndex: annotation?.wordIndex ?? null,
+        ts: payload.ts, key: payload.key, wordIndex: annotation?.wordIndex ?? null,
         expectedChar: annotation?.expectedChar, mistakeKey: annotation?.mistakeKey,
         correctOverride: annotation?.correctOverride,
       })
@@ -482,9 +510,9 @@ export class RunLogRecorder {
    *  unlike `discard()`, this survives across further `noteRegistration`/
    *  `noteCharContext`/`record` calls carrying the SAME runId, because
    *  that's exactly what a pause/resume does (the run keeps its id across
-   *  the pause). Call on pause: resuming rebases
-   *  `TypingTestState.startTime` to `Date.now() - elapsedMs`, so this
-   *  run's raw timeline is already broken by the pause gap even once
+   *  the pause). Call when a gap is taken out of the run's time, and on
+   *  pause: resuming rebases the run's start to now less the time typed, so
+   *  this run's raw timeline is already broken by the pause gap even once
    *  typing resumes — the summary result still saves normally, just not
    *  this run's raw log, for either its pre- or post-pause portion. A
    *  later, genuinely NEW runId (restart) is unaffected — it will never

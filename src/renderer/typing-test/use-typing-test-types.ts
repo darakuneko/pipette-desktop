@@ -153,7 +153,7 @@ export interface UseTypingTestReturn {
    *  other mode judges from `key` alone, unaffected by their presence or
    *  absence. See useInputModes.ts's capture-phase keydown handler for
    *  the call site that supplies them. */
-  processKeyEvent: (key: string, ctrlKey: boolean, altKey: boolean, metaKey: boolean, code?: string, shiftKey?: boolean) => void
+  processKeyEvent: (key: string, ctrlKey: boolean, altKey: boolean, metaKey: boolean, code?: string, shiftKey?: boolean, repeat?: boolean) => void
   processCompositionStart: () => void
   processCompositionUpdate: (data: string) => void
   processCompositionEnd: (data: string) => void
@@ -167,7 +167,9 @@ export interface UseTypingTestReturn {
   setWindowFocused: (focused: boolean) => void
   captureMemory: () => TypingTestMemory | null
   pause: () => void
-  restoreState: (memory: TypingTestMemory, resume: boolean) => Promise<boolean>
+  /** `saved` is the config the settings are kept from when the hook may not
+   *  have it yet; otherwise the config in force. */
+  restoreState: (memory: TypingTestMemory, resume: boolean, saved?: TypingTestConfig) => Promise<boolean>
   /** Live Weak Spot Training gate status for the CURRENT config/language
    *  (see weak-spot-profile.ts's `WeakSpotGateInfo`) — recomputed on every
    *  config/language change, independent of the active run's own

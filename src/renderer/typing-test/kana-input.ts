@@ -33,7 +33,7 @@ import { toHiragana } from './kana-script'
 import { serialize } from '../../shared/keycodes/keycodes'
 import type { TypingTestConfig } from './types'
 import type { TypingTestState } from './run-state'
-import { isSubmitKey, advanceAfterWord } from './run-state'
+import { isSubmitKey, advanceAfterWord, runStart } from './run-state'
 import {
   isRomajiInputEnabled, isKanaInputSelected, romajiDetail, isRomajiCapable, isLineEndEnterRequired,
 } from './romaji-input'
@@ -289,7 +289,7 @@ export function processKanaKeyEvent(
   }
   if (key === 'Backspace') return state
   if (key.length === 1 && code !== undefined) {
-    const current = state.status === 'waiting' ? { ...state, status: 'running' as const, startTime: Date.now() } : state
+    const current = state.status === 'waiting' ? { ...state, status: 'running' as const, ...runStart() } : state
     return handleKanaStroke(current, key, code, shiftKey, config, language)
   }
   return state

@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { type MacroAction } from '../../shared/macro'
 import { type Keycode, deserialize } from '../../shared/keycodes/keycodes'
+import { isMacroKeycodeValue } from '../../shared/keycodes/keycode-range'
 import type { TapDanceEntry } from '../../shared/types/protocol'
 import { useMaskedKeycodeSelection } from './useMaskedKeycodeSelection'
 import { useTileContentOverride } from './useTileContentOverride'
@@ -43,6 +44,8 @@ interface UseMacroKeycodeSelectionOptions {
   deserializedMacros?: MacroAction[][]
   quickSelect?: boolean
   autoAdvance?: boolean
+  /** A picked key that this protocol's macros cannot hold is not taken. */
+  vialProtocol: number
 }
 
 export function useMacroKeycodeSelection({
@@ -56,6 +59,7 @@ export function useMacroKeycodeSelection({
   deserializedMacros,
   quickSelect,
   autoAdvance,
+  vialProtocol,
 }: UseMacroKeycodeSelectionOptions) {
   const [selectedKey, setSelectedKey] = useState<{
     actionIndex: number
@@ -74,6 +78,15 @@ export function useMacroKeycodeSelection({
   const preEditActionsRef = useRef<MacroAction[] | null>(null)
 
   const isEditing = selectedKey !== null
+
+  // Whether the last picked key was refused, until another slot is edited.
+  const [refused, setRefused] = useState(false)
+  useEffect(() => setRefused(false), [selectedKey, activeMacro])
+  const takes = useCallback((code: number): boolean => {
+    const fits = isMacroKeycodeValue(code, vialProtocol)
+    setRefused(!fits)
+    return fits
+  }, [vialProtocol])
 
   useLayoutEffect(() => {
     onEditingChange?.(isEditing)
@@ -168,7 +181,7 @@ export function useMacroKeycodeSelection({
     onUpdate(code: number) {
       if (!selectedKey) return false
       const action = currentActions[selectedKey.actionIndex]
-      if (!isKeycodeAction(action)) return false
+      if (!isKeycodeAction(action) || !takes(code)) return false
 
       const newKeycodes = [...action.keycodes]
       if (selectedKey.keycodeIndex >= newKeycodes.length) {
@@ -221,13 +234,13 @@ export function useMacroKeycodeSelection({
     (code: number) => {
       if (!popoverState) return
       const action = currentActions[popoverState.actionIndex]
-      if (!isKeycodeAction(action)) return
+      if (!isKeycodeAction(action) || !takes(code)) return
 
       const newKeycodes = [...action.keycodes]
       newKeycodes[popoverState.keycodeIndex] = code
       setKeycodeAt(popoverState.actionIndex, newKeycodes)
     },
-    [popoverState, currentActions, setKeycodeAt],
+    [popoverState, currentActions, setKeycodeAt, takes],
   )
 
   const handlePopoverKeycodeSelect = useCallback(
@@ -346,5 +359,6 @@ export function useMacroKeycodeSelection({
     beginAddAction,
     hasPendingEdit,
     isExistingEdit,
+    refused,
   }
 }
