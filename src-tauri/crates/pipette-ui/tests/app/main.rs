@@ -15,6 +15,8 @@ mod layout_faults;
 mod layouts;
 mod lifecycle;
 mod lighting;
+// The MCP bridge is asked on its Unix socket.
+#[cfg(unix)]
 mod mcp;
 mod os;
 mod packs;

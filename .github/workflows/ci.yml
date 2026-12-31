@@ -275,6 +275,9 @@ jobs:
           key: gpui
           add-job-id-key: false
 
+      - uses: ./.github/actions/metal-toolchain
+        if: runner.os == 'macOS'
+
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9.146

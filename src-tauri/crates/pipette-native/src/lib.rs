@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The window calls Tauri and tao do not make on Windows and macOS:
 //!
+//! - [`set_always_on_top`]: Windows: the window goes to the topmost band
+//!   (`SetWindowPos`); macOS: the floating window level.
+//! - [`show_about_panel`] (macOS): the standard About panel.
 //! - [`set_opacity`]: Windows: the window becomes a layered window
 //!   (`WS_EX_LAYERED`) with `SetLayeredWindowAttributes`' alpha; macOS:
 //!   `NSWindow.alphaValue`.
@@ -66,6 +69,28 @@ pub enum Error {
     WrongThread,
     #[error("{call} failed with error {code}")]
     Os { call: &'static str, code: u32 },
+}
+
+/// Keeps `window` above the other windows, or not. Must run on the window's
+/// thread.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
+pub fn set_always_on_top(window: &impl HasWindowHandle, on: bool) -> Result<(), Error> {
+    #[cfg(windows)]
+    return windows::set_always_on_top(window, on);
+    #[cfg(target_os = "macos")]
+    return macos::set_always_on_top(window, on);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    Err(Error::Unsupported)
+}
+
+/// Shows macOS's standard About panel: the name, version and icon of the
+/// application bundle. [`Error::Unsupported`] elsewhere. Must run on the
+/// main thread.
+pub fn show_about_panel() -> Result<(), Error> {
+    #[cfg(target_os = "macos")]
+    return macos::show_about_panel();
+    #[cfg(not(target_os = "macos"))]
+    Err(Error::Unsupported)
 }
 
 /// Sets the opacity of `window` to `opacity`, clamped to 0..=1 (anything
@@ -223,6 +248,8 @@ mod tests {
                 Err(raw_window_handle::HandleError::Unavailable)
             }
         }
+        assert_eq!(set_always_on_top(&NoWindow, true), Err(Error::Unsupported));
+        assert_eq!(show_about_panel(), Err(Error::Unsupported));
         assert_eq!(set_opacity(&NoWindow, 0.5), Err(Error::Unsupported));
         assert_eq!(set_content_aspect_ratio(&NoWindow, Some(2.0)), Err(Error::Unsupported));
         let frame = OuterFrame { x: 0.0, y: 0.0, width: 1.0, height: 1.0 };

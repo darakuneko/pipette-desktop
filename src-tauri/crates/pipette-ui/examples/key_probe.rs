@@ -23,7 +23,7 @@ impl Render for Probe {
             .on_key_down(|e, _, _| {
                 println!(
                     "KEY code={:?} key={:?} char={:?} shift={}",
-                    gpui_platform_linux::last_key_code(),
+                    last_key_code(),
                     e.keystroke.key,
                     e.keystroke.key_char,
                     e.keystroke.modifiers.shift
@@ -42,6 +42,18 @@ fn open(session: Entity<Session>, cx: &mut App) {
         })
     })
     .detach_and_log_err(cx);
+}
+
+/// The XKB keycode of the key event being handled, where the platform tells.
+fn last_key_code() -> Option<u32> {
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    {
+        gpui_platform_linux::last_key_code()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+    {
+        None
+    }
 }
 
 fn main() {

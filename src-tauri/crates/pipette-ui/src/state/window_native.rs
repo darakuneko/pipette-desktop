@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The window calls of Windows and macOS for `window_controls.rs`, through
-//! pipette-native, the crate the Tauri app makes them with.
-//!
-//! Never compiled: this port is built and tested on Linux only. Keeping the
-//! window on top has no call in pipette-native or GPUI, so it is reported as
-//! not supported, and the minimum size is left as the window opened with.
+//! pipette-native. GPUI sets the minimum size only as it opens a window, so
+//! the minimum size is left as the window opened with.
 
 use gpui_kit::{Window, px, size};
 
@@ -47,8 +44,10 @@ pub(super) fn set_hints(window: &Window, hints: Hints) -> bool {
         .is_ok()
 }
 
-pub(super) fn set_on_top(_: &Window, _: bool) -> bool {
-    false
+pub(super) fn set_on_top(window: &Window, on: bool) -> bool {
+    pipette_native::set_always_on_top(window, on)
+        .inspect_err(|err| log::warn!("The window could not be kept on top: {err}"))
+        .is_ok()
 }
 
 pub(super) fn set_opacity(window: &Window, opacity: f64) {

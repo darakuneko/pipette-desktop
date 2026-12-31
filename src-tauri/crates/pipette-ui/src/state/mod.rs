@@ -3,6 +3,7 @@
 //! window is open. A window's views read it and send it commands.
 
 mod analyze;
+pub mod app_menu;
 mod appearance;
 mod autostart;
 mod backend;
@@ -139,6 +140,9 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
         _inbound: inbound,
     });
     lifecycle::init(cx);
+    if cfg!(target_os = "macos") {
+        app_menu::install(cx);
+    }
     // Before the typing model, which asks it while restoring a view.
     analyze::init(cx);
     typing::init(cx);

@@ -129,6 +129,7 @@ fn replace(file: &mut impl Content, old: &[u8], new: &[u8]) -> io::Result<()> {
 mod tests {
     use std::io::Cursor;
 
+    #[cfg(unix)]
     use tempfile::TempDir;
 
     use super::*;

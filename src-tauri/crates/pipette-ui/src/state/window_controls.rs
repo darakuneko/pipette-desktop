@@ -25,11 +25,7 @@ use super::window_state::{Display, Rect, Size, display_matching};
 /// from the environment as the Tauri app does, so an X11 window under
 /// XWayland counts as unable too.
 pub fn always_on_top_supported() -> bool {
-    if cfg!(any(windows, target_os = "macos")) {
-        // Nothing here sets it yet (`window_native.rs`).
-        return false;
-    }
-    on_top_in(|name| std::env::var(name).ok())
+    cfg!(any(windows, target_os = "macos")) || on_top_in(|name| std::env::var(name).ok())
 }
 
 fn on_top_in(var: impl Fn(&str) -> Option<String>) -> bool {

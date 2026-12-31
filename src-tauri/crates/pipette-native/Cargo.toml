@@ -33,9 +33,9 @@ windows-sys = { version = "=0.61.2", features = [
 # only the current user (src/windows_pipe.rs). Same version as the app's.
 tokio = { version = "=1.53.3", features = ["net"] }
 
-# AppKit: NSWindow's alphaValue, contentAspectRatio, frame (the screens
-# for its coordinates) and contentLayoutRect; NSWorkspace's frontmost
-# application. Same versions as tao uses.
+# AppKit: NSWindow's alphaValue, contentAspectRatio, level, frame (the
+# screens for its coordinates) and contentLayoutRect; NSApplication's About
+# panel; NSWorkspace's frontmost application. Same versions as tao uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
@@ -47,6 +47,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
 ] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "NSApplication",
     "NSResponder",
     "NSRunningApplication",
     "NSScreen",

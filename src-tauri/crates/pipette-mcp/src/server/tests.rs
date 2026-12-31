@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#[cfg(unix)]
 use serde_json::{Value, json};
 
 use super::PipetteServer;

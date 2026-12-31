@@ -1,0 +1,16 @@
+name: Make sure the Metal toolchain is installed
+description: >-
+  GPUI compiles its shaders with `xcrun metal` while it builds. Since Xcode 26
+  the Metal toolchain is a component of Xcode of its own, which a runner's
+  image may lack; this installs it then. Runs on macOS only.
+
+runs:
+  using: composite
+  steps:
+    - name: Install the Metal toolchain when it is missing
+      shell: bash
+      run: |
+        if ! xcrun -sdk macosx metal --version; then
+          xcodebuild -downloadComponent MetalToolchain
+          xcrun -sdk macosx metal --version
+        fi

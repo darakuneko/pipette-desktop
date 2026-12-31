@@ -9,11 +9,13 @@ use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+#[cfg(unix)]
 use std::sync::Arc;
 
 use gpui_kit::TestAppContext;
 use pipette_ui::state::updates::{self, STARTUP_DELAY};
 use pipette_ui::state::{self, settings_notices};
+#[cfg(unix)]
 use pipette_update::install::{AfterInstall, Relaunch};
 use pipette_update::{Setup, UpdateErrorCode, UpdateFailure, write_failure};
 use url::Url;

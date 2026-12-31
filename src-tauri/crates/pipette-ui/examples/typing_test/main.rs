@@ -231,6 +231,18 @@ async fn bench(cx: &mut gpui_kit::AsyncApp) -> gpui_kit::Result<()> {
     Ok(())
 }
 
+/// The XKB keycode of the key event being handled, where the platform tells.
+fn last_key_code() -> Option<u32> {
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    {
+        gpui_platform_linux::last_key_code()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+    {
+        None
+    }
+}
+
 fn main() {
     let name = std::env::args().nth(1).unwrap_or_else(|| "words".to_owned());
     let quit = QuitMode::Explicit;
@@ -253,7 +265,7 @@ fn main() {
         let probe = name.starts_with("probe");
         if probe {
             cx.intercept_keystrokes(|event, window, _| {
-                let keycode = gpui_platform_linux::last_key_code();
+                let keycode = last_key_code();
                 let key = key_event(&event.keystroke, window.modifiers(), keycode, false);
                 println!(
                     "KEY keycode={keycode:?} gpui={:?}/{:?} key={:?} code={:?} shift={} ctrl={} alt={}",

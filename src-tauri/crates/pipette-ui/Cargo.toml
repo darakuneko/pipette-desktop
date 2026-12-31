@@ -122,6 +122,10 @@ dev-tools = ["pipette-services/dev-tools", "pipette-update/dev-tools"]
 # with debug assertions, and only when GPUI_KIT_DRIVER is set.
 driver = ["gpui-kit/driver"]
 
+[build-dependencies]
+# The Windows program's icon and version information (build.rs).
+embed-resource = "=3.0.12"
+
 [dev-dependencies]
 # The tests and the gallery are built with "test-support".
 pipette-ui = { path = ".", features = ["test-support"] }

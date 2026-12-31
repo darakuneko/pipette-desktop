@@ -7545,6 +7545,7 @@ dependencies = [
 name = "pipette-ui"
 version = "0.0.0"
 dependencies = [
+ "embed-resource",
  "getrandom 0.3.4",
  "gpui-kit",
  "gpui_platform_linux",

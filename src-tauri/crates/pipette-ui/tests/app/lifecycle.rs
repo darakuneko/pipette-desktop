@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use gpui_kit::TestAppContext;
+use gpui_kit::{Keystroke, TestAppContext};
 use pipette_session::Connection;
 use pipette_ui::state::{app_state, has_failed, is_quitting, quit_finished, request_quit};
 
@@ -121,4 +121,34 @@ fn the_next_launch_reopens_the_last_keyboard(cx: &mut TestAppContext) {
     rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
     let next = start_in(cx, rig.copy_user_data(), rig.plug.clone());
     next.wait(cx, "the restored keyboard", |rig, cx| rig.exists(cx, "primary-pane"));
+}
+
+#[gpui_kit::test]
+fn the_application_menu_holds_the_tauri_app_s_items_and_quits_through_the_sequence(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    cx.update(pipette_ui::state::app_menu::install);
+    let menus = cx.update(|cx| cx.get_menus()).unwrap();
+    let names: Vec<(String, Vec<String>)> = menus
+        .iter()
+        .map(|menu| {
+            let items = menu.items.iter().map(|item| match item {
+                gpui_kit::OwnedMenuItem::Action { name, .. } => name.clone(),
+                _ => "-".to_owned(),
+            });
+            (menu.name.to_string(), items.collect())
+        })
+        .collect();
+    let list = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        names,
+        vec![
+            (
+                "Pipette".to_owned(),
+                list(&["About Pipette", "-", "Hide Pipette", "Hide Others", "Show All", "-", "Quit Pipette"]),
+            ),
+            ("Edit".to_owned(), list(&["Undo", "Redo", "-", "Cut", "Copy", "Paste", "Select All"]),),
+        ]
+    );
+    rig.with(cx, |window, cx| window.dispatch_keystroke(Keystroke::parse("cmd-q").unwrap(), cx));
+    rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
 }

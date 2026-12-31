@@ -48,4 +48,6 @@ pub mod state;
 pub mod theme;
 mod title_bar;
 pub mod typing_test;
+#[cfg(test)]
+mod windows_resource;
 pub mod zoom;
