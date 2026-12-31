@@ -14,6 +14,7 @@ use pipette_session::{ConnectStage, Connection, Mode, Snapshot};
 use super::banners::banners;
 use super::connecting::Connecting;
 use super::device_selector::DeviceSelector;
+use super::file_prompts::{error_banners, file_question};
 use super::keymap::KeymapPane;
 use super::lock_confirm::lock_confirm;
 use super::quitting::quitting;
@@ -57,6 +58,7 @@ impl RootView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let state = app_state(cx);
         let (session, editor) = (state.session.clone(), state.editor.clone());
+        let layouts = state.layouts.clone();
         let selector = cx.new(|cx| DeviceSelector::new(window, cx));
         let keymap = cx.new(|cx| KeymapPane::new(window, cx));
         let footer = cx.new(Footer::new);
@@ -66,6 +68,7 @@ impl RootView {
         let subscriptions = vec![
             cx.observe(&session, |_, _, cx| cx.notify()),
             cx.observe(&editor, |_, _, cx| cx.notify()),
+            cx.observe(&layouts, |_, _, cx| cx.notify()),
             cx.observe_global::<Quitting>(|_, cx| cx.notify()),
             cx.observe_window_bounds(window, |_, window, cx| remember(window, cx)),
             // A focused field that goes away would leave the keys nowhere.
@@ -135,6 +138,7 @@ impl RootView {
         let editor = div().flex().flex_col().flex_1().min_h_0().p(space(4.)).child(keymap);
         let mut children = banners(snapshot, cx);
         children.push(editor.into_any_element());
+        children.extend(error_banners(cx));
         children
     }
 }
@@ -166,5 +170,6 @@ impl Render for RootView {
             .children(overlay)
             .child(self.unlock.clone())
             .children(lock_confirm(cx))
+            .children(file_question(cx))
     }
 }

@@ -28,43 +28,40 @@ pub(super) struct Source<'a> {
     pub(super) default_split: &'a str,
 }
 
-impl Source<'_> {
-    fn entries(&self) -> Entries {
-        let keyboard = self.keyboard;
-        let capabilities = keyboard.capabilities(self.mode);
-        let counts = keyboard.dynamic_counts;
-        let range = |count: u8| 0..usize::from(count);
-        Entries {
-            macros: keyboard.data.macros().filter(|_| capabilities.macros).map(Arc::from),
-            tap_dance: capabilities
-                .tap_dance
-                .then(|| range(counts.tap_dance).map(|i| keyboard.tap_dance(i)).collect::<Option<Vec<_>>>())
-                .flatten()
-                .map(Arc::from),
-            combo: capabilities
-                .combo
-                .then(|| range(counts.combo).map(|i| keyboard.combo(i)).collect::<Option<Vec<_>>>())
-                .flatten()
-                .map(Arc::from),
-            key_override: capabilities
-                .key_override
-                .then(|| {
-                    range(counts.key_override).map(|i| keyboard.key_override(i)).collect::<Option<Vec<_>>>()
-                })
-                .flatten()
-                .map(Arc::from),
-            alt_repeat_key: capabilities
-                .alt_repeat_key
-                .then(|| {
-                    range(counts.alt_repeat_key)
-                        .map(|i| keyboard.alt_repeat_key(i))
-                        .collect::<Option<Vec<_>>>()
-                })
-                .flatten()
-                .map(Arc::from),
-        }
+/// The keyboard's macros and dynamic entries, as the picker's tiles and the
+/// hover bubble show them.
+pub(super) fn entries(keyboard: &Keyboard, mode: Mode) -> Entries {
+    let capabilities = keyboard.capabilities(mode);
+    let counts = keyboard.dynamic_counts;
+    let range = |count: u8| 0..usize::from(count);
+    Entries {
+        macros: keyboard.data.macros().filter(|_| capabilities.macros).map(Arc::from),
+        tap_dance: capabilities
+            .tap_dance
+            .then(|| range(counts.tap_dance).map(|i| keyboard.tap_dance(i)).collect::<Option<Vec<_>>>())
+            .flatten()
+            .map(Arc::from),
+        combo: capabilities
+            .combo
+            .then(|| range(counts.combo).map(|i| keyboard.combo(i)).collect::<Option<Vec<_>>>())
+            .flatten()
+            .map(Arc::from),
+        key_override: capabilities
+            .key_override
+            .then(|| range(counts.key_override).map(|i| keyboard.key_override(i)).collect::<Option<Vec<_>>>())
+            .flatten()
+            .map(Arc::from),
+        alt_repeat_key: capabilities
+            .alt_repeat_key
+            .then(|| {
+                range(counts.alt_repeat_key).map(|i| keyboard.alt_repeat_key(i)).collect::<Option<Vec<_>>>()
+            })
+            .flatten()
+            .map(Arc::from),
     }
+}
 
+impl Source<'_> {
     /// The keycode of the selected key when its inner part is selected and it
     /// is a masked key.
     fn masked(&self, layer: u8) -> Option<i64> {
@@ -76,7 +73,7 @@ impl Source<'_> {
 
     pub(super) fn picker(&self, layer: u8) -> PickerProps {
         let table = Arc::new(self.keyboard.table.clone());
-        let entries = self.entries();
+        let entries = entries(self.keyboard, self.mode);
         let mut highlighted = HashSet::new();
         for (i, entry) in entries.tap_dance.iter().flat_map(|list| list.iter()).enumerate() {
             if tap_dance_configured(entry) {

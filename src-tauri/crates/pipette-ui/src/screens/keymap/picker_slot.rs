@@ -9,19 +9,25 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use gpui_kit::{
-    AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Styled as _, Subscription, TestSupportExt as _, Window, div,
+    AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, Styled as _, Subscription, TestSupportExt as _, Window, div,
 };
 use pipette_js_json::Value;
+use pipette_keycodes::{get_tap_dance_index, is_tap_dance_keycode};
 use pipette_session::{Keyboard, KeyboardSettings, ReloadHold, Snapshot};
 
+use super::browse::Browse;
+use super::dialogs::DialogRequest;
+use super::footers::footers;
 use super::picker_props::Source;
 use crate::keyboard::ClickModifiers;
+use crate::picker::entries::EntryKind;
 use crate::picker::{DeviceRow, KeyboardTab, KeyboardTabEvent, Picker, PickerEvent};
 use crate::state::{Selected, app_state};
 
 pub(super) struct PickerSlot {
     joined: Option<Joined>,
+    pub(super) browse: Browse,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -45,6 +51,7 @@ struct Given {
     layout: String,
     labels: u64,
     scale: f64,
+    browsed: u64,
 }
 
 impl Given {
@@ -62,31 +69,38 @@ impl Given {
             && self.layout == other.layout
             && self.labels == other.labels
             && self.scale == other.scale
+            && self.browsed == other.browsed
     }
 }
+
+impl EventEmitter<DialogRequest> for PickerSlot {}
 
 impl PickerSlot {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let state = app_state(cx);
         let (session, editor, labels) = (state.session.clone(), state.editor.clone(), state.labels.clone());
+        let layouts = state.layouts.clone();
         let subscriptions = vec![
+            cx.observe_in(&layouts, window, |this, _, window, cx| this.follow_synced(window, cx)),
             cx.observe_in(&session, window, |this, _, window, cx| this.follow(window, cx)),
             cx.observe_in(&editor, window, |this, _, window, cx| this.follow(window, cx)),
             cx.observe_in(&labels, window, |this, _, window, cx| this.follow(window, cx)),
         ];
-        let mut this = Self { joined: None, _subscriptions: subscriptions };
+        let mut this = Self { joined: None, browse: Browse::default(), _subscriptions: subscriptions };
         this.follow(window, cx);
         this
     }
 
     fn drop_views(&mut self, cx: &mut Context<Self>) {
+        // What was browsed belonged to the keyboard before.
+        self.browse = Browse::default();
         if let Some(joined) = self.joined.take() {
             joined.keyboard_tab.update(cx, |tab, cx| tab.set_shown(false, cx));
             cx.notify();
         }
     }
 
-    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let state = app_state(cx);
         let (session, editor, labels) = (state.session.clone(), state.editor.clone(), state.labels.clone());
         let config = state.config.clone();
@@ -113,6 +127,7 @@ impl PickerSlot {
             layout,
             labels: labels.read(cx).revision(),
             scale: edited.keymap_scale(cx),
+            browsed: self.browse.revision,
         };
         if self.joined.as_ref().is_some_and(|joined| joined.given.same(&given)) {
             return;
@@ -134,7 +149,14 @@ impl PickerSlot {
             name: device.info.product_name.clone().into(),
             connected: true,
         });
-        let (mut picker_props, tab_props) = (source.picker(given.layer), source.keyboard_tab(device));
+        let (mut picker_props, mut tab_props) = (source.picker(given.layer), source.keyboard_tab(device));
+        picker_props.footers = footers(&given.keyboard, mode, cx.entity().downgrade());
+        let browse = &self.browse;
+        tab_props.stored = browse.stored.clone();
+        tab_props.entries = browse.entries.clone();
+        tab_props.load_error = browse.error.clone();
+        tab_props.loaded = browse.loaded.as_ref().map(|loaded| loaded.preview.clone());
+        tab_props.loaded_scale = browse.loaded.as_ref().and_then(|loaded| loaded.scale);
         match &mut self.joined {
             Some(joined) => {
                 picker_props.keyboard_tab = Some(joined.keyboard_tab.clone().into());
@@ -158,9 +180,13 @@ impl PickerSlot {
                 });
                 let subscriptions = [
                     cx.subscribe(&picker, |this, _, event: &PickerEvent, cx| this.picker_event(event, cx)),
-                    cx.subscribe(&keyboard_tab, |this, _, event: &KeyboardTabEvent, cx| {
-                        this.tab_event(event, cx);
-                    }),
+                    cx.subscribe_in(
+                        &keyboard_tab,
+                        window,
+                        |this, _, event: &KeyboardTabEvent, window, cx| {
+                            this.tab_event(event, window, cx);
+                        },
+                    ),
                 ];
                 self.joined = Some(Joined {
                     picker,
@@ -179,8 +205,19 @@ impl PickerSlot {
         let editor = app_state(cx).editor.clone();
         match event {
             PickerEvent::Picked(keycode) => {
-                let code = joined.given.keyboard.table.deserialize(&keycode.qmk_id);
-                if let Ok(code) = u16::try_from(code) {
+                let table = &joined.given.keyboard.table;
+                let code = table.deserialize(&keycode.qmk_id);
+                // With nothing selected, a macro or tap dance tile opens its
+                // editor.
+                if editor.read(cx).selected().is_none() {
+                    editor.update(cx, |editor, cx| editor.clear_picked(cx));
+                    if is_tap_dance_keycode(code) {
+                        let index = usize::try_from(get_tap_dance_index(code)).unwrap_or(usize::MAX);
+                        cx.emit(DialogRequest::Entry(EntryKind::TapDance, index));
+                    } else if let Some(index) = table.macro_index(code) {
+                        cx.emit(DialogRequest::Entry(EntryKind::Macro, index as usize));
+                    }
+                } else if let Ok(code) = u16::try_from(code) {
                     editor.update(cx, |editor, cx| editor.assign(code, cx));
                 }
             }
@@ -205,18 +242,24 @@ impl PickerSlot {
                 editor.update(cx, |editor, cx| editor.save_setting("keycodeTabOrder", value, cx));
             }
             &PickerEvent::ReorderModeChanged(on) => hold_reorder(on, cx),
-            // A double click has already assigned with its clicks, and the
-            // entry editors are not joined here.
-            PickerEvent::DoublePicked(_)
-            | PickerEvent::Confirm
-            | PickerEvent::Close
-            | PickerEvent::OpenEntry { .. } => {}
+            &PickerEvent::OpenEntry { kind, index } => cx.emit(DialogRequest::Entry(kind, index)),
+            // A double click has already assigned with its clicks.
+            PickerEvent::DoublePicked(_) | PickerEvent::Confirm | PickerEvent::Close => {}
         }
     }
 
-    fn tab_event(&mut self, event: &KeyboardTabEvent, cx: &mut Context<Self>) {
+    fn tab_event(&mut self, event: &KeyboardTabEvent, window: &mut Window, cx: &mut Context<Self>) {
         let editor = app_state(cx).editor.clone();
         match *event {
+            KeyboardTabEvent::ShowFiles => self.show_files(true, window, cx),
+            KeyboardTabEvent::ShowDevices => self.show_files(false, window, cx),
+            KeyboardTabEvent::SelectDevice(_) => self.device_chosen(window, cx),
+            KeyboardTabEvent::OpenStored(ref uid) => self.open_stored(Some(uid), window, cx),
+            KeyboardTabEvent::CloseStored => self.open_stored(None, window, cx),
+            KeyboardTabEvent::LoadEntry(ref id) => self.load_entry(id, window, cx),
+            KeyboardTabEvent::LoadFile => self.load_file(window, cx),
+            KeyboardTabEvent::DismissError => self.dismiss_error(window, cx),
+            KeyboardTabEvent::LoadedScale(scale) => self.set_loaded_scale(scale, window, cx),
             KeyboardTabEvent::KeyClicked { code, index, ctrl, shift, ref numbers } => {
                 let pick = ctrl || shift || editor.read(cx).selected().is_none();
                 match (index.filter(|_| pick), u16::try_from(code)) {
@@ -236,9 +279,8 @@ impl PickerSlot {
                 let scale = editor.keymap_scale(cx);
                 editor.set_keymap_scale(scale + by, cx);
             }),
-            // Only the connected keyboard is offered: other devices and saved
-            // files are not read.
-            _ => {}
+            // Only the connected keyboard is offered: others are not probed.
+            KeyboardTabEvent::DeviceListShown(_) => {}
         }
     }
 }

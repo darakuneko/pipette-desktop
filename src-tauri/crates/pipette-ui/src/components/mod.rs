@@ -9,6 +9,7 @@
 mod banner;
 mod button;
 mod cached;
+mod card;
 mod checkbox;
 mod confirm_button;
 mod describe;
@@ -40,6 +41,7 @@ mod tooltip;
 pub use banner::{Banner, BannerTone, ERROR_DISMISS};
 pub use button::{Button, ButtonVariant};
 pub use cached::cached_view;
+pub(crate) use card::Card;
 pub use checkbox::Checkbox;
 pub use confirm_button::{ConfirmAction, ConfirmButton};
 pub use describe::Describe;

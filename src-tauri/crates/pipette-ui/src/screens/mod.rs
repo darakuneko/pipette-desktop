@@ -5,6 +5,7 @@
 mod banners;
 mod connecting;
 mod device_selector;
+mod file_prompts;
 mod keymap;
 mod lock_confirm;
 mod quitting;

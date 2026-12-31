@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Menu panel below its button (KeycodesOverlayPanel.tsx): the layout
-//! options, and of the settings tab the keyboard's zoom, Auto Move, the layer
-//! hover preview, Quick Select, the View Matrix and the lock. Its other rows
-//! and the Save tab are not built yet.
+//! options, the Save tab and the settings tab, where only the Key Tester is
+//! missing. PDF export of the layouts is not built yet, so its buttons take no
+//! click.
+
+use std::sync::Arc;
 
 use gpui_kit::{
-    AnyElement, Context, Entity, EventEmitter, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, TestSupportExt as _, Window, div,
+    AnyElement, AppContext as _, Context, Entity, EventEmitter, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, TestSupportExt as _, Window, div,
 };
 use pipette_js_json::Value;
-use pipette_session::{Keyboard, Mode};
+use pipette_session::{Keyboard, KeyboardSettings, Mode};
 
+use super::save_tab::SaveTab;
 use crate::components::{
     Button, ButtonVariant, Checkbox, NumberEvent, NumberInput, NumberState, RemStyled as _, Select,
     SelectKind, SelectOption, TabBar, TabStyle, ToggleRow, new_number_state,
@@ -29,10 +32,12 @@ pub(super) enum LayoutPanelEvent {
 }
 
 pub(super) struct LayoutPanel {
-    tab: SharedString,
+    /// The tab the user chose.
+    tab: Option<SharedString>,
+    save_tab: Entity<SaveTab>,
     zoom: Entity<NumberState>,
     scroll: ScrollHandle,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
 }
 
 impl EventEmitter<LayoutPanelEvent> for LayoutPanel {}
@@ -53,7 +58,10 @@ impl LayoutPanel {
         let zoom = new_number_state(window, cx, value, range);
         let state = app_state(cx);
         let (session, config, editor) = (state.session.clone(), state.config.clone(), state.editor.clone());
+        let layouts = state.layouts.clone();
+        let save_tab = cx.new(|cx| SaveTab::new(window, cx));
         let subscriptions = [
+            cx.observe(&layouts, |_, _, cx| cx.notify()),
             cx.observe_in(&session, window, |this, _, window, cx| this.follow(window, cx)),
             cx.observe_in(&config, window, |this, _, window, cx| this.follow(window, cx)),
             cx.observe(&editor, |_, _, cx| cx.notify()),
@@ -65,7 +73,7 @@ impl LayoutPanel {
                 }
             }),
         ];
-        Self { tab: "layout".into(), zoom, scroll: ScrollHandle::new(), _subscriptions: subscriptions }
+        Self { tab: None, save_tab, zoom, scroll: ScrollHandle::new(), _subscriptions: subscriptions }
     }
 
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -171,6 +179,58 @@ impl LayoutPanel {
                 }
             })
             .collect()
+    }
+
+    /// The layout PDF buttons under the options.
+    fn pdf_footer(cx: &gpui_kit::App) -> AnyElement {
+        let palette = cx.palette();
+        let button = |id: &'static str, key: &str| {
+            Button::new(id, cx.t(key)).variant(ButtonVariant::StatusBarInactive).disabled(true)
+        };
+        div()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap(space(2.))
+            .px(space(4.))
+            .py(space(2.))
+            .border_top_rem(1.)
+            .border_color(palette.edge)
+            .child(
+                div()
+                    .text_size(TEXT_XS)
+                    .line_height(LINE_XS)
+                    .text_color(palette.content_muted)
+                    .child(cx.t("layout.pdfFooterLabel")),
+            )
+            .child(button("layout-pdf-all-button", "layout.exportAllPdf"))
+            .child(button("layout-pdf-current-button", "layout.exportCurrentPdf"))
+            .into_any_element()
+    }
+
+    /// Load a file onto the keyboard, and give it a definition.
+    fn import_row(mode: Mode, cx: &mut Context<Self>) -> AnyElement {
+        let busy = app_state(cx).layouts.read(cx).busy();
+        let load = Button::new("overlay-import-vil", cx.t("fileIO.loadLayout"))
+            .variant(ButtonVariant::OutlineXs)
+            .disabled(busy)
+            .on_click(|_, _, cx| {
+                let layouts = app_state(cx).layouts.clone();
+                layouts.update(cx, |layouts, cx| layouts.import(cx));
+            });
+        let sideload = (mode == Mode::Device).then(|| {
+            Button::new("overlay-sideload-json", cx.t("fileIO.sideloadJson"))
+                .variant(ButtonVariant::OutlineXs)
+                .disabled(busy)
+                .on_click(|_, _, cx| {
+                    let layouts = app_state(cx).layouts.clone();
+                    layouts.update(cx, |layouts, cx| layouts.sideload(cx));
+                })
+        });
+        Self::row(cx)
+            .child(Self::label(cx.t("layoutStore.import"), cx))
+            .child(div().flex().gap(space(2.)).child(load).children(sideload))
+            .into_any_element()
     }
 
     /// A row with an Edit button that shows whether its setting is on
@@ -285,6 +345,34 @@ impl LayoutPanel {
                     .into_any_element(),
             );
         }
+        if let Some(settings) = state_settings(cx) {
+            let split = settings.prefs.split_key_mode == "split";
+            let hover = settings.prefs.entry_hover_preview;
+            let save = app_state(cx).editor.clone();
+            rows.push(
+                ToggleRow::new("overlay-split-key-mode-row", cx.t("editorSettings.splitKeyMode"), split)
+                    .on_change(move |on, _, cx| {
+                        let mode = Value::from(if on { "split" } else { "flat" });
+                        save.update(cx, |editor, cx| editor.save_setting("splitKeyMode", mode, cx));
+                    })
+                    .into_any_element(),
+            );
+            let save = app_state(cx).editor.clone();
+            rows.push(
+                ToggleRow::new(
+                    "overlay-entry-hover-preview-row",
+                    cx.t("editorSettings.entryHoverPreview"),
+                    hover,
+                )
+                .on_change(move |on, _, cx| {
+                    save.update(cx, |editor, cx| {
+                        editor.save_setting("entryHoverPreview", Value::Bool(on), cx);
+                    });
+                })
+                .into_any_element(),
+            );
+        }
+        rows.push(Self::import_row(mode, cx));
         rows
     }
 }
@@ -296,31 +384,48 @@ impl Render for LayoutPanel {
             return div();
         };
         let has_options = !layout_options(&keyboard).is_empty();
-        let tab = if has_options { self.tab.clone() } else { "tools".into() };
-        let tabs = has_options.then(|| {
-            TabBar::new("overlay-tabs", tab.clone())
-                .style(TabStyle::Overlay)
-                .tab("layout", cx.t("editorSettings.tabLayout"))
-                .tab("tools", cx.t("editorSettings.tabTools"))
-                .on_change(cx.listener(|this, tab: &SharedString, _, cx| {
-                    this.tab = tab.clone();
-                    cx.notify();
-                }))
-        });
+        let tab = self
+            .tab
+            .clone()
+            .filter(|tab| has_options || tab != "layout")
+            .unwrap_or_else(|| if has_options { "layout".into() } else { "data".into() });
+        let mut tabs = TabBar::new("overlay-tabs", tab.clone()).style(TabStyle::Overlay);
+        if has_options {
+            tabs = tabs.tab("layout", cx.t("editorSettings.tabLayout"));
+        }
+        let tabs = tabs
+            .tab("data", cx.t("editorSettings.tabSave"))
+            .tab("tools", cx.t("editorSettings.tabTools"))
+            .on_change(cx.listener(|this, tab: &SharedString, _, cx| {
+                this.tab = Some(tab.clone());
+                cx.notify();
+            }));
+        let panel = div().flex().flex_col().size_full().child(tabs);
+        if tab == "data" {
+            return panel.child(div().flex_1().min_h_0().child(self.save_tab.clone()));
+        }
+        let footer = (tab == "layout").then(|| Self::pdf_footer(cx));
         let rows = if tab == "layout" {
             self.options_tab(&keyboard, cx)
         } else {
             self.tools_tab(&keyboard, mode, cx)
         };
-        div().flex().flex_col().size_full().children(tabs).child(
-            div()
-                .id("overlay-panel-content")
-                .test_support()
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .track_scroll(&self.scroll)
-                .child(div().flex().flex_col().gap(space(2.)).px(space(4.)).py(space(3.)).children(rows)),
-        )
+        panel
+            .child(
+                div()
+                    .id("overlay-panel-content")
+                    .test_support()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(div().flex().flex_col().gap(space(2.)).px(space(4.)).py(space(3.)).children(rows)),
+            )
+            .children(footer)
     }
+}
+
+/// The keyboard's settings, which a definition alone may not have.
+fn state_settings(cx: &gpui_kit::App) -> Option<Arc<KeyboardSettings>> {
+    app_state(cx).session.read(cx).snapshot().settings.clone()
 }

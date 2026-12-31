@@ -3,7 +3,7 @@
 //! `useKeyboardPersistence.ts`).
 
 use pipette_keyboard_data::apply::{
-    ApplyPlan, DeviceWrite, LayoutFile, Skipped, needs_unlock, plan_apply_vil_file,
+    ApplyError as PlanError, ApplyPlan, DeviceWrite, LayoutFile, Skipped, needs_unlock, plan_apply_vil_file,
 };
 use pipette_vial::{Protocol, ProtocolError};
 
@@ -20,6 +20,10 @@ pub enum ApplyError {
     /// The file cannot be read as this keyboard's; nothing was written.
     #[error("{0}")]
     Plan(String),
+    /// The file's macros do not fit in the keyboard's macro memory; nothing
+    /// was written.
+    #[error("{0}")]
+    MacrosTooLarge(String),
     /// A write failed and the keyboard was put back.
     #[error("The file could not be applied and the keyboard was restored: {0}")]
     RolledBack(String),
@@ -35,6 +39,7 @@ impl ApplyError {
         match self {
             Self::RolledBack(_) => "error.applyRolledBack",
             Self::NotRolledBack(_) => "error.applyNotRolledBack",
+            Self::MacrosTooLarge(_) => "error.macrosTooLarge",
             Self::NotStarted(_) | Self::Plan(_) => "error.loadFailed",
         }
     }
@@ -90,8 +95,10 @@ impl Core {
     /// The plan of `file` for the keyboard as it is now.
     fn plan(&self, file: &LayoutFile) -> Result<ApplyPlan, ApplyError> {
         let keyboard = self.keyboard.as_ref().ok_or(EditError::NotConnected)?;
-        plan_apply_vil_file(file, &keyboard.data, &keyboard.table)
-            .map_err(|err| ApplyError::Plan(err.to_string()))
+        plan_apply_vil_file(file, &keyboard.data, &keyboard.table).map_err(|err| match err {
+            PlanError::MacrosTooLong { .. } => ApplyError::MacrosTooLarge(err.to_string()),
+            PlanError::Data(_) => ApplyError::Plan(err.to_string()),
+        })
     }
 
     /// What applying `file` would not bring over. Writes nothing.

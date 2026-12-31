@@ -19,7 +19,7 @@ use pipette_services::owner::{OtherDirectory, UserDataLock};
 use pipette_services::shutdown::{MARKER_TIMEOUT, PENDING_MARKER_FILE, QUIT_DEADLINE, record_interruption};
 use pipette_services::{Services, ServicesDeps, e2e_run};
 use pipette_session::services_adapter::{Recording, forward_event, session_deps, sync_readiness};
-use pipette_session::{SessionHandle, SyncReadiness};
+use pipette_session::{SessionHandle, SyncReadiness, TypingRecorder};
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::JoinHandle;
@@ -116,6 +116,7 @@ pub struct Backend {
     pub services: Arc<Services>,
     pub session: SessionHandle,
     recording: Arc<Recording>,
+    recorder: Arc<dyn TypingRecorder>,
     pub hid: Arc<HidService>,
     inbound: UnboundedSender<Inbound>,
     quit_deadline: Cell<Duration>,
@@ -167,6 +168,7 @@ impl Backend {
         services.start();
 
         let (session_parts, recording) = session_deps(&services, Arc::clone(&config), Arc::clone(&hid));
+        let recorder = Arc::clone(&session_parts.recorder);
         let session = pipette_session::spawn(session_parts).map_err(BackendError::Session)?;
 
         let changes = inbound.clone();
@@ -182,6 +184,7 @@ impl Backend {
             services,
             session,
             recording: Arc::new(recording),
+            recorder,
             hid,
             inbound,
             quit_deadline: Cell::new(QUIT_DEADLINE),
@@ -190,6 +193,12 @@ impl Backend {
         };
         backend.refresh_sync_readiness();
         Ok((backend, received))
+    }
+
+    /// Where a typing test's analytics go: the session's own queue, which the
+    /// quit waits for.
+    pub fn recorder(&self) -> Arc<dyn TypingRecorder> {
+        Arc::clone(&self.recorder)
     }
 
     pub fn user_data(&self) -> &Path {

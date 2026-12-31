@@ -8,7 +8,7 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div,
 };
 
-use crate::components::RemStyled as _;
+use super::RemStyled as _;
 use crate::keyboard::{KeyboardView, keyboard};
 use crate::metrics::{RADIUS_XL, TEXT_XS, rem, space};
 use crate::theme::ActivePalette as _;
@@ -16,18 +16,18 @@ use crate::theme::ActivePalette as _;
 /// The narrowest card (`min-w-keyboard-pane`).
 const MIN_WIDTH: f32 = 280.;
 
-pub(super) struct Card {
-    pub(super) id: &'static str,
-    pub(super) layer_label: SharedString,
-    pub(super) label_color: Option<gpui_kit::Rgba>,
+pub(crate) struct Card {
+    pub(crate) id: &'static str,
+    pub(crate) layer_label: SharedString,
+    pub(crate) label_color: Option<gpui_kit::Rgba>,
     /// The selected place and its keycode.
-    pub(super) selected: Option<(String, String)>,
+    pub(crate) selected: Option<(String, String)>,
 }
 
 impl Card {
     /// The card around `board`. Clicks on it stay in it; `on_background` is
     /// called for a click on the card beside the keyboard.
-    pub(super) fn render(
+    pub(crate) fn render(
         self,
         board: &Entity<KeyboardView>,
         on_background: impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static,

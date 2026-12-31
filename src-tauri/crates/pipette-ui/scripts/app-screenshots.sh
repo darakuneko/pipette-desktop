@@ -5,8 +5,9 @@
 # through it with gpui-kit's driver and saves screenshots: the device list,
 # the connected keymap, another layer, a renamed layer, two keys swapped by
 # dragging, the undo, a keycode picked for a key, the picker's Keyboard tab,
-# the key popover, a layer preview, the Menu's settings with the preview's
-# dialog and the View Matrix, the unlock dialog, the dark theme, and a quit. Then, on the keyboards of
+# the key popover, a layer preview, the Menu's Save tab with a saved layout,
+# its settings with the preview's dialog and the View Matrix, the entry dialog,
+# the unlock dialog, the dark theme, and a quit. Then, on the keyboards of
 # examples/scenes: a dummy keyboard with layout options, the warning of an old
 # firmware, the error of a keyboard that cannot be opened and the connecting
 # view.
@@ -229,7 +230,22 @@ drive "move id:layer-num-1" >/dev/null
 shot 20-layer-preview
 drive "move 4 4" >/dev/null
 
+drive "click id:picker-tab-tapDance" >/dev/null
+shot 26-tab-footer
+drive "click id:td-tile-0" >/dev/null
+await td-modal
+shot 25-entry-dialog
+drive "click id:td-modal-close" >/dev/null
+drive "click id:picker-tab-basic" >/dev/null
+
 drive "click id:menu-button" >/dev/null
+await overlay-data-panel
+drive "click id:layout-store-save-input" >/dev/null
+drive "type Daily" >/dev/null
+drive "key enter" >/dev/null
+await layout-store-list
+shot 23-save-tab
+drive "click id:overlay-tabs-tab-tools" >/dev/null
 shot 10-menu
 drive "click id:overlay-layer-hover-preview-edit" >/dev/null
 await layer-preview-settings
@@ -242,6 +258,9 @@ shot 22-view-matrix
 drive "click id:view-matrix-wires-toggle" >/dev/null
 drive "key escape" >/dev/null
 drive "click id:menu-button" >/dev/null
+drive "click id:overlay-tabs-tab-tools" >/dev/null
+drive "scroll id:overlay-panel-content 0 -800" >/dev/null
+shot 24-settings-rows
 drive "click id:lock-button" >/dev/null
 await unlock-dialog
 shot 11-unlock-dialog

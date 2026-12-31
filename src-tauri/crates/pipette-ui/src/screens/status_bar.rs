@@ -24,7 +24,7 @@ pub(super) struct Footer {
     languages: SelectOptions,
     themes: SelectOptions,
     layouts: SelectOptions,
-    _subscriptions: [Subscription; 5],
+    _subscriptions: [Subscription; 6],
 }
 
 /// A short text of the bar, named for the tests.
@@ -57,12 +57,14 @@ impl Footer {
             state.labels.clone(),
             state.editor.clone(),
         );
+        let layouts = state.layouts.clone();
         let subscriptions = [
             cx.observe(&session, |_, _, cx| cx.notify()),
             cx.observe(&config, |_, _, cx| cx.notify()),
             cx.observe(&appearance, |this: &mut Self, _, cx| this.refresh(cx)),
             cx.observe(&labels, |this: &mut Self, _, cx| this.refresh(cx)),
             cx.observe(&editor, |_, _, cx| cx.notify()),
+            cx.observe(&layouts, |_, _, cx| cx.notify()),
         ];
         let empty = || SelectOptions::new(Vec::new());
         let mut this =
@@ -191,8 +193,12 @@ impl Render for Footer {
             div().id("status-device-name").test_support().min_w(space(10.)).truncate().child(name);
         let separator = |cx: &App| status_separator(cx);
         let mut bar = StatusBar::new("status-bar").left(device_name);
-        if let Some(file) = &snapshot.file {
-            bar = bar.left(separator(cx)).left(item("loaded-label", file.label.clone()).test_support());
+        let loaded = app_state(cx).layouts.read(cx).loaded_label().to_owned();
+        let loaded = Some(loaded)
+            .filter(|label| !label.is_empty())
+            .or_else(|| snapshot.file.as_ref().map(|file| file.label.clone()));
+        if let Some(label) = loaded {
+            bar = bar.left(separator(cx)).left(item("loaded-label", label).test_support());
         }
         bar = bar.left(separator(cx));
         if app_state(cx).editor.read(cx).auto_advance(cx) {

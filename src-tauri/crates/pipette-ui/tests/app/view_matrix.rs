@@ -10,7 +10,7 @@ use pipette_ui::state::app_state;
 use crate::rig::{Rig, start};
 
 fn open(rig: &Rig, cx: &mut TestAppContext) {
-    rig.click(cx, "menu-button");
+    rig.open_settings(cx);
     rig.click(cx, "overlay-view-matrix-edit");
     assert!(rig.exists(cx, "view-matrix-modal"));
     assert!(!rig.exists(cx, "overlay-panel-content"));

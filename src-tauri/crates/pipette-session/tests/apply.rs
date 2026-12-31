@@ -220,7 +220,8 @@ fn a_file_that_cannot_be_applied_asks_for_no_unlock() {
     let long = format!(r#"[[["text","{}"]]]"#, "a".repeat(2_000));
     let file = macro_file(&h, &long);
     let result = apply(&mut h, file);
-    assert!(matches!(result, Err(ApplyError::Plan(_))), "{result:?}");
+    assert!(matches!(result, Err(ApplyError::MacrosTooLarge(_))), "{result:?}");
+    assert_eq!(result.unwrap_err().key(), "error.macrosTooLarge");
     assert!(h.snap().unlock.is_none());
 }
 

@@ -17,11 +17,10 @@ use pipette_layout::MatrixPos;
 use pipette_session::Snapshot;
 
 use super::board::layer_props;
-use super::card::Card;
 use super::zoom_field::ScaleField;
 use crate::assets::IconName;
 use crate::components::{
-    Button, ButtonVariant, ConfirmAction, IconButton, Modal, ModalHeader, ModalHeight, RemStyled as _,
+    Button, ButtonVariant, Card, ConfirmAction, IconButton, Modal, ModalHeader, ModalHeight, RemStyled as _,
     Select, SelectKind, SelectOption,
 };
 use crate::i18n::Translate as _;

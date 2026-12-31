@@ -72,6 +72,10 @@ const DANGER: ButtonLook = ButtonLook {
     ..ON_ACCENT
 };
 
+/// The text buttons of a list row: `rounded px-2 py-1 text-xs font-medium`.
+const ROW: ButtonLook =
+    ButtonLook { pad_x: 8., pad_y: 4., text_size: 12., line_height: 16., weight: 500., ..STANDARD };
+
 const fn small(look: ButtonLook) -> ButtonLook {
     ButtonLook { radius: 8., text_size: 12., line_height: 16., weight: 600., ..look }
 }
@@ -182,6 +186,41 @@ variants! {
         border: Some(|p| p.edge),
         hover_text: Some(|p| p.content),
         ..small(STANDARD)
+    },
+    /// A file format a layout is exported as (`FORMAT_BTN`).
+    Format => ButtonLook {
+        radius: 4.,
+        pad_x: 8.,
+        pad_y: 2.,
+        text_size: 12.,
+        line_height: 16.,
+        weight: 500.,
+        text: Some(|p| p.content_muted),
+        background: Some(|p| with_alpha(p.surface, 0.5)),
+        border: Some(|p| p.edge),
+        hover_text: Some(|p| p.content),
+        ..STANDARD
+    },
+    /// A borderless action in a saved entry's row, and its two tones
+    /// (`ACTION_BTN`, `LOAD_BTN`, `DELETE_BTN`).
+    RowPlain => ButtonLook { text: Some(|p| p.content), ..ROW },
+    RowAccent => ButtonLook {
+        text: Some(|p| p.accent),
+        hover_background: Some(|p| with_alpha(p.accent, 0.1)),
+        ..ROW
+    },
+    RowDanger => ButtonLook {
+        text: Some(|p| p.danger),
+        hover_background: Some(|p| with_alpha(p.danger, 0.1)),
+        ..ROW
+    },
+    /// The buttons under a picker tab: `rounded border px-3 py-1 text-xs`.
+    FooterAction => ButtonLook {
+        pad_y: 4.,
+        text_size: 12.,
+        line_height: 16.,
+        hover_background: Some(|p| p.surface_dim),
+        ..off(STANDARD)
     },
     PrimaryFooter => ButtonLook { pad_x: 10., pad_y: 4., text_size: 12., line_height: 12., ..PRIMARY },
     PackToolbar => ButtonLook {

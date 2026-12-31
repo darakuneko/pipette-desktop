@@ -5,7 +5,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod appearance;
+mod dialogs;
 mod keymap;
+mod layouts;
 mod lifecycle;
 mod os;
 mod popover;

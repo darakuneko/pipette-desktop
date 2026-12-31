@@ -1,5 +1,5 @@
 {
-  "version": "0.1.142",
+  "version": "0.1.143",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -799,7 +799,8 @@
     "exporting": "出してますえ…",
     "importSuccess": "インポートしましたえ",
     "uidMismatchConfirm": "これは別のキーボード用みたいどすなぁ。読み込んでもよろしおすか？",
-    "macroTextConfirm": "このマクロに、入力でけへん文字が入ってますえ: {{macros}}。その文字を除いて読み込んでもよろしおすか？"
+    "macroTextConfirm": "このマクロに、入力でけへん文字が入ってますえ: {{macros}}。その文字を除いて読み込んでもよろしおすか？",
+    "skippedConfirm": "ここはこのキーボードには書けしまへんさかい、そのままになります: {{places}}。読み込んでもよろしおすか？"
   },
   "statusBar": {
     "autoAdvance": "自動移動",

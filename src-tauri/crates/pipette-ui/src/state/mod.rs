@@ -11,6 +11,7 @@ mod editor;
 mod frame;
 mod keymap_view;
 mod labels;
+mod layouts;
 mod lifecycle;
 pub mod os;
 pub mod refusal;
@@ -40,6 +41,7 @@ pub use keymap_view::{
     walk as walk_keys,
 };
 pub use labels::{LabelPack, LabelsModel, LayoutChoice, QWERTY_LAYOUT};
+pub use layouts::{ErrorSource, Errors, ExportAs, LayoutsModel, Question, SavedEntry, keeps_layouts};
 pub use lifecycle::{
     Quitting, ending, has_failed, is_quitting, keeps_running_without_windows, quit_finished, request_quit,
     window_failed,
@@ -56,6 +58,7 @@ pub struct AppState {
     pub appearance: Entity<AppearanceModel>,
     pub labels: Entity<LabelsModel>,
     pub editor: Entity<EditorModel>,
+    pub layouts: Entity<LayoutsModel>,
     pub tray: Entity<tray::TrayModel>,
     autostart: Rc<dyn Fn(bool)>,
     _inbound: Task<()>,
@@ -83,8 +86,10 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
     let session = SessionModel::new(backend.session.clone(), cx);
     let config = ConfigModel::new(backend.config.clone(), cx);
     let appearance = AppearanceModel::new(stores.clone(), config.clone(), session.clone(), cx);
+    let stores_of_layouts = stores.clone();
     let labels = LabelsModel::new(stores, cx);
     let editor = EditorModel::new(session.clone(), cx);
+    let layouts = LayoutsModel::new(session.clone(), stores_of_layouts, cx);
     let tray = tray::TrayModel::new(os.tray, session.clone(), config.clone(), cx);
     let autostart: Rc<dyn Fn(bool)> = os.autostart.into();
     match backend.config.get("autoLaunch") {
@@ -104,6 +109,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
         appearance,
         labels,
         editor,
+        layouts,
         tray,
         autostart,
         _inbound: inbound,
@@ -156,6 +162,10 @@ fn service_event(event: &Event, cx: &mut App) {
     let state = app_state(cx);
     state.backend().forward(event);
     let (appearance, labels) = (state.appearance.clone(), state.labels.clone());
+    if let Event::SyncUnitApplied { sync_unit } = event {
+        let layouts = state.layouts.clone();
+        layouts.update(cx, |layouts, cx| layouts.sync_applied(sync_unit, cx));
+    }
     let (packs, key_labels) = match event {
         Event::I18nPackChanged | Event::ThemePackChanged => (true, false),
         Event::SyncUnitApplied { sync_unit } => (

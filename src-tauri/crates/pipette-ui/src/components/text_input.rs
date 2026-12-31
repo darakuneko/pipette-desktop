@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 
 use super::{RemStyled as _, child_id};
-use crate::metrics::{LINE_SM, RADIUS, TEXT_SM, rem, space};
+use crate::metrics::{LINE_SM, LINE_XS, RADIUS, RADIUS_LG, TEXT_SM, TEXT_XS, rem, space};
 use crate::theme::ActivePalette as _;
 
 /// Gives the state the placeholder of this frame when it has another.
@@ -42,17 +42,31 @@ pub struct TextInput {
     label: SharedString,
     placeholder: Option<SharedString>,
     disabled: bool,
+    compact: bool,
 }
 
 impl TextInput {
     pub fn new(id: impl Into<ElementId>, state: &Entity<InputState>, label: impl Into<SharedString>) -> Self {
-        Self { id: id.into(), state: state.clone(), label: label.into(), placeholder: None, disabled: false }
+        Self {
+            id: id.into(),
+            state: state.clone(),
+            label: label.into(),
+            placeholder: None,
+            disabled: false,
+            compact: false,
+        }
     }
 
     /// The text shown while the input is empty. Passed on each frame, so that
     /// it follows the language.
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// The small text of a panel's row (`rounded-lg px-3 py-1.5 text-xs`).
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
         self
     }
 
@@ -71,14 +85,15 @@ impl RenderOnce for TextInput {
         let input = Input::new(&self.state).id(self.id).aria_label(self.label).disabled(self.disabled);
         // `Input::h` is the height of a multi-line input; the frame's is the
         // style's.
+        let compact = self.compact;
         Styled::h(input, rem(30.))
-            .px(space(2.5))
+            .px(space(if compact { 3. } else { 2.5 }))
             .py(space(1.))
-            .rounded(RADIUS)
+            .rounded(if compact { RADIUS_LG } else { RADIUS })
             .border_rem(1.)
             .bg(palette.surface)
-            .text_size(TEXT_SM)
-            .line_height(LINE_SM)
+            .text_size(if compact { TEXT_XS } else { TEXT_SM })
+            .line_height(if compact { LINE_XS } else { LINE_SM })
             .text_color(palette.content)
             .when(self.disabled, |this| this.cursor_default())
     }

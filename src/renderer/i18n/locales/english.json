@@ -1,5 +1,5 @@
 {
-  "version": "0.1.142",
+  "version": "0.1.143",
   "name": "English",
   "common": {
     "save": "Save",
@@ -799,7 +799,8 @@
     "exporting": "Exporting...",
     "importSuccess": "Import complete",
     "uidMismatchConfirm": "The layout file was created for a different keyboard. Load anyway?",
-    "macroTextConfirm": "These macros have characters a macro cannot type: {{macros}}. The characters will be left out. Load anyway?"
+    "macroTextConfirm": "These macros have characters a macro cannot type: {{macros}}. The characters will be left out. Load anyway?",
+    "skippedConfirm": "These parts of the file cannot be written to this keyboard, which keeps what it has there: {{places}}. Load anyway?"
   },
   "statusBar": {
     "autoAdvance": "Auto Move",

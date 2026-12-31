@@ -4,8 +4,11 @@
 //! picker's slot. A double click on a key opens the key popover on it.
 
 mod board;
-mod card;
+mod browse;
 mod chrome;
+mod dialogs;
+mod entry_hover;
+mod footers;
 mod layers;
 mod layout_panel;
 mod picker_props;
@@ -13,6 +16,8 @@ mod picker_slot;
 mod popup;
 mod preview;
 mod preview_dialog;
+mod save_entry;
+mod save_tab;
 mod shows;
 mod toolbar;
 mod view_matrix;
@@ -27,17 +32,18 @@ use gpui_kit::{
 };
 use pipette_session::{Mode, Snapshot};
 
-use crate::components::cached_view;
+use crate::components::{Card, cached_view};
 use crate::i18n::{Args, Translate as _};
 use crate::keyboard::{AuxButton, Flash, KeyboardEvent, KeyboardProps, KeyboardView, Part, Slot};
 use crate::metrics::{rem, space};
-use crate::picker::KeyPopover;
+use crate::picker::{EntryBubble, EntrySource, KeyPopover};
 use crate::state::view_matrix::effective_cells;
 use crate::state::{Selected, app_state, drawn_slot, session_slot};
 use crate::theme::ActivePalette as _;
+use pipette_keycodes::KeycodeTable;
 
 use board::layer_props;
-use card::Card;
+use dialogs::{Dialog, DialogRequest};
 use layers::{LayerPanel, LayerPanelEvent, layer_label};
 use layout_panel::{LayoutPanel, LayoutPanelEvent};
 use picker_slot::PickerSlot;
@@ -81,6 +87,9 @@ pub struct KeymapPane {
     preview_dialog: Option<(Entity<PreviewDialog>, Subscription)>,
     view_matrix: Option<(Entity<ViewMatrixDialog>, Subscription)>,
     popup: Option<Popup>,
+    entry_bubble: Entity<EntryBubble>,
+    /// The entry, macro or JSON dialog opened from the picker.
+    dialog: Option<Dialog>,
     /// Where the double click that opens the popover was made.
     popup_anchor: Option<(Slot, Bounds<Pixels>)>,
     /// The layer a press that may become a drag was made on.
@@ -99,6 +108,13 @@ impl KeymapPane {
         let picker = cx.new(|cx| PickerSlot::new(window, cx));
         let menu = cx.new(|cx| LayoutPanel::new(window, cx));
         let scale = cx.new(|cx| ScaleField::new("scale-display", "scale-input", cx));
+        let entry_bubble = cx.new(|_| {
+            let table = Arc::new(KeycodeTable::default());
+            EntryBubble::new(
+                "keymap-entry-bubble",
+                EntrySource { table, entries: Default::default(), enabled: false },
+            )
+        });
         let state = app_state(cx);
         let (session, editor, labels) = (state.session.clone(), state.editor.clone(), state.labels.clone());
         let shown = (session.read(cx).snapshot().generation, editor.read(cx).layer());
@@ -120,6 +136,9 @@ impl KeymapPane {
                     LayoutPanelEvent::OpenPreviewSettings => this.open_preview_settings(window, cx),
                     LayoutPanelEvent::OpenViewMatrix => this.open_view_matrix(window, cx),
                 }),
+                cx.subscribe_in(&picker, window, |this, _, request: &DialogRequest, window, cx| {
+                    this.open_dialog(*request, window, cx);
+                }),
                 Self::deselect_on_escape(window, cx),
             ];
         let mut this = Self {
@@ -135,6 +154,8 @@ impl KeymapPane {
             view_matrix: None,
             popup: None,
             popup_anchor: None,
+            dialog: None,
+            entry_bubble,
             press_layer: 0,
             shown,
             layer_changes: 0,
@@ -226,6 +247,7 @@ impl KeymapPane {
             self.preview_dialog = None;
             self.view_matrix = None;
             self.popup = None;
+            self.dialog = None;
             self.drawn = None;
             cx.notify();
             return;
@@ -236,6 +258,8 @@ impl KeymapPane {
         );
         let pack = labels.update(cx, |labels, _| labels.pack(&layout));
         self.follow_popup(&snapshot, &layout, pack.as_deref(), window, cx);
+        self.follow_dialog(window, cx);
+        self.follow_entry_bubble(&snapshot, cx);
         self.follow_preview(window, cx);
         let preview = self.preview().map(|target| (target.layer, target.kept()));
         let editor = editor.read(cx);
@@ -279,15 +303,24 @@ impl KeymapPane {
     fn event(&mut self, event: &KeyboardEvent, window: &mut Window, cx: &mut Context<Self>) {
         let editor = app_state(cx).editor.clone();
         match *event {
-            KeyboardEvent::HoverStart { slot, .. } => self.hover(Source::Key(slot), window, cx),
-            KeyboardEvent::HoverEnd => self.end_preview(window, cx),
+            KeyboardEvent::HoverStart { slot, bounds, .. } => {
+                self.hover(Source::Key(slot), window, cx);
+                self.hover_entry(slot, bounds, window, cx);
+            }
+            KeyboardEvent::HoverEnd => {
+                self.end_preview(window, cx);
+                self.hide_entry(cx);
+            }
             // A press and a click act on the layer itself, so the preview goes
             // first.
             KeyboardEvent::Press { .. }
             | KeyboardEvent::Click { .. }
             | KeyboardEvent::DoubleClick { .. }
             | KeyboardEvent::AuxClick { .. }
-            | KeyboardEvent::DragStart { .. } => self.end_preview(window, cx),
+            | KeyboardEvent::DragStart { .. } => {
+                self.end_preview(window, cx);
+                self.hide_entry(cx);
+            }
             _ => {}
         }
         match *event {
@@ -414,6 +447,8 @@ impl Render for KeymapPane {
             .child(bottom)
             .children(self.menu_popover(window, cx))
             .children(popup)
+            .children(self.dialog.as_ref().map(Dialog::element))
+            .child(div().absolute().child(self.entry_bubble.clone()))
             .children(self.preview_dialog.as_ref().map(|(dialog, _)| dialog.clone()))
             .children(self.view_matrix.as_ref().map(|(dialog, _)| dialog.clone()))
     }

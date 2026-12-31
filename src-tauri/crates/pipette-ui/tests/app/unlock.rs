@@ -28,9 +28,9 @@ fn unlocks_by_holding_the_keys_and_locks_again(cx: &mut TestAppContext) {
     rig.wait(cx, "the dialog gone", |rig, cx| !rig.exists(cx, "unlock-dialog"));
     assert!(rig.plug.unlocked());
 
-    rig.click(cx, "menu-button");
-    // The virtual keyboard has no layout options: the panel has one tab.
-    assert!(!rig.exists(cx, "overlay-tabs"));
+    rig.open_settings(cx);
+    // The virtual keyboard has no layout options.
+    assert!(!rig.exists(cx, "overlay-tabs-tab-layout"));
     rig.click(cx, "lock-button");
     rig.wait(cx, "the lock", |rig, _| !rig.plug.unlocked());
 }

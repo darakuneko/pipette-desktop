@@ -261,6 +261,33 @@ impl Rig {
         self.frame(cx);
     }
 
+    /// Opens the Menu, unless it is open.
+    pub fn open_menu(&self, cx: &mut TestAppContext) {
+        if !self.exists(cx, "overlay-tabs") {
+            self.click(cx, "menu-button");
+        }
+    }
+
+    /// Opens the Menu on its settings tab.
+    pub fn open_settings(&self, cx: &mut TestAppContext) {
+        self.open_menu(cx);
+        self.click(cx, "overlay-tabs-tab-tools");
+    }
+
+    /// Answers the open dialog with `path`.
+    pub fn choose_file(&self, cx: &mut TestAppContext, path: PathBuf) {
+        cx.simulate_path_prompt_response(move |_| Some(vec![path]));
+        cx.run_until_parked();
+        self.frame(cx);
+    }
+
+    /// Answers the save dialog with `path`.
+    pub fn save_as(&self, cx: &mut TestAppContext, path: PathBuf) {
+        cx.simulate_new_path_selection(move |_| Some(path));
+        cx.run_until_parked();
+        self.frame(cx);
+    }
+
     pub fn click_point(&self, cx: &mut TestAppContext, at: Point<Pixels>, modifiers: Modifiers) {
         self.with(cx, |window, cx| {
             use gpui_kit::{InputEvent as _, MouseButton, MouseDownEvent, MouseUpEvent};

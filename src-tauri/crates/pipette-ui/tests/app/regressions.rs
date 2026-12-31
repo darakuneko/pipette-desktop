@@ -111,7 +111,7 @@ fn locking_while_recording_asks_and_stops_the_recording(cx: &mut TestAppContext)
     let rig = start(cx, "");
     rig.connect(cx);
     record_and_unlock(&rig, cx);
-    rig.click(cx, "menu-button");
+    rig.open_settings(cx);
     rig.click(cx, "lock-button");
     assert!(rig.exists(cx, "lock-rec-confirm"));
     rig.click(cx, "lock-rec-confirm-cancel");

@@ -20,6 +20,7 @@ pipette-i18n = { path = "../pipette-i18n" }
 pipette-services = { path = "../pipette-services" }
 pipette-session = { path = "../pipette-session" }
 pipette-app-config = { path = "../pipette-app-config" }
+pipette-entry-store = { path = "../pipette-entry-store" }
 pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
 pipette-net = { path = "../pipette-net" }
 pipette-fs = { path = "../pipette-fs" }

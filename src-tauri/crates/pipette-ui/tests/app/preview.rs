@@ -109,7 +109,7 @@ fn the_layer_numbers_are_swept_after_the_first_dwell(cx: &mut TestAppContext) {
 fn the_settings_turn_it_off_and_switch_to_the_layer(cx: &mut TestAppContext) {
     let rig = start(cx, "");
     rig.connect(cx);
-    rig.click(cx, "menu-button");
+    rig.open_settings(cx);
     rig.click(cx, "overlay-layer-hover-preview-edit");
     assert!(rig.exists(cx, "layer-preview-settings"));
 
@@ -127,7 +127,7 @@ fn the_settings_turn_it_off_and_switch_to_the_layer(cx: &mut TestAppContext) {
     assert_eq!(rig.label(cx, "layer-label"), "Layer 0");
     away(&rig, cx);
 
-    rig.click(cx, "menu-button");
+    rig.open_settings(cx);
     rig.click(cx, "overlay-layer-hover-preview-edit");
     rig.click(cx, part_of("layer-preview-enabled"));
     rig.wait(cx, "on", |rig, cx| rig.snapshot(cx).settings.as_ref().unwrap().prefs.layer_hover_preview);
