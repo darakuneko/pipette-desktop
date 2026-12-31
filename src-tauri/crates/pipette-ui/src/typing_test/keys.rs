@@ -172,17 +172,28 @@ mod tests {
         assert_eq!(event(&keystroke).key, "l");
     }
 
+    /// The key codes of the 1 key and the JIS ¥ and ろ keys, as this system
+    /// gives them to `physical`.
+    const CODES: (u32, u32, u32) = if cfg!(target_os = "windows") {
+        (0x02, 0x7d, 0x73)
+    } else if cfg!(target_os = "macos") {
+        (0x12, 0x5d, 0x5e)
+    } else {
+        (10, 132, 97)
+    };
+
     #[test]
     fn shift_is_read_beside_a_symbol_and_the_position_beside_the_character() {
+        let (digit_1, yen, ro) = CODES;
         let shift = Modifiers { shift: true, ..Modifiers::default() };
-        let symbol = key_event(&stroke("!", Some("!")), shift, Some(10), false);
+        let symbol = key_event(&stroke("!", Some("!")), shift, Some(digit_1), false);
         assert!(symbol.shift);
         assert_eq!(symbol.code, Some(PhysicalKey::Digit1));
         // The JIS ¥ and ろ keys both type a backslash.
         let backslash = stroke("\\", Some("\\"));
         let code = |keycode| key_event(&backslash, Modifiers::default(), Some(keycode), false).code;
-        assert_eq!(code(132), Some(PhysicalKey::IntlYen));
-        assert_eq!(code(97), Some(PhysicalKey::IntlRo));
+        assert_eq!(code(yen), Some(PhysicalKey::IntlYen));
+        assert_eq!(code(ro), Some(PhysicalKey::IntlRo));
         assert_eq!(code(5000), Some(PhysicalKey::Unidentified));
         assert_eq!(event(&backslash).code, None);
     }

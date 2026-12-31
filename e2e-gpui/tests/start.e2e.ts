@@ -48,7 +48,7 @@ test('keeps a changed key and a setting over a restart', async (context) => {
 
   app = await App.launch(desktop)
   // The last keyboard is opened again, and its setting is the stored one.
-  await app.shown('primary-pane')
+  await app.keyboardShown()
   expect(await app.exists('auto-advance-status')).toBe(false)
   expect(await app.quit()).toBe(0)
 })

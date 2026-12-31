@@ -15,16 +15,20 @@ use crate::atomic::temp_file_name;
 /// Links followed before giving up, as the kernel does.
 const MAX_LINKS: usize = 40;
 
-/// The file `path` names, at the end of its links; it need not exist.
+/// The file `path` names, at the end of its links; it need not exist. On
+/// Windows a junction counts as a link.
 fn target_of(path: &Path) -> io::Result<PathBuf> {
     let mut target = path.to_path_buf();
     for _ in 0..MAX_LINKS {
-        match fs::read_link(&target) {
-            Ok(link) => target = target.parent().map_or_else(|| link.clone(), |dir| dir.join(&link)),
-            // Not a link, or nothing there.
-            Err(err) if matches!(err.kind(), ErrorKind::InvalidInput | ErrorKind::NotFound) => {
-                return Ok(target);
+        // Asked first: what reading the link of a plain file fails with
+        // differs between the systems.
+        match fs::symlink_metadata(&target) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                let link = fs::read_link(&target)?;
+                target = target.parent().map_or_else(|| link.clone(), |dir| dir.join(&link));
             }
+            Ok(_) => return Ok(target),
+            Err(err) if err.kind() == ErrorKind::NotFound => return Ok(target),
             Err(err) => return Err(err),
         }
     }
@@ -185,6 +189,16 @@ mod tests {
         let mut late = Full { file: Cursor::new(b"old".to_vec()), room: 20, fails_sync: true };
         assert!(replace(&mut late, b"old", b"much longer").is_err());
         assert_eq!(late.file.get_ref(), b"old");
+    }
+
+    #[test]
+    fn a_file_that_is_there_is_replaced_and_one_that_is_not_is_made() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let file = dir.path().join("kept.vil");
+        write_user_file(&file, b"old").unwrap();
+        write_user_file(&file, b"new").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"new");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 
     #[cfg(unix)]

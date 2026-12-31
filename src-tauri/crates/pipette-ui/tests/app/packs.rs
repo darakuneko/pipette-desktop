@@ -354,7 +354,8 @@ fn start_over_unusable_lists(cx: &mut TestAppContext, how: Unusable) {
     for (banner, folder) in
         ["list-error-language", "list-error-theme", "list-error-key-labels"].into_iter().zip(LISTS)
     {
-        let text = rig.label(cx, banner);
+        // The file is named as the system writes paths.
+        let text = rig.label(cx, banner).replace(std::path::MAIN_SEPARATOR, "/");
         assert!(text.contains(folder) && text.starts_with("Error: "), "{how:?} {text}");
     }
     let close = ElementId::NamedChild(Arc::new(name("list-error-theme")), "close".into());

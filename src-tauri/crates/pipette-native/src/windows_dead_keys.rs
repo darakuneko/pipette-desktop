@@ -5,8 +5,10 @@
 //! asking the system to translate the two one after the other.
 //!
 //! `ToUnicodeEx` holds a dead key in the system until the next translation,
-//! so the two are translated only once both keys are known, and nothing is
-//! left held afterwards: no accent turns up in a later key, field or program.
+//! and the flag that asks it to leave the state alone does not keep it from
+//! doing so on every system. So every question and composition here ends by
+//! typing Space until nothing is held, and starts from there: no accent turns
+//! up in a later key, field or program, whoever left it held.
 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyboardLayout, GetKeyboardState, HKL, ToUnicodeEx, VK_SPACE,
@@ -14,10 +16,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 
 use crate::windows_keys::last_key;
 
-/// `ToUnicodeEx`: translate and leave the system's keyboard state as it is
-/// (Windows 10 1607 and newer).
-const KEEP_STATE: u32 = 1 << 2;
 const SPACE_SCAN: u32 = 0x39;
+/// The most Spaces it takes to let go of what is held.
+const SPACES: usize = 4;
 
 /// One key press, as `ToUnicodeEx` reads it.
 #[derive(Clone, Copy)]
@@ -53,18 +54,33 @@ fn translate(layout: HKL, press: &Press, flags: u32) -> (i32, String) {
         )
     };
     let length = (count.unsigned_abs() as usize).min(out.len());
+    #[cfg(test)]
+    tests::note(layout, press, flags, count, &out);
     (count, String::from_utf16_lossy(&out[..length]))
 }
 
-/// Lets go of an accent the system holds, and gives what Space makes of it.
+/// Lets go of what the system holds, by typing Space until it types a space
+/// and nothing else, and gives what came before that: the accent let go.
 fn flush(layout: HKL) -> String {
     let space = Press { vk: VK_SPACE, scan: SPACE_SCAN, state: [0; 256] };
-    translate(layout, &space, 0).1
+    let mut let_go = String::new();
+    for _ in 0..SPACES {
+        let (count, text) = translate(layout, &space, 0);
+        if count == 1 && text == " " {
+            break;
+        }
+        let_go.push_str(&text);
+    }
+    let_go
 }
 
 fn dead_key_of(layout: HKL, press: Press) -> Option<DeadKey> {
-    let (count, accent) = translate(layout, &press, KEEP_STATE);
-    (count < 0).then_some(DeadKey { layout, press, accent })
+    // With nothing held, so that the key is not put together with an accent
+    // left over, and nothing held after.
+    flush(layout);
+    let (count, accent) = translate(layout, &press, 0);
+    flush(layout);
+    if count < 0 { Some(DeadKey { layout, press, accent }) } else { None }
 }
 
 /// What `dead` and then `next` type.
@@ -118,6 +134,7 @@ impl DeadKey {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::ptr;
     use std::time::{Duration, Instant};
 
@@ -145,6 +162,35 @@ mod tests {
     const BRACKET_LEFT: u32 = 0x1a;
     const APOSTROPHE: u32 = 0x28;
 
+    /// `ToUnicodeEx` leaves the keyboard state as it is, by its documentation
+    /// (Windows 10 1607 and newer). GPUI reads every key with it.
+    const KEEP_STATE: u32 = 1 << 2;
+
+    thread_local! {
+        static SEEN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Records one translation: what was asked and what came back.
+    pub(super) fn note(layout: HKL, press: &Press, flags: u32, count: i32, out: &[u16]) {
+        let line = format!(
+            "layout {:#010x} vk {:#04x} scan {:#04x} shift {:#04x} caps {:#04x} flags {flags}: {count} {:04x?}",
+            layout as usize,
+            press.vk,
+            press.scan,
+            press.state[usize::from(VK_SHIFT)],
+            press.state[usize::from(VK_CAPITAL)],
+            &out[..out.len().min(4)],
+        );
+        SEEN.with_borrow_mut(|seen| seen.push(line));
+    }
+
+    /// Everything seen so far in this test.
+    fn seen() -> String {
+        let thread = current_layout() as usize;
+        let lines = SEEN.with_borrow(|seen| seen.join("\n"));
+        format!("\nthe thread's layout is {thread:#010x}\n{lines}")
+    }
+
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain([0]).collect()
     }
@@ -171,6 +217,8 @@ mod tests {
             // SAFETY: `id` ends in a nul; the layout is loaded, not activated.
             let handle = unsafe { LoadKeyboardLayoutW(id.as_ptr(), KLF_NOTELLSHELL | KLF_SUBSTITUTE_OK) };
             assert!(!handle.is_null(), "the layout {name} did not load");
+            let line = format!("layout {name} is {:#010x}", handle as usize);
+            SEEN.with_borrow_mut(|seen| seen.push(line));
             Self { handle, added: !before.contains(&handle) }
         }
 
@@ -188,7 +236,8 @@ mod tests {
         }
 
         fn dead(&self, scan: u32, shift: bool) -> DeadKey {
-            dead_key_of(self.handle, self.press(scan, shift, false)).expect("a dead key")
+            let dead = dead_key_of(self.handle, self.press(scan, shift, false));
+            dead.unwrap_or_else(|| panic!("no dead key{}", seen()))
         }
     }
 
@@ -206,43 +255,62 @@ mod tests {
         let french = Layout::load(FRENCH);
         let circumflex = french.dead(BRACKET_LEFT, false);
         let diaeresis = french.dead(BRACKET_LEFT, true);
-        assert_eq!((circumflex.accent(), diaeresis.accent()), ("^", "¨"));
-        let then = |dead: &DeadKey, scan, shift, caps| compose_of(dead, &french.press(scan, shift, caps));
-        assert_eq!(then(&circumflex, E, false, false), "ê");
-        assert_eq!(then(&circumflex, E, true, false), "Ê");
-        assert_eq!(then(&circumflex, E, false, true), "Ê");
-        assert_eq!(then(&diaeresis, E, false, false), "ë");
-        assert_eq!(then(&circumflex, X, false, false), "^x");
-        assert_eq!(then(&circumflex, SPACE_SCAN, false, false), "^");
-        assert_eq!(then(&circumflex, BRACKET_LEFT, false, false), "^^");
-        assert_eq!(then(&circumflex, BRACKET_LEFT, true, false), "^¨");
-        assert!(dead_key_of(french.handle, french.press(E, false, false)).is_none());
+        assert_eq!((circumflex.accent(), diaeresis.accent()), ("^", "¨"), "{}", seen());
+        for (dead, scan, shift, caps, typed) in [
+            (&circumflex, E, false, false, "ê"),
+            (&circumflex, E, true, false, "Ê"),
+            (&circumflex, E, false, true, "Ê"),
+            (&diaeresis, E, false, false, "ë"),
+            (&circumflex, X, false, false, "^x"),
+            (&circumflex, SPACE_SCAN, false, false, "^"),
+            (&circumflex, BRACKET_LEFT, false, false, "^^"),
+            (&circumflex, BRACKET_LEFT, true, false, "^¨"),
+        ] {
+            assert_eq!(compose_of(dead, &french.press(scan, shift, caps)), typed, "{}", seen());
+        }
+        assert!(dead_key_of(french.handle, french.press(E, false, false)).is_none(), "{}", seen());
     }
 
     #[test]
     fn german_and_us_international_accents_compose() {
         let german = Layout::load(GERMAN);
         let acute = german.dead(EQUAL, false);
-        assert_eq!(compose_of(&acute, &german.press(E, false, false)), "é");
-        assert_eq!(compose_of(&acute, &german.press(E, true, false)), "É");
+        assert_eq!(compose_of(&acute, &german.press(E, false, false)), "é", "{}", seen());
+        assert_eq!(compose_of(&acute, &german.press(E, true, false)), "É", "{}", seen());
 
         let international = Layout::load(US_INTERNATIONAL);
         let apostrophe = international.dead(APOSTROPHE, false);
-        let then = |scan| compose_of(&apostrophe, &international.press(scan, false, false));
-        assert_eq!(apostrophe.accent(), "'");
-        assert_eq!((then(E), then(C), then(X)), ("é".to_owned(), "ç".to_owned(), "'x".to_owned()));
+        assert_eq!(apostrophe.accent(), "'", "{}", seen());
+        for (scan, typed) in [(E, "é"), (C, "ç"), (X, "'x")] {
+            let press = international.press(scan, false, false);
+            assert_eq!(compose_of(&apostrophe, &press), typed, "{}", seen());
+        }
         let quote = international.dead(APOSTROPHE, true);
-        assert_eq!(compose_of(&quote, &international.press(O, false, false)), "ö");
+        assert_eq!(compose_of(&quote, &international.press(O, false, false)), "ö", "{}", seen());
     }
 
     #[test]
     fn neither_asking_nor_composing_leaves_an_accent_held() {
         let german = Layout::load(GERMAN);
-        let next = |layout: &Layout| translate(layout.handle, &layout.press(E, false, false), 0).1;
+        let next = || translate(german.handle, &german.press(E, false, false), 0).1;
         let acute = german.dead(EQUAL, false);
-        assert_eq!(next(&german), "e", "after asking");
+        assert_eq!(next(), "e", "after asking{}", seen());
         compose_of(&acute, &german.press(E, false, false));
-        assert_eq!(next(&german), "e", "after composing");
+        assert_eq!(next(), "e", "after composing{}", seen());
+    }
+
+    /// GPUI asks about every key of the thread's own layout with the flag that
+    /// keeps the state. An accent held by that would show up in text fields.
+    #[test]
+    fn asking_with_the_flag_about_the_thread_s_layout_holds_nothing() {
+        let german = Layout::load(GERMAN);
+        // SAFETY: activates the layout for this thread.
+        unsafe { ActivateKeyboardLayout(german.handle, 0) };
+        flush(german.handle);
+        let (count, _) = translate(german.handle, &german.press(EQUAL, false, false), KEEP_STATE);
+        assert_eq!(count, -1, "{}", seen());
+        let next = translate(german.handle, &german.press(E, false, false), 0).1;
+        assert_eq!(next, "e", "{}", seen());
     }
 
     /// Key messages through a real window and the thread's queue, with a
@@ -298,9 +366,11 @@ mod tests {
         };
         take();
         assert_eq!(crate::last_key_code(), Some(BRACKET_LEFT), "the hook did not see the key");
-        let dead = dead_key().expect("the key is a dead key");
+        let dead = dead_key();
+        assert!(dead.is_some(), "the key is a dead key{}", seen());
+        let dead = dead.expect("checked above");
         take();
-        assert_eq!((dead.accent(), dead.compose().as_deref()), ("^", Some("ê")));
+        assert_eq!((dead.accent(), dead.compose().as_deref()), ("^", Some("ê")), "{}", seen());
         // SAFETY: the window made above.
         unsafe { DestroyWindow(window) };
     }

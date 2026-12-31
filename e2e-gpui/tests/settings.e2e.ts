@@ -60,7 +60,7 @@ test('keeps the theme, the zoom and the window size over a restart', async (cont
   expect(await app.quit()).toBe(0)
 
   app = await App.launch(desktop, sized)
-  await app.shown('primary-pane')
+  await app.keyboardShown()
   await until('the stored size', () => windowSize(desktop) === '1320x1024')
   expect((await app.shown('theme-select')).value).toBe('Dark')
   expect(readJson(desktop.userData, 'config.json').zoomFactor).toBe('125')

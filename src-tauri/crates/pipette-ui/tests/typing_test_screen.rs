@@ -45,15 +45,18 @@ fn tab_stays_with_the_test_and_shortcuts_pass_it(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_held_key_is_a_repeat(cx: &mut TestAppContext) {
     let fixture = open(cx);
-    // X11 sends a held key again without saying so.
-    for _ in 0..2 {
+    let press = |cx: &mut TestAppContext, is_held: bool| {
         fixture.ime(cx, |screen, _, cx| {
             let keystroke = Keystroke::parse("a").expect("a keystroke");
-            screen.take_key(&keystroke, Modifiers::default(), Some(38), false, cx);
+            screen.take_key(&keystroke, Modifiers::default(), Some(38), is_held, cx);
         });
-    }
-    let repeats = fixture.screen.read_with(cx, |screen, _| screen.last_key_repeated());
-    assert!(repeats);
+        fixture.screen.read_with(cx, |screen, _| screen.last_key_repeated())
+    };
+    assert!(!press(cx, false));
+    // X11 sends a held key again without saying so; the other systems say so,
+    // and a key sent again without that is a new press there.
+    assert_eq!(press(cx, false), cfg!(any(target_os = "linux", target_os = "freebsd")));
+    assert!(press(cx, true));
 }
 
 #[gpui_kit::test]

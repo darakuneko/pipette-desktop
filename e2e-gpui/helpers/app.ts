@@ -240,8 +240,16 @@ export class App {
   /** Connects the virtual keyboard from the device list. */
   async connect(): Promise<void> {
     await this.click('device-button-0')
+    await this.keyboardShown()
+  }
+
+  /** Waits for the keyboard's page, done with the keyboard: while it is being
+   *  read or its files are downloaded, the page is drawn under an overlay that
+   *  takes the clicks. */
+  async keyboardShown(): Promise<void> {
     await this.shown('primary-pane')
     await this.shown('status-bar')
+    await this.gone('connecting-overlay')
   }
 
   /** Holds the unlock keys until the dialog goes. */

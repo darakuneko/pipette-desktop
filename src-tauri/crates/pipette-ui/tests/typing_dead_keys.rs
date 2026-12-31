@@ -185,6 +185,22 @@ fn what_the_system_makes_of_two_keys_is_typed(cx: &mut TestAppContext) {
     assert_eq!(input(cx, &fixture), before + "é");
 }
 
+/// Where Option types characters (macOS), Control with Alt types none; what
+/// was composed is typed text all the same.
+#[gpui_kit::test]
+fn a_composed_character_needs_no_modifiers(cx: &mut TestAppContext) {
+    let mut words = setup(WORDS, "t", r#""abc""#);
+    words.setup.host.option_types_characters = true;
+    let fixture = open_with(cx, words, false);
+    let platform = Platform::default();
+    platform.join(cx, &fixture);
+    let altgr = Modifiers { control: true, alt: true, ..Modifiers::default() };
+    platform.holds("´", Some("é"));
+    press(cx, &fixture, stroke("´", Some("´"), Modifiers::default()));
+    press(cx, &fixture, stroke("e", Some("€"), altgr));
+    assert_eq!(input(cx, &fixture), "é");
+}
+
 #[gpui_kit::test]
 fn a_key_that_types_no_character_drops_the_accent_and_does_its_own(cx: &mut TestAppContext) {
     let (fixture, platform) = start(cx, r#""abcdefgh""#);

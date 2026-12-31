@@ -281,6 +281,16 @@ jobs:
       - name: e2e (GPUI)
         run: pnpm test:e2e-gpui
 
+      # The picture of the screen and the app's logs of each failed test.
+      - name: Upload what the failed tests left
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-gpui-results
+          path: e2e-gpui/results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The app (pipette-ui) and everything but the Tauri app on the other two
   # systems it is released for: clippy in the debug and release builds, the
   # tests, and the release build of what ships.

@@ -61,6 +61,7 @@ fn a_saved_keyboard_is_listed_only_while_it_is_not_connected(cx: &mut TestAppCon
     });
     rig.wait(cx, "the save", |rig, cx| saved_count(rig, cx) == 1);
     rig.click(cx, "disconnect-button");
+    rig.wait(cx, "the device list", |rig, cx| rig.exists(cx, "tab-keyboard"));
     open_file_tab(&rig, cx);
     rig.wait(cx, "the empty list", |rig, cx| rig.exists(cx, "no-file-message"));
 

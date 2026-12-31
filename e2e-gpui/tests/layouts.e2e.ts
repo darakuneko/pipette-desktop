@@ -53,7 +53,7 @@ test('saves a layout, writes it to a file and reads it back through the file dia
 
   // The keyboard of the last session comes back with its saved layouts.
   const again = await App.launch(desktop)
-  await again.shown('primary-pane')
+  await again.keyboardShown()
   await again.click('menu-button')
   await again.shown('layout-store-list')
   expect(await again.quit()).toBe(0)

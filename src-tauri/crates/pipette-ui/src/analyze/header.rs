@@ -6,7 +6,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::base::{Button as BaseButton, ElementExt as _};
+use gpui_kit::base::{A11yDisabledExt as _, Button as BaseButton, ElementExt as _};
 use gpui_kit::{
     App, Bounds, Context, EventEmitter, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
@@ -196,7 +196,11 @@ impl HeaderView {
             .child(store)
     }
 
+    /// The one line that names what is filtered, and opens the filters. While
+    /// the page reads (`busy`) it takes no click: there is nothing to edit
+    /// until the keyboard's filters are read.
     fn chip(&self, labels: &FilterConditionLabels, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let busy = self.state.busy;
         let palette = cx.palette();
         let segments =
             [&labels.keyboard_label, &labels.device_label, &labels.source_label, &labels.period_label];
@@ -221,10 +225,12 @@ impl HeaderView {
             .text_size(TEXT_XS)
             .line_height(LINE_XS)
             .text_color(palette.content)
-            .cursor_pointer()
-            .hover(|style| style.bg(palette.surface_dim))
+            .when(!busy, |chip| {
+                chip.cursor_pointer()
+                    .hover(|style| style.bg(palette.surface_dim))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenFilters)))
+            })
             .focus_visible(|style| style.border_color(palette.accent))
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::OpenFilters)))
             .child(Icon::new(IconName::Funnel).size(ICON_SM).color(palette.content_muted));
         for (index, segment) in segments.into_iter().enumerate() {
             if index > 0 {
@@ -234,7 +240,9 @@ impl HeaderView {
                 div().min_w_0().max_w(rem(288.)).truncate().child(SharedString::from(segment.clone())),
             );
         }
-        let chip = chip.child(Icon::new(IconName::ChevronDown).size(ICON_XS).color(palette.content_muted));
+        let chip = chip
+            .child(Icon::new(IconName::ChevronDown).size(ICON_XS).color(palette.content_muted))
+            .a11y_disabled(busy);
         div().flex().min_w_0().child(Tooltip::new(
             "analyze-filter-chip-tooltip",
             all,

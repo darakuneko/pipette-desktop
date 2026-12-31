@@ -112,7 +112,9 @@ impl TypingScreen {
         }
     }
 
-    /// Types each character of `text` as the key press `keystroke` typing it.
+    /// Types each character of `text` as the key press `keystroke` typing it,
+    /// without Control and Alt: what was composed is typed already, and where
+    /// Option types characters (macOS) a test takes none with `AltGr` held.
     pub(super) fn type_text_as_keys(
         &mut self,
         text: &str,
@@ -124,6 +126,7 @@ impl TypingScreen {
     ) {
         for character in text.chars() {
             let mut typed = keystroke.clone();
+            typed.modifiers = Modifiers { control: false, alt: false, ..typed.modifiers };
             typed.key_char = Some(character.to_string());
             if let Some(key) = key_event(&typed, modifiers, keycode, repeat).for_test(false) {
                 self.send(Event::Key(key), cx);
