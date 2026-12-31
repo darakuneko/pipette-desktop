@@ -9,7 +9,10 @@ use std::rc::Rc;
 use common::{Fixture, Host, init, open, part};
 use gpui_kit::prelude::*;
 use gpui_kit::test::{ClickOptions, TestWindowExt as _};
-use gpui_kit::{Context, ElementId, Modifiers, Role, TestAppContext, Window, div, px};
+use gpui_kit::{
+    Context, ElementId, InputEvent as _, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Role, TestAppContext, Window, div, px,
+};
 use pipette_ui::keyboard::{ClickModifiers, KeycodeTile, TileEvent, TileHalf, TileHandler, TileState};
 
 #[derive(Default)]
@@ -86,9 +89,9 @@ fn hover_reports_the_bounds_of_the_tile_or_half(cx: &mut TestAppContext) {
     ui.frame(cx);
     let bounds = ui.with(cx, |window, _| window.find(part("split", "base")).bounds());
     let hovered = events(&ui, cx);
-    assert!(hovered.contains(&("a".into(), TileEvent::HoverEnd)), "{hovered:?}");
     let start = TileEvent::HoverStart { half: Some(TileHalf::Base), bounds };
-    assert!(hovered.contains(&("split".into(), start)), "{hovered:?}");
+    let ended = TileEvent::HoverEnd { half: None };
+    assert_eq!(hovered, [("a".into(), ended), ("split".into(), start)]);
 }
 
 #[gpui_kit::test]
@@ -102,4 +105,58 @@ fn a_tile_is_a_button_for_the_keyboard(cx: &mut TestAppContext) {
     ui.press(cx, "tab");
     ui.press(cx, "space");
     assert_eq!(clicks(events(&ui, cx)), [("split".into(), click(Some(TileHalf::Shifted)))]);
+}
+
+#[gpui_kit::test]
+fn a_split_tile_ends_each_half_before_the_next(cx: &mut TestAppContext) {
+    init(cx);
+    let ui = open(cx, Tiles::default(), draw);
+    let mut seen = Vec::new();
+    for name in ["shifted", "base", "shifted"] {
+        ui.with(cx, |window, cx| window.hover(part("split", name), cx));
+        ui.frame(cx);
+        for (id, event) in events(&ui, cx) {
+            assert_eq!(id, ElementId::from("split"));
+            seen.push(match event {
+                TileEvent::HoverStart { half, .. } => ("start", half),
+                TileEvent::HoverEnd { half } => ("end", half),
+                other => panic!("{other:?}"),
+            });
+        }
+    }
+    let (top, bottom) = (Some(TileHalf::Shifted), Some(TileHalf::Base));
+    let expected = [("start", top), ("end", top), ("start", bottom), ("end", bottom), ("start", top)];
+    assert_eq!(seen, expected);
+}
+
+#[gpui_kit::test]
+fn a_tile_double_click_needs_both_clicks_on_the_same_half(cx: &mut TestAppContext) {
+    init(cx);
+    let ui = open(cx, Tiles::default(), draw);
+    let at = |cx: &mut TestAppContext, name| {
+        ui.with(cx, |window, _| window.find(part("split", name)).bounds().center())
+    };
+    let click = |cx: &mut TestAppContext, position, count| {
+        let modifiers = Modifiers::default();
+        let button = MouseButton::Left;
+        ui.with(cx, |window, cx| {
+            let moved = MouseMoveEvent { position, pressed_button: None, modifiers };
+            window.dispatch_event(moved.to_platform_input(), cx);
+            window.render_frame(cx);
+            let down = MouseDownEvent { button, position, modifiers, click_count: count, first_mouse: false };
+            window.dispatch_event(down.to_platform_input(), cx);
+            let up = MouseUpEvent { button, position, modifiers, click_count: count };
+            window.dispatch_event(up.to_platform_input(), cx);
+        });
+        ui.frame(cx);
+    };
+    let (top, bottom) = (at(cx, "shifted"), at(cx, "base"));
+    click(cx, top, 1);
+    click(cx, bottom, 2);
+    let done = clicks(events(&ui, cx));
+    assert!(!done.iter().any(|(_, event)| matches!(event, TileEvent::DoubleClick { .. })), "{done:?}");
+    click(cx, bottom, 2);
+    let done = clicks(events(&ui, cx));
+    let half = Some(TileHalf::Base);
+    assert_eq!(done.last().map(|(_, event)| event), Some(&TileEvent::DoubleClick { half }));
 }

@@ -14,7 +14,8 @@ use gpui_kit::{MouseButton, TestAppContext};
 use keyboard_support::*;
 use pipette_layout::MatrixPos;
 use pipette_ui::keyboard::{
-    Fill, Flash, Heatmap, HeatmapCell, KeyStyle, LabelTone, Outline, Part, RenderStats, Slot, flash_opacity,
+    Fill, Flash, Heatmap, HeatmapCell, KeyMarks, KeyStyle, LabelTone, Outline, Part, RenderStats, Slot,
+    flash_opacity,
 };
 use pipette_ui::theme::{self, ThemeSelection};
 
@@ -161,4 +162,27 @@ fn the_flash_holds_and_then_eases_out() {
     let half = opacity(600).expect("fading");
     assert!((half - 0.315).abs() < 0.01, "{half}");
     assert!(opacity(699).is_some_and(|last| last < 0.02));
+}
+
+#[gpui_kit::test]
+fn marks_that_paint_the_same_draw_nothing(cx: &mut TestAppContext) {
+    init(cx);
+    let kb = Kb::open(cx, props());
+    let view = kb.view(cx);
+    let drawn = stats(&kb, cx);
+    let poll = |cx: &mut TestAppContext, pressed: &[Slot]| {
+        let marks = KeyMarks { pressed: set(pressed), ..KeyMarks::default() };
+        view.update(cx, |view, cx| view.set_marks(marks, cx));
+        kb.draw_changes(cx);
+    };
+    for _ in 0..50 {
+        poll(cx, &[]);
+    }
+    assert_eq!(stats(&kb, cx), drawn);
+    poll(cx, &[PLAIN]);
+    let pressed = stats(&kb, cx);
+    assert_eq!(pressed.paints, drawn.paints + 1);
+    assert_eq!(style(&kb, cx, PLAIN).fill, Fill::Pressed);
+    poll(cx, &[PLAIN]);
+    assert_eq!(stats(&kb, cx), pressed);
 }

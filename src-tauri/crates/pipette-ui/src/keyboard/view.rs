@@ -9,20 +9,22 @@ use std::time::Duration;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AccessibleAction, AnyElement, AnyView, App, Bounds, Context, ElementId, Entity, EventEmitter,
-    FocusHandle, Focusable, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Render,
-    Role, SharedString, Size, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription,
-    Task, TestSupportExt as _, Window, div, px, size,
+    AccessibleAction, AnyElement, App, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle,
+    Focusable, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Render, Role,
+    SharedString, Size, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Task,
+    TestSupportExt as _, Window, div, px, size,
 };
 
 use super::cache::Cache;
 use super::canvas::Canvas;
-use super::data::{ClickModifiers, KeyboardEvent, KeyboardProps, Slot};
+use super::data::{ClickModifiers, KeyMarks, KeyboardEvent, KeyboardProps, Slot};
 use super::draw::Frame;
 use super::fill::Part;
 use super::flash::FLASH_HOLD;
 use super::pointer::PointerState;
-use super::scene::Scene;
+use super::scene::{KeyShape, Scene};
+use crate::components::cached_view;
+use crate::i18n::Translate as _;
 use crate::metrics::REM_PX;
 
 /// How often the widget did the work its caches save.
@@ -49,8 +51,8 @@ pub struct KeyboardView {
     pub(super) area: Bounds<Pixels>,
     pub(super) zoom: f32,
     pub(super) pointer: PointerState,
-    /// The key the keyboard cursor is on.
-    pub(super) cursor: Option<Slot>,
+    /// The shape the keyboard cursor was put on.
+    pub(super) cursor: Option<usize>,
     flash_timer: Option<Task<()>>,
     scene_builds: u64,
     pub(super) paints: u64,
@@ -93,11 +95,12 @@ impl KeyboardView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let focus = cx.focus_handle().tab_stop(!props.options.read_only);
+        let takes_keys = props.options.keyboard_access && !props.options.read_only;
+        let focus = cx.focus_handle().tab_stop(takes_keys);
         // A drag does not survive the window losing focus.
         let activation = cx.observe_window_activation(window, |view, window, cx| {
             if !window.is_window_active() {
-                view.cancel_pointer(window, cx);
+                view.cancel_pointer(Some(window), cx);
             }
         });
         let mut view = Self {
@@ -126,18 +129,16 @@ impl KeyboardView {
         let geometry = !same_geometry(&self.props, &props);
         // Legends and wires change under a press or a drag; keys that move do
         // not stay the ones it started on.
-        let moved = self.props.scale != props.scale || !same(&self.props.keys, &props.keys);
-        let flashed = self.props.marks.flash.as_ref().map(|flash| flash.started_at)
-            != props.marks.flash.as_ref().map(|flash| flash.started_at);
-        if self.props.options.read_only != props.options.read_only {
-            self.focus = self.focus.clone().tab_stop(!props.options.read_only);
-        }
+        let keys_changed = !same(&self.props.keys, &props.keys);
+        let moved = keys_changed || self.props.scale != props.scale;
+        let cursor = self.cursor.and_then(|at| self.scene.shapes.get(at)?.slot);
         let old = std::mem::replace(&mut self.props, props);
         if !self.props.options.drag_swap || self.props.options.read_only {
+            self.pointer.forbid_drag();
             self.cancel_drag(window, cx);
         }
         if moved {
-            self.cancel_pointer(window, cx);
+            self.cancel_pointer(Some(window), cx);
         }
         if geometry {
             let bounds = self.scene.bounds;
@@ -149,13 +150,50 @@ impl KeyboardView {
                 cx.refresh_windows();
             }
         }
-        if old.options.read_only != self.props.options.read_only {
-            self.forget_hover(cx);
+        if keys_changed {
+            self.cursor = cursor.and_then(|slot| self.scene.find(slot));
         }
-        if flashed {
+        if old.options.read_only != self.props.options.read_only {
+            self.end_hover(cx);
+        }
+        self.focus = self.focus.clone().tab_stop(self.takes_keys());
+        if !self.takes_keys() && self.focus.is_focused(window) {
+            window.blur(cx);
+        }
+        self.marks_changed(&old.marks, cx);
+        cx.notify();
+    }
+
+    /// Takes the keys' states, leaving everything else. Nothing is redrawn
+    /// when they are the ones shown, so this may be called as often as the
+    /// keyboard is polled.
+    pub fn set_marks(&mut self, marks: KeyMarks, cx: &mut Context<Self>) {
+        if self.props.marks == marks {
+            return;
+        }
+        let old = std::mem::replace(&mut self.props.marks, marks);
+        self.marks_changed(&old, cx);
+        cx.notify();
+    }
+
+    fn marks_changed(&mut self, old: &KeyMarks, cx: &mut Context<Self>) {
+        let started = |marks: &KeyMarks| marks.flash.as_ref().map(|flash| flash.started_at);
+        if started(old) != started(&self.props.marks) {
             self.schedule_flash(cx);
         }
-        cx.notify();
+        // The cursor goes where the owner moves the selection.
+        let selected = self.props.marks.selected;
+        let on = self.cursor.and_then(|at| self.scene.shapes.get(at)?.slot);
+        if selected != old.selected && selected.is_some() && on != selected {
+            self.cursor = None;
+        }
+    }
+
+    /// Call when the keyboard stops being shown: the hover, a press and a drag
+    /// end, with their events. The widget also does this by itself after the
+    /// frame that no longer draws it.
+    pub fn hide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.cancel_pointer(Some(window), cx);
     }
 
     /// Draws again once the flash has held, to start its fade.
@@ -208,6 +246,11 @@ impl KeyboardView {
 
     /// The key the keyboard cursor is on.
     pub fn cursor(&self) -> Option<Slot> {
+        self.scene.shapes.get(self.cursor?)?.slot
+    }
+
+    /// The index in [`Scene::shapes`] of the key the cursor is on.
+    pub fn cursor_shape(&self) -> Option<usize> {
         self.cursor
     }
 
@@ -224,82 +267,147 @@ impl KeyboardView {
         Frame { origin, start, zoom: self.zoom }
     }
 
-    /// Where a part of a key was last drawn, in window coordinates.
+    /// Where a part of a key was last drawn, in window coordinates; of its
+    /// first copy if the layout draws it twice.
     pub fn part_position(&self, slot: Slot, part: Part) -> Option<Point<Pixels>> {
         let shape = self.scene.shapes.get(self.scene.find(slot)?)?;
         Some(self.frame(self.area.origin).point(shape.part_point(part)))
     }
 
-    /// The bounding box of a key as last drawn, in window coordinates.
+    /// The bounding box of a key as last drawn, in window coordinates; of its
+    /// first copy if the layout draws it twice.
     pub fn key_bounds(&self, slot: Slot) -> Option<Bounds<Pixels>> {
-        let shape = self.scene.shapes.get(self.scene.find(slot)?)?;
+        self.shape_bounds(self.scene.find(slot)?)
+    }
+
+    /// The bounding box of the shape an event names.
+    pub fn shape_bounds(&self, shape: usize) -> Option<Bounds<Pixels>> {
+        let shape = self.scene.shapes.get(shape)?;
         Some(self.frame(self.area.origin).rect(shape.bounds))
+    }
+
+    /// The slot and bounds of a shape a click can reach.
+    fn clicked_on(&self, shape: usize) -> Option<(Slot, Bounds<Pixels>)> {
+        if self.props.options.read_only {
+            return None;
+        }
+        Some((self.scene.shapes.get(shape)?.slot?, self.shape_bounds(shape)?))
     }
 
     pub(super) fn click(
         &mut self,
-        slot: Slot,
+        shape: usize,
         part: Part,
         modifiers: ClickModifiers,
         cx: &mut Context<Self>,
     ) {
-        if !self.props.options.read_only {
-            cx.emit(KeyboardEvent::Click { slot, part, modifiers });
+        if let Some((slot, bounds)) = self.clicked_on(shape) {
+            cx.emit(KeyboardEvent::Click { slot, shape, part, modifiers, bounds });
         }
     }
 
-    /// One button per key for assistive technology, placed over the drawing.
-    /// They are built only while a screen reader is connected.
-    fn key_nodes(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let zoom = window.rem_size().as_f32() / REM_PX;
-        let bounds = self.scene.bounds;
-        let at = |value: f64| px(value as f32 * zoom);
-        let cursor = self.cursor_slot();
-        self.scene
-            .shapes
-            .iter()
-            .enumerate()
-            .filter_map(|(index, shape)| {
-                let slot = shape.slot?;
-                let marks = &self.props.marks;
-                let legend = self.props.legends.get(&slot).map(|legend| legend.spoken());
-                // A key without a legend is named by its position.
-                let name = legend.filter(|name| !name.is_empty()).unwrap_or_else(|| match slot {
+    pub(super) fn double_click(&mut self, shape: usize, part: Part, cx: &mut Context<Self>) {
+        if let Some((slot, bounds)) = self.clicked_on(shape) {
+            cx.emit(KeyboardEvent::DoubleClick { slot, shape, part, bounds });
+        }
+    }
+
+    /// What one of a screen reader's buttons does.
+    pub(super) fn press_node(&mut self, shape: usize, part: Part, double: bool, cx: &mut Context<Self>) {
+        if double {
+            self.double_click(shape, part, cx);
+        } else {
+            self.click(shape, part, ClickModifiers::default(), cx);
+        }
+    }
+
+    /// The buttons for assistive technology, placed over the drawing and built
+    /// only while it is connected: one per key; on a keyboard that takes
+    /// clicks also one for the inner rectangle of a tap/hold key, and one for
+    /// the double click of each.
+    fn nodes(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let cursor = self.cursor_at().filter(|_| self.takes_keys());
+        let edit = cx.t("common.edit");
+        let mut nodes = Vec::new();
+        for (index, shape) in self.scene.shapes.iter().enumerate() {
+            let Some(slot) = shape.slot else { continue };
+            let legend = self.props.legends.get(&slot);
+            // A key without a legend is named by its position.
+            let named = |text: Option<String>| {
+                let name = text.filter(|text| !text.is_empty()).unwrap_or_else(|| match slot {
                     Slot::Key(pos) => pos.pos_key(),
                     Slot::Encoder(pos) => pos.pos_key(),
                 });
-                let selected = marks.selected == Some(slot) || marks.multi_selected.contains(&slot);
-                let view = cx.entity();
-                Some(
-                    div()
-                        .id(("key", index))
+                SharedString::from(name)
+            };
+            let name = named(legend.map(|legend| legend.spoken()));
+            let marks = &self.props.marks;
+            let selected = marks.selected == Some(slot) || marks.multi_selected.contains(&slot);
+            let node = |id: &'static str, label: SharedString, part: Part, double: bool| {
+                self.node((id, index), label, shape, part, window).on_a11y_action(AccessibleAction::Click, {
+                    let view = cx.entity();
+                    move |_, _, cx| {
+                        view.update(cx, |view, cx| view.press_node(index, part, double, cx));
+                    }
+                })
+            };
+            nodes.push(
+                node("key", name.clone(), Part::Outer, false)
+                    .aria_selected(selected)
+                    .when(cursor == Some(index), |node| node.aria_active_descendant())
+                    .test_support()
+                    .into_any_element(),
+            );
+            if self.props.options.read_only {
+                continue;
+            }
+            let inner = shape.inner.map(|_| named(legend.map(|legend| legend.inner.replace('\n', " "))));
+            let edited = |name: &SharedString| SharedString::from(format!("{edit} {name}"));
+            nodes.push(node("key-edit", edited(&name), Part::Outer, true).test_support().into_any_element());
+            if let Some(inner) = inner {
+                nodes.push(
+                    node("key-inner", inner.clone(), Part::Inner, false).test_support().into_any_element(),
+                );
+                nodes.push(
+                    node("key-inner-edit", edited(&inner), Part::Inner, true)
                         .test_support()
-                        .absolute()
-                        .left(at(shape.bounds.x - bounds.origin_x))
-                        .top(at(shape.bounds.y - bounds.origin_y))
-                        .w(at(shape.bounds.w))
-                        .h(at(shape.bounds.h))
-                        .role(Role::Button)
-                        .aria_label(SharedString::from(name))
-                        .aria_selected(selected)
-                        .when(cursor == Some(slot), |node| node.aria_active_descendant())
-                        .on_a11y_action(AccessibleAction::Click, move |_, _, cx| {
-                            view.update(cx, |view, cx| {
-                                view.click(slot, Part::Outer, ClickModifiers::default(), cx);
-                            });
-                        })
                         .into_any_element(),
-                )
-            })
-            .collect()
+                );
+            }
+        }
+        nodes
+    }
+
+    /// An unpainted button over `part` of a key.
+    fn node(
+        &self,
+        id: (&'static str, usize),
+        label: SharedString,
+        shape: &KeyShape,
+        part: Part,
+        window: &Window,
+    ) -> gpui_kit::Stateful<gpui_kit::Div> {
+        let zoom = window.rem_size().as_f32() / REM_PX;
+        let bounds = self.scene.bounds;
+        let at = |value: f64| px(value as f32 * zoom);
+        let area = shape.part_bounds(part);
+        div()
+            .id(id)
+            .absolute()
+            .left(at(area.x - bounds.origin_x))
+            .top(at(area.y - bounds.origin_y))
+            .w(at(area.w))
+            .h(at(area.h))
+            .role(Role::Button)
+            .aria_label(label)
     }
 }
 
 impl Render for KeyboardView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let size = self.size(window);
-        let interactive = !self.props.options.read_only;
-        let nodes = if window.is_a11y_active() { self.key_nodes(window, cx) } else { Vec::new() };
+        let takes_keys = self.takes_keys();
+        let nodes = if window.is_a11y_active() { self.nodes(window, cx) } else { Vec::new() };
         div()
             .id(self.id.clone())
             .test_support()
@@ -309,7 +417,7 @@ impl Render for KeyboardView {
             .h(size.height)
             .role(Role::Group)
             .aria_label(self.props.options.label.clone())
-            .when(interactive, |root| root.track_focus(&self.focus).on_key_down(cx.listener(Self::key_down)))
+            .when(takes_keys, |root| root.track_focus(&self.focus).on_key_down(cx.listener(Self::key_down)))
             .child(Canvas::new(cx.entity()))
             .children(nodes)
     }
@@ -318,8 +426,8 @@ impl Render for KeyboardView {
 /// The widget as an element. It is redrawn only when the view changes (or the
 /// theme and the zoom do), so a keyboard at rest costs the window nothing but
 /// replaying its last drawing.
-pub fn keyboard(view: &Entity<KeyboardView>, window: &Window, cx: &App) -> impl IntoElement + use<> {
+pub fn keyboard(view: &Entity<KeyboardView>, window: &Window, cx: &App) -> AnyElement {
     let size = view.read(cx).size(window);
     let style = StyleRefinement::default().flex_none().w(size.width).h(size.height);
-    AnyView::from(view.clone()).cached(style)
+    cached_view(view, style, window)
 }

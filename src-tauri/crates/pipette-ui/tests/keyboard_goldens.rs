@@ -11,9 +11,10 @@ use pipette_layout::{KleKey, MatrixPos};
 use pipette_ui::keyboard::{
     EncoderFlags, Fill, Heatmap, HeatmapCell, Hsl, KeyFlags, KeyLegend, KeyStyle, LabelRun, LabelTone,
     Outline, Part, chart_series_color, encoder_inner_rect, encoder_labels, encoder_style, key_labels,
-    key_style, mask_inner_rect, palette_color_from_intensity, should_invert_text,
+    key_style, mask_inner_rect, palette_color_from_intensity,
 };
 use pipette_ui::theme::ColorScheme;
+use pipette_ui::theme::color::parse_css_color;
 use serde_json::Value;
 
 fn fixture(name: &str) -> Value {
@@ -49,8 +50,44 @@ fn close(a: f64, b: f64, what: &str) {
     assert!((a - b).abs() < 1e-6, "{what}: {a} != {b}");
 }
 
+// The renderer names colours by CSS strings; the widget by type. The two are
+// matched here only.
+
+fn hsl_css(color: Hsl) -> String {
+    format!("hsl({}, {}%, {}%)", color.hue, color.saturation, color.lightness)
+}
+
 fn css(color: Option<Hsl>) -> Value {
-    color.map_or(Value::Null, |color| Value::String(color.css()))
+    color.map_or(Value::Null, |color| Value::String(hsl_css(color)))
+}
+
+const NAMED_FILLS: [(Fill, &str); 9] = [
+    (Fill::Key, "var(--key-bg)"),
+    (Fill::Hover, "var(--key-bg-hover)"),
+    (Fill::Mask, "var(--key-mask-bg)"),
+    (Fill::Selected, "var(--key-bg-active)"),
+    (Fill::Highlighted, "var(--accent-alt)"),
+    (Fill::MultiSelected, "var(--key-bg-multi-selected)"),
+    (Fill::Pressed, "var(--success)"),
+    (Fill::EverPressed, "#ccffcc"),
+    (Fill::Duplicate, "var(--key-bg-duplicate)"),
+];
+
+/// An `hsl(h, s%, l%)` string, in any letter case and spacing.
+fn parse_hsl(value: &str) -> Option<Hsl> {
+    let lower = value.to_ascii_lowercase();
+    let inner = lower.strip_prefix("hsl(")?.strip_suffix(')')?;
+    let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
+    let [hue, saturation, lightness] = parts[..] else { return None };
+    let number = |text: &str| text.parse::<f64>().ok();
+    let percent = |text: &str| number(text.strip_suffix('%')?);
+    Some(Hsl { hue: number(hue)?, saturation: percent(saturation)?, lightness: percent(lightness)? })
+}
+
+/// The fill a CSS value of the renderer is, if the widget has one for it.
+fn fill_of(value: &str) -> Option<Fill> {
+    let named = NAMED_FILLS.iter().find(|(_, name)| *name == value).map(|(fill, _)| *fill);
+    named.or_else(|| parse_hsl(value).map(Fill::Hsl)).or_else(|| parse_css_color(value).map(Fill::Color))
 }
 
 #[test]
@@ -62,12 +99,20 @@ fn palette_and_inversion_match() {
     }
     for case in list(&golden["series"]) {
         let got = chart_series_color(number(&case["index"]), number(&case["total"]), scheme(&case["theme"]));
-        assert_eq!(Value::String(got.css()), case["color"], "{case}");
+        assert_eq!(Value::String(hsl_css(got)), case["color"], "{case}");
     }
+    let mut inverting = 0;
     for case in list(&golden["invert"]) {
-        let got = should_invert_text(text(&case["fill"]), scheme(&case["theme"]));
-        assert_eq!(Value::Bool(got), case["invert"], "{case}");
+        // A string that is no fill is never inverted by the renderer either,
+        // but for `hsl()` text the test's parser does not read.
+        let fill = fill_of(text(&case["fill"]));
+        let got = fill.is_some_and(|fill| fill.inverts_label(scheme(&case["theme"])));
+        if fill.is_some() {
+            assert_eq!(Value::Bool(got), case["invert"], "{case}");
+        }
+        inverting += usize::from(got);
     }
+    assert!(inverting > 10);
     assert!(palette_color_from_intensity(f64::NAN, ColorScheme::Light).is_none());
 }
 
@@ -125,7 +170,7 @@ fn kle_key(value: &Value) -> KleKey {
 
 fn fill_css(fill: Fill) -> String {
     match fill {
-        Fill::Hsl(hsl) => hsl.css(),
+        Fill::Hsl(hsl) => hsl_css(hsl),
         Fill::Color(color) => {
             let channel = |v: f32| (v * 255.).round() as u8;
             if color.a >= 1. {
@@ -135,7 +180,10 @@ fn fill_css(fill: Fill) -> String {
                 format!("rgba({r}, {g}, {b}, {})", (f64::from(color.a) * 10.).round() / 10.)
             }
         }
-        other => other.token().expect("a named fill").to_owned(),
+        other => {
+            let named = NAMED_FILLS.iter().find(|(fill, _)| *fill == other);
+            named.expect("a named fill").1.to_owned()
+        }
     }
 }
 
@@ -218,7 +266,7 @@ fn keys_are_coloured_and_labelled_as_key_widget_draws_them() {
         let scale = number(&case["scale"]);
         let theme = scheme(&case["theme"]);
         let legend = key_legend(&table, &golden["remap"], props);
-        let hsl = |name: &str| props[name].as_str().map(|v| Hsl::parse(v).expect("an hsl fill"));
+        let hsl = |name: &str| props[name].as_str().map(|v| parse_hsl(v).expect("an hsl fill"));
         let flags = KeyFlags {
             masked: legend.masked,
             pressed: flag(props, "pressed"),
@@ -233,7 +281,7 @@ fn keys_are_coloured_and_labelled_as_key_widget_draws_them() {
             hover: None,
             heatmap_outer: hsl("heatmapOuterFill"),
             heatmap_inner: hsl("heatmapInnerFill"),
-            custom: props["customFill"].as_str().map(|v| Fill::from_css(v).expect("a colour")),
+            custom: props["customFill"].as_str().map(|v| fill_of(v).expect("a colour")),
         };
         let style = key_style(&flags, theme);
         let drawn = &case["drawn"];

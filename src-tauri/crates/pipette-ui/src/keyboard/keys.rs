@@ -1,38 +1,44 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The focused keyboard: arrows move a cursor between keys, Home and End go
-//! to the first and last, Enter and Space click the key (with Alt its inner
-//! rectangle), F2 is the double click.
+//! to the first and last, Enter and Space click the key (with Ctrl/Cmd or
+//! Shift as a click would, with Alt on its inner rectangle), F2 is the double
+//! click. Anything else goes on to the app, and a held key acts once.
 
 use gpui_kit::{Context, KeyDownEvent, Window};
 
-use super::data::{ClickModifiers, KeyboardEvent, Slot};
+use super::data::ClickModifiers;
 use super::fill::Part;
 use super::scene::Direction;
 use super::view::KeyboardView;
 
 impl KeyboardView {
-    /// Where the cursor is: where it was put, else on the selected key, else
-    /// on the first one.
-    pub(super) fn cursor_slot(&self) -> Option<Slot> {
-        let shown = |slot: &Slot| self.scene.find(*slot).is_some();
-        self.cursor.filter(shown).or_else(|| self.props.marks.selected.filter(shown)).or_else(|| {
-            let first = self.scene.edge(false)?;
-            self.scene.shapes.get(first)?.slot
-        })
+    /// Whether the keyboard takes the focus and the keys.
+    pub(super) fn takes_keys(&self) -> bool {
+        self.props.options.keyboard_access && !self.props.options.read_only
+    }
+
+    /// The key the cursor is on: where it was put, else on the selected key,
+    /// else on the first one.
+    pub(super) fn cursor_at(&self) -> Option<usize> {
+        let shown = |index: &usize| self.scene.shapes.get(*index).is_some_and(|shape| shape.slot.is_some());
+        self.cursor
+            .filter(shown)
+            .or_else(|| self.scene.find(self.props.marks.selected?))
+            .or_else(|| self.scene.edge(false))
     }
 
     fn move_cursor(&mut self, to: Option<usize>, cx: &mut Context<Self>) {
-        let slot = to.and_then(|index| self.scene.shapes.get(index)?.slot);
-        self.cursor = slot.or_else(|| self.cursor_slot());
+        self.cursor = to.or_else(|| self.cursor_at());
         cx.notify();
     }
 
     pub(super) fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
         let modifiers = keystroke.modifiers;
-        let plain = !(modifiers.control || modifiers.platform || modifiers.alt || modifiers.shift);
-        let Some(slot) = self.cursor_slot() else { return };
-        let from = self.scene.find(slot);
+        let held_for_multi_select = modifiers.control || modifiers.platform || modifiers.shift;
+        let plain = !(held_for_multi_select || modifiers.alt || modifiers.function);
+        let Some(at) = self.cursor_at() else { return };
+        let masked = self.scene.shapes.get(at).is_some_and(|shape| shape.masked);
         let direction = match keystroke.key.as_str() {
             "left" => Some(Direction::Left),
             "right" => Some(Direction::Right),
@@ -40,25 +46,30 @@ impl KeyboardView {
             "down" => Some(Direction::Down),
             _ => None,
         };
+        // Alt picks the inner rectangle, so it means nothing on another key.
+        let activates = !modifiers.function && (masked || !modifiers.alt);
         match keystroke.key.as_str() {
             _ if direction.is_some() && plain => {
-                let next = from.zip(direction).and_then(|(from, to)| self.scene.neighbour(from, to));
+                let next = direction.and_then(|to| self.scene.neighbour(at, to));
                 self.move_cursor(next, cx);
             }
             "home" if plain => self.move_cursor(self.scene.edge(false), cx),
             "end" if plain => self.move_cursor(self.scene.edge(true), cx),
-            "enter" | "space" | "f2" => {
-                let masked = from.and_then(|i| self.scene.shapes.get(i)).is_some_and(|shape| shape.masked);
-                let part = if modifiers.alt && masked { Part::Inner } else { Part::Outer };
-                self.cursor = Some(slot);
-                if keystroke.key == "f2" {
-                    if let Some(bounds) = self.key_bounds(slot) {
-                        cx.emit(KeyboardEvent::DoubleClick { slot, part, bounds });
-                    }
-                } else {
-                    self.click(slot, part, ClickModifiers::from(modifiers), cx);
+            "enter" | "space" if activates => {
+                if !event.is_held {
+                    self.cursor = Some(at);
+                    let part = if modifiers.alt { Part::Inner } else { Part::Outer };
+                    self.click(at, part, ClickModifiers::from(modifiers), cx);
+                    cx.notify();
                 }
-                cx.notify();
+            }
+            "f2" if activates && !held_for_multi_select => {
+                if !event.is_held {
+                    self.cursor = Some(at);
+                    let part = if modifiers.alt { Part::Inner } else { Part::Outer };
+                    self.double_click(at, part, cx);
+                    cx.notify();
+                }
             }
             _ => return,
         }

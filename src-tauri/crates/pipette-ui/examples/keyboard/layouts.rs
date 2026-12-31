@@ -161,3 +161,44 @@ pub fn many(count: usize, rotation: f64) -> KeyboardProps {
     props.options.label = "Keymap".into();
     props
 }
+
+/// A split board of 60 keys with both halves turned, a fifth of them tap/hold
+/// keys. Every layer's legends are different, with some Japanese ones.
+pub fn turned_split(layer: usize) -> KeyboardProps {
+    let keys: Arc<[KleKey]> = (0..60)
+        .map(|i| {
+            let (row, col) = (i / 12, i % 12);
+            let left = col < 6;
+            KleKey {
+                x: f64::from(col) + if left { 0. } else { 2. },
+                y: f64::from(row),
+                rotation: if left { 12. } else { -12. },
+                rotation_x: if left { 3. } else { 11. },
+                rotation_y: 2.5,
+                position: pipette_layout::KeyPosition::Switch(Some(pipette_layout::MatrixPos::new(row, col))),
+                ..KleKey::default()
+            }
+        })
+        .collect();
+    let legends: HashMap<Slot, KeyLegend> = keys
+        .iter()
+        .filter_map(Slot::of)
+        .enumerate()
+        .map(|(i, slot)| {
+            let legend = match i % 5 {
+                1 => KeyLegend::plain(format!("!{layer}\n{i}")),
+                3 => KeyLegend {
+                    outer: format!("LT {layer}").into(),
+                    inner: format!("Sp{i}").into(),
+                    masked: true,
+                },
+                4 => KeyLegend::plain(format!("変換{}", layer * 60 + i)),
+                _ => KeyLegend::plain(format!("K{}", layer * 60 + i)),
+            };
+            (slot, legend)
+        })
+        .collect();
+    let mut props = KeyboardProps { keys, legends: Arc::new(legends), ..KeyboardProps::default() };
+    props.options.label = "Keymap".into();
+    props
+}

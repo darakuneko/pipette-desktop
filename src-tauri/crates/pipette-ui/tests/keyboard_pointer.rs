@@ -11,10 +11,6 @@ use pipette_layout::geometry::{KEY_UNIT, key_center, key_rotation};
 use pipette_ui::keyboard::{AuxButton, ClickModifiers, KeyboardEvent, Part, Slot};
 use pipette_ui::zoom::set_zoom_factor;
 
-fn click(slot: Slot, part: Part) -> KeyboardEvent {
-    KeyboardEvent::Click { slot, part, modifiers: ClickModifiers::default() }
-}
-
 #[gpui_kit::test]
 fn every_shape_takes_a_click_where_it_is_drawn(cx: &mut TestAppContext) {
     init(cx);
@@ -22,13 +18,15 @@ fn every_shape_takes_a_click_where_it_is_drawn(cx: &mut TestAppContext) {
     for slot in [PLAIN, SECOND, ISO, TURNED, CW] {
         let at = kb.at(cx, slot, Part::Outer);
         kb.click(cx, at);
-        assert_eq!(acts(kb.events(cx)), [click(slot, Part::Outer)], "{slot:?}");
+        let clicked = kb.clicked(cx, slot, Part::Outer);
+        assert_eq!(acts(kb.events(cx)), [clicked], "{slot:?}");
     }
     for slot in [MASKED, TURNED_WIDE, CCW] {
         for part in [Part::Outer, Part::Inner] {
             let at = kb.at(cx, slot, part);
             kb.click(cx, at);
-            assert_eq!(acts(kb.events(cx)), [click(slot, part)], "{slot:?} {part:?}");
+            let clicked = kb.clicked(cx, slot, part);
+            assert_eq!(acts(kb.events(cx)), [clicked], "{slot:?} {part:?}");
         }
     }
 }
@@ -46,9 +44,10 @@ fn a_turned_key_is_hit_where_it_is_turned_to(cx: &mut TestAppContext) {
         (to_window(view, turned, 1.), to_window(view, right, 1.))
     });
     kb.click(cx, turned);
-    assert_eq!(acts(kb.events(cx)), [click(TURNED_WIDE, Part::Outer)]);
+    let clicked = kb.clicked(cx, TURNED_WIDE, Part::Outer);
+    assert_eq!(acts(kb.events(cx)), [clicked]);
     kb.click(cx, upright);
-    assert_eq!(acts(kb.events(cx)), [KeyboardEvent::BackgroundClick]);
+    assert_eq!(acts(kb.events(cx)), [background()]);
 }
 
 #[gpui_kit::test]
@@ -63,11 +62,12 @@ fn the_iso_key_is_one_shape_with_a_notch(cx: &mut TestAppContext) {
     for (x, y) in [(4.1, 1.5), (5.3, 1.5), (4.9, 2.5)] {
         let position = at(cx, x, y);
         kb.click(cx, position);
-        assert_eq!(acts(kb.events(cx)), [click(ISO, Part::Outer)], "({x}, {y})");
+        let clicked = kb.clicked(cx, ISO, Part::Outer);
+        assert_eq!(acts(kb.events(cx)), [clicked], "({x}, {y})");
     }
     let notch = at(cx, 4.12, 2.5);
     kb.click(cx, notch);
-    assert_eq!(acts(kb.events(cx)), [KeyboardEvent::BackgroundClick]);
+    assert_eq!(acts(kb.events(cx)), [background()]);
 }
 
 #[gpui_kit::test]
@@ -81,12 +81,13 @@ fn a_press_and_release_on_different_parts_click_the_outer_one(cx: &mut TestAppCo
     let pressed = kb.events(cx);
     assert!(matches!(pressed[..], [KeyboardEvent::Press { slot: MASKED, part: Part::Inner, .. }]));
     kb.up(cx, outer, MouseButton::Left);
-    assert_eq!(acts(kb.events(cx)), [click(MASKED, Part::Outer)]);
+    let clicked = kb.clicked(cx, MASKED, Part::Outer);
+    assert_eq!(acts(kb.events(cx)), [clicked]);
     // Released over another key: the keys take no click.
     let other = kb.at(cx, PLAIN, Part::Outer);
     kb.down(cx, outer, MouseButton::Left);
     kb.up(cx, other, MouseButton::Left);
-    assert_eq!(acts(kb.events(cx)), [KeyboardEvent::BackgroundClick]);
+    assert_eq!(acts(kb.events(cx)), [background()]);
 }
 
 #[gpui_kit::test]
@@ -101,8 +102,7 @@ fn modifiers_double_click_and_the_other_buttons(cx: &mut TestAppContext) {
     ] {
         kb.down_with(cx, at, MouseButton::Left, modifiers, 1);
         kb.up_with(cx, at, MouseButton::Left, modifiers, 1);
-        let modifiers = ClickModifiers { ctrl, shift };
-        let clicked = KeyboardEvent::Click { slot: PLAIN, part: Part::Outer, modifiers };
+        let clicked = kb.clicked_with(cx, PLAIN, Part::Outer, ClickModifiers { ctrl, shift });
         assert_eq!(acts(kb.events(cx)), [clicked]);
     }
 
@@ -110,10 +110,10 @@ fn modifiers_double_click_and_the_other_buttons(cx: &mut TestAppContext) {
     kb.down_with(cx, at, MouseButton::Left, Modifiers::default(), 2);
     kb.up_with(cx, at, MouseButton::Left, Modifiers::default(), 2);
     let events = acts(kb.events(cx));
-    assert_eq!(events[..2], [click(PLAIN, Part::Outer), click(PLAIN, Part::Outer)]);
-    let bounds = kb.read(cx, |view| view.key_bounds(PLAIN)).expect("drawn");
-    assert_eq!(events[2], KeyboardEvent::DoubleClick { slot: PLAIN, part: Part::Outer, bounds });
-    assert!(contains(bounds, at));
+    let clicked = kb.clicked(cx, PLAIN, Part::Outer);
+    let double = kb.double_clicked(cx, PLAIN, Part::Outer);
+    assert_eq!(events, [clicked.clone(), clicked, double]);
+    assert!(contains(kb.shape(cx, PLAIN).1, at));
 
     for (button, aux) in [(MouseButton::Middle, AuxButton::Middle), (MouseButton::Right, AuxButton::Right)] {
         let inner = kb.at(cx, MASKED, Part::Inner);
@@ -136,12 +136,12 @@ fn hover_names_the_key_and_ends_outside_it(cx: &mut TestAppContext) {
     let kb = Kb::open(cx, props());
     let (outer, inner) = (kb.at(cx, MASKED, Part::Outer), kb.at(cx, MASKED, Part::Inner));
     kb.move_to(cx, outer, None);
-    let bounds = kb.read(cx, |view| view.key_bounds(MASKED)).expect("drawn");
-    let start = KeyboardEvent::HoverStart { slot: MASKED, part: Part::Outer, bounds };
+    let start = kb.hover_start(cx, MASKED, Part::Outer);
     assert_eq!(kb.events(cx), std::slice::from_ref(&start));
-    // The inner rectangle is the same key.
+    // The other half of the key is named anew.
     kb.move_to(cx, inner, None);
-    assert_eq!(kb.events(cx), []);
+    let lower = kb.hover_start(cx, MASKED, Part::Inner);
+    assert_eq!(kb.events(cx), [KeyboardEvent::HoverEnd, lower]);
     kb.move_to(cx, point(px(5.), px(5.)), None);
     assert_eq!(kb.events(cx), [KeyboardEvent::HoverEnd]);
     assert_eq!(kb.read(cx, |view| view.hovered()), None);
@@ -177,7 +177,7 @@ fn a_read_only_keyboard_takes_no_click_but_names_its_encoders(cx: &mut TestAppCo
     kb.move_to(cx, at, None);
     assert_eq!(kb.events(cx), []);
     kb.click(cx, at);
-    assert_eq!(acts(kb.events(cx)), [KeyboardEvent::BackgroundClick]);
+    assert_eq!(acts(kb.events(cx)), [background()]);
     let turn = kb.at(cx, CW, Part::Outer);
     kb.move_to(cx, turn, None);
     assert!(matches!(kb.events(cx)[..], [KeyboardEvent::HoverStart { slot: CW, .. }]));
@@ -200,7 +200,8 @@ fn the_zoom_and_the_scale_move_the_targets_with_the_keys(cx: &mut TestAppContext
     for (slot, part) in [(TURNED, Part::Outer), (MASKED, Part::Inner), (ISO, Part::Outer)] {
         let at = kb.at(cx, slot, part);
         kb.click(cx, at);
-        assert_eq!(acts(kb.events(cx)), [click(slot, part)]);
+        let clicked = kb.clicked(cx, slot, part);
+        assert_eq!(acts(kb.events(cx)), [clicked]);
     }
 
     kb.set_props(cx, |props| props.scale = 0.6);
@@ -208,5 +209,6 @@ fn the_zoom_and_the_scale_move_the_targets_with_the_keys(cx: &mut TestAppContext
     assert!(scaled.width < zoomed.width * 0.65, "{scaled:?}");
     let at = kb.at(cx, TURNED_WIDE, Part::Inner);
     kb.click(cx, at);
-    assert_eq!(acts(kb.events(cx)), [click(TURNED_WIDE, Part::Inner)]);
+    let clicked = kb.clicked(cx, TURNED_WIDE, Part::Inner);
+    assert_eq!(acts(kb.events(cx)), [clicked]);
 }

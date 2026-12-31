@@ -8,9 +8,13 @@ use gpui_kit::{
     MouseUpEvent, Pixels, Style, Window,
 };
 
-use super::text::label_font_family;
+use super::text::label_fonts;
 use super::view::KeyboardView;
 use crate::metrics::REM_PX;
+
+/// Kept in the window while the keyboard is drawn: its release tells the view
+/// that no frame draws it any more.
+struct OnScreen;
 
 pub(super) struct Canvas {
     view: Entity<KeyboardView>,
@@ -58,12 +62,21 @@ impl Element for Canvas {
         window: &mut Window,
         cx: &mut App,
     ) -> Hitbox {
-        let family = label_font_family(cx);
+        let fonts = label_fonts(cx);
         self.view.update(cx, |view, cx| {
+            let zoom = window.rem_size().as_f32() / REM_PX;
+            // A keyboard that moves or zooms under a still pointer leaves the
+            // hover behind. Its events cannot be sent while it is laid out.
+            if (view.area != bounds || view.zoom != zoom) && view.hovered().is_some() {
+                let moved = cx.weak_entity();
+                cx.defer(move |cx| {
+                    moved.update(cx, |view, cx| view.end_hover(cx)).ok();
+                });
+            }
             view.area = bounds;
-            view.zoom = window.rem_size().as_f32() / REM_PX;
+            view.zoom = zoom;
             let frame = view.frame(bounds.origin);
-            view.cache.prepare(&view.scene, view.revision(), frame, family, window, cx);
+            view.cache.prepare(&view.scene, view.revision(), frame, fonts, window);
         });
         window.insert_hitbox(bounds, HitboxBehavior::Normal)
     }
@@ -79,6 +92,14 @@ impl Element for Canvas {
         cx: &mut App,
     ) {
         self.view.update(cx, |view, cx| view.paint(window, cx));
+        let shown = self.view.downgrade();
+        window.use_keyed_state("on-screen", cx, |_, cx| {
+            cx.on_release(move |_: &mut OnScreen, cx| {
+                shown.update(cx, |view, cx| view.cancel_pointer(None, cx)).ok();
+            })
+            .detach();
+            OnScreen
+        });
 
         let view = self.view.read(cx);
         if view.dragging().is_some() {
@@ -92,28 +113,28 @@ impl Element for Canvas {
         let (view, hit) = (self.view.clone(), hitbox.clone());
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble {
-                let over = hit.is_hovered(window);
+                let over = hit.is_hovered_at(event.position, window);
                 view.update(cx, |view, cx| view.mouse_down(event, over, window, cx));
             }
         });
         let (view, hit) = (self.view.clone(), hitbox.clone());
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble {
-                let over = hit.is_hovered(window);
+                let over = hit.is_hovered_at(event.position, window);
                 view.update(cx, |view, cx| view.mouse_move(event, over, window, cx));
             }
         });
         let (view, hit) = (self.view.clone(), hitbox.clone());
         window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble {
-                let over = hit.is_hovered(window);
+                let over = hit.is_hovered_at(event.position, window);
                 view.update(cx, |view, cx| view.mouse_up(event, over, window, cx));
             }
         });
         let view = self.view.clone();
         window.on_mouse_event(move |_: &MouseExitEvent, phase, _, cx| {
             if phase == DispatchPhase::Bubble {
-                view.update(cx, |view, cx| view.forget_hover(cx));
+                view.update(cx, |view, cx| view.end_hover(cx));
             }
         });
     }

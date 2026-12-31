@@ -237,11 +237,10 @@ impl Painter<'_> {
         }
     }
 
-    /// Marks the dragged slot (dashed outline) and the one a release would
+    /// Marks the dragged key (dashed outline) and the one a release would
     /// swap it with (light fill).
-    pub(super) fn drag(&self, source: Slot, target: Option<Slot>, window: &mut Window) {
+    pub(super) fn drag(&self, source: usize, target: Option<usize>, window: &mut Window) {
         let color = self.palette.key_bg_active;
-        let find = |slot| self.scene.find(slot).and_then(|i| self.scene.shapes.get(i));
         let mut outline = |shape: &KeyShape, solid: bool| {
             let outline = segments(&shape.face);
             let pen = if solid { Pen::Stroke(2.) } else { Pen::Dashed(2., &SOURCE_DASHES) };
@@ -252,17 +251,21 @@ impl Painter<'_> {
                 window.paint_path(stroke, color);
             }
         };
-        if let Some(shape) = find(source) {
+        let shapes = &self.scene.shapes;
+        if let Some(shape) = shapes.get(source) {
             outline(shape, false);
         }
-        if let Some(shape) = target.filter(|target| *target != source).and_then(find) {
+        let slot = |index: usize| shapes.get(index).and_then(|shape| shape.slot);
+        if let Some(target) = target.filter(|&target| slot(target) != slot(source))
+            && let Some(shape) = shapes.get(target)
+        {
             outline(shape, true);
         }
     }
 
-    /// The keyboard focus ring around the key at `slot`.
-    pub(super) fn ring(&self, slot: Slot, window: &mut Window) {
-        let Some(shape) = self.scene.find(slot).and_then(|i| self.scene.shapes.get(i)) else { return };
+    /// The keyboard focus ring around the key the cursor is on.
+    pub(super) fn ring(&self, shape: usize, window: &mut Window) {
+        let Some(shape) = self.scene.shapes.get(shape) else { return };
         let color = self.palette.accent;
         if let Some(ring) = path(&self.frame, &segments(&shape.ring), shape.rotation, Pen::Stroke(2.)) {
             window.paint_path(ring, color);
@@ -333,15 +336,13 @@ impl KeyboardView {
             flash,
         };
         painter.keys(window, cx);
-        if let Some((source, target)) = self.pointer.dragging() {
+        if let Some((source, target)) = self.pointer.dragged_shapes() {
             painter.drag(source, target, window);
         }
         painter.wires(window);
-        let ringed = !self.props.options.read_only
-            && self.focus.is_focused(window)
-            && window.last_input_was_keyboard();
-        if ringed && let Some(slot) = self.cursor_slot() {
-            painter.ring(slot, window);
+        let ringed = self.takes_keys() && self.focus.is_focused(window) && window.last_input_was_keyboard();
+        if ringed && let Some(at) = self.cursor_at() {
+            painter.ring(at, window);
         }
     }
 }

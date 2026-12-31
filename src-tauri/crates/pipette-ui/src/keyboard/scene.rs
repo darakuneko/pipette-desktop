@@ -103,6 +103,16 @@ impl KeyShape {
         self.rotation.map_or(point, |rotation| rotation.apply(point))
     }
 
+    /// The upright rectangle around a part of the key, turned with it.
+    pub fn part_bounds(&self, part: Part) -> Rect {
+        match (part, self.inner) {
+            (Part::Inner, Some((inner, _))) => {
+                rect_around(corners(inner).into_iter().map(|point| self.place(point)))
+            }
+            _ => self.bounds,
+        }
+    }
+
     /// The point to aim at for `part`, such as for a test or a synthetic
     /// click: the centre of that part.
     pub fn part_point(&self, part: Part) -> Point {

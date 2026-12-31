@@ -168,3 +168,62 @@ pub fn run_tiles(wall: &Entity<TileWall>, count: usize, window: &mut Window, cx:
         dirty.update(cx, |_, cx| cx.notify());
     });
 }
+
+/// Times one frame after `change`, `runs` times, and reports the median and
+/// the longest.
+fn changes(
+    name: &str,
+    runs: usize,
+    window: &mut Window,
+    cx: &mut App,
+    mut change: impl FnMut(usize, &mut Window, &mut App),
+) {
+    let mut samples: Vec<Duration> = (0..runs)
+        .map(|run| {
+            change(run, window, cx);
+            let start = Instant::now();
+            window.draw(cx).clear(cx);
+            start.elapsed()
+        })
+        .collect();
+    samples.sort();
+    let millis = |at: usize| samples[at].as_secs_f64() * 1e3;
+    println!("{name:<44} median {:>8.1} ms   max {:>8.1} ms", millis(runs / 2), millis(runs - 1));
+}
+
+/// The 60-key turned split, as a layer switch, a tab switch and a zoom meet
+/// it. `show` puts the keyboard on the screen or takes it away.
+pub fn run_turned(
+    view: &Entity<KeyboardView>,
+    window: &mut Window,
+    cx: &mut App,
+    mut show: impl FnMut(bool, &mut Window, &mut App),
+) {
+    println!("--- 60-key turned split");
+    let legends = |layer: usize, window: &mut Window, cx: &mut App| {
+        view.update(cx, |view, cx| {
+            let props = layouts::turned_split(layer);
+            let mut next = view.props().clone();
+            next.legends = props.legends;
+            view.set_props(next, window, cx);
+        });
+    };
+    changes("first frame", 1, window, cx, |_, window, cx| {
+        view.update(cx, |view, cx| view.set_props(layouts::turned_split(0), window, cx));
+    });
+    changes("shown again", 10, window, cx, |_, window, cx| {
+        show(false, window, cx);
+        window.draw(cx).clear(cx);
+        show(true, window, cx);
+    });
+    changes("a layer never shown", 10, window, cx, |run, window, cx| legends(run + 1, window, cx));
+    changes("a layer shown before", 10, window, cx, |run, window, cx| legends(run % 2, window, cx));
+    changes("a keymap scale never used", 10, window, cx, |run, window, cx| {
+        set_scale(view, 1.01 + run as f64 * 0.01, window, cx);
+    });
+    changes("a UI zoom never used", 10, window, cx, |run, _, cx| {
+        pipette_ui::zoom::set_zoom_factor(101 + run as u32, cx);
+    });
+    pipette_ui::zoom::set_zoom_factor(100, cx);
+    set_scale(view, 1., window, cx);
+}

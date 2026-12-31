@@ -18,17 +18,17 @@ use std::time::Duration;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, AnyView, App, Bounds, Context, Entity, InputEvent, IntoElement, Keystroke, Modifiers,
-    MouseButton, MouseDownEvent, MouseMoveEvent, Render, SharedString, StyleRefinement, Window, WindowBounds,
+    AnyElement, App, Bounds, Context, Entity, InputEvent, IntoElement, Keystroke, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, Render, SharedString, StyleRefinement, Window, WindowBounds,
     WindowOptions, div, point, px, size,
 };
 use pipette_layout::{EncoderPos, MatrixPos};
 use pipette_ui::app;
 use pipette_ui::assets::Assets;
-use pipette_ui::components::RemStyled as _;
+use pipette_ui::components::{RemStyled as _, cached_view};
 use pipette_ui::keyboard::{
     Fill, Flash, Heatmap, HeatmapCell, KeyboardProps, KeyboardView, KeycodeTile, Part, Slot, TileHalf,
-    TileState, keyboard,
+    TileState, chart_series_color, keyboard,
 };
 use pipette_ui::metrics::{LINE_XS, RADIUS_XL, TEXT_XS, rem, space};
 use pipette_ui::theme::{self, ActivePalette as _, ColorScheme, ThemeSelection};
@@ -48,6 +48,8 @@ struct Example {
     tiles: bool,
     /// The tiles being timed, in place of everything else.
     wall: Option<Entity<bench::TileWall>>,
+    /// The boards are not drawn, to time showing them again.
+    hidden: bool,
 }
 
 const fn key(row: u32, col: u32) -> Slot {
@@ -76,11 +78,11 @@ fn states(cx: &App) -> Vec<(KeyboardProps, &'static str)> {
     marks.remapped = set(&[key(0, 7), key(4, 4)]);
     marks.dimmed = set(&[key(0, 8)]);
     marks.flash = Some(held_flash(&[key(0, 9), key(4, 6)], cx));
-    let finger = |css| Fill::from_css(css).expect("a colour");
+    let finger = |index| Fill::Hsl(chart_series_color(index, 8., ColorScheme::Light));
     marks.fills = Arc::new(HashMap::from([
         (key(0, 10), Fill::Duplicate),
-        (key(0, 11), finger("hsl(0, 60%, 60%)")),
-        (key(0, 12), finger("hsl(200, 60%, 60%)")),
+        (key(0, 11), finger(1.)),
+        (key(0, 12), finger(5.)),
     ]));
     let mut inner = layouts::virtual_keyboard();
     inner.marks.selected = Some(key(4, 4));
@@ -136,7 +138,7 @@ impl Example {
                 Board { view, caption: caption.into() }
             })
             .collect();
-        Self { boards, tiles: scene == "tiles", wall: None }
+        Self { boards, tiles: scene == "tiles", wall: None, hidden: false }
     }
 
     /// The pane the keymap editor puts a keyboard in.
@@ -220,9 +222,9 @@ impl Render for Example {
             .children(
                 self.wall
                     .clone()
-                    .map(|wall| AnyView::from(wall).cached(StyleRefinement::default().size_full())),
+                    .map(|wall| cached_view(&wall, StyleRefinement::default().size_full(), window)),
             )
-            .children(self.boards.iter().map(|board| Self::pane(board, window, cx)))
+            .children(self.boards.iter().filter(|_| !self.hidden).map(|board| Self::pane(board, window, cx)))
             .children(self.tiles.then(Self::picker))
     }
 }
@@ -310,13 +312,21 @@ fn main() {
         });
         cx.spawn(async move |cx| {
             let (window, example) = opened.await?;
-            // Let the window get its size and draw once.
-            cx.background_executor().timer(Duration::from_millis(500)).await;
+            // Let the window get its size and draw once; a timing also waits
+            // for the fonts of turned legends to be loaded, as they are by
+            // the time a keyboard is connected.
+            cx.background_executor().timer(Duration::from_millis(if bench { 3000 } else { 500 })).await;
             window.update(cx, |_, window, cx| {
                 window.draw(cx).clear(cx);
                 let view = example.read(cx).boards.first().map(|board| board.view.clone());
                 if let Some(view) = view {
                     if bench {
+                        bench::run_turned(&view, window, cx, |shown, _, cx| {
+                            example.update(cx, |example, cx| {
+                                example.hidden = !shown;
+                                cx.notify();
+                            });
+                        });
                         bench::run(&view, window, cx);
                         let wall = cx.new(|_| bench::TileWall(300));
                         example.update(cx, |example, cx| {

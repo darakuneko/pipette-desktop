@@ -5,7 +5,7 @@
 
 use std::cell::OnceCell;
 
-use gpui_kit::{App, Path, Pixels, Point, SharedString, Window, point, px};
+use gpui_kit::{Path, Pixels, Point, Window, point, px};
 use pipette_layout::geometry::Rotation;
 use pipette_layout::matrix_wires::{wire_node_radius, wire_stroke_width};
 
@@ -13,7 +13,7 @@ use super::draw::{Frame, polyline};
 use super::fill::Part;
 use super::labels::LabelRun;
 use super::scene::{KeyShape, Scene};
-use super::text::{ShapedText, Shaper, TurnedText};
+use super::text::{LabelFonts, ShapedText, Shaper, TurnedText};
 
 /// The legends of one key.
 pub(super) enum Legends {
@@ -35,8 +35,8 @@ pub(super) struct KeyPaths {
 
 #[derive(Default)]
 pub(super) struct Cache {
-    /// The scene revision, zoom and font the legends were built for.
-    legends_for: Option<(u64, u32, SharedString)>,
+    /// The scene revision, zoom and fonts the legends were built for.
+    legends_for: Option<(u64, u32, LabelFonts)>,
     legends: Vec<Legends>,
     wire_labels: Vec<Vec<ShapedText>>,
     /// The scene revision, zoom and widget origin the paths were built for.
@@ -53,14 +53,13 @@ impl Cache {
         scene: &Scene,
         revision: u64,
         frame: Frame,
-        family: SharedString,
+        fonts: LabelFonts,
         window: &mut Window,
-        _cx: &mut App,
     ) {
-        let legends_for = (revision, frame.zoom.to_bits(), family.clone());
+        let legends_for = (revision, frame.zoom.to_bits(), fonts.clone());
         if self.legends_for.as_ref() != Some(&legends_for) {
             self.legends_for = Some(legends_for);
-            self.build_legends(scene, frame, &family, window);
+            self.build_legends(scene, frame, &fonts, window);
             self.legend_builds += 1;
         }
         let paths_for = (revision, frame.zoom.to_bits(), frame.origin);
@@ -79,8 +78,8 @@ impl Cache {
         }
     }
 
-    fn build_legends(&mut self, scene: &Scene, frame: Frame, family: &SharedString, window: &mut Window) {
-        let shaper = Shaper::new(family.clone());
+    fn build_legends(&mut self, scene: &Scene, frame: Frame, fonts: &LabelFonts, window: &mut Window) {
+        let shaper = Shaper::new(fonts.clone());
         // Positions relative to the widget, so that moving it reshapes nothing.
         let local = Frame { origin: point(px(0.), px(0.)), ..frame };
         let upright = |run: &LabelRun, window: &mut Window| {
@@ -95,7 +94,7 @@ impl Cache {
                     shape.labels.iter().map(|run| (upright(run, window), run.part)).collect(),
                 ),
                 Some(rotation) => {
-                    Legends::Turned(turned(shape, rotation, &local, family, |run| upright(run, window)))
+                    Legends::Turned(turned(shape, rotation, &local, fonts, |run| upright(run, window)))
                 }
             })
             .collect();
@@ -133,7 +132,7 @@ fn turned(
     shape: &KeyShape,
     rotation: Rotation,
     local: &Frame,
-    family: &str,
+    fonts: &LabelFonts,
     mut shape_line: impl FnMut(&LabelRun) -> ShapedText,
 ) -> Vec<(TurnedText, Part)> {
     shape
@@ -143,7 +142,7 @@ fn turned(
             let width = f64::from((shape_line(run).width() / local.zoom).as_f32());
             let center = local.offset(rotation.apply((run.x, run.y)));
             let size = (run.size, width);
-            let picture = TurnedText::new(family, &run.text, size, rotation.degrees, center, local.zoom);
+            let picture = TurnedText::new(fonts, &run.text, size, rotation.degrees, center, local.zoom);
             (picture, run.part)
         })
         .collect()

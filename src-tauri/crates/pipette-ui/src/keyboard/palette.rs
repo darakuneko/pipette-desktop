@@ -6,7 +6,6 @@
 use gpui_kit::Rgba;
 
 use crate::theme::ColorScheme;
-use crate::theme::color::parse_css_color;
 
 /// Below this value, after the square root curve, a cell is not painted.
 pub const PALETTE_MIN_T: f64 = 0.05;
@@ -31,11 +30,6 @@ pub struct Hsl {
 }
 
 impl Hsl {
-    /// The CSS notation.
-    pub fn css(self) -> String {
-        format!("hsl({}, {}%, {}%)", self.hue, self.saturation, self.lightness)
-    }
-
     pub fn to_rgba(self) -> Rgba {
         let hue = self.hue.rem_euclid(360.);
         let saturation = (self.saturation / 100.).clamp(0., 1.);
@@ -46,14 +40,6 @@ impl Hsl {
             (lightness - chroma * (k - 3.).min(9. - k).clamp(-1., 1.)) as f32
         };
         Rgba { r: channel(0.), g: channel(8.), b: channel(4.), a: 1. }
-    }
-
-    /// Reads `hsl(h, s%, l%)`.
-    pub fn parse(value: &str) -> Option<Self> {
-        let inner = value.strip_prefix("hsl(")?.strip_suffix(')')?;
-        let mut parts = inner.split(',').map(|part| part.trim().trim_end_matches('%').parse::<f64>().ok());
-        let hsl = Self { hue: parts.next()??, saturation: parts.next()??, lightness: parts.next()?? };
-        (parts.next().is_none() && parse_css_color(value).is_some()).then_some(hsl)
     }
 }
 

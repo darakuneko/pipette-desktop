@@ -39,7 +39,7 @@ impl Slot {
 
 /// The keys that just changed. They flash once, for
 /// [`FLASH_DURATION`](super::FLASH_DURATION) from `started_at`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Flash {
     pub slots: Arc<HashSet<Slot>>,
     /// Taken from the app's clock (`BackgroundExecutor::now`). A new value
@@ -49,7 +49,10 @@ pub struct Flash {
 
 /// The states of the keys. Encoders know `selected`, `selected_mask_part`,
 /// `remapped`, `flash` and `dimmed` only.
-#[derive(Clone, Debug, Default)]
+///
+/// Two sets of marks are equal when they would paint the same; the shared
+/// values are compared by content.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct KeyMarks {
     pub selected: Option<Slot>,
     /// The selection is on the inner rectangle of a tap/hold key.
@@ -90,6 +93,10 @@ pub struct KeyboardOptions {
     pub simulated: bool,
     /// The name of the keyboard for assistive technology.
     pub label: SharedString,
+    /// Whether the keyboard takes the focus and the keys. Off where key
+    /// presses belong to someone else, as in a key tester or a typing test.
+    /// A read-only keyboard takes none either way.
+    pub keyboard_access: bool,
 }
 
 impl Default for KeyboardOptions {
@@ -103,6 +110,7 @@ impl Default for KeyboardOptions {
             picker: false,
             simulated: false,
             label: SharedString::default(),
+            keyboard_access: true,
         }
     }
 }
@@ -158,42 +166,55 @@ pub enum AuxButton {
     Right,
 }
 
-/// What the user did. `bounds` are the key's bounding box in window
-/// coordinates, for placing a bubble or a popover next to it.
+/// What the user did. `shape` is the index in [`Scene::shapes`](super::Scene)
+/// of the key that was hit: a layout may draw one position twice. `bounds`
+/// are that key's bounding box in window coordinates, for placing a bubble or
+/// a popover next to it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum KeyboardEvent {
     /// The left button went down on a part of a key.
     Press {
         slot: Slot,
+        shape: usize,
         part: Part,
         bounds: Bounds<Pixels>,
     },
     Click {
         slot: Slot,
+        shape: usize,
         part: Part,
         modifiers: ClickModifiers,
+        bounds: Bounds<Pixels>,
     },
+    /// Follows the second `Click` on the same key and part.
     DoubleClick {
         slot: Slot,
+        shape: usize,
         part: Part,
         bounds: Bounds<Pixels>,
     },
     AuxClick {
         slot: Slot,
+        shape: usize,
         part: Part,
         button: AuxButton,
         bounds: Bounds<Pixels>,
     },
     /// A left click that no key takes: beside the keys, released on another
     /// key than it pressed, or on a key of a read-only keyboard.
-    BackgroundClick,
-    /// The pointer is over a key. With `hover_outer_part_only` the inner
-    /// rectangle counts as outside.
+    BackgroundClick {
+        modifiers: ClickModifiers,
+    },
+    /// The pointer is over a part of a key; sent again for the other half of
+    /// a tap/hold key. With `hover_outer_part_only` the inner rectangle counts
+    /// as outside.
     HoverStart {
         slot: Slot,
+        shape: usize,
         part: Part,
         bounds: Bounds<Pixels>,
     },
+    /// Ends the last `HoverStart`; comes before the next one.
     HoverEnd,
     DragStart {
         from: Slot,

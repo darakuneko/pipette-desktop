@@ -27,8 +27,8 @@ fn a_short_movement_is_a_click_and_a_longer_one_a_drag(cx: &mut TestAppContext) 
     drag(&kb, cx, at, at + point(px(4.), px(0.)));
     assert_eq!(kb.read(cx, |view| view.dragging()), None);
     kb.up(cx, at + point(px(4.), px(0.)), MouseButton::Left);
-    let modifiers = ClickModifiers::default();
-    assert_eq!(acts(kb.events(cx)), [KeyboardEvent::Click { slot: PLAIN, part: Part::Outer, modifiers }]);
+    let clicked = kb.clicked(cx, PLAIN, Part::Outer);
+    assert_eq!(acts(kb.events(cx)), [clicked]);
 
     drag(&kb, cx, at, at + point(px(3.), px(3.)));
     assert_eq!(kb.read(cx, |view| view.dragging()), Some((PLAIN, Some(PLAIN))));
@@ -107,12 +107,16 @@ fn a_press_with_a_modifier_or_without_drag_to_swap_does_not_drag(cx: &mut TestAp
         kb.down_with(cx, a, MouseButton::Left, modifiers, 1);
         kb.move_to(cx, b, LEFT);
         assert_eq!(kb.read(cx, |view| view.dragging()), None);
-        kb.up(cx, b, MouseButton::Left);
+        kb.up_with(cx, b, MouseButton::Left, modifiers, 1);
     }
     kb.set_props(cx, |props| props.options.drag_swap = false);
     drag(&kb, cx, a, b);
     assert_eq!(kb.read(cx, |view| view.dragging()), None);
     kb.up(cx, b, MouseButton::Left);
-    let background = KeyboardEvent::BackgroundClick;
-    assert_eq!(acts(kb.events(cx)), vec![background; 4]);
+    // Released over another key: clicks no key takes, with their modifiers.
+    let background =
+        |ctrl, shift| KeyboardEvent::BackgroundClick { modifiers: ClickModifiers { ctrl, shift } };
+    let expected =
+        [background(true, false), background(false, true), background(true, false), background(false, false)];
+    assert_eq!(acts(kb.events(cx)), expected);
 }

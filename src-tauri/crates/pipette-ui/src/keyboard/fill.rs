@@ -4,9 +4,8 @@
 
 use gpui_kit::Rgba;
 
-use super::luminance::{inverts_on_hue, should_invert_text};
 use super::palette::Hsl;
-use crate::theme::color::{hex, parse_css_color};
+use crate::theme::color::hex;
 use crate::theme::{ColorScheme, Palette};
 
 /// The fill of a key that was pressed at least once: a fixed colour, the same
@@ -34,50 +33,30 @@ pub enum Fill {
     Color(Rgba),
 }
 
+/// Hues within 30 degrees of red keep the white label.
+fn is_red_hue(hue: f64) -> bool {
+    let normalised = ((hue % 360.) + 360.) % 360.;
+    normalised <= 30. || normalised >= 330.
+}
+
+/// The invert rule of a heatmap ramp colour of hue `hue`: both themes label
+/// the ramp near-black, except on the red tail, which takes a white label.
+pub fn inverts_on_hue(hue: f64, scheme: ColorScheme) -> bool {
+    (scheme == ColorScheme::Dark) != is_red_hue(hue)
+}
+
 impl Fill {
-    /// The fill a CSS value names, as the renderer passes custom fills.
-    pub fn from_css(value: &str) -> Option<Self> {
-        if let Some(hsl) = Hsl::parse(value) {
-            return Some(Self::Hsl(hsl));
-        }
-        let named = [
-            Self::Key,
-            Self::Hover,
-            Self::Mask,
-            Self::Selected,
-            Self::Highlighted,
-            Self::MultiSelected,
-            Self::Pressed,
-            Self::EverPressed,
-            Self::Duplicate,
-        ];
-        named
-            .into_iter()
-            .find(|fill| fill.token() == Some(value))
-            .or_else(|| parse_css_color(value).map(Self::Color))
-    }
-
-    /// The CSS value the renderer uses for a named fill.
-    pub fn token(self) -> Option<&'static str> {
-        Some(match self {
-            Self::Key => "var(--key-bg)",
-            Self::Hover => "var(--key-bg-hover)",
-            Self::Mask => "var(--key-mask-bg)",
-            Self::Selected => "var(--key-bg-active)",
-            Self::Highlighted => "var(--accent-alt)",
-            Self::MultiSelected => "var(--key-bg-multi-selected)",
-            Self::Pressed => "var(--success)",
-            Self::EverPressed => "#ccffcc",
-            Self::Duplicate => "var(--key-bg-duplicate)",
-            Self::Hsl(_) | Self::Color(_) => return None,
-        })
-    }
-
-    /// Whether the label on this fill takes the inverse colour.
+    /// Whether the label on this fill takes the inverse colour
+    /// (src/renderer/components/keyboard/fill-luminance.ts). Every new fill is
+    /// decided here for both themes; a colour of the owner's own keeps the
+    /// default label.
     pub fn inverts_label(self, scheme: ColorScheme) -> bool {
         match self {
+            Self::Key | Self::Hover | Self::Mask | Self::MultiSelected | Self::Color(_) => false,
+            Self::Selected | Self::Highlighted => true,
+            // Bright fills: the light theme's dark label still reads.
+            Self::Pressed | Self::EverPressed | Self::Duplicate => scheme == ColorScheme::Dark,
             Self::Hsl(hsl) => inverts_on_hue(hsl.hue, scheme),
-            _ => self.token().is_some_and(|token| should_invert_text(token, scheme)),
         }
     }
 

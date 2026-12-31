@@ -29,6 +29,7 @@ pub fn init(cx: &mut App) {
     crate::zoom::init(cx);
     crate::i18n::init(cx);
     theme::init(cx);
+    crate::keyboard::prime_turned_legends(cx);
 }
 
 /// The options of the main window: server-side decorations where the

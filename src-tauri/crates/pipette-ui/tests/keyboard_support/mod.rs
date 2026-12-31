@@ -9,12 +9,14 @@ use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Bounds, Context, Entity, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, TestAppContext, Window, div, point, px,
+    Bounds, Context, Entity, KeyDownEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, TestAppContext, Window, div, point, px,
 };
 use pipette_layout::geometry::{key_face_rect, key_rotation};
 use pipette_layout::{EncoderPos, KleKey, MatrixPos, parse_kle};
-use pipette_ui::keyboard::{KeyLegend, KeyboardEvent, KeyboardProps, KeyboardView, Part, Slot, keyboard};
+use pipette_ui::keyboard::{
+    ClickModifiers, KeyLegend, KeyboardEvent, KeyboardProps, KeyboardView, Part, Slot, keyboard,
+};
 
 use crate::common::{Fixture, Host, open_sized};
 
@@ -77,10 +79,27 @@ pub struct Screen {
     props: KeyboardProps,
     pub view: Option<Entity<KeyboardView>>,
     pub events: Vec<KeyboardEvent>,
+    /// Where the keyboard's pane is, and how tall it is before it clips.
+    pub left: f32,
+    pub height: f32,
+    /// Whether the keyboard is drawn at all.
+    pub shown: bool,
+    /// A panel over the keys right of the first column, as a popover is.
+    pub covered: bool,
+    /// The keys that reach the app around the keyboard, as "ctrl-z".
+    pub typed: Vec<String>,
 }
 
 /// The widget's top left corner in the window.
 pub const ORIGIN: f32 = 40.;
+
+/// A keystroke as "ctrl-shift-z".
+fn typed(keystroke: &Keystroke) -> String {
+    let held = keystroke.modifiers;
+    let names = [(held.control, "ctrl-"), (held.alt, "alt-"), (held.shift, "shift-")];
+    let held: String = names.into_iter().filter(|(on, _)| *on).map(|(_, name)| name).collect();
+    held + &keystroke.key
+}
 
 fn draw(screen: &mut Screen, window: &mut Window, cx: &mut Context<Host<Screen>>) -> gpui_kit::AnyElement {
     let view = match &screen.view {
@@ -94,10 +113,22 @@ fn draw(screen: &mut Screen, window: &mut Window, cx: &mut Context<Host<Screen>>
             view
         }
     };
+    let pane = div()
+        .absolute()
+        .left(px(screen.left))
+        .top(px(ORIGIN))
+        .h(px(screen.height))
+        .w(px(700.))
+        .overflow_hidden();
+    let panel = div().occlude().absolute().left(px(94.)).top(px(0.)).w(px(300.)).h(px(600.));
     div()
         .size_full()
         .relative()
-        .child(div().absolute().left(px(ORIGIN)).top(px(ORIGIN)).child(keyboard(&view, window, cx)))
+        .on_key_down(cx.listener(|host, event: &KeyDownEvent, _, _| {
+            host.state.typed.push(typed(&event.keystroke));
+        }))
+        .children(screen.shown.then(|| pane.child(keyboard(&view, window, cx))))
+        .children(screen.covered.then_some(panel))
         .into_any_element()
 }
 
@@ -107,8 +138,74 @@ pub struct Kb {
 
 impl Kb {
     pub fn open(cx: &mut TestAppContext, props: KeyboardProps) -> Self {
-        let screen = Screen { props, view: None, events: Vec::new() };
+        let screen = Screen {
+            props,
+            view: None,
+            events: Vec::new(),
+            left: ORIGIN,
+            height: 620.,
+            shown: true,
+            covered: false,
+            typed: Vec::new(),
+        };
         Self { ui: open_sized(cx, (900., 700.), screen, draw) }
+    }
+
+    /// Changes what is around the keyboard and draws again.
+    pub fn change(&self, cx: &mut TestAppContext, change: impl FnOnce(&mut Screen)) {
+        self.ui.host.update(cx, |host, cx| {
+            change(&mut host.state);
+            cx.notify();
+        });
+        self.ui.frame(cx);
+    }
+
+    /// The index of a key's shape, and its bounds in the window.
+    pub fn shape(&self, cx: &mut TestAppContext, slot: Slot) -> (usize, Bounds<Pixels>) {
+        self.read(cx, |view| {
+            let shape = view.scene().find(slot).expect("a key");
+            (shape, view.shape_bounds(shape).expect("drawn"))
+        })
+    }
+
+    pub fn clicked(&self, cx: &mut TestAppContext, slot: Slot, part: Part) -> KeyboardEvent {
+        self.clicked_with(cx, slot, part, ClickModifiers::default())
+    }
+
+    pub fn clicked_with(
+        &self,
+        cx: &mut TestAppContext,
+        slot: Slot,
+        part: Part,
+        modifiers: ClickModifiers,
+    ) -> KeyboardEvent {
+        let (shape, bounds) = self.shape(cx, slot);
+        KeyboardEvent::Click { slot, shape, part, modifiers, bounds }
+    }
+
+    pub fn hover_start(&self, cx: &mut TestAppContext, slot: Slot, part: Part) -> KeyboardEvent {
+        let (shape, bounds) = self.shape(cx, slot);
+        KeyboardEvent::HoverStart { slot, shape, part, bounds }
+    }
+
+    pub fn double_clicked(&self, cx: &mut TestAppContext, slot: Slot, part: Part) -> KeyboardEvent {
+        let (shape, bounds) = self.shape(cx, slot);
+        KeyboardEvent::DoubleClick { slot, shape, part, bounds }
+    }
+
+    /// Draws what changed and replays the cached rest, as the app does.
+    pub fn draw_changes(&self, cx: &mut TestAppContext) {
+        self.ui.with(cx, |window, cx| window.draw(cx).clear(cx));
+    }
+
+    /// Moves to a key, then presses there and moves to another with the button
+    /// held.
+    pub fn drag(&self, cx: &mut TestAppContext, from: Slot, to: Slot) -> Point<Pixels> {
+        let (a, b) = (self.at(cx, from, Part::Outer), self.at(cx, to, Part::Outer));
+        self.move_to(cx, a, None);
+        self.down(cx, a, MouseButton::Left);
+        self.move_to(cx, b, Some(MouseButton::Left));
+        b
     }
 
     pub fn view(&self, cx: &mut TestAppContext) -> Entity<KeyboardView> {
@@ -223,6 +320,10 @@ impl Kb {
 pub fn to_window(view: &KeyboardView, (x, y): (f64, f64), zoom: f32) -> Point<Pixels> {
     let bounds = view.scene().bounds;
     point(px(ORIGIN + (x - bounds.origin_x) as f32 * zoom), px(ORIGIN + (y - bounds.origin_y) as f32 * zoom))
+}
+
+pub fn background() -> KeyboardEvent {
+    KeyboardEvent::BackgroundClick { modifiers: ClickModifiers::default() }
 }
 
 /// The events that name what was done, without presses and hover.

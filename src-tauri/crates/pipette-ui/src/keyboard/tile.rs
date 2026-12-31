@@ -10,9 +10,10 @@ use std::sync::Arc;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, Bounds, ClickEvent, ElementId, Global, InteractiveElement as _, IntoElement, LineLayout,
-    ParentElement as _, Pixels, Rems, RenderOnce, Rgba, Role, SharedString, StatefulInteractiveElement as _,
-    Styled as _, TestSupportExt as _, TextRun, Window, black, canvas, div, point,
+    App, Bounds, ClickEvent, ElementId, Font, FontWeight, Global, InteractiveElement as _, IntoElement,
+    LineLayout, ParentElement as _, Pixels, Rems, RenderOnce, Rgba, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, TextRun, Window, WindowId, black,
+    canvas, div, point,
 };
 
 use super::data::ClickModifiers;
@@ -42,7 +43,8 @@ pub enum TileEvent {
         half: Option<TileHalf>,
         modifiers: ClickModifiers,
     },
-    /// Follows the second `Click` of a double click.
+    /// Follows the second `Click` of a double click: both on this tile and
+    /// half.
     DoubleClick {
         half: Option<TileHalf>,
     },
@@ -51,7 +53,11 @@ pub enum TileEvent {
         half: Option<TileHalf>,
         bounds: Bounds<Pixels>,
     },
-    HoverEnd,
+    /// The pointer left the tile or half. It comes before the `HoverStart`
+    /// of the one it went to.
+    HoverEnd {
+        half: Option<TileHalf>,
+    },
 }
 
 /// The events of every tile of a picker, with the id of the tile.
@@ -166,20 +172,19 @@ impl KeycodeTile {
 /// The shaped lines of one legend.
 type Lines = Rc<[Arc<LineLayout>]>;
 
-/// Shaped legends by label, size and font family.
+/// Shaped legends by label, size and font.
 #[derive(Default)]
-struct Labels(HashMap<(SharedString, u32, SharedString), Lines>);
+struct Labels(HashMap<(SharedString, u32, Font), Lines>);
 
 impl Global for Labels {}
 
 /// The shaped lines of a legend, at most four.
 fn shaped(label: &SharedString, size: Pixels, window: &mut Window, cx: &mut App) -> Lines {
-    let mut font = window.text_style().font();
-    let key = (label.clone(), size.as_f32().to_bits(), font.family.clone());
+    let font = Font { weight: FontWeight::NORMAL, ..window.text_style().font() };
+    let key = (label.clone(), size.as_f32().to_bits(), font.clone());
     if let Some(lines) = cx.try_global::<Labels>().and_then(|labels| labels.0.get(&key)) {
         return lines.clone();
     }
-    font.weight = gpui_kit::FontWeight::NORMAL;
     let lines: Lines = label
         .split('\n')
         .take(4)
@@ -242,6 +247,58 @@ fn legend_canvas(label: SharedString, color: Rgba) -> impl IntoElement {
     .size_full()
 }
 
+/// A tile, or a half of one.
+#[derive(Clone, PartialEq)]
+struct Target {
+    tile: ElementId,
+    half: Option<TileHalf>,
+}
+
+/// What the pointer did last on the tiles of each window: tiles report their
+/// hover in the order GPUI finds it, which need not end one before the next
+/// begins.
+#[derive(Default)]
+struct Pointed {
+    hovered: HashMap<WindowId, (Target, TileHandler)>,
+    clicked: HashMap<WindowId, Target>,
+}
+
+impl Global for Pointed {}
+
+fn hover_tile(
+    target: Target,
+    hovered: bool,
+    bounds: Bounds<Pixels>,
+    handler: &TileHandler,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let id = window.window_handle().window_id();
+    let pointed = cx.default_global::<Pointed>();
+    if hovered {
+        let previous = pointed.hovered.insert(id, (target.clone(), handler.clone()));
+        if let Some((previous, handler)) = previous {
+            handler(&previous.tile, &TileEvent::HoverEnd { half: previous.half }, window, cx);
+        }
+        handler(&target.tile, &TileEvent::HoverStart { half: target.half, bounds }, window, cx);
+    } else if pointed.hovered.get(&id).is_some_and(|(current, _)| *current == target) {
+        pointed.hovered.remove(&id);
+        handler(&target.tile, &TileEvent::HoverEnd { half: target.half }, window, cx);
+    }
+}
+
+fn click_tile(target: Target, event: &ClickEvent, handler: &TileHandler, window: &mut Window, cx: &mut App) {
+    let id = window.window_handle().window_id();
+    let repeated =
+        cx.default_global::<Pointed>().clicked.insert(id, target.clone()).as_ref() == Some(&target);
+    let modifiers = ClickModifiers::from(event.modifiers());
+    let half = target.half;
+    handler(&target.tile, &TileEvent::Click { half, modifiers }, window, cx);
+    if event.click_count() == 2 && repeated {
+        handler(&target.tile, &TileEvent::DoubleClick { half }, window, cx);
+    }
+}
+
 /// A focusable button with its events; `half` names it within its tile.
 fn button(
     element_id: ElementId,
@@ -266,24 +323,15 @@ fn button(
             .bottom(out)
             .left(out)
     };
-    let (click_tile, click) = (tile.clone(), handler.clone());
-    let hover_tile = tile.clone();
+    let target = Target { tile: tile.clone(), half };
+    let (clicked, click) = (target.clone(), handler.clone());
     root.relative()
         .child(measure)
         .on_click(move |event: &ClickEvent, window, cx| {
-            let modifiers = ClickModifiers::from(event.modifiers());
-            click(&click_tile, &TileEvent::Click { half, modifiers }, window, cx);
-            if event.click_count() == 2 {
-                click(&click_tile, &TileEvent::DoubleClick { half }, window, cx);
-            }
+            click_tile(clicked.clone(), event, &click, window, cx);
         })
         .on_hover(move |hovered, window, cx| {
-            let event = if *hovered {
-                TileEvent::HoverStart { half, bounds: area.get() }
-            } else {
-                TileEvent::HoverEnd
-            };
-            handler(&hover_tile, &event, window, cx);
+            hover_tile(target.clone(), *hovered, area.get(), &handler, window, cx);
         })
 }
 
@@ -358,5 +406,48 @@ impl RenderOnce for KeycodeTile {
                     .into_any_element()
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::base::Root;
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{AppContext as _, Context, FontFeatures, Render, TestAppContext, px, size};
+
+    use super::*;
+
+    struct Tiles(usize);
+
+    impl Render for Tiles {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let step = self.0;
+            div()
+                .when(step == 1, |tiles| tiles.italic())
+                .when(step == 2, |tiles| tiles.font_features(FontFeatures::disable_ligatures()))
+                .child(KeycodeTile::new("a", "A"))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn legends_are_shaped_once_for_each_font(cx: &mut TestAppContext) {
+        cx.update(crate::app::init);
+        let mut tiles = None;
+        let window = cx.open_window(size(px(300.), px(200.)), |window, cx| {
+            let view = cx.new(|_| Tiles(0));
+            tiles = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let tiles = tiles.expect("the window was built");
+        let mut shaped = Vec::new();
+        for step in [0, 0, 1, 2] {
+            tiles.update(cx, |tiles, cx| {
+                tiles.0 = step;
+                cx.notify();
+            });
+            cx.update_window(window.into(), |_, window, cx| window.render_frame(cx)).expect("open");
+            shaped.push(cx.update(|cx| cx.global::<Labels>().0.len()));
+        }
+        assert_eq!(shaped, [1, 1, 2, 3]);
     }
 }

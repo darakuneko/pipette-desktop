@@ -17,7 +17,8 @@
 //! bubble opening, a sliding toggle) is rendered again with every view above
 //! it, and every other view that is not cached. Make each heavy pane (the
 //! keymap, a picker, a long list) a view of its own and draw it with
-//! `AnyView::cached`, so that it is rendered again only when it changes, and
+//! [`components::cached_view`], so that it is rendered again only when it
+//! changes and a screen reader still finds what is in it, and
 //! draw the shared [`components::HoverBubble`] outside it. The spinner turns
 //! without any view being rendered.
 
