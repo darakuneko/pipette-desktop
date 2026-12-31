@@ -283,6 +283,59 @@ export function serializeMacro(actions: MacroAction[], vialProtocol: number): nu
   return bytes
 }
 
+/** `actions` without the text, tap, down and up actions that are empty. */
+function withoutEmptyActions(actions: MacroAction[]): MacroAction[] {
+  return actions.filter((action) => {
+    if (action.type === 'delay') return true
+    return action.type === 'text' ? action.text !== '' : action.keycodes.length > 0
+  })
+}
+
+/** Whether the actions that `bytes` read as stand for every one of them. A
+ *  macro with more, such as an unknown control sequence, cannot be edited
+ *  without losing it. */
+export function macroShowsAll(bytes: number[], vialProtocol: number): boolean {
+  const written = deserializeMacro(bytes, vialProtocol).flatMap((action) =>
+    // Text is read one byte to a character.
+    action.type === 'text' ? Array.from(action.text, (c) => c.charCodeAt(0)) : serializeAction(action, vialProtocol))
+  return written.length === bytes.length && written.every((byte, i) => byte === bytes[i])
+}
+
+/** Whether the macro bytes `bytes` read as `actions`, empty actions aside. */
+export function macroReadsAs(bytes: number[], actions: MacroAction[], vialProtocol: number): boolean {
+  const content = (list: MacroAction[]): string => JSON.stringify(withoutEmptyActions(list).map((action) => {
+    if (action.type === 'delay') return [action.type, action.delay]
+    return action.type === 'text' ? [action.type, action.text] : [action.type, ...action.keycodes]
+  }))
+  return content(deserializeMacro(bytes, vialProtocol)) === content(actions)
+}
+
+/** `macros` as a NUL-separated buffer to replace `stored`. A macro whose
+ *  bytes in `stored` read as its actions keeps those bytes: they can hold
+ *  what no action stands for, such as an unknown control sequence, and text
+ *  that `storableMacro` leaves out. A macro in `cleared` keeps none, though
+ *  bytes that no action stands for read as no actions. */
+export function serializeMacrosOver(
+  stored: number[], macros: MacroAction[][], vialProtocol: number, cleared?: ReadonlySet<number>,
+): number[] {
+  const old = splitMacroBuffer(stored, macros.length)
+  return macros.flatMap((actions, i) => {
+    const bytes = old[i]
+    const kept = bytes && !cleared?.has(i) && macroReadsAs(bytes, actions, vialProtocol)
+    return [...(kept ? bytes : serializeMacro(actions, vialProtocol)), 0]
+  })
+}
+
+/** `macros` as the buffer `written` holds them: the actions that a macro's
+ *  bytes read as, and `storableMacro` of the others. */
+export function heldMacros(written: number[], macros: MacroAction[][], vialProtocol: number): MacroAction[][] {
+  const split = splitMacroBuffer(written, macros.length)
+  return macros.map((actions, i) => {
+    const content = withoutEmptyActions(actions)
+    return macroReadsAs(split[i] ?? [], content, vialProtocol) ? content : storableMacro(actions, vialProtocol)
+  })
+}
+
 /** Serialize all macros into a NUL-separated buffer. */
 export function serializeAllMacros(macros: MacroAction[][], vialProtocol: number): number[] {
   const buffer: number[] = []
@@ -360,10 +413,36 @@ export function jsonToMacroActions(json: string): MacroAction[] | null {
   return actions
 }
 
+/** The actions of each macro of a stored file. `macroJson` names them; a
+ *  macro that cannot be read from it in full, such as one with an unknown
+ *  keycode name or a control character in its text, is read from the file's
+ *  bytes `macros` where the file has them. */
+export function macrosOfFile(macroJson: unknown[][], macros: number[], vialProtocol: number): MacroAction[][] {
+  const split = splitMacroBuffer(macros, macroJson.length)
+  return macroJson.map((macro, i) => {
+    const json = JSON.stringify(macro)
+    const actions = jsonToMacroActions(json)
+    if (actions && !hasUnknownKeycodeName(json)) return actions
+    const bytes = split[i]
+    return bytes ? deserializeMacro(bytes, vialProtocol) : actions ?? []
+  })
+}
+
+/** The names that stand for no key. */
+const NO_KEY_NAME = /^(KC_NO|0+|0x0+)$/
+
+/** Whether `json`, which `jsonToMacroActions` takes, names a keycode that
+ *  `deserialize` does not know and so reads as KC_NO. */
+function hasUnknownKeycodeName(json: string): boolean {
+  return (JSON.parse(json) as [string, ...string[]][]).some(([tag, ...names]) =>
+    (tag === 'tap' || tag === 'down' || tag === 'up')
+    && names.some((name) => deserialize(name) === 0 && !NO_KEY_NAME.test(name)))
+}
+
 /** The macro actions a person typed or imported as `json`, or null when it
- *  is not macro JSON or has a keycode a macro on a `vialProtocol` keyboard
- *  cannot hold. */
+ *  is not macro JSON, has an unknown keycode name, or has a keycode a macro
+ *  on a `vialProtocol` keyboard cannot hold. */
 export function parseMacroInput(json: string, vialProtocol: number): MacroAction[] | null {
   const actions = jsonToMacroActions(json)
-  return actions && macroKeycodesFit(actions, vialProtocol) ? actions : null
+  return actions && !hasUnknownKeycodeName(json) && macroKeycodesFit(actions, vialProtocol) ? actions : null
 }
