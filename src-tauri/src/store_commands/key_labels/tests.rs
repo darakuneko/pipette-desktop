@@ -160,3 +160,17 @@ fn an_export_writes_where_the_dialog_points() {
     assert_eq!(t.requests()[0].title, "Export Key Label");
     assert_eq!(t.requests()[0].filters, json_filters_named());
 }
+
+#[test]
+fn an_export_replaces_the_chosen_file_instead_of_writing_into_it() {
+    let user_data = TempDir::new().unwrap();
+    let target = user_data.path().join("out.json");
+    let witness = user_data.path().join("witness.json");
+    std::fs::write(&target, "old").unwrap();
+    std::fs::hard_link(&target, &witness).unwrap();
+    let t = test_app(user_data.path(), vec![target.clone()]);
+    block_on(key_label_store_list(t.stores())).unwrap();
+    block_on(key_label_store_export(t.stores(), t.dialogs(), Some(json!("qwerty")))).unwrap();
+    assert!(std::fs::read_to_string(&target).unwrap().contains("QWERTY"));
+    assert_eq!(std::fs::read_to_string(&witness).unwrap(), "old");
+}

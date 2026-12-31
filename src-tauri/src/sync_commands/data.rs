@@ -12,6 +12,7 @@
 
 use std::sync::Arc;
 
+use pipette_fs::write_user_file;
 use pipette_keyboard_stores::StoreContext;
 use pipette_sync::codec::EnvelopeCrypto;
 use pipette_sync::dispatch::UnitSync;
@@ -73,7 +74,7 @@ fn export(stores: &StoreContext, dialogs: &Dialogs) -> Result<(), String> {
     };
     let Some(path) = dialogs.show(request) else { return Ok(()) };
     let text = export_text(categories, stores.now_ms());
-    std::fs::write(path, text).map_err(|err| err.to_string())
+    write_user_file(&path, text.as_bytes()).map_err(|err| err.to_string())
 }
 
 #[tauri::command]

@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use pipette_entry_store::{Entry, safe_filename};
+use pipette_fs::write_user_file;
 use pipette_js_json::{JsString, Object, Value};
 
 use crate::result::{ErrorCode, PackError, PackResult};
@@ -90,7 +91,7 @@ pub(crate) fn export(
     let default_name =
         format!("{}-{}.json", file.prefix, safe_filename(&name.to_string_lossy(), file.fallback));
     let Some(path) = choose(&default_name) else { return Ok(Err(PackError::io("cancelled"))) };
-    if let Err(err) = std::fs::write(&path, text) {
+    if let Err(err) = write_user_file(&path, text.as_bytes()) {
         return Ok(Err(PackError::from_io(&err)));
     }
     let mut data = Object::new();
