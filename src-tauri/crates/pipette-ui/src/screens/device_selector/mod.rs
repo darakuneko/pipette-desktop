@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The list of keyboards, shown while nothing is open (DeviceSelector.tsx).
-//! Its Analyze tab, and the saved files of the File tab, are not built yet.
+//! The list of keyboards, shown while nothing is open (DeviceSelector.tsx),
+//! with the Data and Settings windows its header opens. Its Analyze tab, and
+//! the saved files of the File tab, are not built yet.
 
 mod errors;
 mod parts;
+mod windows;
 
 use std::path::{Path, PathBuf};
 
@@ -16,11 +18,13 @@ use gpui_kit::{
 use pipette_session::{ConnectStage, Connection, Device};
 
 use errors::{Dismissal, ErrorPlace, place_of};
+use windows::Windows;
 
 use crate::components::RemStyled as _;
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS_2XL, TEXT_SM, TEXT_XS, rem, space};
-use crate::state::app_state;
+use crate::screens::settings_windows::sync_banner;
+use crate::state::{app_state, settings_sync};
 use crate::theme::ActivePalette as _;
 
 /// The height of the device list (`min-h-device-list`).
@@ -47,20 +51,36 @@ pub(super) struct DeviceSelector {
     dismiss_file: Dismissal,
     dismiss_device: Dismissal,
     scroll: ScrollHandle,
+    windows: Windows,
     _session: Subscription,
+    _sync: Subscription,
 }
 
 impl DeviceSelector {
     pub(super) fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
         let session = app_state(cx).session.clone();
-        let session = cx.observe(&session, |_, _, cx| cx.notify());
+        let session = cx.observe(&session, |this: &mut Self, session, cx| {
+            // The windows belong to the list: they go once a keyboard is open.
+            let connection = &session.read(cx).snapshot().connection;
+            if !matches!(
+                connection,
+                Connection::Disconnected | Connection::Connecting { stage: ConnectStage::Opening, .. }
+            ) {
+                this.windows.close(cx);
+            }
+            cx.notify();
+        });
+        let sync = settings_sync::model(cx);
+        let sync = cx.observe(&sync, |_, _, cx| cx.notify());
         Self {
             tab: Tab::default(),
             file_error: None,
             dismiss_file: Dismissal::default(),
             dismiss_device: Dismissal::default(),
             scroll: ScrollHandle::new(),
+            windows: Windows::default(),
             _session: session,
+            _sync: sync,
         }
     }
 
@@ -253,7 +273,10 @@ impl Render for DeviceSelector {
         let warning = at(ErrorPlace::Warning);
         let file_error = self.error_box("file-load-error", ErrorPlace::File, file_message, cx);
         let device_error = self.error_box("device-error", ErrorPlace::Device, device_message, cx);
-        let header = self.header(cx);
+        let header = self.header(connecting, cx);
+        let sync_status = self.sync_status(cx);
+        // Over the top edge: the list fills the whole window.
+        let banner = sync_banner(cx).map(|banner| div().absolute().top_0().left_0().right_0().child(banner));
         let tabs = self.tabs(cx);
         let content = match self.tab {
             Tab::Keyboard => Some(self.keyboard_tab(&snapshot.devices, connecting, cx)),
@@ -293,8 +316,10 @@ impl Render for DeviceSelector {
             .child(tabs)
             .children(content)
             .children(warning)
+            .children(sync_status)
             .children(udev);
         div()
+            .relative()
             .flex_1()
             .w_full()
             .flex()
@@ -303,6 +328,8 @@ impl Render for DeviceSelector {
             .justify_center()
             .bg(palette.surface)
             .child(card)
+            .children(banner)
+            .children(self.windows.elements())
     }
 }
 

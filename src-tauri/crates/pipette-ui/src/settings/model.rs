@@ -47,7 +47,13 @@ pub struct ToolsConfig {
 impl ToolsConfig {
     /// The settings of `config`, with the app's default for what it lacks.
     pub fn read(config: &Object) -> Self {
-        let value = |key: &str| config.get(key).or_else(|| DEFAULTS.values.get(key));
+        Self::read_with(|key| config.get(key))
+    }
+
+    /// The settings of the values `stored` gives, with the app's default for
+    /// what it lacks.
+    pub fn read_with<'a>(stored: impl Fn(&str) -> Option<&'a Value>) -> Self {
+        let value = |key: &str| stored(key).or_else(|| DEFAULTS.values.get(key));
         let flag = |key: &str| value(key).is_some_and(Value::is_truthy);
         let text = |key: &str, fallback: &str| {
             value(key).and_then(Value::as_str).filter(|v| !v.is_empty()).unwrap_or(fallback).to_owned()

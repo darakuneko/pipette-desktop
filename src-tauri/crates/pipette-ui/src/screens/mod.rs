@@ -10,6 +10,7 @@ mod keymap;
 mod lock_confirm;
 mod quitting;
 mod root;
+mod settings_windows;
 mod spinner;
 mod status_bar;
 mod tracked;

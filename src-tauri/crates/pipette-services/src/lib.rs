@@ -67,6 +67,8 @@ mod quit;
 pub mod shutdown;
 pub mod stores;
 pub mod sync;
+#[cfg(feature = "test-support")]
+pub mod test_support;
 pub mod typing_datasets;
 
 #[cfg(test)]

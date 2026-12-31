@@ -23,6 +23,12 @@ pipette-app-config = { path = "../pipette-app-config" }
 pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
 pipette-entry-store = { path = "../pipette-entry-store" }
 pipette-net = { path = "../pipette-net" }
+# What the Settings and Data windows ask of the sync (src/state).
+pipette-drive = { path = "../pipette-drive" }
+pipette-google-auth = { path = "../pipette-google-auth" }
+pipette-secret-store = { path = "../pipette-secret-store" }
+pipette-sync = { path = "../pipette-sync" }
+pipette-sync-runtime = { path = "../pipette-sync-runtime" }
 pipette-fs = { path = "../pipette-fs" }
 pipette-logger = { path = "../pipette-logger" }
 # Starting at sign-in.
@@ -83,9 +89,9 @@ raw-window-handle = "=0.6.2"
 x11rb = { version = "=0.14.0", default-features = false }
 
 [features]
-# Forcing the app's own title bar on a decorated window, for the tests and the
-# gallery.
-test-support = []
+# Forcing the app's own title bar on a decorated window, and the services on a
+# test's fakes, for the tests and the gallery.
+test-support = ["pipette-services/test-support"]
 # The development tools, as in the Tauri app: the endpoint variables that
 # point the sync at servers on the loopback interface and the plain-text key
 # file. build.rs refuses it in the release profile.
@@ -105,6 +111,9 @@ serde_json = "=1.0.154"
 pipette-hid = { path = "../pipette-hid", features = ["test-util"] }
 pipette-virtual-device = { workspace = true }
 pipette-protocol = { path = "../pipette-protocol" }
+# The in-memory Drive and key store of the Settings and Data window tests.
+pipette-drive = { path = "../pipette-drive", features = ["test-util"] }
+pipette-secret-store = { path = "../pipette-secret-store", features = ["test-util"] }
 tempfile = { workspace = true }
 
 [lints]

@@ -214,6 +214,7 @@ impl Render for RootView {
             .children(overlay)
             .child(self.record.clone())
             .child(self.unlock.clone())
+            .child(super::settings_windows::overlay(window, cx))
             .children(lock_confirm(cx))
             .children(file_question(cx))
     }

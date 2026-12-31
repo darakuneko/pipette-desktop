@@ -22,12 +22,13 @@ use crate::screens::tracked::tracked;
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
 impl DeviceSelector {
-    pub(super) fn header(&self, cx: &App) -> impl IntoElement + use<> {
+    /// The title with the buttons of the Data and Settings windows, off while
+    /// a keyboard is being opened.
+    pub(super) fn header(&self, connecting: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let palette = cx.palette();
-        // The Data and Settings dialogs are not built yet.
         let button = |id: &'static str, icon: IconName, label: SharedString| {
             BaseButton::new(id)
-                .disabled(true)
+                .disabled(connecting)
                 .accessibility_label(label.clone())
                 .flex()
                 .items_center()
@@ -41,10 +42,25 @@ impl DeviceSelector {
                 .line_height(LINE_SM)
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.content_muted)
-                .opacity(0.5)
+                .map(|this| {
+                    if connecting {
+                        this.opacity(0.5)
+                    } else {
+                        this.cursor_pointer().hover(move |style| {
+                            style
+                                .border_color(palette.edge)
+                                .bg(palette.surface_dim)
+                                .text_color(palette.content_secondary)
+                        })
+                    }
+                })
                 .child(Icon::new(icon).size(ICON_SM).color(palette.content_muted))
                 .child(label)
         };
+        let data = button("data-button", IconName::Database, cx.t("dataModal.title"))
+            .on_click(cx.listener(|this, _, window, cx| this.open_data(window, cx)));
+        let settings = button("settings-button", IconName::Settings, cx.t("settings.title"))
+            .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx)));
         div()
             .mb(space(7.))
             .flex()
@@ -58,14 +74,7 @@ impl DeviceSelector {
                     .text_color(palette.content)
                     .child(cx.t("app.title")),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(space(1.))
-                    .child(button("data-button", IconName::Database, cx.t("dataModal.title")))
-                    .child(button("settings-button", IconName::Settings, cx.t("settings.title"))),
-            )
+            .child(div().flex().items_center().gap(space(1.)).child(data).child(settings))
     }
 
     pub(super) fn tabs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {

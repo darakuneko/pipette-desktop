@@ -76,6 +76,9 @@ pipette-native = { path = "../pipette-native" }
 # PIPETTE_DEV_KEYSTORE=file, the Hub URL override, the Hub test account and
 # the PIPETTE_E2E mark. A release build must not turn this on.
 dev-tools = ["pipette-net/url-override", "pipette-secret-store/dev-keystore"]
+# Services on a test's key store, sign-in and Drive (src/test_support.rs),
+# for the tests of a user interface.
+test-support = []
 
 [dev-dependencies]
 pipette-drive = { path = "../pipette-drive", features = ["test-util"] }

@@ -6,6 +6,7 @@ mod appearance;
 mod autostart;
 mod backend;
 mod config;
+pub mod data_model;
 mod editor;
 pub mod favorites;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
@@ -19,6 +20,8 @@ pub mod os;
 pub mod qmk_form;
 pub mod refusal;
 mod session;
+pub mod settings_notices;
+pub mod settings_sync;
 pub mod single_instance;
 pub mod start;
 #[cfg(test)]
@@ -174,6 +177,7 @@ pub fn show_window(cx: &mut App) {
 }
 
 fn service_event(event: &Event, cx: &mut App) {
+    settings_sync::service_event(event, cx);
     let state = app_state(cx);
     state.backend().forward(event);
     let (appearance, labels) = (state.appearance.clone(), state.labels.clone());

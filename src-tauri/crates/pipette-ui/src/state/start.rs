@@ -172,6 +172,7 @@ pub fn run(user_data: PathBuf) -> ExitCode {
         crate::app::init(cx);
         super::init(backend, inbound, os, cx);
         super::open_first_window(cx);
+        super::settings_sync::start_at_launch(cx);
         services.start_hub_background();
         cx.on_app_quit(move |cx| {
             report.store(super::has_failed(cx), Ordering::SeqCst);

@@ -139,6 +139,15 @@ impl Backend {
     /// Builds and starts the services, then the session, in the order of the
     /// Tauri app.
     pub fn start(deps: BackendDeps) -> Result<(Self, UnboundedReceiver<Inbound>), BackendError> {
+        Self::start_with(deps, Services::new)
+    }
+
+    /// [`Backend::start`] with the services `build` makes, as a test makes
+    /// them on its fakes.
+    pub fn start_with(
+        deps: BackendDeps,
+        build: impl FnOnce(ServicesDeps) -> Result<Services, OtherDirectory>,
+    ) -> Result<(Self, UnboundedReceiver<Inbound>), BackendError> {
         let BackendDeps { user_data, lock, config, hid } = deps;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .thread_name("pipette-runtime")
@@ -156,7 +165,7 @@ impl Backend {
         } else {
             ReqwestClient::new(Limits::DEFAULT, user_agent)
         };
-        let services = Arc::new(Services::new(ServicesDeps {
+        let services = Arc::new(build(ServicesDeps {
             user_data: user_data.clone(),
             lock,
             app_version: APP_VERSION.to_owned(),

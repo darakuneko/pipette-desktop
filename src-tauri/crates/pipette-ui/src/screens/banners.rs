@@ -12,10 +12,11 @@ use crate::theme::ActivePalette as _;
 const EMPTY_UID: &str = "0x0";
 
 pub(super) fn banners(snapshot: &Snapshot, cx: &App) -> Vec<AnyElement> {
-    // While the keyboard is read, nothing about it is shown.
-    let Some(keyboard) = &snapshot.keyboard else { return Vec::new() };
+    // The update banner stays while the keyboard is read; nothing about the
+    // keyboard is shown then.
+    let mut banners: Vec<AnyElement> = super::settings_windows::sync_banner(cx).into_iter().collect();
+    let Some(keyboard) = &snapshot.keyboard else { return banners };
     let mode = snapshot.connection.mode();
-    let mut banners = Vec::new();
     if let Some(mode @ (Mode::PipetteFile | Mode::Dummy)) = mode {
         let file = mode == Mode::PipetteFile;
         let text = cx.t(if file { "error.pipetteFileMode" } else { "error.dummyMode" });
