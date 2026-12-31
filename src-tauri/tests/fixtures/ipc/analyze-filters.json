@@ -14,6 +14,19 @@
     "response": { "success": false, "error": "Error: Invalid uid" }
   },
   {
+    "member": "analyzeFilterStoreReplace",
+    "args": ["../x", "entry-1", "{\"version\":1}", "My filter", "WPM · 7 days"],
+    "command": "analyze_filter_store_replace",
+    "invokeArgs": {
+      "uid": "../x",
+      "entryId": "entry-1",
+      "json": "{\"version\":1}",
+      "label": "My filter",
+      "summary": "WPM · 7 days"
+    },
+    "response": { "success": false, "error": "Error: Invalid uid" }
+  },
+  {
     "member": "analyzeFilterStoreLoad",
     "args": ["0xA1B2", "entry-1"],
     "command": "analyze_filter_store_load",

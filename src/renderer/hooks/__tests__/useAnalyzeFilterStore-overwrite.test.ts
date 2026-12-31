@@ -2,14 +2,16 @@
 // @vitest-environment jsdom
 //
 // Focused coverage for the analyze save panel's "overwrite same name"
-// flow: delete the existing entry, save a fresh one with the same label,
-// and re-stamp the prior `hubPostId` so the Hub link survives.
+// flow over an in-memory filter store: a fresh entry takes the old one's
+// place in one store call, so a failed overwrite keeps the old condition,
+// and the Hub link stays with it.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { clearMocks } from '@tauri-apps/api/mocks'
 import { useAnalyzeFilterStore } from '../useAnalyzeFilterStore'
 import type { AnalyzeFilterSnapshotPayload } from '../useAnalyzeFilterStore'
+import type { AnalyzeFilterSnapshotMeta } from '../../../shared/types/analyze-filter-store'
 import { analyzeFilterBackends } from './analyze-filter-backends'
 
 vi.mock('react-i18next', () => ({
@@ -34,8 +36,25 @@ const PAYLOAD: AnalyzeFilterSnapshotPayload = {
   } as unknown as AnalyzeFilterSnapshotPayload['filters'],
 }
 
+const OLD_ENTRY: AnalyzeFilterSnapshotMeta = {
+  id: 'old-id',
+  label: 'My Filter',
+  filename: 'old.json',
+  savedAt: '2026-01-01T00:00:00.000Z',
+}
+
+const NEW_ENTRY: AnalyzeFilterSnapshotMeta = {
+  id: 'new-id',
+  label: 'My Filter',
+  filename: 'new.json',
+  savedAt: '2026-05-04T00:00:00.000Z',
+}
+
+let stored: AnalyzeFilterSnapshotMeta[] = []
+
 const mockList = vi.fn()
 const mockSave = vi.fn()
+const mockReplace = vi.fn()
 const mockDelete = vi.fn()
 const mockSetHubPostId = vi.fn()
 
@@ -43,6 +62,7 @@ const backends = analyzeFilterBackends(
   {
     analyzeFilterStoreList: mockList,
     analyzeFilterStoreSave: mockSave,
+    analyzeFilterStoreReplace: mockReplace,
     analyzeFilterStoreDelete: mockDelete,
     analyzeFilterStoreSetHubPostId: mockSetHubPostId,
   },
@@ -51,6 +71,24 @@ const backends = analyzeFilterBackends(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  stored = [OLD_ENTRY]
+  mockList.mockImplementation(async () => ({ success: true, entries: stored }))
+  mockSave.mockImplementation(async () => {
+    stored = [NEW_ENTRY, ...stored]
+    return { success: true, entry: NEW_ENTRY }
+  })
+  // As the store does: the new entry takes the link of the one it replaces.
+  mockReplace.mockImplementation(async (_uid, oldId: string) => {
+    const old = stored.find((e) => e.id === oldId)
+    const entry = { ...NEW_ENTRY, hubPostId: old?.hubPostId, hubPrivate: old?.hubPrivate }
+    stored = [entry, ...stored.filter((e) => e.id !== oldId)]
+    return { success: true, entry }
+  })
+  mockDelete.mockImplementation(async (_uid, id: string) => {
+    stored = stored.filter((e) => e.id !== id)
+    return { success: true }
+  })
+  mockSetHubPostId.mockResolvedValue({ success: true })
 })
 
 afterEach(() => {
@@ -62,103 +100,67 @@ describe.each(backends)('useAnalyzeFilterStore.overwriteSnapshot ($name)', (back
     backend.install()
   })
 
-  it('deletes the existing entry then saves a fresh one with the same label', async () => {
-    mockList.mockResolvedValue({
-      success: true,
-      entries: [{ id: 'old-id', label: 'My Filter', filename: 'old.json', savedAt: '2026-01-01T00:00:00.000Z' }],
-    })
-    mockDelete.mockResolvedValue({ success: true })
-    mockSave.mockResolvedValue({
-      success: true,
-      entry: { id: 'new-id', label: 'My Filter', filename: 'new.json', savedAt: '2026-05-04T00:00:00.000Z' },
-    })
+  async function renderOverwrite() {
+    const rendered = renderHook(() => useAnalyzeFilterStore({ uid: 'kb-1' }))
+    await act(async () => { await rendered.result.current.refreshEntries() })
+    const overwrite = async (): Promise<string | null> => {
+      let returned: string | null = 'sentinel'
+      await act(async () => {
+        returned = await rendered.result.current.overwriteSnapshot('old-id', 'My Filter', PAYLOAD, 'cond summary')
+      })
+      return returned
+    }
+    return { ...rendered, overwrite }
+  }
 
-    const { result } = renderHook(() => useAnalyzeFilterStore({ uid: 'kb-1' }))
-    await act(async () => { await result.current.refreshEntries() })
+  it('swaps the entries in one store call, with the new summary', async () => {
+    const { result, overwrite } = await renderOverwrite()
 
-    let returned: string | null = null
-    await act(async () => {
-      returned = await result.current.overwriteSnapshot('old-id', 'My Filter', PAYLOAD, 'cond summary')
-    })
-
-    expect(returned).toBe('new-id')
-    expect(mockDelete).toHaveBeenCalledWith('kb-1', 'old-id')
-    expect(mockSave).toHaveBeenCalledWith(
+    expect(await overwrite()).toBe('new-id')
+    expect(mockReplace).toHaveBeenCalledWith(
       'kb-1',
+      'old-id',
       JSON.stringify(PAYLOAD, null, 2),
       'My Filter',
       'cond summary',
     )
-    // No hubPostId to migrate — the setHubPostId IPC stays untouched.
+    expect(mockDelete).not.toHaveBeenCalled()
+    expect(mockSave).not.toHaveBeenCalled()
+    expect(result.current.entries.map((e) => e.id)).toEqual(['new-id'])
+    expect(result.current.error).toBeNull()
+    expect(result.current.saving).toBe(false)
+  })
+
+  it.each([
+    { link: 'public', fields: { hubPostId: 'post-xyz' } },
+    { link: 'private', fields: { hubPrivate: { id: 'p1', url: '/u', expiresAt: null } } },
+  ])('keeps the $link Hub link without a further call', async ({ fields }) => {
+    stored = [{ ...OLD_ENTRY, ...fields }]
+    const { result, overwrite } = await renderOverwrite()
+
+    await overwrite()
+
+    expect(result.current.entries).toEqual([expect.objectContaining({ id: 'new-id', ...fields })])
     expect(mockSetHubPostId).not.toHaveBeenCalled()
   })
 
-  it('re-stamps the prior hubPostId on the new entry so the Hub link survives', async () => {
-    mockList.mockResolvedValue({
-      success: true,
-      entries: [{
-        id: 'old-id',
-        label: 'Hub Filter',
-        filename: 'old.json',
-        savedAt: '2026-01-01T00:00:00.000Z',
-        hubPostId: 'post-xyz',
-      }],
-    })
-    mockDelete.mockResolvedValue({ success: true })
-    mockSave.mockResolvedValue({
-      success: true,
-      entry: { id: 'new-id', label: 'Hub Filter', filename: 'new.json', savedAt: '2026-05-04T00:00:00.000Z' },
-    })
-    mockSetHubPostId.mockResolvedValue({ success: true })
+  const failed = 'analyzeFilterStore.saveFailed'
+  const full = 'analyzeFilterStore.maxEntriesReached'
+  it.each([
+    { name: 'is refused', key: failed, fail: () => Promise.resolve({ success: false, error: 'IO error' }) },
+    { name: 'is full', key: full, fail: () => Promise.resolve({ success: false, error: 'max entries reached' }) },
+    { name: 'rejects', key: failed, fail: () => Promise.reject(new Error('no space left')) },
+  ])('keeps the old condition and shows the error when the store call $name', async ({ key, fail }) => {
+    mockSave.mockImplementation(fail)
+    mockReplace.mockImplementation(fail)
+    const { result, overwrite } = await renderOverwrite()
 
-    const { result } = renderHook(() => useAnalyzeFilterStore({ uid: 'kb-1' }))
-    await act(async () => { await result.current.refreshEntries() })
-
-    await act(async () => {
-      await result.current.overwriteSnapshot('old-id', 'Hub Filter', PAYLOAD)
-    })
-
-    expect(mockSetHubPostId).toHaveBeenCalledWith('kb-1', 'new-id', 'post-xyz')
-  })
-
-  it('returns null + reports an error when the underlying delete fails', async () => {
-    mockList.mockResolvedValue({
-      success: true,
-      entries: [{ id: 'old-id', label: 'X', filename: 'old.json', savedAt: '' }],
-    })
-    mockDelete.mockResolvedValue({ success: false, error: 'IO error' })
-
-    const { result } = renderHook(() => useAnalyzeFilterStore({ uid: 'kb-1' }))
-    await act(async () => { await result.current.refreshEntries() })
-
-    let returned: string | null = 'sentinel'
-    await act(async () => {
-      returned = await result.current.overwriteSnapshot('old-id', 'X', PAYLOAD)
-    })
-
-    expect(returned).toBeNull()
-    expect(mockSave).not.toHaveBeenCalled()
-    expect(result.current.error).toBe('analyzeFilterStore.saveFailed')
-  })
-
-  it('treats max-entries reached after delete as a save failure (defensive — should not normally fire)', async () => {
-    mockList.mockResolvedValue({
-      success: true,
-      entries: [{ id: 'old-id', label: 'X', filename: 'old.json', savedAt: '' }],
-    })
-    mockDelete.mockResolvedValue({ success: true })
-    mockSave.mockResolvedValue({ success: false, error: 'max entries reached' })
-
-    const { result } = renderHook(() => useAnalyzeFilterStore({ uid: 'kb-1' }))
-    await act(async () => { await result.current.refreshEntries() })
-
-    let returned: string | null = 'sentinel'
-    await act(async () => {
-      returned = await result.current.overwriteSnapshot('old-id', 'X', PAYLOAD)
-    })
-
-    expect(returned).toBeNull()
-    expect(result.current.error).toBe('analyzeFilterStore.maxEntriesReached')
+    expect(await overwrite()).toBeNull()
+    expect(stored).toEqual([OLD_ENTRY])
+    expect(result.current.entries).toEqual([OLD_ENTRY])
+    expect(result.current.error).toBe(key)
+    expect(result.current.saving).toBe(false)
+    expect(mockDelete).not.toHaveBeenCalled()
   })
 
   it('returns null without invoking IPCs when uid is null', async () => {
@@ -168,7 +170,6 @@ describe.each(backends)('useAnalyzeFilterStore.overwriteSnapshot ($name)', (back
       returned = await result.current.overwriteSnapshot('old-id', 'X', PAYLOAD)
     })
     expect(returned).toBeNull()
-    expect(mockDelete).not.toHaveBeenCalled()
-    expect(mockSave).not.toHaveBeenCalled()
+    expect(mockReplace).not.toHaveBeenCalled()
   })
 })

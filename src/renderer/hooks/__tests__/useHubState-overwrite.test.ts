@@ -4,6 +4,8 @@
 // Overwriting a saved layout, with useHubState and useLayoutStore joined as
 // App.tsx joins them, over an in-memory snapshot store: the entries are
 // swapped by one store call, so a failed overwrite keeps the old layout.
+// The new entry keeps the Hub link of the old one, and an entry with a link
+// of its own is never matched to a Hub post by its title.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
@@ -49,6 +51,9 @@ const api = {
   hubFetchMyKeyboardPosts: vi.fn(),
   hubFetchAuthMe: vi.fn(),
   hubUpdatePost: vi.fn(),
+  hubDeletePost: vi.fn(),
+  hubPatchPost: vi.fn(),
+  snapshotStoreRename: vi.fn(),
 }
 
 const originalVialAPI = window.vialAPI
@@ -62,9 +67,14 @@ beforeEach(() => {
     stored = [entry, ...stored]
     return { success: true, entry }
   })
+  // As the store does: the new entry takes the link of the one it replaces,
+  // and the handed-in post only when that one has none.
   api.snapshotStoreReplace.mockImplementation(
     async (_uid, oldId: string, _json, _name, label: string, _version, hubPostId?: string) => {
-      const entry = newEntry(label, hubPostId)
+      const old = stored.find((e) => e.id === oldId)
+      const entry = old?.hubPrivate
+        ? { ...newEntry(label), hubPrivate: old.hubPrivate }
+        : newEntry(label, old?.hubPostId ?? hubPostId)
       stored = [entry, ...stored.filter((e) => e.id !== oldId)]
       return { success: true, entry }
     },
@@ -79,6 +89,9 @@ beforeEach(() => {
   api.hubFetchMyKeyboardPosts.mockResolvedValue({ success: true, posts: [] })
   api.hubFetchAuthMe.mockResolvedValue({ success: false })
   api.hubUpdatePost.mockResolvedValue({ success: true, postId: 'post-1' })
+  api.hubDeletePost.mockResolvedValue({ success: true })
+  api.hubPatchPost.mockResolvedValue({ success: true })
+  api.snapshotStoreRename.mockResolvedValue({ success: true })
   window.vialAPI = api as unknown as typeof window.vialAPI
 })
 
@@ -203,5 +216,59 @@ describe('useHubState handleOverwriteSave', () => {
     expect(stored).toEqual([newEntry('Daily', 'post-1')])
     expect(api.hubUpdatePost).not.toHaveBeenCalled()
     expect(activityRef.current).toBe(7)
+  })
+})
+
+describe('useHubState with a privately linked layout', () => {
+  const privateLink = { id: 'priv-1', url: '/api/private/files/priv-1?token=t', expiresAt: null }
+
+  beforeEach(() => {
+    stored = [{ ...OLD_ENTRY, hubPrivate: privateLink }]
+    api.hubFetchMyKeyboardPosts.mockResolvedValue({ success: true, posts: [{ id: 'post-2', title: 'Daily' }] })
+  })
+
+  it('keeps the private link on an overwrite and leaves a post of the same title alone', async () => {
+    const { result, overwrite } = await renderOverwrite(true)
+
+    await overwrite()
+
+    expect(api.snapshotStoreReplace.mock.calls[0][6]).toBeUndefined()
+    expect(result.current.layoutStore.entries).toEqual([{ ...newEntry('Daily'), hubPrivate: privateLink }])
+    expect(api.hubUpdatePost).not.toHaveBeenCalled()
+  })
+
+  it('does not update a post by title when the store kept a link the list did not have', async () => {
+    stored = [OLD_ENTRY]
+    api.snapshotStoreReplace.mockResolvedValue({
+      success: true,
+      entry: { ...newEntry('Daily'), hubPrivate: privateLink },
+    })
+    const { overwrite } = await renderOverwrite(true)
+
+    await overwrite()
+
+    expect(api.hubUpdatePost).not.toHaveBeenCalled()
+  })
+
+  it('leaves a post of the same title alone on a delete', async () => {
+    const { result } = await renderOverwrite(true)
+
+    await act(async () => {
+      await result.current.hubState.handleDeleteEntry('old')
+    })
+
+    expect(stored).toEqual([])
+    expect(api.hubDeletePost).not.toHaveBeenCalled()
+  })
+
+  it('leaves a post of the same title alone on a rename', async () => {
+    const { result } = await renderOverwrite(true)
+
+    await act(async () => {
+      await result.current.hubState.handleRenameEntry('old', 'Weekly')
+    })
+
+    expect(api.snapshotStoreRename).toHaveBeenCalledWith('uid-1', 'old', 'Weekly')
+    expect(api.hubPatchPost).not.toHaveBeenCalled()
   })
 })

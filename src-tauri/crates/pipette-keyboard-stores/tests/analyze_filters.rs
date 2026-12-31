@@ -9,12 +9,13 @@ mod common;
 use std::sync::Arc;
 use std::thread;
 
-use common::Harness;
+use common::{Harness, T0, id, ms};
 use pipette_entry_store::Entry;
 use pipette_js_json::Value;
 use pipette_keyboard_stores::{
-    delete_analyze_filter, list_analyze_filters, load_analyze_filter, save_analyze_filter,
-    set_analyze_filter_hub_post_id,
+    AnalyzeFilterError, delete_analyze_filter, list_analyze_filters, load_analyze_filter,
+    replace_analyze_filter, save_analyze_filter, set_analyze_filter_hub_post_id,
+    set_analyze_filter_hub_private,
 };
 
 const UID: &str = "kb-uid-1";
@@ -106,4 +107,79 @@ fn concurrent_saves_of_one_keyboard_never_lose_an_entry() {
         worker.join().unwrap();
     }
     assert_eq!(list_analyze_filters(&h.ctx, UID).unwrap().len(), 8);
+}
+
+fn text<'a>(entry: &'a Entry, key: &str) -> Option<&'a str> {
+    entry.get(key).and_then(Value::as_str)
+}
+
+fn replace(h: &Harness, old: &str, json: &str) -> Result<Entry, AnalyzeFilterError> {
+    replace_analyze_filter(&h.ctx, UID, old, json, "new", Some("7 days"))
+}
+
+#[test]
+fn a_replace_swaps_the_entry_in_one_write_at_the_limit() {
+    let h = Harness::new();
+    let old = save(&h, "old");
+    for n in 1..50 {
+        save(&h, &format!("F{n}"));
+    }
+    assert!(matches!(
+        save_analyze_filter(&h.ctx, UID, "{}", "one too many", None),
+        Err(AnalyzeFilterError::MaxEntries)
+    ));
+    let before = h.notified().len();
+    h.clock.set(ms(T0) + 5_000);
+
+    let new = replace(&h, &old, r#"{"n":1}"#).unwrap();
+
+    let listed = list_analyze_filters(&h.ctx, UID).unwrap();
+    assert_eq!(listed.len(), 50);
+    assert_eq!(listed[0], new);
+    assert_eq!(text(&new, "summary"), Some("7 days"));
+    assert_eq!(text(&new, "savedAt"), Some("2026-10-16T12:00:05.000Z"));
+    assert!(new.get("hubPostId").is_none() && new.get("hubPrivate").is_none());
+    let new_id = new.id().unwrap().as_str().unwrap();
+    assert_eq!(load_analyze_filter(&h.ctx, UID, new_id).unwrap(), r#"{"n":1}"#);
+    // The old entry stays as a tombstone, for the sync to carry.
+    assert_eq!(load_analyze_filter(&h.ctx, UID, &old).unwrap_err().to_string(), "Entry has been deleted");
+    assert_eq!(h.notified()[before..], ["keyboards/kb-uid-1/analyze_filters"]);
+}
+
+#[test]
+fn a_replace_that_cannot_write_the_body_keeps_the_old_entry() {
+    let h = Harness::new();
+    let old = save(&h, "old");
+    let dir = h.user_data().join("sync/keyboards").join(UID).join("analyze_filters");
+    // A directory where the new body would go.
+    let filename = format!("2026-10-16T12-00-00.000Z_{}.json", id(2));
+    std::fs::create_dir_all(dir.join(filename).join("inside")).unwrap();
+    let index = std::fs::read_to_string(dir.join("index.json")).unwrap();
+
+    assert!(matches!(replace(&h, &old, "{}"), Err(AnalyzeFilterError::Io(_))));
+
+    assert_eq!(std::fs::read_to_string(dir.join("index.json")).unwrap(), index);
+    assert_eq!(load_analyze_filter(&h.ctx, UID, &old).unwrap(), r#"{"version":1}"#);
+}
+
+#[test]
+fn a_replace_keeps_the_hub_link_of_the_entry() {
+    let h = Harness::new();
+    let public = save(&h, "public");
+    set_analyze_filter_hub_post_id(&h.ctx, UID, &public, Some("post-1")).unwrap();
+    let new = replace(&h, &public, "{}").unwrap();
+    assert_eq!(text(&new, "hubPostId"), Some("post-1"));
+    assert!(new.get("hubPrivate").is_none());
+
+    let private = save(&h, "private");
+    let link = r#"{"id":"p1","url":"/api/private/files/p1?token=t","expiresAt":null}"#;
+    let parsed = pipette_js_json::parse(link).unwrap();
+    set_analyze_filter_hub_private(&h.ctx, UID, &private, Some(parsed)).unwrap();
+    let new = replace(&h, &private, "{}").unwrap();
+    assert_eq!(pipette_js_json::stringify(new.get("hubPrivate").unwrap()), link);
+    assert!(new.get("hubPostId").is_none());
+
+    // A replaced entry that is gone is a new save: it has no link to keep.
+    let again = replace(&h, &public, "{}").unwrap();
+    assert!(again.get("hubPostId").is_none() && again.get("hubPrivate").is_none());
 }

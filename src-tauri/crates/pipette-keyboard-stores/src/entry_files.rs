@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the index-based stores of this crate share: the body file an entry
-//! names and how it is read, the text of a clock error,
-//! and the name comparison of the active-name checks.
+//! names and how it is read, how a new entry takes another's place, the text
+//! of a clock error, and the name comparison of the active-name checks.
 
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use pipette_entry_store::{Entry, EntryError, is_safe_path_segment, js_to_lower_case, trim_js_whitespace};
+use pipette_entry_store::{
+    Entry, EntryError, EntryGroup, is_safe_path_segment, js_to_lower_case, mark_deleted, touch_clock,
+    trim_js_whitespace,
+};
 use pipette_js_json::Value;
 
 /// Why an entry names no body file this store may open.
@@ -39,6 +42,39 @@ pub(crate) fn body_path(dir: &Path, entry: &Entry) -> Result<PathBuf, BodyPathEr
         Some(value) if value.is_truthy() => Err(BodyPathError::NotString),
         _ => Err(BodyPathError::Invalid),
     }
+}
+
+/// Puts `new` first in `entries` and tombstones at `now` the entry at
+/// `replaced`, whose place it takes. `new` gets the Hub link that entry
+/// holds, private or public (an entry has one of the two at most), and links
+/// the public post `post` only when there is none. Answers `new` as put in.
+pub(crate) fn swap_in(
+    entries: &mut Vec<Entry>,
+    mut new: Entry,
+    replaced: Option<usize>,
+    post: Option<&str>,
+    now: i64,
+) -> Result<Entry, EntryError> {
+    let link = replaced
+        .and_then(|at| hub_link(&entries[at]))
+        .or_else(|| post.map(|post| ("hubPostId", post.into())));
+    if let Some((key, value)) = link {
+        new.set(key, value);
+        touch_clock(&mut new, EntryGroup::Hub, now)?;
+    }
+    if let Some(at) = replaced {
+        mark_deleted(&mut entries[at], now);
+    }
+    entries.insert(0, new.clone());
+    Ok(new)
+}
+
+/// The Hub link `entry` holds, as its field and value.
+fn hub_link(entry: &Entry) -> Option<(&'static str, Value)> {
+    ["hubPrivate", "hubPostId"].into_iter().find_map(|key| {
+        let value = entry.get(key).filter(|value| value.is_truthy())?;
+        Some((key, value.clone()))
+    })
 }
 
 /// A file's text as `readFile(…, 'utf-8')` reads it: each invalid sequence

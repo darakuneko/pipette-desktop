@@ -145,6 +145,7 @@ fn app_commands<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'sta
         store_commands::snapshots::snapshot_store_set_hub_private,
         store_commands::analyze_filters::analyze_filter_store_list,
         store_commands::analyze_filters::analyze_filter_store_save,
+        store_commands::analyze_filters::analyze_filter_store_replace,
         store_commands::analyze_filters::analyze_filter_store_load,
         store_commands::analyze_filters::analyze_filter_store_update,
         store_commands::analyze_filters::analyze_filter_store_rename,

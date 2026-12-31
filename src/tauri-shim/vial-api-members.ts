@@ -108,6 +108,7 @@ export const VIAL_API_MEMBER_KINDS = {
   // Analyze Filter Store (per-keyboard search-condition snapshots)
   analyzeFilterStoreList: 'request',
   analyzeFilterStoreSave: 'request',
+  analyzeFilterStoreReplace: 'request',
   analyzeFilterStoreLoad: 'request',
   analyzeFilterStoreUpdate: 'request',
   analyzeFilterStoreRename: 'request',

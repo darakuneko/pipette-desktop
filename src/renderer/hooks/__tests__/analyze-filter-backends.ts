@@ -49,6 +49,8 @@ export function analyzeFilterBackends(spies: AnalyzeFilterSpies, extra: object =
             case 'analyze_filter_store_list': return spy(spies, 'analyzeFilterStoreList')(a.uid)
             case 'analyze_filter_store_save':
               return spy(spies, 'analyzeFilterStoreSave')(a.uid, a.json, a.label, a.summary)
+            case 'analyze_filter_store_replace':
+              return spy(spies, 'analyzeFilterStoreReplace')(a.uid, a.entryId, a.json, a.label, a.summary)
             case 'analyze_filter_store_load': return spy(spies, 'analyzeFilterStoreLoad')(a.uid, a.entryId)
             case 'analyze_filter_store_update': return spy(spies, 'analyzeFilterStoreUpdate')(a.uid, a.entryId, a.json)
             case 'analyze_filter_store_rename':
