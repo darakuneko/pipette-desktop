@@ -76,6 +76,16 @@ fn error_name(err: &MergeError) -> &'static str {
 /// userData.
 fn tree_without_cache(root: &std::path::Path) -> Tree {
     let mut tree = read_tree(root);
+    // A `sync_state.json` that is no state is set aside before a new one is
+    // saved, which the recorded app did not do; the one recorded case holds a
+    // lone brace.
+    tree.retain(|path, content| {
+        if !path.starts_with("local/typing-analytics/sync_state.json.corrupt-") {
+            return true;
+        }
+        assert_eq!(content.as_deref(), Some("{"), "{path}");
+        false
+    });
     tree.retain(|path, _| !path.starts_with("local/typing-analytics.db"));
     tree
 }

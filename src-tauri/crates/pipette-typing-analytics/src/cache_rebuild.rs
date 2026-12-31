@@ -18,7 +18,8 @@ use std::io::{self, Read};
 use std::path::Path;
 use std::sync::Arc;
 
-use pipette_entry_store::Clock;
+use pipette_entry_store::{Clock, expire_copies, set_aside_invalid_index};
+use pipette_js_json::Value;
 use pipette_typing_analytics_db::{ApplyRowsResult, DayRows};
 
 use crate::Error;
@@ -27,7 +28,7 @@ use crate::deleted_ranges::{clip_to_utc_day, read_deleted_ranges_lenient};
 use crate::deleted_ranges_cache::replay_day_hiding_deleted_ranges;
 use crate::jsonl::paths::list_all_device_day_jsonl_files;
 use crate::service::RebuildCache;
-use crate::sync_state::{TypingSyncState, load_sync_state, save_sync_state};
+use crate::sync_state::{TypingSyncState, save_sync_state, sync_state_path, try_load_sync_state};
 
 /// What a rebuild applied (`CacheRebuildResult`): the rows per kind, and
 /// the day files that held rows.
@@ -125,6 +126,12 @@ pub struct Freshness {
 /// `my_device_id`, then saves an empty state for the device with the time
 /// the rebuild finished as `last_synced_at`. A failed rebuild or save is
 /// returned; the state is then not saved, so the next call rebuilds again.
+///
+/// Copies set aside too long ago are removed first.
+///
+/// A file that holds no state is set aside before the new one is saved. One
+/// that cannot be read is left as it is: an empty state over it would drop
+/// what was uploaded. The cache is then rebuilt only when `force` is set.
 pub fn ensure_cache_is_fresh(
     user_data: &Path,
     my_device_id: &str,
@@ -132,13 +139,29 @@ pub fn ensure_cache_is_fresh(
     clock: &dyn Clock,
     rebuild: impl FnOnce() -> Result<(), Error>,
 ) -> Result<Freshness, Error> {
-    let existing = load_sync_state(user_data);
+    if let Some(dir) = sync_state_path(user_data).parent() {
+        expire_copies(dir);
+    }
+    let existing = match try_load_sync_state(user_data) {
+        Ok(existing) => existing,
+        Err(err) if err.kind() == std::io::ErrorKind::InvalidData => None,
+        Err(err) => {
+            log::warn!("typing-analytics sync state cannot be read, leaving it: {err}");
+            if force {
+                rebuild()?;
+            }
+            return Ok(Freshness { rebuilt: force });
+        }
+    };
     if existing.is_some_and(|state| !force && state.my_device_id.as_str() == Some(my_device_id)) {
         return Ok(Freshness { rebuilt: false });
     }
     rebuild()?;
     let state =
         TypingSyncState { last_synced_at: clock.now_ms() as f64, ..TypingSyncState::empty(my_device_id) };
+    set_aside_invalid_index(&sync_state_path(user_data), |file| {
+        TypingSyncState::from_value(&Value::Object(file.clone())).is_some()
+    })?;
     save_sync_state(user_data, &state)?;
     Ok(Freshness { rebuilt: true })
 }
@@ -150,7 +173,7 @@ mod tests {
     use pipette_entry_store::FixedClock;
 
     use super::*;
-    use crate::sync_state::sync_state_path;
+    use crate::sync_state::load_sync_state;
 
     fn ensure(dir: &Path, device: &str, force: bool) -> (Freshness, bool) {
         let ran = Cell::new(false);
@@ -174,6 +197,62 @@ mod tests {
         assert_eq!(load_sync_state(dir.path()), Some(saved));
         assert!(ensure(dir.path(), "b", false).1);
         assert!(ensure(dir.path(), "b", true).1);
+    }
+
+    fn copies(user_data: &Path) -> Vec<String> {
+        std::fs::read_dir(sync_state_path(user_data).parent().unwrap())
+            .unwrap()
+            .flatten()
+            .filter(|item| item.file_name().to_string_lossy().starts_with("sync_state.json.corrupt-"))
+            .map(|item| std::fs::read_to_string(item.path()).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_file_that_is_no_state_is_set_aside_before_a_new_one() {
+        for content in ["{\"_rev\":3,", r#"{"_rev":4,"my_device_id":"a","uploaded":{}}"#] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = sync_state_path(dir.path());
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, content).unwrap();
+            assert!(ensure(dir.path(), "a", false).1, "{content}");
+            assert_eq!(copies(dir.path()), [content]);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_state_that_cannot_be_read_is_left_as_it_is() {
+        use std::os::unix::fs::PermissionsExt;
+
+        for force in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let kept = TypingSyncState { last_synced_at: 7.0, ..TypingSyncState::empty("a") };
+            save_sync_state(dir.path(), &kept).unwrap();
+            let path = sync_state_path(dir.path());
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+            if std::fs::read(&path).is_ok() {
+                return;
+            }
+            let (_, ran) = ensure(dir.path(), "a", force);
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            assert_eq!(ran, force, "only a cache that must be rebuilt is");
+            assert_eq!(load_sync_state(dir.path()), Some(kept));
+        }
+    }
+
+    #[test]
+    fn removes_the_copies_that_have_expired() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = sync_state_path(dir.path());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let old = path.with_file_name("sync_state.json.corrupt-1000");
+        let recent = path.with_file_name("sync_state.json.corrupt-99999999999999");
+        std::fs::write(&old, "old").unwrap();
+        std::fs::write(&recent, "recent").unwrap();
+        ensure(dir.path(), "a", false);
+        assert!(!old.exists());
+        assert!(recent.exists());
     }
 
     #[test]

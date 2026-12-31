@@ -86,7 +86,8 @@ export function useKeyboardReload(
       // Phase 2: Layer count + macros metadata
       progress('loading.definition')
       newState.layers = await api.getLayerCount()
-      const prefs = await api.pipetteSettingsGet(newState.uid)
+      // Settings that cannot be read give no layer names; the load goes on.
+      const prefs = await api.pipetteSettingsGet(newState.uid).catch(() => null)
       const storedNames = prefs?.layerNames ?? []
       newState.layerNames = Array.from({ length: newState.layers }, (_, i) =>
         i < storedNames.length && typeof storedNames[i] === 'string' ? storedNames[i] : '',

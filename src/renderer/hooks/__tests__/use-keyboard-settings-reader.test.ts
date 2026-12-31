@@ -91,7 +91,7 @@ describe('useKeyboardSettingsReader', () => {
   it('reports null when the first read fails', async () => {
     getSpy.mockRejectedValueOnce(new Error('ipc'))
     const { onRead } = renderReader('kb')
-    await waitFor(() => expect(onRead).toHaveBeenCalledWith(null))
+    await waitFor(() => expect(onRead).toHaveBeenCalledWith(null, true))
   })
 
   it('drops an older read that finishes after a newer one', async () => {
