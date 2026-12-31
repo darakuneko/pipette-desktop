@@ -14,7 +14,8 @@
 //! syncs. It can be renamed and reordered but not deleted or overwritten.
 
 use pipette_entry_store::{
-    EPOCH_ISO, Entry, EntryGroup, EntryStore, builtin_entry, clock_ms, js_trim, touch_clock,
+    EPOCH_ISO, Entry, EntryGroup, EntryStore, builtin_entry, clock_ms, js_trim, normalize_entries,
+    touch_clock,
 };
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_stores::StoreContext;
@@ -60,29 +61,35 @@ fn write_english_body_if_missing(ctx: &StoreContext) -> PackResult<()> {
     if exists { Ok(()) } else { I18N_PACKS.write_body(ctx, &id, &english_body()) }
 }
 
+/// The built-in English entry as it is created.
+fn builtin_english() -> Entry {
+    let mut fields = Object::new();
+    fields.insert("id", BUILTIN_ENGLISH_PACK_ID.into());
+    fields.insert("filename", Value::String(I18N_PACKS.filename_of(&english_id())));
+    fields.insert("name", "English".into());
+    fields.insert("version", "0.0.0".into());
+    fields.insert("enabled", true.into());
+    fields.insert("uploaderName", "pipette".into());
+    fields.insert("savedAt", EPOCH_ISO.into());
+    builtin_entry(EntryStore::I18nPacks, fields)
+}
+
 /// Makes sure the index has the built-in English entry: created first in
 /// the index, reported as an index change; when the entry is there, only
-/// its body is recreated if missing.
-fn ensure_builtin_english(ctx: &StoreContext) -> PackResult<()> {
+/// its body is recreated if missing. Over an unusable index file nothing is
+/// written, and false is answered.
+fn ensure_builtin_english(ctx: &StoreContext) -> PackResult<bool> {
     I18N_PACKS.with_lock(ctx, || {
-        let mut index = I18N_PACKS.read_index(ctx)?;
+        let Some(mut index) = I18N_PACKS.read_listed_index(ctx)? else { return Ok(false) };
         if index.find(&english_id()).is_some() {
-            return write_english_body_if_missing(ctx);
+            write_english_body_if_missing(ctx)?;
+            return Ok(true);
         }
-        let mut fields = Object::new();
-        fields.insert("id", BUILTIN_ENGLISH_PACK_ID.into());
-        fields.insert("filename", Value::String(I18N_PACKS.filename_of(&english_id())));
-        fields.insert("name", "English".into());
-        fields.insert("version", "0.0.0".into());
-        fields.insert("enabled", true.into());
-        fields.insert("uploaderName", "pipette".into());
-        fields.insert("savedAt", EPOCH_ISO.into());
-        let meta = builtin_entry(EntryStore::I18nPacks, fields);
         write_english_body_if_missing(ctx)?;
-        index.metas.insert(0, meta);
+        index.metas.insert(0, builtin_english());
         I18N_PACKS.write_index(ctx, &index)?;
         I18N_PACKS.notify_index_change(ctx);
-        Ok(())
+        Ok(true)
     })
 }
 
@@ -92,9 +99,14 @@ pub fn list_metas(ctx: &StoreContext) -> PackResult<Vec<Entry>> {
 }
 
 /// Every meta, tombstones included. The built-in English entry is made sure
-/// of under the lock; the index is then read without it.
+/// of under the lock; the index is then read without it. Over an unusable
+/// index file it is that entry alone.
 pub fn list_all_metas(ctx: &StoreContext) -> PackResult<Vec<Entry>> {
-    ensure_builtin_english(ctx)?;
+    if !ensure_builtin_english(ctx)? {
+        // As a read of the index that held it would give it.
+        let unwritten = Value::Array(vec![builtin_english().into()]);
+        return Ok(normalize_entries(EntryStore::I18nPacks, Some(&unwritten)));
+    }
     Ok(I18N_PACKS.read_index(ctx)?.metas)
 }
 
@@ -180,7 +192,7 @@ pub fn save_pack(ctx: &StoreContext, input: SavePackInput) -> PackResult<Entry> 
         ));
     }
     I18N_PACKS.with_lock(ctx, || {
-        let mut index = I18N_PACKS.read_index(ctx)?;
+        let mut index = I18N_PACKS.read_index_strict(ctx)?;
         if input.unattended {
             let linked = input.id.as_ref().and_then(|id| index.find(id)).is_some_and(|target| {
                 let post = input_hub_post_id(&input.hub_post_id);
@@ -307,7 +319,7 @@ pub struct CoverageValues {
 /// measured, nothing is written.
 pub fn refresh_coverage(ctx: &StoreContext, id: &JsString, values: CoverageValues) -> PackResult<Entry> {
     I18N_PACKS.with_lock(ctx, || {
-        let mut index = I18N_PACKS.read_index(ctx)?;
+        let mut index = I18N_PACKS.read_index_strict(ctx)?;
         let at = index.live_position(id).ok_or_else(|| PackError::not_found(I18N_PACKS.not_found))?;
         let meta = &mut index.metas[at];
         let measured = Value::String(values.measured_body_clock);

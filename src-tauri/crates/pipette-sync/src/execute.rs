@@ -284,8 +284,11 @@ impl SyncExecutor {
             SyncDirection::Download => {
                 let failed = self.download(&password, &listing, scope).await;
                 if *scope == SyncScope::All {
-                    let resolved =
-                        self.backfill.backfill(&password, &listing).await.map_err(PreflightError::Other)?;
+                    // The names are secondary: the pass stands without them.
+                    let resolved = self.backfill.backfill(&password, &listing).await.unwrap_or_else(|err| {
+                        log::warn!("sync: keyboard names not backfilled: {err}");
+                        0
+                    });
                     if resolved > 0 {
                         self.pending.mark_pending_for(owner.as_deref(), KEYBOARD_META_SYNC_UNIT);
                         self.pending.broadcast_status();

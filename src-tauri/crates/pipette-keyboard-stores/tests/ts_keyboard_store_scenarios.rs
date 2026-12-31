@@ -10,7 +10,7 @@ mod common;
 use std::fs;
 use std::path::Path;
 
-use common::{Harness, build, ms, recorded, tree_of, unsupported};
+use common::{Harness, build, ms, recorded_after, tree_of, unsupported};
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::{
     MetaOutcome, keyboard_meta_name_if_missing, list_stored_keyboards, stored_keyboards_json,
@@ -105,6 +105,6 @@ fn the_scenarios_match_the_golden() {
         assert_eq!(h.notified(), notified, "{name}: notified units");
         let want: std::collections::BTreeMap<_, _> =
             tree_of(scenario.get("after").unwrap()).into_iter().collect();
-        assert_eq!(recorded(h.user_data()), want, "{name}: files");
+        assert_eq!(recorded_after(h.user_data(), &tree), want, "{name}: files");
     }
 }

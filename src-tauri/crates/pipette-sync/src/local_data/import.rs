@@ -15,15 +15,21 @@
 //! settings go by the newer `_updatedAt`. Entries are read as v2 entries
 //! and bodies are saved under names that carry the entry id; the local
 //! store's legacy names are moved first, under the same lock and outside
-//! the rollback (the move only copies and renames).
+//! the rollback (the move only copies and renames). An index file that
+//! cannot be read, or is nested too deeply to read, fails the import. One
+//! that is no index of the unit is copied aside as part of the plan before
+//! it is written over, and so is a body no local entry names that the plan
+//! would replace while there is such a copy. An undo removes a copy only
+//! when what it was taken of is as it was.
 
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
 use pipette_entry_store::{
-    Entry, EntryGroup, EntryStore, OverwriteOptions, id_body_filename, is_safe_key, is_safe_path,
-    normalize_entries, normalize_entry, overwrite_entry, read_index_dir_migrated, touch_clock,
+    Entry, EntryGroup, EntryStore, OverwriteOptions, aside_path, has_set_aside_index, id_body_filename,
+    is_safe_key, is_safe_path, normalize_entries, normalize_entry, overwrite_entry, read_index_dir_migrated,
+    touch_clock,
 };
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_stores::StoreContext;
@@ -36,7 +42,7 @@ pub enum LocalDataImportError {
     InvalidFormat,
     #[error("Unsupported export version")]
     UnsupportedVersion,
-    /// The local index is not JSON.
+    /// The local index is nested too deeply to read.
     #[error("Corrupted index: {}", .0.display())]
     CorruptedIndex(PathBuf),
     /// The local index could not be read.
@@ -59,19 +65,26 @@ enum WriteKind {
     /// The file existed; these are its bytes.
     Overwrite(Vec<u8>),
     Create,
+    /// A set-aside copy of what is at this path.
+    Copy(PathBuf),
 }
 
 #[derive(Debug)]
 struct PlannedWrite {
     path: PathBuf,
-    content: String,
+    content: Vec<u8>,
     kind: WriteKind,
 }
 
 impl PlannedWrite {
-    fn new(path: PathBuf, content: String, existing: Option<Vec<u8>>) -> Self {
+    fn new(path: PathBuf, content: impl Into<Vec<u8>>, existing: Option<Vec<u8>>) -> Self {
         let kind = existing.map_or(WriteKind::Create, WriteKind::Overwrite);
-        Self { path, content, kind }
+        Self { path, content: content.into(), kind }
+    }
+
+    /// A copy of `of`, which holds `content`, beside it.
+    fn copy_of(of: &Path, content: Vec<u8>) -> Self {
+        Self { path: aside_path(of), content, kind: WriteKind::Copy(of.to_owned()) }
     }
 }
 
@@ -145,17 +158,22 @@ fn spread(value: &Value) -> Object {
 }
 
 /// The local index of a store directory for the plan: its bytes and parsed
-/// value, `None` when it does not exist.
-fn read_index_strict(path: &Path) -> Result<Option<(Vec<u8>, Value)>> {
+/// value (`None` when it is not JSON), `None` when it does not exist.
+fn read_index_strict(path: &Path) -> Result<Option<(Vec<u8>, Option<Value>)>> {
     let bytes = match read_existing(path) {
         Ok(Some(bytes)) => bytes,
         Ok(None) => return Ok(None),
         Err(err) => return Err(LocalDataImportError::UnreadableIndex(path.to_owned(), err)),
     };
-    // An index too deep to parse here is refused like one that is not
-    // JSON, so it is never written over.
-    let parsed = pipette_js_json::parse(&lossy(&bytes))
-        .map_err(|_| LocalDataImportError::CorruptedIndex(path.to_owned()))?;
+    // An index too deep to parse here is refused: `JSON.parse` reads it,
+    // so it is never written over.
+    let parsed = match pipette_js_json::parse(&lossy(&bytes)) {
+        Ok(parsed) => Some(parsed),
+        Err(err) if err.is_nesting_too_deep() => {
+            return Err(LocalDataImportError::CorruptedIndex(path.to_owned()));
+        }
+        Err(_) => None,
+    };
     Ok(Some((bytes, parsed)))
 }
 
@@ -186,9 +204,17 @@ fn plan_index_bundle(
     // The local bodies carry their ids before the index is read and backed up.
     read_index_dir_migrated(store, dir)?;
     let local_index = read_index_strict(&index_path)?;
-    let mut local_entries = match &local_index {
-        Some((_, Value::Null)) => return Err(null_property("entries")),
-        Some((_, Value::Object(index))) => normalize_entries(store, index.get("entries")),
+    let parsed = local_index.as_ref().and_then(|(_, parsed)| parsed.as_ref());
+    let listed = as_record(parsed).filter(|index| matches!(index.get("entries"), Some(Value::Array(_))));
+    // An index naming another keyboard or type holds nothing of this one;
+    // one naming none is this folder's.
+    let foreign =
+        listed.is_some_and(|index| index.get(seed.0).is_some_and(|own| *own != Value::from(seed.1)));
+    let invalid = local_index.is_some() && (listed.is_none() || foreign);
+    let base = parsed.filter(|_| !foreign);
+    let copied = invalid || has_set_aside_index(dir);
+    let mut local_entries = match base {
+        Some(Value::Object(index)) => normalize_entries(store, index.get("entries")),
         _ => Vec::new(),
     };
     // A Map of the entries as read, by id: the last entry of an id wins.
@@ -256,19 +282,30 @@ fn plan_index_bundle(
                 return Err(LocalDataImportError::InvalidFormat);
             };
             let path = dir.join(filename.to_string_lossy().as_ref());
-            let existing = read_existing(&path)?;
-            writes.push(PlannedWrite::new(path, payload.to_string_lossy().into_owned(), existing));
+            let current = read_existing(&path)?;
+            // A body no local entry names may be one a set-aside index does.
+            if let Some(current) = &current
+                && copied
+                && existing.is_none()
+                && !writes.iter().any(|write: &PlannedWrite| write.path == path)
+                && current != payload.to_string_lossy().as_bytes()
+            {
+                writes.push(PlannedWrite::copy_of(&path, current.clone()));
+            }
+            writes.push(PlannedWrite::new(path, payload.to_string_lossy().into_owned(), current));
         }
         changed = true;
     }
 
     if changed {
-        let mut index = match &local_index {
-            Some((_, parsed)) => spread(parsed),
-            None => [seed].into_iter().map(|(key, value)| (key, Value::from(value))).collect(),
-        };
+        let mut index = base.map(spread).unwrap_or_default();
+        // Whatever it was built from, the index names its owner.
+        index.insert(seed.0, seed.1.into());
         index.insert("entries", Value::Array(local_entries.into_iter().map(Value::from).collect()));
         let content = pipette_js_json::stringify_with_gap(&Value::Object(index), "  ");
+        if invalid && let Some((bytes, _)) = &local_index {
+            writes.push(PlannedWrite::copy_of(&index_path, bytes.clone()));
+        }
         writes.push(PlannedWrite::new(index_path, content, local_index.map(|(bytes, _)| bytes)));
     }
     Ok(writes)
@@ -415,19 +452,22 @@ fn write_plan(fs: &dyn PlanFs, writes: &[PlannedWrite]) -> Result<()> {
     }
 
     for (done, write) in writes.iter().enumerate() {
-        let Err(err) = fs.write(&write.path, write.content.as_bytes()) else { continue };
-        let undo_errors: Vec<String> = writes[..done]
-            .iter()
-            .rev()
-            .filter_map(|w| {
-                match &w.kind {
-                    WriteKind::Overwrite(bytes) => fs.write(&w.path, bytes),
-                    WriteKind::Create => fs.remove(&w.path),
-                }
-                .err()
-                .map(|e| e.to_string())
-            })
-            .collect();
+        let Err(err) = fs.write(&write.path, &write.content) else { continue };
+        // The files whose bytes the undo could not put back: their copies
+        // stay. A copy is planned before the write it guards, so the undo
+        // comes to it after that file.
+        let mut lost: Vec<&Path> = Vec::new();
+        let mut undo_errors = Vec::new();
+        for w in writes[..done].iter().rev() {
+            let undone = match &w.kind {
+                WriteKind::Overwrite(bytes) => fs.write(&w.path, bytes).inspect_err(|_| lost.push(&w.path)),
+                WriteKind::Copy(of) if lost.contains(&of.as_path()) => Ok(()),
+                WriteKind::Create | WriteKind::Copy(_) => fs.remove(&w.path),
+            };
+            if let Err(err) = undone {
+                undo_errors.push(err.to_string());
+            }
+        }
         if undo_errors.is_empty() {
             return Err(err.into());
         }
@@ -586,5 +626,46 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(import_local_data(&ctx, &snapshots), Err(LocalDataImportError::CorruptedIndex(_))));
+    }
+
+    /// Takes the first `ok` writes, then is full; removals work.
+    struct FullFs {
+        writes: AtomicUsize,
+        ok: usize,
+    }
+
+    impl PlanFs for FullFs {
+        fn write(&self, path: &Path, content: &[u8]) -> io::Result<()> {
+            if self.writes.fetch_add(1, Ordering::SeqCst) >= self.ok {
+                return Err(io::Error::other("disk full"));
+            }
+            RealFs.write(path, content)
+        }
+
+        fn remove(&self, path: &Path) -> io::Result<()> {
+            RealFs.remove(path)
+        }
+    }
+
+    #[test]
+    fn an_undo_that_cannot_restore_the_index_keeps_its_copy() {
+        for ok in 1..6 {
+            let (_root, ctx, dir, _) = setup();
+            let foreign = r#"{"uid":"other","entries":[{"id":"precious","filename":"s_precious.pipette"}]}"#;
+            std::fs::write(dir.join("index.json"), foreign).unwrap();
+            let file = pipette_js_json::parse(
+                r#"{"version":1,"snapshots":{"uid1":{"index":{"entries":[
+                {"id":"e1","label":"N","filename":"s_e1.pipette","savedAt":"2020-01-01T00:00:00.000Z"}]},"files":{"s_e1.pipette":"P"}}},
+                "settings":{"uid1":{"files":{"pipette_settings.json":"{}"}}}}"#,
+            )
+            .unwrap();
+            let fs = FullFs { writes: AtomicUsize::new(0), ok };
+            let result = import_with(&ctx, &file, &fs);
+            let held = std::fs::read_dir(&dir)
+                .unwrap()
+                .flatten()
+                .any(|e| std::fs::read_to_string(e.path()).unwrap().contains("precious"));
+            assert!(held, "after {ok} writes: {result:?}");
+        }
     }
 }

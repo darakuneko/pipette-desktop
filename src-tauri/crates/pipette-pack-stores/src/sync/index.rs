@@ -28,7 +28,8 @@ impl PackStore {
     /// Merges a remote roster into the local one and writes it. A remote
     /// meta that is not an object with a safe pack id is dropped (and
     /// logged by count only); kept metas get `filename` derived from the
-    /// id. An index that exists but cannot be read is not overwritten.
+    /// id. An index that cannot be read is not written over; one that is no
+    /// index merges as empty and is set aside by the write.
     pub fn merge_synced_pack_index(
         &self,
         ctx: &StoreContext,
@@ -39,10 +40,7 @@ impl PackStore {
 
     fn merge_index_locked(&self, ctx: &StoreContext, remote_metas: &[Value]) -> Option<PackIndexMergeResult> {
         let raw = self.read_raw_index(ctx);
-        if raw == RawPackIndex::Corrupt {
-            return None;
-        }
-        let local = self.read_index(ctx).ok()?;
+        let local = self.read_index_strict(ctx).ok()?;
         let remote: Vec<Entry> = remote_metas
             .iter()
             .filter_map(|m| {
