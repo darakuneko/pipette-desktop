@@ -5,11 +5,9 @@
 //! `index.json` is `{entries}` written as `JSON.stringify(index, null, 2)`;
 //! each body (`{id}_{ts}.json`) is `{name, text}` with two-space
 //! indentation, the text normalized and capped at
-//! [`pipette_typing_text::MAX_WORDS`] words when it is saved. An index that
-//! cannot be read, is not an object or has no `entries` list reads as empty
-//! and is replaced by the next write; one nested too deeply to parse here
-//! (`JSON.parse` reads it) fails every operation instead and is left as it
-//! is. Every read of the index keeps an entry's `source` only when its
+//! [`pipette_typing_text::MAX_WORDS`] words when it is saved. An index file
+//! that cannot be read or is no index is never written over
+//! (`entry_index.rs`). Every read of the index keeps an entry's `source` only when its
 //! `provider` and `workId` are strings (as `{provider, workId}`), and every
 //! write writes `{entries}` alone; the entries' other fields and their
 //! order survive.

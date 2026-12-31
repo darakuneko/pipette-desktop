@@ -6,10 +6,11 @@
 //! as `JSON.stringify(index, null, 2)`; each entry is
 //! `{uid, deviceName, updatedAt, deletedAt?}`. The file is read as a
 //! JavaScript object, so fields this build does not know and the key order
-//! survive a write. A file that cannot be read, or is not of that shape,
-//! reads as an empty index and is replaced by the next write; one nested
-//! too deeply to parse here (`JSON.parse` reads it) fails every write
-//! instead and is left as it is.
+//! survive a write. A file that is not of that shape reads as an empty
+//! index, and the next write sets it aside first
+//! (`pipette_entry_store::IndexFile`). A file that cannot be read, or is
+//! nested too deeply to parse here (`JSON.parse` reads it), fails every
+//! write and is left as it is.
 //!
 //! Writes run one at a time under [`META_LOCK_KEY`]. A write that changes
 //! the index also drops the tombstones older than 30 days; one that changes
@@ -18,7 +19,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use pipette_entry_store::{META_LOCK_KEY, is_safe_key, trim_js_whitespace};
+use pipette_entry_store::{
+    IndexFile, IndexFileError, META_LOCK_KEY, is_safe_key, read_index_file, set_aside_invalid_index,
+    trim_js_whitespace,
+};
 use pipette_js_json::{JsString, Object, Value};
 use pipette_time::{date_value_ms, iso_8601_millis};
 
@@ -58,27 +62,33 @@ pub(crate) fn meta_file_path(ctx: &StoreContext) -> PathBuf {
     ctx.sync_dir().join("meta").join("keyboard-names.json")
 }
 
-/// The index in the file at `path`: empty when the file is missing,
-/// unreadable, not JSON, or not a keyboard-meta index with an `entries`
-/// list. Fails only for a file nested too deeply to read.
+fn is_index(root: &Object) -> bool {
+    matches!(root.get("type"), Some(Value::String(kind)) if kind.as_str() == Some("keyboard-meta"))
+        && matches!(root.get("entries"), Some(Value::Array(_)))
+}
+
+/// The index in the file at `path`, empty when the file is missing and
+/// `None` when it is no keyboard-meta index with an `entries` list. Fails
+/// for a file that cannot be read or is nested too deeply to read.
+pub(crate) fn read_usable_index(path: &Path) -> Result<Option<MetaIndex>, StoreError> {
+    let root = match read_index_file(path, is_index) {
+        Ok(IndexFile::Index(root)) => root,
+        Ok(IndexFile::Missing) => return Ok(Some(MetaIndex::empty())),
+        Ok(IndexFile::Invalid) => return Ok(None),
+        Err(IndexFileError::Io(err)) => return Err(err.into()),
+        Err(IndexFileError::TooDeep) => return Err(StoreError::TooDeep(path.to_owned())),
+    };
+    let entries = match root.get("entries") {
+        Some(Value::Array(entries)) => entries.clone(),
+        _ => Vec::new(),
+    };
+    Ok(Some(MetaIndex { root, entries }))
+}
+
+/// [`read_usable_index`] with a file that is no index read as empty:
+/// [`write_index`] sets it aside.
 pub(crate) fn read_index(path: &Path) -> Result<MetaIndex, StoreError> {
-    let Ok(bytes) = std::fs::read(path) else { return Ok(MetaIndex::empty()) };
-    // readFile(…, 'utf-8') reads each invalid sequence as U+FFFD.
-    let parsed = match pipette_js_json::parse(&String::from_utf8_lossy(&bytes)) {
-        Ok(parsed) => parsed,
-        Err(err) if err.is_nesting_too_deep() => return Err(StoreError::TooDeep(path.to_owned())),
-        Err(_) => return Ok(MetaIndex::empty()),
-    };
-    let Value::Object(root) = parsed else { return Ok(MetaIndex::empty()) };
-    let entries = match (root.get("type"), root.get("entries")) {
-        (Some(Value::String(kind)), Some(Value::Array(entries)))
-            if kind.as_str() == Some("keyboard-meta") =>
-        {
-            entries.clone()
-        }
-        _ => return Ok(MetaIndex::empty()),
-    };
-    Ok(MetaIndex { root, entries })
+    Ok(read_usable_index(path)?.unwrap_or_else(MetaIndex::empty))
 }
 
 pub(crate) fn write_index(path: &Path, index: MetaIndex) -> Result<(), StoreError> {
@@ -87,6 +97,7 @@ pub(crate) fn write_index(path: &Path, index: MetaIndex) -> Result<(), StoreErro
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
+    set_aside_invalid_index(path, is_index)?;
     let text = pipette_js_json::stringify_with_gap(&Value::Object(root), "  ");
     pipette_fs::write_file_atomic(path, text.as_bytes())?;
     Ok(())
@@ -155,15 +166,12 @@ pub fn active_keyboard_names(entries: &[Value]) -> Result<HashMap<String, Value>
     Ok(names)
 }
 
-/// The active names of the file, for a reader; empty when the file holds
-/// none, and when it is nested too deeply to read.
-pub(crate) fn read_active_names(ctx: &StoreContext) -> Result<HashMap<String, Value>, StoreError> {
-    match read_index(&meta_file_path(ctx)) {
-        Ok(index) => active_keyboard_names(&index.entries),
-        // A file too deep to parse lists no names on purpose: the keyboards
-        // show their snapshot names, and the writes that would record those
-        // fail on the same file, so it is never overwritten.
-        Err(_) => Ok(HashMap::new()),
+/// The active names of the file, for a reader; `None` when the file cannot
+/// be read, is nested too deeply to read or is no index.
+pub(crate) fn read_active_names(ctx: &StoreContext) -> Result<Option<HashMap<String, Value>>, StoreError> {
+    match read_usable_index(&meta_file_path(ctx)) {
+        Ok(Some(index)) => active_keyboard_names(&index.entries).map(Some),
+        _ => Ok(None),
     }
 }
 

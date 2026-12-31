@@ -83,7 +83,8 @@ pub use keyboard_meta_backfill::{
     snapshot_index_device_name,
 };
 pub use keyboard_meta_sync::{
-    KeyboardMetaMerge, KeyboardMetaMergeError, apply_remote_keyboard_meta_index, read_keyboard_meta_index,
+    KeyboardMetaMerge, KeyboardMetaMergeError, apply_remote_keyboard_meta_index, bundle_keyboard_meta_index,
+    read_keyboard_meta_index,
 };
 pub use response::{CodedError, coded_response, coded_response_json, done, field, response_json};
 pub use run_logs::{

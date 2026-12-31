@@ -124,6 +124,8 @@ async fn seed_drive(w: &World, seeds: &[Value]) {
     }
 }
 
+const RESET_OF_EVERYTHING: &str = "a reset of everything";
+
 #[tokio::test]
 async fn the_resets_match_the_recorded_golden() {
     let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
@@ -160,8 +162,15 @@ async fn the_resets_match_the_recorded_golden() {
             assert_eq!(pending_state(&w), expected["pending"], "pending units of {at}");
             let tree: serde_json::Map<String, Value> =
                 read_tree(&w.root).into_iter().map(|(path, content)| (path, json!(content))).collect();
-            let expected_tree = expected["tree"].as_object().unwrap();
-            for (path, content) in expected_tree {
+            let mut expected_tree = expected["tree"].as_object().unwrap().clone();
+            // A reset of every target here removes the keyboard names too,
+            // which the recording keeps.
+            if name == RESET_OF_EVERYTHING {
+                assert!(expected_tree.remove("sync/meta/keyboard-names.json").is_some(), "{at}");
+                // Which leaves nothing under `sync/`.
+                expected_tree.insert("sync/".to_owned(), Value::Null);
+            }
+            for (path, content) in &expected_tree {
                 assert_eq!(tree.get(path), Some(content), "{path} after {at}");
             }
             let extra: Vec<&String> = tree.keys().filter(|path| !expected_tree.contains_key(*path)).collect();

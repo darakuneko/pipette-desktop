@@ -9,8 +9,9 @@
 //! the log first (validate.rs). It then keeps the
 //! [`MAX_RUN_LOGS_PER_KEYBOARD`] runs that started last (the others are
 //! tombstoned and their bodies removed) and removes every body the index
-//! does not name, so the store stays bounded on disk. There is no delete:
-//! the trim is the only way out.
+//! does not name, so the store stays bounded on disk; one a set-aside index
+//! may name stays until that copy expires (keyboard_index.rs sets the index
+//! aside). There is no delete: the trim is the only way out.
 //!
 //! The save runs under the uid's write lock, the lock the keyboard's other
 //! stores share, and moves legacy body names to id-carrying ones on its
@@ -166,9 +167,10 @@ pub fn save_run_log(
         let filename =
             id_body_filename(STORE, &log.run_id, &JsString::from(format!("{}.json", ts_for_filename(now))));
         let path = body_path_of(&dir, &filename.to_string_lossy()).ok_or(RunLogError::InvalidFilename)?;
+        // Before the body is written, so a refused save leaves nothing.
+        let mut index = read_index_locked(STORE, &dir, uid)?;
         pipette_fs::write_file_atomic(&path, log.serialized.as_bytes())?;
 
-        let mut index = read_index_locked(STORE, &dir, uid)?;
         // A run saved again by id is the recorder's own write: it brings a
         // tombstoned id back like a save of an absent id.
         let existing = find_entry(&index.entries, &log.run_id).map(|at| index.entries[at].clone());
