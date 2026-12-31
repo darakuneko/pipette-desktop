@@ -8,6 +8,7 @@
 import { isVilFile, isVilFileV1, migrateVilFileToV2 } from '../../../shared/vil-file'
 import { vilForKeyboard } from '../../../shared/vil-protocol'
 import type { VilFile } from '../../../shared/types/protocol'
+import { limitVilToKeyboard } from '../../hooks/limit-vil-to-keyboard'
 import { runApprovedWrite } from '../run-approved-write'
 import { buildRestoreRequest, deviceFingerprint, requestHasChanges } from '../restore-diff'
 import { asArgs, optionalString, resolveUid } from './args'
@@ -51,6 +52,10 @@ async function loadTarget(uid: string, id: string, source: 'snapshot' | 'backup'
   return parsed
 }
 
+function macrosTooLarge(source: 'snapshot' | 'backup', bufferSize: number): string {
+  return `the macros of the ${source} do not fit in the ${bufferSize} bytes this keyboard has for them; nothing was written`
+}
+
 export async function restoreSnapshot(args: unknown, context: McpToolContext): Promise<unknown> {
   const { keyboard, writer, actions } = requireWriter(context)
   const parsed = asArgs(args)
@@ -71,7 +76,10 @@ export async function restoreSnapshot(args: unknown, context: McpToolContext): P
   }
   // As applyVilFile writes them, so that the request shows what is written.
   target = vilForKeyboard(target, state.vialProtocol)
-  const request = buildRestoreRequest(current, target, state.supportedQsids)
+  const written = limitVilToKeyboard(target, state)
+  if (!written) throw new Error(macrosTooLarge(source, state.macroBufferSize))
+  // Limited too, so that the same macros in a shorter buffer are no change.
+  const request = buildRestoreRequest(limitVilToKeyboard(current, state) ?? current, written)
   return runApprovedWrite({
     context, writer, actions,
     uid: state.uid,
@@ -88,6 +96,7 @@ export async function restoreSnapshot(args: unknown, context: McpToolContext): P
       if (!proceed()) throw new Error('the keyboard shown in Pipette changed; nothing was written')
       const result = await actions.applyVilFile(target)
       if (!result.ok) {
+        if ('reason' in result) throw new Error(macrosTooLarge(source, state.macroBufferSize))
         throw new Error(result.rolledBack
           ? 'the restore failed and the keyboard was put back as it was'
           : 'the restore failed part way; the keyboard may be partly changed (see list_backups)')

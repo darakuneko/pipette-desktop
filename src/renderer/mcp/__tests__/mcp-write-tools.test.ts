@@ -28,6 +28,8 @@ interface Harness {
   state: () => KeyboardState | null
 }
 
+const NO_COMBO = { key1: 0, key2: 0, key3: 0, key4: 0, output: 0 }
+
 function harness(initial: KeyboardState = keyboardState(), outcome: McpApprovalOutcome = 'approved'): Harness {
   let current: KeyboardState | null = initial
   const order: string[] = []
@@ -627,7 +629,7 @@ describe('snapshots and backups', () => {
   })
 
   it('restores a backup: full diff, backup first, always unlock while locked', async () => {
-    const h = run(harness())
+    const h = run(harness({ ...keyboardState(), comboEntries: [NO_COMBO] }))
     const target = { ...h.actions.serialize(), keymap: { ...h.actions.serialize().keymap, '0,0,0': 0x1d }, combo: [{ keys: [4, 5, 0, 0], output: 6 }] }
     api.mcpBackupLoad.mockResolvedValue({ success: true, data: JSON.stringify(target) })
     const result = await restoreSnapshot({ id: '100', source: 'backup' }, h.context)
@@ -640,7 +642,7 @@ describe('snapshots and backups', () => {
   })
 
   it('asks for approval with the macros that the restore writes', async () => {
-    const h = run(harness())
+    const h = run(harness({ ...keyboardState(), macroBufferSize: 16 }))
     const vil = { ...h.actions.serialize(), macros: [1, 1, 4, 0], macroJson: [[['tap', 'KC_A']]] }
     h.actions.serialize.mockReturnValue(vil)
     // KC_NO stands for a key whose name was lost; the bytes have KC_B.
@@ -660,6 +662,38 @@ describe('snapshots and backups', () => {
     api.snapshotStoreLoad.mockResolvedValue({ success: true, data: JSON.stringify(target) })
     await restoreSnapshot({ id: 's1' }, h.context)
     expect((h.approve.mock.calls[0][0] as McpApprovalRequest).keys).toContainEqual({ layer: 0, row: 0, col: 0, before: 'KC_A', after: 'KC_MS_U' })
+  })
+
+  it('asks for approval only with what the keyboard has room for, and with the macros it clears', async () => {
+    const h = run(harness({ ...keyboardState(), macroCount: 2, macroBufferSize: 16, comboEntries: [NO_COMBO] }))
+    const vil = { ...h.actions.serialize(), macros: [0x41, 0, 0x42, 0], macroJson: [[['text', 'A']], [['text', 'B']]] }
+    h.actions.serialize.mockReturnValue(vil)
+    const combo = { ...NO_COMBO, output: 6 }
+    const target = { ...vil, macros: [0x41, 0], macroJson: [[['text', 'A']]], combo: [combo, combo], layerNames: undefined }
+    api.snapshotStoreLoad.mockResolvedValue({ success: true, data: JSON.stringify(target) })
+    await restoreSnapshot({ id: 's1' }, h.context)
+    expect((h.approve.mock.calls[0][0] as McpApprovalRequest).sections).toEqual([
+      { title: 'combo', changes: [{ label: '0', before: '', after: JSON.stringify(combo) }] },
+      { title: 'macros', changes: [{ label: '1', before: '[["text","B"]]', after: '[]' }] },
+    ])
+  })
+
+  it('asks for nothing when a snapshot holds the same macros in a longer buffer', async () => {
+    const h = run(harness({ ...keyboardState(), macroCount: 3, macroBufferSize: 4 }))
+    const vil = { ...h.actions.serialize(), macros: [0x41, 0], macroJson: [[['text', 'A']]] }
+    h.actions.serialize.mockReturnValue(vil)
+    api.snapshotStoreLoad.mockResolvedValue({ success: true, data: JSON.stringify({ ...vil, macros: [0x41, 0, 0, 0], macroJson: [[['text', 'A']], [], []] }) })
+    expect(await restoreSnapshot({ id: 's1' }, h.context)).toMatchObject({ changed: false })
+    expect(h.approve).not.toHaveBeenCalled()
+  })
+
+  it('refuses macros that do not fit without asking for approval', async () => {
+    const h = run(harness({ ...keyboardState(), macroBufferSize: 4 }))
+    const target = { ...h.actions.serialize(), macros: [0x41, 0x41, 0x41, 0x41, 0] }
+    api.snapshotStoreLoad.mockResolvedValue({ success: true, data: JSON.stringify(target) })
+    await expect(restoreSnapshot({ id: 's1' }, h.context)).rejects.toThrow('do not fit in the 4 bytes')
+    expect(h.approve).not.toHaveBeenCalled()
+    expect(h.actions.applyVilFile).not.toHaveBeenCalled()
   })
 
   it('restores layer names alone', async () => {

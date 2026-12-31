@@ -10,6 +10,7 @@ import { splitMacroBuffer, deserializeMacro, macroActionsToJson, jsonToMacroActi
 import { parseDefinitionLayout } from '../../shared/kle/definition-layout'
 import type { SetState, KeyboardRefs, BootGuardRef, ApplyVilResult, KeyboardState } from './keyboard-types'
 import { emptyState } from './keyboard-types'
+import { limitVilToKeyboard } from './limit-vil-to-keyboard'
 import { padMacroBuffer } from './pad-macro-buffer'
 
 /** The subset of `VilFile` that `writeVilToDevice` actually writes over
@@ -31,10 +32,9 @@ type DeviceVilFields = Pick<
 >
 
 /** Writes every device-facing field of `vil` over HID, in the same order
- *  `applyVilFile` always has. Used both for the real apply (whatever the
- *  caller passes as `vil.qmkSettings` — already filtered to supported
- *  qsids) and for rollback (writing a pre-apply `serializeDeviceFields()`
- *  snapshot back). `maps` are the already-converted keymap/encoderLayout
+ *  `applyVilFile` always has. Used both for the real apply (a file already
+ *  narrowed by `limitVilToKeyboard`, limit-vil-to-keyboard.ts) and for rollback (writing a pre-apply
+ *  `serializeDeviceFields()` snapshot back). `maps` are the already-converted keymap/encoderLayout
  *  Maps — the caller computes these once (it needs them for `setState`
  *  too, in the success case) rather than this function re-deriving them
  *  from `vil.keymap`/`vil.encoderLayout` on every call. `opts.padMacrosTo`,
@@ -89,6 +89,11 @@ async function writeVilToDevice(
   for (const [qsid, data] of Object.entries(vil.qmkSettings)) {
     await api.qmkSettingsSet(Number(qsid), data)
   }
+}
+
+/** `entries` with the first ones replaced by `first`. */
+function withFirst<T>(entries: T[], first: T[]): T[] {
+  return [...first, ...entries.slice(first.length)]
 }
 
 export function useKeyboardPersistence(
@@ -169,29 +174,14 @@ export function useKeyboardPersistence(
   }, [setState])
 
   const applyVilFile = useCallback(async (file: VilFile): Promise<ApplyVilResult> => {
-    const vil = vilForKeyboard(file, stateRef.current.vialProtocol)
-    const isDummy = stateRef.current.isDummy
+    const { isDummy, vialProtocol } = stateRef.current
+    const converted = vilForKeyboard(file, vialProtocol)
+    // Without a keyboard there is nothing the file could be too large for.
+    const vil = isDummy ? converted : limitVilToKeyboard(converted, stateRef.current)
+    if (!vil) return { ok: false, reason: 'macrosTooLarge' }
 
     const keymap = recordToMap(vil.keymap)
     const encoderLayout = recordToMap(vil.encoderLayout)
-
-    // QMK settings actually applied by this restore — computed once and
-    // shared by the write loop below and the setState at the end, so state
-    // (and serialize()/resolveTappingTerm downstream) never claims a value
-    // the device didn't accept. In file/dummy mode supportedQsids is
-    // derived from the file itself, so nothing is filtered out; on a real
-    // device we skip qsids the connected firmware doesn't support (e.g. a
-    // .vil saved from a different keyboard or a newer firmware build) —
-    // qmkSettingsSet rejects on a non-zero status byte, so sending an
-    // unsupported qsid would abort the rest of the restore instead of just
-    // leaving that one setting untouched.
-    const appliedQmkSettings = isDummy
-      ? vil.qmkSettings
-      : Object.fromEntries(
-          Object.entries(vil.qmkSettings).filter(
-            ([qsid]) => stateRef.current.supportedQsids.has(Number(qsid)),
-          ),
-        )
 
     if (!isDummy) {
       // Prompt unlock before writing to device
@@ -217,7 +207,7 @@ export function useKeyboardPersistence(
       const backupMacroBufferSize = stateRef.current.macroBufferSize
 
       try {
-        await writeVilToDevice(api, { ...vil, qmkSettings: appliedQmkSettings }, { keymap, encoderLayout })
+        await writeVilToDevice(api, vil, { keymap, encoderLayout })
       } catch (err) {
         console.error('[Persistence] apply failed:', err)
         try {
@@ -240,10 +230,11 @@ export function useKeyboardPersistence(
       }
     }
 
-    // Update local state
-    const currentLayers = stateRef.current.layers
-    const layerNames = Array.from({ length: currentLayers }, (_, i) => vil.layerNames?.[i] ?? '')
-    saveLayerNamesRef.current?.(layerNames)
+    // Update local state. A layer the file has no name for keeps its own; a
+    // vial-gui file has no names at all.
+    const { layers, layerNames: currentNames } = stateRef.current
+    const layerNames = Array.from({ length: layers }, (_, i) => vil.layerNames?.[i] ?? currentNames[i] ?? '')
+    if (vil.layerNames) saveLayerNamesRef.current?.(layerNames)
 
     // writeVilToDevice skips the macro buffer write when vil.macros is empty,
     // so on a real device the two macro fields keep what they had: replacing
@@ -263,15 +254,28 @@ export function useKeyboardPersistence(
 
     setState((s) => ({
       ...s,
-      keymap,
-      encoderLayout,
       ...macroFields,
       layoutOptions: vil.layoutOptions,
-      tapDanceEntries: vil.tapDance,
-      comboEntries: vil.combo,
-      keyOverrideEntries: vil.keyOverride,
-      altRepeatKeyEntries: vil.altRepeatKey,
-      qmkSettingsValues: appliedQmkSettings,
+      ...(isDummy
+        ? {
+            keymap,
+            encoderLayout,
+            tapDanceEntries: vil.tapDance,
+            comboEntries: vil.combo,
+            keyOverrideEntries: vil.keyOverride,
+            altRepeatKeyEntries: vil.altRepeatKey,
+            qmkSettingsValues: vil.qmkSettings,
+          }
+        // The keyboard still holds what the file does not have.
+        : {
+            keymap: new Map([...s.keymap, ...keymap]),
+            encoderLayout: new Map([...s.encoderLayout, ...encoderLayout]),
+            tapDanceEntries: withFirst(s.tapDanceEntries, vil.tapDance),
+            comboEntries: withFirst(s.comboEntries, vil.combo),
+            keyOverrideEntries: withFirst(s.keyOverrideEntries, vil.keyOverride),
+            altRepeatKeyEntries: withFirst(s.altRepeatKeyEntries, vil.altRepeatKey),
+            qmkSettingsValues: { ...s.qmkSettingsValues, ...vil.qmkSettings },
+          }),
       layerNames,
       // Snapshot/layout-store restore and .vil import both converge here —
       // bump so App.tsx's restore-cleanup effect notices even though uid and
