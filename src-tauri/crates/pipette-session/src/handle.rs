@@ -15,6 +15,7 @@ use pipette_keycodes::KeymapRewriteTable;
 use pipette_vial::ProbeResult;
 
 use crate::clock::ManualClock;
+use crate::core::sync_unit;
 use crate::core::{
     Applied, ApplyError, BatchResult, BulkWriteError, Core, DynamicEntry, EditError, EditResult,
     EncoderWrite, EntriesResult, KeyWrite, LightingChange, Msg, RewriteRun, SessionDeps, SetKeysOptions,
@@ -453,11 +454,18 @@ impl KeyboardCommands<'_> {
 fn start(deps: SessionDeps) -> (SessionHandle, Core, Receiver<Msg>) {
     let (sender, receiver) = mpsc::channel::<Msg>();
     let queue = deps.queue.clone();
+    let post = sender.clone();
+    let written_unread = Arc::new(move |uid: &str| {
+        let unit = sync_unit(uid);
+        // The session may have quit already.
+        drop(post.send(Box::new(move |core: &mut Core| core.sync_unit_applied(&unit))));
+    });
     let shared = Arc::new(Shared::new(
         Arc::clone(&deps.files),
         Arc::clone(&deps.app),
         Arc::clone(&deps.clock),
         queue.clone(),
+        written_unread,
     ));
     let core = Core::new(deps, sender.clone(), Arc::clone(&shared));
     let last = Arc::new(LastHandle { sender: sender.clone(), quit: Arc::clone(&shared.quit) });

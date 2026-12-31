@@ -76,11 +76,15 @@ pub struct HeaderState {
     pub fingers: bool,
     /// Whether the saved conditions are shown.
     pub store_open: bool,
+    /// The run whose timeline the typing test can open.
+    pub run: Option<String>,
 }
 
 pub enum HeaderEvent {
     /// Opens or closes the saved conditions.
     ToggleStore,
+    /// Asks the typing test for the run's keystroke timeline.
+    OpenRunTimeline(String),
     /// Opens the finger assignment dialog.
     Fingers,
     Tab(AnalysisTab),
@@ -570,7 +574,17 @@ impl Render for HeaderView {
                 .border_bottom_rem(1.)
                 .border_color(palette.edge)
                 .when(self.state.busy, |this| this.opacity(0.6))
-                .children(chip)
+                .children(chip.map(|chip| {
+                    let run = self.state.run.clone().filter(|_| self.state.selected).map(|run_id| {
+                        Button::new("analyze-open-run-timeline", cx.t("analyze.filters.openRunTimeline"))
+                            .icon(IconName::ChartNoAxesGantt)
+                            .variant(ButtonVariant::OutlineXs)
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(HeaderEvent::OpenRunTimeline(run_id.clone()));
+                            }))
+                    });
+                    div().flex().min_w_0().items_center().gap(space(2.)).child(chip).children(run)
+                }))
                 .children(row),
         )
     }

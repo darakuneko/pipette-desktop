@@ -3,7 +3,7 @@
 //! QuickSettingsSelects.tsx): what is open and its state, the language,
 //! theme and keyboard layout, the typing view, the typing test and Record,
 //! and Disconnect. Edit turns the three selects into the buttons of their
-//! pack windows. Analyze is not built yet.
+//! pack windows.
 
 use std::sync::Arc;
 
@@ -20,7 +20,7 @@ use crate::components::{Button, ButtonVariant, ListSide, Select, SelectKind, Sel
 use crate::i18n::Translate as _;
 use crate::metrics::space;
 use crate::shell::{StatusBar, status_separator};
-use crate::state::{QWERTY_LAYOUT, TypingView, app_state, typing_model};
+use crate::state::{AnalyzeOrigin, QWERTY_LAYOUT, TypingView, analyze_model, app_state, typing_model};
 use crate::theme::ActivePalette as _;
 
 pub(super) struct Footer {
@@ -288,9 +288,18 @@ fn typing_buttons(record: &Entity<RecordDialog>, recording: bool, cx: &App) -> [
     [view, test, record]
 }
 
-/// A footer button whose screen is not built yet.
-fn unbuilt(id: &'static str, label: SharedString) -> Button {
-    Button::new(id, label).variant(ButtonVariant::StatusBarInactive).disabled(true)
+/// Analyze, from the editor or from the typing test, which it returns to.
+/// The one under a test takes no click while it runs.
+fn analyze_button(testing: bool, cx: &App) -> Button {
+    let (id, origin) = if testing {
+        ("status-view-analytics", AnalyzeOrigin::Test)
+    } else {
+        ("status-analyze-button", AnalyzeOrigin::Editor)
+    };
+    Button::new(id, cx.t("app.analyzeTab"))
+        .variant(ButtonVariant::StatusBarInactive)
+        .disabled(testing && typing_model(cx).read(cx).running())
+        .on_click(move |_, _, cx| analyze_model(cx).update(cx, |analyze, cx| analyze.open(origin, cx)))
 }
 
 impl Render for Footer {
@@ -364,7 +373,7 @@ impl Render for Footer {
         bar = bar
             .right(self.quick_settings(&snapshot, cx))
             .right(separator(cx))
-            .right(unbuilt("status-analyze-button", cx.t("app.analyzeTab")));
+            .right(analyze_button(testing, cx));
         let tester = keyboard.zip(mode).is_some_and(|(k, m)| k.capabilities(m).matrix_tester);
         if tester {
             let palette = cx.palette();

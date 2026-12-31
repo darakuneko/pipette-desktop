@@ -91,6 +91,9 @@ impl AnalyzeScreen {
         match *event {
             HeaderEvent::Tab(tab) => self.show_tab(tab, window, cx),
             HeaderEvent::Fingers => self.open_fingers(window, cx),
+            HeaderEvent::OpenRunTimeline(ref run_id) => {
+                cx.emit(AnalyzeEvent::OpenRunTimeline(run_id.clone()));
+            }
             HeaderEvent::ToggleStore => self.set_store_open(!self.store_open, window, cx),
             HeaderEvent::OpenFilters => self.open_filters(window, cx),
             HeaderEvent::Edit(ref edit) => {

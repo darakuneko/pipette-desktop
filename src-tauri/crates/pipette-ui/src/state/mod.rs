@@ -2,6 +2,7 @@
 //! The app's state, as entities that hold no window: it stays while no
 //! window is open. A window's views read it and send it commands.
 
+mod analyze;
 mod appearance;
 mod autostart;
 mod backend;
@@ -49,6 +50,7 @@ use gpui_kit::{App, Entity, Global, Task};
 use pipette_services::events::Event;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+pub use analyze::{AnalyzeModel, AnalyzeOrigin, AnalyzeSyncApplied, analyze_model};
 pub use appearance::{AppearanceModel, BUILTIN_LANGUAGE, PackChoice};
 pub use backend::{APP_VERSION, Backend, BackendDeps, BackendError, Inbound};
 pub use config::ConfigModel;
@@ -137,6 +139,8 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
         _inbound: inbound,
     });
     lifecycle::init(cx);
+    // Before the typing model, which asks it while restoring a view.
+    analyze::init(cx);
     typing::init(cx);
     mcp::init(cx);
 }
@@ -189,6 +193,7 @@ fn service_event(event: &Event, cx: &mut App) {
     let (appearance, labels) = (state.appearance.clone(), state.labels.clone());
     if let Event::SyncUnitApplied { sync_unit } = event {
         typing::sync_applied(sync_unit, cx);
+        analyze::sync_applied(sync_unit, cx);
         let state = app_state(cx);
         let layouts = state.layouts.clone();
         layouts.update(cx, |layouts, cx| layouts.sync_applied(sync_unit, cx));

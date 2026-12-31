@@ -167,7 +167,9 @@ impl RenderOnce for StatusBar {
             .text_color(palette.content_secondary)
             .whitespace_nowrap()
             .child(group().children(self.left))
-            .child(group().children(self.right))
+            // The controls keep their width and the texts give way: a control
+            // drawn over another would take its clicks.
+            .child(group().flex_shrink_0().children(self.right))
     }
 }
 

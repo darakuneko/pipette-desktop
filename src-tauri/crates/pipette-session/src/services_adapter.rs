@@ -37,7 +37,7 @@ use crate::ports::{
 use crate::settings::KeyQueue;
 use crate::ticket::{Reply, Ticket, ticket};
 
-struct StoreFiles(StoreContext);
+pub(crate) struct StoreFiles(pub(crate) StoreContext);
 
 impl KeyboardFiles for StoreFiles {
     fn read_settings(&self, uid: &str) -> Result<SettingsText, String> {
@@ -255,7 +255,7 @@ mod tests {
         patch.insert("keymapScale", Value::Number(1.5));
         let defaults = NewFileDefaults { keyboard_layout: None, auto_advance: Some(Value::Bool(true)) };
         patch_settings_file(&files, "0xA1", &SettingsChange::Fields(patch.clone()), &defaults, 0).unwrap();
-        let saved = read_settings_values(&files, "0xA1").unwrap();
+        let saved = read_settings_values(&files, "0xA1").unwrap().unwrap();
         assert_eq!(saved.get("keymapScale"), Some(&Value::Number(1.5)));
         // A write of a text built from an older read is refused.
         let stale = files.write_settings("0xA1", "{}", SETTINGS_ETAG_ABSENT);

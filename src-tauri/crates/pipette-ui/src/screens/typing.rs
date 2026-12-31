@@ -25,7 +25,8 @@ use crate::state::window_controls::{
     set_always_on_top, set_aspect_ratio, set_opacity,
 };
 use crate::state::{
-    CONSENT_KEY, SyncApplied, TypingModel, TypingView, app_state, typing_model, typing_ports,
+    AnalyzeOrigin, CONSENT_KEY, SyncApplied, TypingModel, TypingView, analyze_model, app_state, typing_model,
+    typing_ports,
 };
 use crate::typing_test::{TypingPrefs, TypingScreen, TypingScreenEvent, TypingSetup};
 
@@ -68,7 +69,7 @@ struct Open {
     host: HostOptions,
     heatmap_window: u32,
     drawn: Option<Drawn>,
-    _events: Subscription,
+    _events: [Subscription; 2],
 }
 
 pub(super) struct TypingPane {
@@ -183,14 +184,34 @@ impl TypingPane {
         if view == TypingView::Test {
             screen.update(cx, |screen, cx| screen.begin(waited, cx));
         }
+        screen.update(cx, |screen, cx| screen.set_analyze_available(true, cx));
+        // The status bar's Analyze takes no click while a test runs.
+        let running = cx.observe(&screen, |this, screen, cx| {
+            let running = screen.read(cx).running();
+            this.model.update(cx, |model, cx| model.set_running(running, cx));
+        });
         let events = cx.subscribe_in(&screen, window, |this, _, event: &TypingScreenEvent, window, cx| {
             this.asked(*event, window, cx);
         });
+        // The run the Analyze page asked to see.
+        if view == TypingView::Test
+            && let Some(run_id) = analyze_model(cx).update(cx, |analyze, _| analyze.take_timeline())
+        {
+            screen.update(cx, |screen, cx| screen.show_run_timeline(&run_id, cx));
+        }
         let key = (snapshot.generation, view);
         let settings = Arc::clone(settings);
         let uid = keyboard.uid();
-        self.open =
-            Some(Open { key, uid, screen, settings, host, heatmap_window: 0, drawn: None, _events: events });
+        self.open = Some(Open {
+            key,
+            uid,
+            screen,
+            settings,
+            host,
+            heatmap_window: 0,
+            drawn: None,
+            _events: [events, running],
+        });
     }
 
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -216,8 +237,9 @@ impl TypingPane {
     fn asked(&mut self, event: TypingScreenEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             TypingScreenEvent::ExitViewOnly => self.model.update(cx, |model, cx| model.exit_view(cx)),
-            // The analysis view is not built: the screen offers none.
-            TypingScreenEvent::ViewAnalytics => {}
+            TypingScreenEvent::ViewAnalytics => {
+                analyze_model(cx).update(cx, |analyze, cx| analyze.open(AnalyzeOrigin::TypingView, cx));
+            }
             TypingScreenEvent::ResetViewSize => {
                 if let Some(size) = self.default_view_size(window, cx) {
                     enter_compact_mode(window, cx, Some(size));

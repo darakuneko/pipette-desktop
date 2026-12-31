@@ -13,7 +13,7 @@ use crate::settings::{ReloadHold, SettingsChange};
 use crate::ticket::{Reply, ticket};
 
 /// The sync unit of a keyboard's settings file.
-fn sync_unit(uid: &str) -> String {
+pub(crate) fn sync_unit(uid: &str) -> String {
     format!("keyboards/{uid}/settings")
 }
 

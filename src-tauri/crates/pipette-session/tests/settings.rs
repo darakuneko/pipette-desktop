@@ -372,3 +372,70 @@ fn an_analyze_change_is_made_from_the_file_as_it_is_written() {
     let written = h.settings_file(UID).get("analyze").cloned().unwrap();
     assert_eq!(written, parse("{\"goalDays\":9,\"goalKeystrokes\":900}").unwrap());
 }
+
+#[test]
+fn a_patch_that_could_not_be_written_goes_with_the_next() {
+    let mut h = with_file("");
+    h.files.fail_writes(true);
+    assert!(h.patch("keymapScale", number(1.5)).is_err());
+    h.files.fail_writes(false);
+    h.patch("layerPanelOpen", Value::Bool(false)).unwrap();
+
+    let stored = h.files.content(UID).unwrap();
+    assert!(stored.contains("\"keymapScale\":1.5"), "{stored}");
+    assert!(stored.contains("\"layerPanelOpen\":false"), "{stored}");
+}
+
+#[test]
+fn a_disconnect_tries_the_changes_still_waiting_once_more() {
+    let mut h = with_file("");
+    h.files.fail_writes(true);
+    assert!(h.patch("keymapScale", number(1.5)).is_err());
+    h.files.fail_writes(false);
+    h.disconnect();
+
+    let stored = h.files.content(UID).unwrap();
+    assert!(stored.contains("\"keymapScale\":1.5"), "{stored}");
+}
+
+#[test]
+fn a_file_written_in_place_of_a_damaged_one_names_what_was_changed_and_has_no_time() {
+    let mut h = Harness::new();
+    h.files.put(UID, "{\"_rev\":1,");
+    h.connect();
+    h.patch("keymapScale", number(1.5)).unwrap();
+    h.patch("layerPanelOpen", Value::Bool(false)).unwrap();
+
+    let stored = h.files.content(UID).unwrap();
+    let marker = "\"_afterDamage\":{\"fields\":[\"keymapScale\",\"layerPanelOpen\"],\"at\":";
+    assert!(stored.contains(marker), "{stored}");
+    assert!(!stored.contains("_updatedAt"), "{stored}");
+}
+
+/// A version that does not know the marker writes a time and keeps it.
+#[test]
+fn a_marker_beside_a_time_is_dropped() {
+    let marker =
+        r#","_afterDamage":{"fields":["autoAdvance"],"at":"x"},"_updatedAt":"2026-01-01T00:00:00.000Z""#;
+    let mut h = with_file(marker);
+    h.patch("keymapScale", number(1.5)).unwrap();
+
+    let stored = h.files.content(UID).unwrap();
+    assert!(!stored.contains("_afterDamage"), "{stored}");
+    assert!(stored.contains("_updatedAt"), "{stored}");
+}
+
+/// A map made without the stored one is added to what a merge that landed
+/// between the read and the write has brought.
+#[test]
+fn a_merge_that_lands_after_a_damaged_file_was_read_keeps_its_maps() {
+    let mut h = Harness::new();
+    h.files.put(UID, "{\"_rev\":1,");
+    h.connect();
+    h.files.merge_before_write(&file(",\"viewMatrix\":{\"0,0\":{\"row\":3,\"col\":3}}"));
+    h.patch("viewMatrix", parse(r#"{"1,1":{"row":2,"col":1}}"#).unwrap()).unwrap();
+
+    let stored = h.files.content(UID).unwrap();
+    assert!(stored.contains("\"0,0\""), "{stored}");
+    assert!(stored.contains("\"1,1\""), "{stored}");
+}

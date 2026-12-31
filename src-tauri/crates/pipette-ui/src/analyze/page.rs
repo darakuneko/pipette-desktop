@@ -12,7 +12,7 @@ use pipette_analyze::layout_comparison::skip_warning;
 use pipette_analyze::tapping_term::ConnectedTappingTerm;
 
 use super::ports::AnalyzePorts;
-use super::screen::AnalyzeScreen;
+use super::screen::{AnalyzeEvent, AnalyzeScreen};
 use crate::components::{Button, ButtonVariant, RemStyled as _, Tooltip};
 use crate::i18n::{Translate as _, catalog};
 use crate::metrics::{REM_PX, TEXT_XS, space};
@@ -24,12 +24,17 @@ pub const SPLIT_MIN_WIDTH: f32 = 1280.;
 pub enum PageEvent {
     /// Back was pressed.
     Back,
+    /// The typing test was asked to show the run's keystroke timeline.
+    OpenRunTimeline(String),
 }
+
+/// A pane with what the page hears from it.
+type Pane = (Entity<AnalyzeScreen>, [Subscription; 2]);
 
 pub struct AnalyzePage {
     ports: AnalyzePorts,
-    first: (Entity<AnalyzeScreen>, Subscription),
-    second: Option<(Entity<AnalyzeScreen>, Subscription)>,
+    first: Pane,
+    second: Option<Pane>,
     split: bool,
     /// The keyboard of the second pane, kept while it is closed.
     second_uid: Option<String>,
@@ -52,9 +57,21 @@ impl AnalyzePage {
     }
 
     /// The footer is drawn from what the panes show.
-    fn follow(pane: Entity<AnalyzeScreen>, cx: &mut Context<Self>) -> (Entity<AnalyzeScreen>, Subscription) {
+    fn follow(pane: Entity<AnalyzeScreen>, cx: &mut Context<Self>) -> Pane {
         let observed = cx.observe(&pane, |_, _, cx| cx.notify());
-        (pane, observed)
+        let asked = cx.subscribe(&pane, |_, _, event: &AnalyzeEvent, cx| {
+            if let AnalyzeEvent::OpenRunTimeline(run_id) = event {
+                cx.emit(PageEvent::OpenRunTimeline(run_id.clone()));
+            }
+        });
+        (pane, [observed, asked])
+    }
+
+    /// Reads again what a sync, or another writer, rewrote.
+    pub fn sync_applied(&mut self, unit: &str, window: &mut Window, cx: &mut Context<Self>) {
+        for (pane, _) in std::iter::once(&self.first).chain(&self.second) {
+            pane.update(cx, |pane, cx| pane.sync_applied(unit, window, cx));
+        }
     }
 
     pub fn first_pane(&self) -> &Entity<AnalyzeScreen> {

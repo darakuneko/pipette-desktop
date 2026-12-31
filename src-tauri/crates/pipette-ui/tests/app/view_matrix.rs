@@ -73,7 +73,8 @@ fn places_are_edited_drawn_and_reset(cx: &mut TestAppContext) {
     rig.click(cx, "view-matrix-reset-button");
     assert_eq!(saved(&rig, cx).as_deref(), Some(r#"{"0,1":{"row":0,"col":2}}"#), "asked first");
     rig.click(cx, "view-matrix-reset-confirm-button");
-    rig.wait(cx, "the reset", |rig, cx| saved(rig, cx).as_deref() == Some("{}"));
+    // The field is removed, as the app's reset removes it.
+    rig.wait(cx, "the reset", |rig, cx| saved(rig, cx).is_none());
 
     rig.press(cx, "escape");
     assert!(!rig.exists(cx, "view-matrix-modal"));

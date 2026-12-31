@@ -299,6 +299,8 @@ impl Core {
         self.shared.cut.store(false, Ordering::SeqCst);
         self.keyboard = None;
         self.file = None;
+        // What could not be written is tried once more.
+        self.shared.settings.flush_waiting();
         self.shared.settings.clear();
         self.reload_after_hold = false;
         self.sync.forget_keyboard();

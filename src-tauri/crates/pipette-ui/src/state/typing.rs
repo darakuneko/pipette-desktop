@@ -12,6 +12,7 @@ use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subs
 use pipette_js_json::{Object, Value};
 use pipette_session::{Mode, Snapshot};
 
+use super::analyze::analyze_model;
 use super::app_state;
 use super::appearance::AppearanceModel;
 use super::session::SessionModel;
@@ -54,6 +55,8 @@ pub struct TypingModel {
     panes: usize,
     /// Ends the part of the screen that is open.
     closer: Option<TypingCloser>,
+    /// Whether the open screen's test is running.
+    running: bool,
     /// What the views were last told: the view shown and the one waited for.
     told: (TypingView, bool),
     _session: Subscription,
@@ -85,6 +88,7 @@ pub(super) fn init(cx: &mut App) {
             restored: false,
             panes: 0,
             closer: None,
+            running: false,
             told: (TypingView::Editor, false),
             _session: subscription,
         };
@@ -180,8 +184,20 @@ impl TypingModel {
     }
 
     pub(crate) fn close_screen(&mut self) {
+        self.running = false;
         if let Some(closer) = self.closer.take() {
             closer.close();
+        }
+    }
+
+    /// Whether a test is running on screen.
+    pub(crate) fn running(&self) -> bool {
+        self.running
+    }
+
+    pub(crate) fn set_running(&mut self, running: bool, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.running, running) != running {
+            cx.notify();
         }
     }
 
@@ -234,6 +250,12 @@ impl TypingModel {
         self.waiting = None;
         self.store = false;
         self.changed(cx);
+    }
+
+    /// Enters a typing view as a button does, and stores it once shown.
+    pub(crate) fn enter_view(&mut self, view: TypingView, cx: &mut Context<Self>) {
+        self.store = true;
+        self.enter(view, Waiting::Asked, cx);
     }
 
     /// The Test button.
@@ -339,6 +361,10 @@ impl TypingModel {
             return;
         }
         self.restored = true;
+        // Under the Analyze page the stored view is left as it is.
+        if analyze_model(cx).read(cx).origin().is_some() {
+            return;
+        }
         if view != TypingView::Editor && self.view == TypingView::Editor && has_matrix(snapshot) {
             // Only the flag may differ from the view: a lock left it so.
             if view == TypingView::Test && settings.prefs.typing_test_view_only {

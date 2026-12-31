@@ -3,7 +3,7 @@
 //! for any view: `cx.t("common.close")`. A change of language redraws every
 //! open window.
 
-use gpui_kit::{App, Global, SharedString};
+use gpui_kit::{App, Context, Global, SharedString, Subscription};
 
 pub use pipette_i18n::{Arg, Args, Catalog};
 
@@ -20,6 +20,15 @@ pub(crate) fn init(cx: &mut App) {
 pub fn set_catalog(catalog: Catalog, cx: &mut App) {
     cx.set_global(Texts(catalog));
     cx.refresh_windows();
+}
+
+/// Calls `changed` when the language changes, for a view that keeps texts it
+/// made.
+pub fn observe_catalog<V: 'static>(
+    cx: &mut Context<V>,
+    changed: impl FnMut(&mut V, &mut Context<V>) + 'static,
+) -> Subscription {
+    cx.observe_global::<Texts>(changed)
 }
 
 /// The catalog in use.

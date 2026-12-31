@@ -221,6 +221,17 @@ impl AnalyzeScreen {
             section: state.section(),
             sections: state.sections(),
             store_open: self.store_open,
+            // The one filtered run of the connected keyboard can be seen in
+            // its typing test.
+            run: state
+                .filters
+                .as_ref()
+                .map(|f| f.effective(Some(state.tab)))
+                .filter(|_| self.connected.as_ref().is_some_and(|(uid, _)| Some(uid) == state.uid.as_ref()))
+                .and_then(|f| match f.run_id_scopes.as_slice() {
+                    [run_id] => Some(run_id.clone()),
+                    _ => None,
+                }),
             fingers: matches!(
                 state.tab,
                 AnalysisTab::Summary

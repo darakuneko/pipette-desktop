@@ -12,7 +12,7 @@ use gpui_kit::{
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
     TestSupportExt as _, Window, div,
 };
-use pipette_js_json::{Object, Value};
+use pipette_js_json::Value;
 use pipette_layout::MatrixPos;
 use pipette_session::Snapshot;
 
@@ -269,7 +269,9 @@ impl ViewMatrixDialog {
                         .variant(ButtonVariant::DangerOutline)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.reset.reset();
-                            save("viewMatrix", Value::Object(Object::new()), cx);
+                            // Reset removes the field, which tells it apart from
+                            // the last entry taken back.
+                            save("viewMatrix", Value::Null, cx);
                             cx.notify();
                         })),
                 )

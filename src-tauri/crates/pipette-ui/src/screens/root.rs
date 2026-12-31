@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The window's content (App.tsx): the device list while nothing is open,
 //! else the connected view with its banners and status bar, showing the
-//! keymap editor, the typing test or the typing view; the connecting overlay
-//! and the unlock dialog over it.
+//! keymap editor, the typing test or the typing view; the Analyze page in
+//! place of either while asked for; the connecting overlay and the unlock
+//! dialog over it.
 
 use std::sync::Arc;
 
@@ -12,6 +13,7 @@ use gpui_kit::{
 };
 use pipette_session::{ConnectStage, Connection, Mode, Snapshot};
 
+use super::analyze::AnalyzePane;
 use super::banners::banners;
 use super::connecting::Connecting;
 use super::device_selector::DeviceSelector;
@@ -57,6 +59,7 @@ pub struct RootView {
     footer: Entity<Footer>,
     typing: Entity<TypingPane>,
     record: Entity<RecordDialog>,
+    analyze: Entity<AnalyzePane>,
     unlock: Entity<UnlockDialog>,
     connecting: Option<Entity<Connecting>>,
     _subscriptions: Vec<Subscription>,
@@ -76,9 +79,11 @@ impl RootView {
         let record = cx.new(RecordDialog::new);
         let footer = cx.new(|cx| Footer::new(record.clone(), cx));
         let unlock = cx.new(|cx| UnlockDialog::new(window, cx));
+        let analyze = cx.new(|cx| AnalyzePane::new(window, cx));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let subscriptions = vec![
+            cx.observe(&analyze, |_, _, cx| cx.notify()),
             cx.observe(&session, |_, _, cx| cx.notify()),
             cx.observe(&editor, |_, _, cx| cx.notify()),
             cx.observe(&layouts, |_, _, cx| cx.notify()),
@@ -100,6 +105,7 @@ impl RootView {
             footer,
             typing,
             record,
+            analyze,
             unlock,
             connecting: None,
             _subscriptions: subscriptions,
@@ -116,7 +122,8 @@ impl RootView {
         let state = app_state(cx);
         let snapshot = state.session.read(cx).snapshot();
         // The shortcuts are the editor's.
-        if screen_of(&snapshot.connection) != Screen::Connected
+        if self.analyze.read(cx).shown()
+            || screen_of(&snapshot.connection) != Screen::Connected
             || typing_model(cx).read(cx).shown(cx) != TypingView::Editor
         {
             return;
@@ -203,7 +210,18 @@ impl Render for RootView {
         let snapshot = Arc::clone(app_state(cx).session.read(cx).snapshot());
         let screen = screen_of(&snapshot.connection);
         let overlay = self.connecting_view(&snapshot, cx);
+        let analyze = self.analyze.read(cx).shown().then(|| self.analyze.clone());
         let shell = match screen {
+            // The page takes the place of the list, or of the keyboard's view
+            // and its status bar, under what tells of the keyboard.
+            _ if analyze.is_some() => {
+                let page = analyze.map(|page| div().flex_1().min_h_0().w_full().child(page));
+                let told = match screen {
+                    Screen::Connected => banners(&snapshot, cx),
+                    Screen::Selector => Vec::new(),
+                };
+                WindowShell::new(APP_TITLE).children(told).children(page).children(error_banners(cx))
+            }
             // What a lost keyboard may have been left with is told here too.
             Screen::Selector => {
                 WindowShell::new(APP_TITLE).child(self.selector.clone()).children(error_banners(cx))

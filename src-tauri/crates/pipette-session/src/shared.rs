@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::clock::Clock;
 use crate::ports::{AppSettings, KeyboardFiles};
-use crate::settings::{KeyQueue, SettingsBook};
+use crate::settings::{KeyQueue, SettingsBook, WrittenUnread};
 use crate::snapshot::{MatrixSample, Snapshot};
 use crate::ticket::Outbox;
 
@@ -62,6 +62,7 @@ impl Shared {
         app: Arc<dyn AppSettings>,
         clock: Arc<dyn Clock>,
         queue: KeyQueue,
+        written_unread: WrittenUnread,
     ) -> Self {
         Self {
             latest: Mutex::default(),
@@ -81,7 +82,7 @@ impl Shared {
             last_answer: AtomicU64::new(0),
             not_responding: AtomicBool::new(false),
             rewriting: Arc::default(),
-            settings: SettingsBook::new(files, app, clock, queue),
+            settings: SettingsBook::new(files, app, clock, queue, written_unread),
         }
     }
 

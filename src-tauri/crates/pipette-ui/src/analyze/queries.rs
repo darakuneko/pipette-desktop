@@ -75,6 +75,12 @@ impl Queries {
         }
     }
 
+    /// Forgets the answers `of` picks, so that they are asked again.
+    pub fn forget(&mut self, of: impl Fn(&Query) -> bool) {
+        self.slots.retain(|query, _| !of(query));
+        self.used.retain(|query| !of(query));
+    }
+
     /// Whether `query` is running or answered.
     pub fn has(&self, query: &Query) -> bool {
         self.slots.contains_key(query)

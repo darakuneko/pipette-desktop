@@ -664,8 +664,8 @@ impl Render for StorePanel {
             .border_color(palette.edge_subtle)
             .bg(palette.surface_alt)
             .shadow_lg()
-            .on_mouse_down_out(cx.listener(move |_, event: &MouseDownEvent, window, cx| {
-                if !toggle.get().contains(&event.position) && !modal_open(window, cx) {
+            .on_mouse_down_out(cx.listener(move |_, event: &MouseDownEvent, _, cx| {
+                if !toggle.get().contains(&event.position) {
                     cx.emit(StoreEvent::Close);
                 }
             }))

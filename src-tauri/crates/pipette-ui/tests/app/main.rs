@@ -4,6 +4,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod analyze;
 mod appearance;
 mod dialogs;
 mod favorite_hub;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The list of keyboards, shown while nothing is open (DeviceSelector.tsx),
-//! with the Data and Settings windows its header opens. Its Analyze tab, and
-//! the saved files of the File tab, are not built yet.
+//! with the Data and Settings windows its header opens. Its Analyze tab
+//! opens the Analyze page. The saved files of the File tab are not built yet.
 
 mod errors;
 mod parts;
@@ -24,7 +24,7 @@ use crate::components::RemStyled as _;
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS_2XL, TEXT_SM, TEXT_XS, rem, space};
 use crate::screens::settings_windows::sync_banner;
-use crate::state::{app_state, settings_sync};
+use crate::state::{AnalyzeOrigin, analyze_model, app_state, settings_sync};
 use crate::theme::ActivePalette as _;
 
 /// The height of the device list (`min-h-device-list`).
@@ -85,6 +85,14 @@ impl DeviceSelector {
     }
 
     fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        // The Analyze tab is a page of its own; Back returns to the list's
+        // keyboards.
+        let tab = if tab == Tab::Analyze {
+            analyze_model(cx).update(cx, |analyze, cx| analyze.open(AnalyzeOrigin::DeviceList, cx));
+            Tab::Keyboard
+        } else {
+            tab
+        };
         self.tab = tab;
         self.clear_file_error(cx);
         cx.notify();
@@ -281,8 +289,8 @@ impl Render for DeviceSelector {
         let content = match self.tab {
             Tab::Keyboard => Some(self.keyboard_tab(&snapshot.devices, connecting, cx)),
             Tab::File => Some(self.file_tab(cx)),
-            // The analysis is not built yet: the tab shows nothing.
-            Tab::Analyze => Some(div().h(rem(LIST_HEIGHT + 80.)).into_any_element()),
+            // Never the list's tab: `set_tab` opens the page instead.
+            Tab::Analyze => None,
         };
         let palette = cx.palette();
         let small = |text: SharedString| div().text_size(TEXT_XS).line_height(LINE_XS).child(text);

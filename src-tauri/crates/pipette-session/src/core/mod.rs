@@ -15,6 +15,7 @@ mod sync;
 mod unlock;
 mod vil;
 
+pub(crate) use settings::sync_unit;
 use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;

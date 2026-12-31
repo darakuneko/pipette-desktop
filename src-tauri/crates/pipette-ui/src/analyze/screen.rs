@@ -31,6 +31,7 @@ use pipette_analyze::streak::{GoalPair, GoalSettings, to_local_date, to_local_mo
 use pipette_analyze::tapping_term::{ConnectedTappingTerm, tap_hold_position_keys};
 use pipette_i18n::Args;
 use pipette_js_json::{JsString, Object, Value};
+use pipette_keyboard_stores::{analyze_filters_sync_unit, settings_sync_unit};
 use pipette_keycodes::KeycodeTable;
 use pipette_layout::{KleKey, LayoutOptionValues, visible_keys};
 use pipette_session::AnalyzeUpdate;
@@ -51,7 +52,7 @@ use super::queries::Queries;
 use super::state::{PaneState, fingers_of, whole};
 use super::store_panel::{StoreEvent, StorePanel, Written};
 use crate::components::cached_view;
-use crate::i18n::catalog;
+use crate::i18n::{catalog, observe_catalog};
 use crate::metrics::space;
 
 mod actions;
@@ -66,6 +67,8 @@ const CLOCK: Duration = Duration::from_secs(60);
 pub enum AnalyzeEvent {
     /// The shown keyboard changed.
     Keyboard(Option<String>),
+    /// The typing test was asked to show the run's keystroke timeline.
+    OpenRunTimeline(String),
 }
 
 /// A dialog over the pane, closed by dropping it.
@@ -106,6 +109,9 @@ pub struct AnalyzeScreen {
     builds: usize,
     /// Of the shown layout comparison.
     skip_rate: Option<f64>,
+    /// What is shown was made before a change, and is to be made again at
+    /// the next frame, which has a window.
+    stale: bool,
     building: Option<(Input, Task<()>)>,
     syncing: Option<(String, Task<()>)>,
     /// When each keyboard last synced.
@@ -116,6 +122,7 @@ pub struct AnalyzeScreen {
     /// The connected keyboard and its TAPPING_TERM.
     connected: Option<(String, ConnectedTappingTerm)>,
     _clock: Task<()>,
+    _language: Subscription,
     _events: [Subscription; 4],
 }
 
@@ -190,6 +197,14 @@ impl AnalyzeScreen {
                 };
             }
         });
+        // Views built in the other language are built again.
+        let language = observe_catalog(cx, |this: &mut Self, cx| {
+            this.format.catalog = catalog(cx).clone();
+            this.built = None;
+            this.building = None;
+            cx.notify();
+            this.stale = true;
+        });
         let now = ports.clock.now_ms() as f64;
         let mut state = PaneState::new(now);
         state.second = second;
@@ -221,6 +236,8 @@ impl AnalyzeScreen {
             theme: color_theme(cx),
             connected: None,
             _clock: clock,
+            _language: language,
+            stale: false,
             _events: events,
             ports,
         };
@@ -281,6 +298,21 @@ impl AnalyzeScreen {
         if self.state.tab != tab {
             self.state.tab = tab;
             self.clamp();
+            self.refresh(window, cx);
+        }
+    }
+
+    /// Reads again what a sync, or another writer, rewrote of the shown
+    /// keyboard: its saved conditions, its settings or the key labels.
+    pub fn sync_applied(&mut self, unit: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(uid) = self.state.uid.clone() else { return };
+        if unit == analyze_filters_sync_unit(&uid) {
+            self.store.update(cx, |store, cx| store.read(cx));
+        } else if unit == settings_sync_unit(&uid) {
+            self.queries.forget(|query| matches!(query, Query::Settings { .. }));
+            self.refresh(window, cx);
+        } else if unit.starts_with("key-labels") {
+            self.queries.forget(|query| matches!(query, Query::KeyLabels | Query::Comparison { .. }));
             self.refresh(window, cx);
         }
     }
@@ -501,7 +533,7 @@ impl AnalyzeScreen {
 impl Render for AnalyzeScreen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The ramps of the charts are computed for one theme.
-        if color_theme(cx) != self.theme {
+        if std::mem::take(&mut self.stale) || color_theme(cx) != self.theme {
             cx.defer_in(window, Self::refresh);
         }
         let pane = cached_view(&self.pane, StyleRefinement::default().flex_1().min_h_0().w_full(), window);

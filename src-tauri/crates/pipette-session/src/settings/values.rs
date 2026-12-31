@@ -37,6 +37,9 @@ pub enum SettingsChange {
     /// object. The typing test's results are changed so, one at a time, also
     /// for a keyboard that is no longer open.
     Field { key: &'static str, update: AnalyzeUpdate },
+    /// `Fields` made while the settings shown were not the stored ones: a
+    /// list or a map written whole is added to the stored one.
+    OnStored(Object),
 }
 
 type MakeAnalyze = dyn Fn(Option<&Value>) -> Option<Value> + Send + Sync;
@@ -96,12 +99,50 @@ impl SettingsChange {
             }
             Self::Analyze(update) => made(base, "analyze", update),
             Self::Field { key, update } => made(base, key, update),
+            Self::OnStored(fields) => added_to(base, normalize_patch(fields)),
+        }
+    }
+
+    /// The change as it is made to settings that are not the stored ones.
+    pub(crate) fn on_stored(self) -> Self {
+        match self {
+            Self::Fields(fields) => Self::OnStored(fields),
+            other => other,
         }
     }
 
     pub(crate) fn apply_to_file(&self, file: &mut PipetteSettings) {
         *file = merge_defined(file, &self.patch_for(file));
     }
+}
+
+/// `patch` with each list or map added to the one `base` holds: the entries
+/// of the view matrix and of the comparison conditions over the stored ones,
+/// and a layer's name in place of the stored one, a layer without a name
+/// keeping it. No entry therefore removes none; a `null` still removes the
+/// field.
+fn added_to(base: &PipetteSettings, mut patch: Object) -> Object {
+    for key in ["viewMatrix", "typingTestComparisonBaselines"] {
+        if let (Some(Value::Object(stored)), Some(Value::Object(changed))) = (base.get(key), patch.get(key)) {
+            let mut all = stored.clone();
+            for (entry, value) in changed.iter() {
+                all.insert(entry.clone(), value.clone());
+            }
+            patch.insert(key, Value::Object(all));
+        }
+    }
+    if let (Some(Value::Array(stored)), Some(Value::Array(changed))) =
+        (base.get("layerNames"), patch.get("layerNames"))
+    {
+        let named = |name: &&Value| !matches!(name, Value::String(s) if s.is_empty());
+        let names = (0..stored.len().max(changed.len()))
+            .map(|i| {
+                changed.get(i).filter(named).or_else(|| stored.get(i)).cloned().unwrap_or_else(|| "".into())
+            })
+            .collect();
+        patch.insert("layerNames", Value::Array(names));
+    }
+    patch
 }
 
 /// What can hold back part of a sync reload while it is open.
@@ -188,6 +229,9 @@ pub struct KeyboardSettings {
     pub values: PipetteSettings,
     /// The values as the app uses them: every field has one.
     pub prefs: ValidatedPrefs,
+    /// The file could not be read: what is shown is the defaults and the
+    /// changes made since, not what is stored.
+    pub unread: bool,
 }
 
 impl KeyboardSettings {
@@ -205,7 +249,7 @@ impl KeyboardSettings {
             base
         });
         let prefs = validate_ipc_prefs(Some(&values.to_value()), defaults)?;
-        Some(Self { uid: uid.to_owned(), values, prefs })
+        Some(Self { uid: uid.to_owned(), values, prefs, unread: false })
     }
 
     /// Applies a change to what is shown. `None`, with nothing changed, when

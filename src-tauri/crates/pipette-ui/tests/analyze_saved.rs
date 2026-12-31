@@ -6,12 +6,15 @@ mod analyze_support;
 
 use std::sync::{Arc, Mutex};
 
-use analyze_support::{Fixture, Stub, lock, open, open_page};
+use analyze_support::{Fixture, Stub, json, lock, open, open_page};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, TestAppContext, point, px, size};
 use pipette_analyze::filters::{AnalysisTab, DeviceScope};
+use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_js_json::Value;
-use pipette_ui::analyze::{ConditionChange, PageEvent, SavedCondition};
+use pipette_keyboard_stores::{analyze_filters_sync_unit, settings_sync_unit};
+use pipette_ui::analyze::{ConditionChange, PageEvent, Query, SavedCondition};
+use pipette_ui::i18n::{Catalog, set_catalog};
 
 /// Types `text` into the box `id`.
 fn type_into(fixture: &Fixture, cx: &mut TestAppContext, id: &'static str, text: &'static str) {
@@ -231,4 +234,63 @@ fn the_footer_warns_of_a_comparison_and_asks_to_go_back(cx: &mut TestAppContext)
     assert_eq!(fixture.label(cx, "analyze-skip-warning"), "");
     fixture.click(cx, "analyze-back");
     assert_eq!(*lock(&backs), 1);
+}
+
+#[gpui_kit::test]
+fn what_a_sync_brings_is_read_again(cx: &mut TestAppContext) {
+    let fixture = open_with_saved(cx);
+    lock(&fixture.stub.conditions).push(saved("b", "From elsewhere"));
+    let settings = |q: &Query| matches!(q, Query::Settings { .. });
+    let asked = fixture.stub.asked(settings);
+    let screen = fixture.screen.clone();
+    fixture.with(cx, |window, cx| {
+        screen.update(cx, |screen, cx| {
+            screen.sync_applied(&analyze_filters_sync_unit("kb1"), window, cx);
+            screen.sync_applied(&settings_sync_unit("kb1"), window, cx);
+            screen.sync_applied(&settings_sync_unit("kb2"), window, cx);
+        });
+    });
+    fixture.frame(cx);
+    assert!(fixture.exists(cx, part("entry", "b")));
+    assert_eq!(fixture.stub.asked(settings), asked + 1);
+}
+
+#[gpui_kit::test]
+fn the_one_filtered_run_of_the_connected_keyboard_opens_its_timeline(cx: &mut TestAppContext) {
+    let filters = r#"{"filters":{"filterDimension":"typingTest","typingTestScopes":["words"],
+"runIdScopes":["run-1"]}}"#;
+    let stub = Stub { analyze: Mutex::new(Some(json(filters))), ..Stub::default() };
+    let (fixture, page) = open_page(cx, stub);
+    assert!(!fixture.exists(cx, "analyze-open-run-timeline"));
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let heard = Arc::clone(&asked);
+    cx.update(|cx| {
+        cx.subscribe(&page, move |_, event: &PageEvent, _| {
+            if let PageEvent::OpenRunTimeline(run) = event {
+                lock(&heard).push(run.clone());
+            }
+        })
+        .detach();
+    });
+    let page_view = page.clone();
+    fixture.with(cx, |window, cx| {
+        let term = ConnectedTappingTerm { term_ms: 200., reported: true };
+        page_view.update(cx, |page, cx| {
+            page.set_connected_term(Some(("kb1".to_owned(), term)), window, cx);
+        });
+    });
+    fixture.frame(cx);
+    fixture.click(cx, "analyze-open-run-timeline");
+    assert_eq!(*lock(&asked), ["run-1"]);
+}
+
+#[gpui_kit::test]
+fn a_change_of_language_builds_the_view_again(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    let id = "analyze-stat-analyze.summary.today.keystrokesLabel";
+    assert_eq!(fixture.label(cx, id), "Keystrokes: 3,384 keys");
+    let body = json(r#"{"analyze":{"summary":{"today":{"keystrokesLabel":"Touches"}}}}"#);
+    fixture.with(cx, |_, cx| set_catalog(Catalog::with_pack("test", &body), cx));
+    fixture.frame(cx);
+    assert_eq!(fixture.label(cx, id), "Touches: 3,384 keys");
 }

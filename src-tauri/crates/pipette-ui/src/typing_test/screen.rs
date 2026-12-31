@@ -552,6 +552,11 @@ impl TypingScreen {
     }
 
     /// Offers the analysis view in the view only menu.
+    /// Whether a test is running.
+    pub fn running(&self) -> bool {
+        lock(&self.host).state().status == RunStatus::Running
+    }
+
     pub fn set_analyze_available(&mut self, available: bool, cx: &mut Context<Self>) {
         self.analyze_available = available;
         cx.notify();
