@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// How a list or a map of a keyboard's settings, changed without knowing the
+// stored one, is added to it: by the app after a failed read, and by the sync
+// merge for a file written in place of a damaged one (pipette-sync, which has
+// the same rules; its tests/fixtures/settings_lists.json holds both to them).
+
+/** The stored results and the changed ones it lacks, newest first. */
+export function addResults<T extends { date: string }>(stored: readonly T[], changed: readonly T[]): T[] {
+  const added = changed.filter((r) => !stored.some((s) => s.date === r.date))
+  return [...added, ...stored].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+}
+
+/** The stored entries with the changed ones over them. */
+export function addEntries<T extends object>(stored: T | undefined, changed: T): T {
+  return { ...stored, ...changed }
+}
+
+/** A name replaces the stored one of its layer; a layer without one keeps it. */
+export function addLayerNames(stored: readonly string[], names: readonly string[]): string[] {
+  const length = Math.max(names.length, stored.length)
+  return Array.from({ length }, (_, i) => names[i] || (stored[i] ?? ''))
+}

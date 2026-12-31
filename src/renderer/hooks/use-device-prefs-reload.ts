@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useSyncUnitApplied } from './use-sync-unit-applied'
 import { useLatestRef } from './use-latest-ref'
 import { trimResults } from '../typing-test/result-builder'
+import { addEntries, addLayerNames, addResults } from '../../shared/pipette-settings-lists'
 import { MAX_TYPING_TEST_RESULTS } from '../typing-test/types'
 import type { ApplyValidatedOptions, PatchTracker, UnreadSettings } from './use-device-prefs-state'
 import type { ValidatedPrefs } from './device-prefs-validate'
@@ -89,18 +90,14 @@ function onStored(stored: ValidatedPrefs | null, { changes, matrixReset }: Unrea
   const { typingTestResults: results, typingTestComparisonBaselines: baselines, layerNames: names, viewMatrix } = changes
   const patch = { ...changes }
   if (results) {
-    const added = results.filter((r) => !stored.typingTestResults.some((s) => s.date === r.date))
-    patch.typingTestResults = trimResults([...added, ...stored.typingTestResults], MAX_TYPING_TEST_RESULTS)
+    patch.typingTestResults = trimResults(addResults(stored.typingTestResults, results), MAX_TYPING_TEST_RESULTS)
   }
-  if (baselines) patch.typingTestComparisonBaselines = { ...stored.typingTestComparisonBaselines, ...baselines }
-  if (names) {
-    const length = Math.max(names.length, stored.layerNames.length)
-    patch.layerNames = Array.from({ length }, (_, i) => names[i] || (stored.layerNames[i] ?? ''))
-  }
+  if (baselines) patch.typingTestComparisonBaselines = addEntries(stored.typingTestComparisonBaselines, baselines)
+  if (names) patch.layerNames = addLayerNames(stored.layerNames, names)
   // Reset replaces the stored entries. Without it, no entry left means that
   // the ones made were taken back.
   if (!matrixReset) {
-    if (viewMatrix) patch.viewMatrix = { ...stored.viewMatrix, ...viewMatrix }
+    if (viewMatrix) patch.viewMatrix = addEntries(stored.viewMatrix, viewMatrix)
     else delete patch.viewMatrix
   }
   return patch

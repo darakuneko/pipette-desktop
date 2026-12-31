@@ -1,0 +1,52 @@
+{
+  "comment": "How a list or a map changed without knowing the stored one is added to it. The app (src/shared/pipette-settings-lists.ts) and the sync merge (pipette-sync) are both held to these.",
+  "cases": [
+    {
+      "name": "results are joined, newest first",
+      "field": "typingTestResults",
+      "stored": [{ "date": "2026-03-01T00:00:00.000Z", "wpm": 3 }, { "date": "2026-01-01T00:00:00.000Z", "wpm": 1 }],
+      "local": [{ "date": "2026-04-01T00:00:00.000Z", "wpm": 4 }, { "date": "2026-02-01T00:00:00.000Z", "wpm": 2 }],
+      "merged": [
+        { "date": "2026-04-01T00:00:00.000Z", "wpm": 4 },
+        { "date": "2026-03-01T00:00:00.000Z", "wpm": 3 },
+        { "date": "2026-02-01T00:00:00.000Z", "wpm": 2 },
+        { "date": "2026-01-01T00:00:00.000Z", "wpm": 1 }
+      ]
+    },
+    {
+      "name": "a result both hold stays as stored",
+      "field": "typingTestResults",
+      "stored": [{ "date": "2026-01-01T00:00:00.000Z", "wpm": 1, "name": "stored" }],
+      "local": [{ "date": "2026-01-01T00:00:00.000Z", "wpm": 1, "name": "local" }],
+      "merged": [{ "date": "2026-01-01T00:00:00.000Z", "wpm": 1, "name": "stored" }]
+    },
+    {
+      "name": "comparison baselines: the changed condition wins",
+      "field": "typingTestComparisonBaselines",
+      "stored": { "words|30": { "kind": "best" }, "time|60": { "kind": "off" } },
+      "local": { "time|60": { "kind": "previous" }, "words|60": { "kind": "best" } },
+      "merged": { "words|30": { "kind": "best" }, "time|60": { "kind": "previous" }, "words|60": { "kind": "best" } }
+    },
+    {
+      "name": "view matrix entries are added by position",
+      "field": "viewMatrix",
+      "stored": { "0,0": { "row": 3, "col": 3 }, "0,1": { "row": 3, "col": 4 } },
+      "local": { "0,1": { "row": 1, "col": 1 } },
+      "merged": { "0,0": { "row": 3, "col": 3 }, "0,1": { "row": 1, "col": 1 } }
+    },
+    {
+      "name": "finger assignments are added by position",
+      "field": "analyze.fingerAssignments",
+      "stored": { "0,0": "left-pinky" },
+      "local": { "0,1": "left-ring" },
+      "merged": { "0,0": "left-pinky", "0,1": "left-ring" }
+    },
+    {
+      "name": "layer names: a name replaces the stored one of its layer",
+      "field": "layerNames",
+      "stored": ["Base", "Nav"],
+      "local": ["", "Sym", ""],
+      "merged": ["Base", "Sym", ""]
+    }
+  ]
+}

@@ -192,6 +192,17 @@ function cleared(rule: Rule | undefined, stored: unknown): unknown {
   return rule?.kind === 'list' || rule?.kind === 'map' ? unread(rule, stored) : undefined
 }
 
+const AFTER_DAMAGE = '_afterDamage'
+
+/** The fields a patch changes, a sub-field of `analyze` as `analyze.<name>`. */
+function changedNames(patch: PipetteSettingsPatch): string[] {
+  return Object.entries(patch).flatMap(([name, value]) => {
+    if (value === undefined || name === '_rev') return []
+    if (name !== 'analyze' || !isRecord(value)) return [name]
+    return Object.entries(value).filter(([, v]) => v !== undefined).map(([sub]) => `analyze.${sub}`)
+  })
+}
+
 /** What a write stores for `patch` applied to the stored object (null for a
  *  new file). Only the patch's defined keys change, so a writer never erases
  *  what another one owns; `null` removes a field, and `analyze` merges one
@@ -200,6 +211,7 @@ export function patchedSettings(
   stored: StoredSettings | null,
   patch: PipetteSettingsPatch,
   defaults: PipetteSettings = DEFAULT_PIPETTE_SETTINGS,
+  damaged = false,
 ): StoredSettings {
   // A stored file is laid out with the known fields first, then the others in
   // their order. A new one holds the defaults, then what the patch adds.
@@ -220,7 +232,12 @@ export function patchedSettings(
     if (merged.get(name) === undefined) merged.set(name, value)
   }
   merged.delete('_updatedAt')
-  merged.set('_updatedAt', new Date().toISOString())
+  // A file written in place of one that held no settings holds defaults apart
+  // from what was changed since. It names those fields and has no time until
+  // the sync merge has put them on Drive's settings (pipette-sync).
+  const named = damaged ? [] : stored?.[AFTER_DAMAGE]
+  if (Array.isArray(named)) merged.set(AFTER_DAMAGE, [...new Set([...named, ...changedNames(patch)])])
+  else merged.set('_updatedAt', new Date().toISOString())
   return Object.fromEntries(merged)
 }
 

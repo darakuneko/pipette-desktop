@@ -91,7 +91,8 @@ async function patchSettings(uid: string, partial: PipetteSettingsPatch): Promis
       const defaults = stored && !needsDefaults(stored)
         ? undefined
         : newSettingsBase((config ??= await readAppConfigAfterSets()))
-      const next = patchedSettings(stored, partial, defaults)
+      // There is a file, and it holds no settings.
+      const next = patchedSettings(stored, partial, defaults, content !== null && stored === null)
       if ((await writeSettingsFile(uid, JSON.stringify(next), etag)) === 'written') {
         return { success: true }
       }

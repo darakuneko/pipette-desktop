@@ -255,6 +255,36 @@ describe('pipetteSettingsPatch', () => {
   })
 })
 
+// A file written in place of a damaged one must not outrank the copy on
+// Drive until the sync has merged the two (pipette-sync).
+describe('pipetteSettingsPatch over a damaged file', () => {
+  it('writes no time, and the names of the fields changed since', async () => {
+    const { files } = storeBackend({ '0xA': '{"_rev":1,' })
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.5 })
+    expect(JSON.parse(files['0xA'])).toEqual({
+      _rev: 1, keyboardLayout: 'qwerty', autoAdvance: true, layerNames: [], keymapScale: 1.5,
+      _afterDamage: ['keymapScale'],
+    })
+
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.2, analyze: { showBenchmark: false } })
+    const stored = JSON.parse(files['0xA']) as Record<string, unknown>
+    expect(stored._afterDamage).toEqual(['keymapScale', 'analyze.showBenchmark'])
+    expect(stored).not.toHaveProperty('_updatedAt')
+  })
+
+  it('marks no new file and no healthy one', async () => {
+    atFixedTime()
+    const { files } = storeBackend({ '0xB': '{"_rev":1,"keyboardLayout":"german","autoAdvance":true}' })
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.5 })
+    await settingsApi.pipetteSettingsPatch('0xB', { _rev: 1, keymapScale: 1.5 })
+    for (const uid of ['0xA', '0xB']) {
+      const stored = JSON.parse(files[uid]) as Record<string, unknown>
+      expect(stored).not.toHaveProperty('_afterDamage')
+      expect(stored._updatedAt).toBe(T)
+    }
+  })
+})
+
 describe('pipetteSettingsGet', () => {
   it('reads the settings through the content rules', async () => {
     const { log } = storeBackend(
@@ -474,7 +504,8 @@ describe('a settings file with values a read cannot use', () => {
     for (const uid of ['0xA', '0xB', '0xC']) await settingsApi.pipetteSettingsPatch(uid, { quickSelect: true })
     expect(files['0xA']).toBe(`{"_rev":1,"keyboardLayout":"colemak","autoAdvance":false,"quickSelect":true,"layerNames":[],"_updatedAt":"${T}"}`)
     expect(files['0xB']).toBe(`{"_rev":1,"keyboardLayout":5,"autoAdvance":false,"quickSelect":true,"layerNames":[],"_updatedAt":"${T}"}`)
-    expect(files['0xC']).toBe(`{"_rev":1,"keyboardLayout":"colemak","autoAdvance":false,"layerNames":[],"quickSelect":true,"_updatedAt":"${T}"}`)
+    // Holds no settings, so the file written in its place waits for Drive's.
+    expect(files['0xC']).toBe('{"_rev":1,"keyboardLayout":"colemak","autoAdvance":false,"layerNames":[],"quickSelect":true,"_afterDamage":["quickSelect"]}')
   })
 
   it.each<[string, Parameters<typeof settingsApi.pipetteSettingsPatch>[1]]>([
