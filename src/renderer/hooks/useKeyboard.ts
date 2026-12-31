@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { emptyState } from './keyboard-types'
-import type { BootGuardRef, KeyboardState, LiveKeymap } from './keyboard-types'
+import type { BootGuardRef, KeyboardState, LiveKeymap, SaveLayerNames } from './keyboard-types'
 import { useKeyboardReload } from './useKeyboardReload'
 import { useKeyboardLoaders } from './useKeyboardLoaders'
 import { useKeyboardSetters } from './useKeyboardSetters'
@@ -20,7 +20,7 @@ export function useKeyboard() {
   const bumpActivity = useCallback(() => setActivityCount((c) => c + 1), [])
   // Baseline QMK settings snapshot for pipette-file reset (captured at load time)
   const qmkSettingsBaselineRef = useRef<Record<string, number[]>>({})
-  const saveLayerNamesRef = useRef<((names: string[]) => void) | null>(null)
+  const saveLayerNamesRef = useRef<SaveLayerNames | null>(null)
 
   const refs = { stateRef, qmkSettingsBaselineRef, saveLayerNamesRef }
 
@@ -108,10 +108,10 @@ export function useKeyboard() {
   // Layer names of a dummy keyboard or of an open `.pipette` file stay with
   // it: saving them would write the settings of the real keyboard that has
   // its uid. `save` gets the uid of the keyboard the names are of.
-  const setLiveSaveLayerNamesCallback = useCallback((save: (names: string[], uid: string) => void) => {
-    setSaveLayerNamesCallback((names) => {
+  const setLiveSaveLayerNamesCallback = useCallback((save: (names: string[], uid: string, edited: readonly number[]) => void) => {
+    setSaveLayerNamesCallback((names, edited) => {
       const { isDummy, uid } = stateRef.current
-      if (!isDummy) save(names, uid)
+      if (!isDummy) save(names, uid, edited)
     })
   }, [setSaveLayerNamesCallback])
 
