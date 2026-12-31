@@ -234,7 +234,10 @@ export function useKeyboardPersistence(
     // vial-gui file has no names at all.
     const { layers, layerNames: currentNames } = stateRef.current
     const layerNames = Array.from({ length: layers }, (_, i) => vil.layerNames?.[i] ?? currentNames[i] ?? '')
-    if (vil.layerNames) saveLayerNamesRef.current?.(layerNames)
+    if (vil.layerNames) {
+      const named = layerNames.flatMap((_, i) => (vil.layerNames?.[i] === undefined ? [] : [i]))
+      saveLayerNamesRef.current?.(layerNames, named)
+    }
 
     // writeVilToDevice skips the macro buffer write when vil.macros is empty,
     // so on a real device the two macro fields keep what they had: replacing

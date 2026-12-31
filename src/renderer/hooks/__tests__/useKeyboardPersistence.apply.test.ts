@@ -110,7 +110,7 @@ describe('applyVilFile layer names', () => {
   it('takes the names the file has, empty ones included, and keeps the rest', async () => {
     const { state } = await apply({ layerNames: [''] })
     expect(state.layerNames).toEqual(['', 'Nav'])
-    expect(saveLayerNames).toHaveBeenCalledWith(['', 'Nav'])
+    expect(saveLayerNames).toHaveBeenCalledWith(['', 'Nav'], [0])
   })
 })
 
