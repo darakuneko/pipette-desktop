@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pipette
+Comment=Vial-compatible keyboard configurator
+Exec=pipette
+Icon=pipette
+Terminal=false
+Categories=Utility;
+StartupWMClass=app.pipette.desktop

@@ -9,7 +9,7 @@ use std::path::Path;
 /// development tools reads `PIPETTE_DEV_AUTOSTART_DIR`, which must be inside
 /// `user_data`.
 pub fn apply(enabled: bool, user_data: &Path) {
-    let distributed = pipette_fs::is_distributed_build(cfg!(release_profile) && !cfg!(feature = "dev-tools"));
+    let distributed = crate::data_dir::distributed_build();
     let env = pipette_autostart::Environment::of_process(distributed, cfg!(feature = "dev-tools"), user_data);
     pipette_autostart::apply(enabled, &env);
 }

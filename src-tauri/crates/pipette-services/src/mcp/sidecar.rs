@@ -19,9 +19,11 @@ fn bundled() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.join(SIDECAR))
 }
 
-/// Whether the app runs from an AppImage (which sets `APPIMAGE`).
+/// Whether the app runs from an AppImage. `APPIMAGE` alone does not tell:
+/// a program started from an AppImage inherits it, and a build of one's own
+/// would then install its sidecar over the shipped app's copy.
 pub fn in_app_image() -> bool {
-    cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some_and(|path| !path.is_empty())
+    pipette_fs::is_appimage_run()
 }
 
 /// `~/.local/bin`, where the AppImage's sidecar is installed.

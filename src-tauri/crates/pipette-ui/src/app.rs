@@ -12,9 +12,11 @@ use gpui_kit::{
 
 use crate::theme::{self, ColorScheme};
 
-/// The window's title and the application id the system groups it by.
+/// The window's title and the application id the system groups it by: the
+/// Tauri app's identifier, which the Windows shortcuts carry, and the
+/// `StartupWMClass` of the desktop entry (packaging/linux).
 pub const APP_TITLE: &str = "Pipette";
-const APP_ID: &str = "app.pipette.desktop";
+pub const APP_ID: &str = "app.pipette.desktop";
 
 /// The smallest window of the app, in pixels; smaller displays limit it.
 pub const MIN_WINDOW_SIZE: (f32, f32) = (1280., 1024.);
@@ -23,6 +25,8 @@ pub const DEFAULT_WINDOW_SIZE: (f32, f32) = (1440., 1024.);
 
 /// Call once before any window opens.
 pub fn init(cx: &mut App) {
+    // The Windows AppUserModelID, and the name notifications show.
+    cx.set_app_identity(APP_ID, APP_TITLE);
     gpui_kit::init(cx);
     // Text is smoothed in grey levels, not in subpixel colours.
     cx.set_text_rendering_mode(TextRenderingMode::Grayscale);

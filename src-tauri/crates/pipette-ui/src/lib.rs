@@ -35,6 +35,8 @@ pub mod data;
 pub mod data_dir;
 pub mod editors;
 pub mod i18n;
+#[cfg(target_os = "linux")]
+pub mod inherited_env;
 pub mod keyboard;
 pub mod metrics;
 pub mod picker;

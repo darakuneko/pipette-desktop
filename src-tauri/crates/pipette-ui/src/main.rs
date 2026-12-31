@@ -6,14 +6,18 @@
 
 use std::process::ExitCode;
 
-use pipette_ui::data_dir::{USER_DATA_DIR_VAR, require_user_data_dir};
+use pipette_ui::data_dir::user_data_dir;
 use pipette_ui::state::start;
 
 fn main() -> ExitCode {
-    match require_user_data_dir(std::env::var_os(USER_DATA_DIR_VAR)) {
+    // Before any thread: an AppImage may have been started by the one it
+    // replaces.
+    #[cfg(target_os = "linux")]
+    pipette_ui::inherited_env::leave_other_appimages();
+    match user_data_dir() {
         Ok(user_data) => start::run(user_data),
-        Err(message) => {
-            eprintln!("{message}");
+        Err(err) => {
+            eprintln!("Pipette can't start: {err}");
             ExitCode::FAILURE
         }
     }

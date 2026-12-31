@@ -8,6 +8,12 @@ license.workspace = true
 publish.workspace = true
 rust-version = "1.90"
 
+# The program ships as `pipette`: the Windows installer, the macOS bundle and
+# the desktop entry name it so.
+[[bin]]
+name = "pipette"
+path = "src/main.rs"
+
 [dependencies]
 # Without the "assets" feature: the app draws its own icons (assets/icons),
 # and the components used here need none of the Kit's.
