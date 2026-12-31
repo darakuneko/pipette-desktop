@@ -15,7 +15,7 @@ use pipette_pack_stores::i18n::{
     self, BUILTIN_ENGLISH_PACK_ID, Cached, CoverageValues, SavePackInput, delete_pack, get_pack,
     list_all_metas, list_metas, rename_pack, reorder_active, save_pack, set_hub_post_id,
 };
-use pipette_pack_stores::{ErrorCode, Field};
+use pipette_pack_stores::{ErrorCode, Field, i18n_handlers};
 
 const ENGLISH: &str = BUILTIN_ENGLISH_PACK_ID;
 
@@ -367,4 +367,19 @@ fn a_user_save_brings_a_deleted_pack_back_enabled() {
     assert!(!revived.is_deleted());
     assert_eq!(revived.get("enabled"), Some(&Value::Bool(true)));
     assert_eq!(ids(&list_metas(&h.ctx).unwrap()), [ENGLISH.to_owned(), id(1)]);
+}
+
+#[test]
+fn an_export_replaces_the_chosen_file_instead_of_writing_into_it() {
+    let h = Harness::new();
+    let id = id_of(&save(&h, "Alpha"));
+    let target = h.user_data().join("out.json");
+    let witness = h.user_data().join("witness.json");
+    std::fs::write(&target, "old").unwrap();
+    std::fs::hard_link(&target, &witness).unwrap();
+    let id = Value::String(id);
+    let exported = i18n_handlers::export(&h.ctx, Some(&id), |_| Some(target.clone()));
+    assert!(matches!(exported, Ok(Ok(Some(_)))), "{exported:?}");
+    assert!(std::fs::read_to_string(&target).unwrap().contains("Alpha"));
+    assert_eq!(std::fs::read_to_string(&witness).unwrap(), "old");
 }

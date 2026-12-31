@@ -12,6 +12,7 @@
 use std::convert::Infallible;
 use std::path::PathBuf;
 
+use pipette_fs::write_user_file;
 use pipette_js_json::{JsString, Value};
 use pipette_keyboard_stores::{KeyLabelError, KeyLabelErrorCode, StoreContext, key_label_response};
 use serde_json::Value as Arg;
@@ -209,7 +210,7 @@ pub async fn key_label_store_export(
                 filters: json_filters(),
             })
             .ok_or_else(KeyLabelError::cancelled)?;
-        std::fs::write(&path, file.content)?;
+        write_user_file(&path, file.content.as_bytes())?;
         let data = std::iter::once(("filePath", Value::from(path.to_string_lossy().into_owned()))).collect();
         Ok(Some(Value::Object(data)))
     })
