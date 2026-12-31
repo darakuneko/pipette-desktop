@@ -150,15 +150,44 @@ fn sets_a_key_and_reads_it_back() {
     assert_eq!(keyboard.keycode(1, 2, 3), Some(0x1234));
 }
 
+/// Holds the unlock keys through a whole unlock sequence.
+fn unlock(service: &HidService, clock: &AtomicU64) {
+    let p = protocol(service);
+    let device = service.virtual_device();
+    device.set_unlock_counter_max(3);
+
+    let keys = p.get_unlock_status().unwrap().keys;
+    for (row, col) in keys {
+        device.press_key(row.into(), col.into());
+    }
+    p.unlock_start().unwrap();
+    assert!(p.get_unlock_status().unwrap().in_progress);
+
+    let mut tracker = UnlockTracker::default();
+    let mut step = UnlockStep::Waiting;
+    for _ in 0..3 {
+        assert_eq!(step, UnlockStep::Waiting);
+        clock.fetch_add(TICK_MS, Ordering::SeqCst);
+        step = tracker.record(p.unlock_poll());
+    }
+    assert_eq!(step, UnlockStep::Unlocked);
+}
+
 #[test]
-fn changes_the_macro_buffer() {
-    let (service, _) = open_virtual(Hardware::default());
+fn changes_the_macro_buffer_of_an_unlocked_keyboard() {
+    let (service, clock) = open_virtual(Hardware::default());
     let p = protocol(&service);
-    let mut macros = p.get_macro_buffer(900).unwrap();
+    let before = p.get_macro_buffer(900).unwrap();
+    let mut macros = before.clone();
     for (i, byte) in macros.iter_mut().take(100).enumerate() {
         *byte = i as u8;
     }
     macros[899] = 0x7e;
+    // A locked keyboard drops the write without an error.
+    p.set_macro_buffer(&macros).unwrap();
+    assert_eq!(p.get_macro_buffer(900).unwrap(), before);
+
+    unlock(&service, &clock);
     p.set_macro_buffer(&macros).unwrap();
     assert_eq!(p.get_macro_buffer(900).unwrap(), macros);
 }
@@ -213,24 +242,7 @@ fn writes_and_resets_a_qmk_setting() {
 fn unlocks_with_the_held_keys_and_locks_again() {
     let (service, clock) = open_virtual(Hardware::default());
     let p = protocol(&service);
-    let device = service.virtual_device();
-    device.set_unlock_counter_max(3);
-
-    let keys = p.get_unlock_status().unwrap().keys;
-    for (row, col) in keys {
-        device.press_key(row.into(), col.into());
-    }
-    p.unlock_start().unwrap();
-    assert!(p.get_unlock_status().unwrap().in_progress);
-
-    let mut tracker = UnlockTracker::default();
-    let mut step = UnlockStep::Waiting;
-    for _ in 0..3 {
-        assert_eq!(step, UnlockStep::Waiting);
-        clock.fetch_add(TICK_MS, Ordering::SeqCst);
-        step = tracker.record(p.unlock_poll());
-    }
-    assert_eq!(step, UnlockStep::Unlocked);
+    unlock(&service, &clock);
     assert!(p.get_unlock_status().unwrap().unlocked);
     assert_eq!(p.get_matrix_state().unwrap()[..2], [0, 0b11]);
 

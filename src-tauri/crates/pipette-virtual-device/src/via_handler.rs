@@ -94,7 +94,8 @@ pub fn handle_via_report(state: &mut VirtualDeviceState, req: &Report) -> Report
             copy_chunk_out(&state.macro_buffer, offset, size, &mut resp);
         }
 
-        CMD_VIA_MACRO_SET_BUFFER => {
+        // Locked: nothing is written, as on the firmware.
+        CMD_VIA_MACRO_SET_BUFFER if state.unlocked => {
             let (offset, size) = chunk_range(req);
             for i in 0..size {
                 if let Some(slot) = state.macro_buffer.get_mut(offset + i) {
