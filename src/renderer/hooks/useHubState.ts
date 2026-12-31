@@ -8,6 +8,7 @@ import { HUB_ERROR_DISPLAY_NAME_CONFLICT, HUB_ERROR_ACCOUNT_DEACTIVATED } from '
 import { FALLBACK_VIAL_PROTOCOL, isValidHubVialProtocol } from '../../shared/favorite-data'
 import { useUploadConfirm } from './useUploadConfirm'
 import { linkFromResult } from '../utils/hub-private-link'
+import { deleteHubPost, isUnlinked, replaceHubLink, type HubLink } from '../utils/hub-post-replace'
 import { hubResultErrorMessage } from '../utils/hub-result-error'
 import type { HubEntryResult } from '../components/editors/LayoutStoreModal'
 import type { FavHubEntryResult } from '../components/editors/FavoriteHubActions'
@@ -197,13 +198,15 @@ export function useHubState(options: Options) {
   }, [hubKeyboardPosts])
 
   const persistHubPostId = useCallback(async (entryId: string, postId: string | null) => {
-    await window.vialAPI.snapshotStoreSetHubPostId(keyboardUid!, entryId, postId)
+    const result = await window.vialAPI.snapshotStoreSetHubPostId(keyboardUid!, entryId, postId)
     await layoutStoreRefreshEntries()
+    return result
   }, [keyboardUid, layoutStoreRefreshEntries])
 
   const persistHubPrivate = useCallback(async (entryId: string, link: HubPrivateLink | null) => {
-    await window.vialAPI.snapshotStoreSetHubPrivate(keyboardUid!, entryId, link)
+    const result = await window.vialAPI.snapshotStoreSetHubPrivate(keyboardUid!, entryId, link)
     await layoutStoreRefreshEntries()
+    return result
   }, [keyboardUid, layoutStoreRefreshEntries])
 
   const handleHubRenamePost = useCallback(async (postId: string, newTitle: string) => {
@@ -223,6 +226,12 @@ export function useHubState(options: Options) {
     void refreshHubPosts()
     void fetchHubUser()
   }, [refreshHubPosts, fetchHubUser])
+
+  /** The link a saved layout shows, as [`getHubPostId`] finds its public
+   *  post. */
+  const shownLink = useCallback((entry: SnapshotMeta): HubLink => (
+    { hubPostId: getHubPostId(entry), hubPrivate: entry.hubPrivate }
+  ), [getHubPostId])
 
   const hubReady = hubEnabled && authenticated && hubConnected
   const hubCanUpload = hubReady && !!hubDisplayName?.trim()
@@ -314,33 +323,40 @@ export function useHubState(options: Options) {
           return result
         }
 
-        // Any visibility switch (and private→private) rebuilds the post:
-        // delete the old one, then create fresh in the target visibility.
-        if (currentVisibility === 'public') {
-          await window.vialAPI.hubDeletePost(publicPostId!).catch(() => {})
-        } else {
-          await window.vialAPI.hubDeletePrivatePost('files', entry.hubPrivate!.id).catch(() => {})
-        }
+        // Any visibility switch (and private→private) makes a new post. It
+        // is uploaded first, so a failed upload leaves the entry as it was.
+        const old: HubLink = currentVisibility === 'public'
+          ? { hubPostId: publicPostId }
+          : { hubPrivate: entry.hubPrivate }
+        const replace = (next: HubLink) => replaceHubLink({
+          entryId,
+          old,
+          next,
+          link: (id, { hubPostId, hubPrivate }) => (
+            hubPrivate ? persistHubPrivate(id, hubPrivate) : persistHubPostId(id, hubPostId!)
+          ),
+          list: () => window.vialAPI.snapshotStoreList(keyboardUid!),
+          shownLink,
+        })
 
         if (choice.visibility === 'public') {
           const result = await window.vialAPI.hubUploadPost(postParams)
-          if (result.success) {
-            if (result.postId) await persistHubPostId(entryId, result.postId)
-            await refreshHubPosts()
-          }
-          return result
+          const { postId } = result
+          if (!result.success || !postId) return result
+          const linked = await replace({ hubPostId: postId })
+          await refreshHubPosts()
+          return linked ? result : { success: false, error: t('hub.updateFailed') }
         }
         const result = await window.vialAPI.hubUploadPrivatePost({ ...postParams, expiresInDays: choice.expiresInDays })
-        if (result.success) {
-          await persistHubPrivate(entryId, linkFromResult(result))
-          await refreshHubPosts()
-        }
-        return result
+        if (!result.success) return result
+        const linked = await replace({ hubPrivate: linkFromResult(result) })
+        await refreshHubPosts()
+        return linked ? result : { success: false, error: t('hub.updateFailed') }
       },
       t('hub.updateSuccess'),
       t('hub.updateFailed'),
     )
-  }, [requestUploadOptions, runHubOperation, layoutStoreEntries, loadEntryVilData, buildHubPostParams, getHubPostId, persistHubPostId, persistHubPrivate, refreshHubPosts, t])
+  }, [requestUploadOptions, runHubOperation, layoutStoreEntries, loadEntryVilData, buildHubPostParams, getHubPostId, persistHubPostId, persistHubPrivate, refreshHubPosts, keyboardUid, shownLink, t])
 
   const handleRemoveFromHub = useCallback(async (entryId: string) => {
     const entry = layoutStoreEntries.find((e) => e.id === entryId)
@@ -444,15 +460,13 @@ export function useHubState(options: Options) {
     const entry = layoutStoreEntries.find((e) => e.id === entryId)
     const postId = entry ? getHubPostId(entry) : undefined
     const deleted = await layoutStoreDeleteEntry(entryId)
-    if (deleted && postId && hubReady) {
-      try {
-        const result = await window.vialAPI.hubDeletePost(postId)
-        if (result.success) await refreshHubPosts()
-      } catch {
-        // Hub deletion is best-effort
-      }
-    }
-  }, [layoutStoreEntries, getHubPostId, layoutStoreDeleteEntry, hubReady, refreshHubPosts])
+    if (!deleted || !hubReady) return
+    const link: HubLink = { hubPostId: postId, hubPrivate: entry?.hubPrivate }
+    if (!link.hubPostId && !link.hubPrivate) return
+    if (!(await isUnlinked(link, () => window.vialAPI.snapshotStoreList(keyboardUid!), shownLink))) return
+    // Hub deletion is best-effort.
+    if ((await deleteHubPost(link)) && link.hubPostId) await refreshHubPosts()
+  }, [layoutStoreEntries, getHubPostId, layoutStoreDeleteEntry, hubReady, refreshHubPosts, keyboardUid, shownLink])
 
   const handleRenameEntry = useCallback(async (entryId: string, newLabel: string): Promise<boolean> => {
     const entry = layoutStoreEntries.find((e) => e.id === entryId)

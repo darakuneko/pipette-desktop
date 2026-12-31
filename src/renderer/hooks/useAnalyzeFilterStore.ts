@@ -22,6 +22,7 @@ import type {
 import type { HubEntryResult } from '../components/editors/layout-store-types'
 import { localizeHubError } from '../utils/hub-error-i18n'
 import { linkFromResult } from '../utils/hub-private-link'
+import { deleteHubPost, isUnlinked, replaceHubLink, type HubLink } from '../utils/hub-post-replace'
 import { useUploadConfirm } from './useUploadConfirm'
 import { useLatestRequest } from './use-latest-request'
 import { useSyncUnitApplied } from './use-sync-unit-applied'
@@ -220,14 +221,15 @@ export function useAnalyzeFilterStore({ uid }: UseAnalyzeFilterStoreOptions) {
     setError(null)
     try {
       const entry = entries.find((e) => e.id === entryId)
-      const [, result] = await Promise.all([
-        entry?.hubPostId
-          ? window.vialAPI.hubDeletePost(entry.hubPostId).catch(() => {})
-          : Promise.resolve(),
-        window.vialAPI.analyzeFilterStoreDelete(uid, entryId),
-      ])
+      const result = await window.vialAPI.analyzeFilterStoreDelete(uid, entryId)
+      // The Hub post goes only once the entry has, or the entry would be
+      // left with a dead link.
       if (!result.success) return false
       await refreshEntries()
+      if (entry && (entry.hubPostId || entry.hubPrivate)
+        && await isUnlinked(entry, () => window.vialAPI.analyzeFilterStoreList(uid))) {
+        await deleteHubPost(entry)
+      }
       return true
     } catch {
       return false
@@ -330,32 +332,41 @@ export function useAnalyzeFilterStore({ uid }: UseAnalyzeFilterStoreOptions) {
         return { ok }
       }
 
-      // Visibility switch / private→private: delete then recreate.
-      if (currentVisibility === 'public') {
-        await window.vialAPI.hubDeletePost(publicPostId!).catch(() => {})
-      } else {
-        await window.vialAPI.hubDeletePrivatePost('files', entry.hubPrivate!.id).catch(() => {})
+      // Visibility switch / private→private makes a new post. It is uploaded
+      // first, so a failed upload leaves the entry as it was.
+      const old: HubLink = currentVisibility === 'public'
+        ? { hubPostId: publicPostId }
+        : { hubPrivate: entry.hubPrivate }
+      const fail = (error?: string) => {
+        flashHubResult({ kind: 'error', message: localizeHubError(error, 'hub.updateFailed', t), entryId: input.entryId })
+      }
+      const finish = async (next: HubLink) => {
+        ok = await replaceHubLink({
+          entryId: input.entryId,
+          old,
+          next,
+          link: (id, { hubPostId, hubPrivate }) => (
+            hubPrivate
+              ? window.vialAPI.analyzeFilterStoreSetHubPrivate(uid, id, hubPrivate)
+              : window.vialAPI.analyzeFilterStoreSetHubPostId(uid, id, hubPostId!)
+          ),
+          list: () => window.vialAPI.analyzeFilterStoreList(uid),
+        })
+        if (ok) flashHubResult({ kind: 'success', message: t('hub.updateSuccess'), entryId: input.entryId })
+        else fail()
+        await refreshEntries()
       }
 
       if (choice.visibility === 'public') {
         const result = await window.vialAPI.hubUploadAnalyticsPost(base)
-        if (result.success && result.postId) {
-          ok = true
-          flashHubResult({ kind: 'success', message: t('hub.updateSuccess'), entryId: input.entryId })
-          await refreshEntries()
-        } else {
-          flashHubResult({ kind: 'error', message: localizeHubError(result.error, 'hub.updateFailed', t), entryId: input.entryId })
-        }
+        // The backend links the new post itself and ignores a failure to do
+        // so; recording it again here tells.
+        if (result.success && result.postId) await finish({ hubPostId: result.postId })
+        else fail(result.error)
       } else {
         const result = await window.vialAPI.hubUploadPrivateAnalyticsPost({ ...base, expiresInDays: choice.expiresInDays })
-        if (result.success) {
-          ok = true
-          await window.vialAPI.analyzeFilterStoreSetHubPrivate(uid, input.entryId, linkFromResult(result)).catch(() => {})
-          flashHubResult({ kind: 'success', message: t('hub.updateSuccess'), entryId: input.entryId })
-          await refreshEntries()
-        } else {
-          flashHubResult({ kind: 'error', message: localizeHubError(result.error, 'hub.updateFailed', t), entryId: input.entryId })
-        }
+        if (result.success) await finish({ hubPrivate: linkFromResult(result) })
+        else fail(result.error)
       }
     } catch (err) {
       flashHubResult({
