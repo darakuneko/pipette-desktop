@@ -25,6 +25,13 @@ function useStateRef<T>(initial: T): [T, (v: T) => void, React.RefObject<T>] {
   return [value, update, ref]
 }
 
+/** A keyboard whose settings could not be read, and the changes made to
+ *  them that are not saved yet. */
+export interface UnreadSettings {
+  uid: string
+  changes: PipetteSettingsPatch
+}
+
 /** Save bookkeeping shared by `savePrefs` and the sync reload. */
 export interface PatchTracker {
   /** Bumped by every save, so a reader can tell a save started meanwhile. */
@@ -92,6 +99,11 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
 
   const uidRef = useRef('')
   const applySeqRef = useRef(0)
+  /** Set while the settings of a connected keyboard could not be read: what
+   *  is held is not what is stored, so the file is read again before a save
+   *  (`use-device-prefs-reload.ts`). */
+  const unreadRef = useRef<UnreadSettings | null>(null)
+  const readAgainRef = useRef<() => void>(() => {})
   const patchTrackerRef = useRef<PatchTracker>({ generation: 0, inFlight: 0, onSettled: null })
 
   /** Persists only the fields a setter changed. A field-level PATCH leaves
@@ -103,6 +115,12 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
   const savePrefs = useCallback((partial: PipetteSettingsPatch) => {
     const uid = uidRef.current
     if (!uid) return
+    const unread = unreadRef.current
+    if (unread?.uid === uid) {
+      Object.assign(unread.changes, partial)
+      readAgainRef.current()
+      return
+    }
     const tracker = patchTrackerRef.current
     tracker.generation++
     tracker.inFlight++
@@ -222,7 +240,7 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
     entryHoverPreview, updateEntryHoverPreview,
     keycodeTabOrder, updateKeycodeTabOrder,
     appliedUid, setAppliedUid,
-    uidRef, applySeqRef, patchTrackerRef,
+    uidRef, applySeqRef, unreadRef, readAgainRef, patchTrackerRef,
     savePrefs,
     applyValidated,
   }

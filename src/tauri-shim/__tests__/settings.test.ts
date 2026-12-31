@@ -271,12 +271,16 @@ describe('pipetteSettingsGet', () => {
     await expect(settingsApi.pipetteSettingsGet('0xD')).resolves.toBeNull()
   })
 
-  it('answers null for an unsafe uid without a command, and for a failed read', async () => {
+  it('answers null for an unsafe uid without a command', async () => {
     const { log } = storeBackend()
     await expect(settingsApi.pipetteSettingsGet('a/b')).resolves.toBeNull()
     expect(log).toEqual([])
+  })
+
+  // A file that could not be read is not one that is not there.
+  it('fails for a failed read', async () => {
     mockIPC(() => { throw 'boom' })
-    await expect(settingsApi.pipetteSettingsGet('0xA')).resolves.toBeNull()
+    await expect(settingsApi.pipetteSettingsGet('0xA')).rejects.toThrow('boom')
   })
 })
 

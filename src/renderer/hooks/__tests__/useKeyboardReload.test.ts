@@ -180,6 +180,15 @@ afterEach(() => {
 })
 
 describe('useKeyboardReload', () => {
+  it('loads a keyboard whose settings cannot be read, without stored layer names', async () => {
+    const { result, getState } = await runReload({
+      pipetteSettingsGet: vi.fn().mockRejectedValue(new Error('unreadable')),
+    })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(getState().layerNames).toEqual([''])
+  })
+
   it('resolves ok with the uid when every section loads', async () => {
     const { result, getState } = await runReload()
 

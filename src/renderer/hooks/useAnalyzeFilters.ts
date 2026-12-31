@@ -27,6 +27,9 @@ import {
 import type { AnalysisTabKey } from '../components/analyze/analyze-types'
 import { DEFAULT_ANALYZE_FILTERS, type AnalyzeFiltersState } from '../../shared/analyze-filter-defaults'
 import { keepIfSame, useKeyboardSettingsReader } from './use-keyboard-settings-reader'
+import { useLatestRef } from './use-latest-ref'
+import { isSameValue } from '../utils/same-value'
+import { isRecord } from '../../shared/vil-file'
 
 export { DEFAULT_ANALYZE_FILTERS, type AnalyzeFiltersState }
 
@@ -212,6 +215,17 @@ export interface UseAnalyzeFiltersReturn {
  */
 export type AnalyzePaneKey = 'A' | 'B'
 
+/** `stored` with what `shown` changed from `unchanged`: a group of filters
+ *  is merged field by field. */
+function onTop<T>(stored: T, shown: T, unchanged: T): T {
+  if (isSameValue(shown, unchanged)) return stored
+  if (!isRecord(stored) || !isRecord(shown) || !isRecord(unchanged)) return shown
+  const names = new Set([...Object.keys(stored), ...Object.keys(shown)])
+  return Object.fromEntries(
+    [...names].map((name) => [name, onTop(stored[name], shown[name], unchanged[name])]),
+  ) as T
+}
+
 /** Which `PipetteSettings.analyze.*` field a pane reads / writes. Pane
  * A uses the historical `filters` slot; pane B carries an independent
  * `compareFilters` so the two panes can diverge even when they share
@@ -244,17 +258,29 @@ export function useAnalyzeFilters(
   // The uid's first read has not landed yet; it applies `loadPatchRef` on top.
   const awaitingLoadRef = useRef(false)
   const loadPatchRef = useRef<AnalyzeFiltersBatchPatch | null>(null)
+  // The uid whose settings could not be read: the filters shown are not the
+  // stored ones, so the file is read again before a save.
+  const unreadRef = useRef<string | null>(null)
+  const filtersRef = useLatestRef(filters)
 
   // Reads the uid's filters on a switch, and again silently after a sync
   // merge of its settings.
-  const { trackWrite } = useKeyboardSettingsReader(uid, (prefs) => {
+  const { trackWrite } = useKeyboardSettingsReader(uid, (prefs, failed) => {
     // No keyboard: drop a staged load so its patch never saves to the keyboard just left.
     if (uid === null) { awaitingLoadRef.current = false; loadPatchRef.current = null; return }
     const loaded = restoreFilters(prefs?.analyze?.[field])
     if (!awaitingLoadRef.current) {
-      if (prefs) setFilters((prev) => keepIfSame(prev, loaded))
+      if (!prefs) return
+      if (unreadRef.current !== uid) {
+        setFilters((prev) => keepIfSame(prev, loaded))
+        return
+      }
+      // What was changed since the failed read stays, and is saved now.
+      const merged = takeStored(loaded, filtersRef.current)
+      if (!isSameValue(merged, loaded)) scheduleSave(merged)
       return
     }
+    unreadRef.current = failed === true ? uid : null
     awaitingLoadRef.current = false
     const patch = loadPatchRef.current
     loadPatchRef.current = null
@@ -263,6 +289,17 @@ export function useAnalyzeFilters(
     if (patch) scheduleSave(merged)
     setReady(true)
   })
+
+  // Puts what was changed on screen on top of the stored filters, which are
+  // known from here on. A save still to come gets the same.
+  const takeStored = useCallback((stored: AnalyzeFiltersState, changed: AnalyzeFiltersState): AnalyzeFiltersState => {
+    const unchanged = restoreFilters(undefined)
+    unreadRef.current = null
+    const merged = onTop(stored, changed, unchanged)
+    setFilters((prev) => keepIfSame(prev, onTop(stored, prev, unchanged)))
+    if (pendingFiltersRef.current) pendingFiltersRef.current = onTop(stored, pendingFiltersRef.current, unchanged)
+    return merged
+  }, [])
 
   const flushPending = useCallback(() => {
     const pendingUid = pendingUidRef.current
@@ -283,10 +320,23 @@ export function useAnalyzeFilters(
     // one level deep on `analyze`, so the sibling pane's filters and
     // every other field (typingTestResults etc.) are preserved without
     // a read-modify-write here (which would otherwise race).
-    void new Promise((resolve) => {
-      resolve(window.vialAPI.pipetteSettingsPatch(pendingUid, { analyze: { [field]: serializeFilters(pendingFilters) } }))
-    }).catch(() => { /* best-effort save — a failed write just drops the change */ }).finally(() => settle?.())
-  }, [field])
+    const unread = unreadRef.current === pendingUid
+    const save = async (): Promise<void> => {
+      let next = pendingFilters
+      if (unread) {
+        // Fails the save while the file still cannot be read.
+        const prefs = await window.vialAPI.pipetteSettingsGet(pendingUid)
+        const stored = restoreFilters(prefs?.analyze?.[field])
+        next = uidRef.current === pendingUid
+          ? takeStored(stored, next)
+          : onTop(stored, next, restoreFilters(undefined))
+      }
+      await window.vialAPI.pipetteSettingsPatch(pendingUid, { analyze: { [field]: serializeFilters(next) } })
+    }
+    void save()
+      .catch(() => { /* best-effort save — a failed write just drops the change */ })
+      .finally(() => settle?.())
+  }, [field, takeStored])
 
   const scheduleSave = useCallback((next: AnalyzeFiltersState) => {
     const currentUid = uidRef.current

@@ -45,6 +45,34 @@ describe('useAnalyzeFilters', () => {
     vi.useRealTimers()
   })
 
+  // The filters shown after a failed read are not the stored ones: they are
+  // read again before a save, and the change goes on top.
+  it('reads again before saving filters it could not read, and saves nothing while it cannot', async () => {
+    const stored = {
+      _rev: 1 as const, keyboardLayout: 'qwerty', autoAdvance: true, layerNames: [],
+      analyze: { filters: { deviceScopes: ['all' as const], layer: { baseLayer: 2 } } },
+    }
+    getSpy.mockRejectedValueOnce(new Error('unreadable')).mockRejectedValueOnce(new Error('unreadable'))
+    getSpy.mockResolvedValue(stored)
+    const { result } = renderHook(() => useAnalyzeFilters('uid-a'))
+    await waitFor(() => expect(result.current.ready).toBe(true))
+
+    act(() => { result.current.setWpm({ viewMode: 'timeOfDay' }) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(patchSpy).not.toHaveBeenCalled()
+
+    act(() => { result.current.setWpm({ viewMode: 'timeOfDay', minActiveMs: 5000 }) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(patchSpy).toHaveBeenCalledOnce()
+    const saved = patchSpy.mock.calls[0][1].analyze?.filters
+    expect(saved).toMatchObject({
+      deviceScopes: ['all'], layer: { baseLayer: 2 }, wpm: { viewMode: 'timeOfDay', minActiveMs: 5000 },
+    })
+    expect(result.current.filters.deviceScopes).toEqual(['all'])
+    expect(result.current.filters.layer.baseLayer).toBe(2)
+    expect(result.current.filters.wpm.viewMode).toBe('timeOfDay')
+  })
+
   it('starts ready when uid is null and never hits IPC', () => {
     const { result } = renderHook(() => useAnalyzeFilters(null))
     expect(result.current.ready).toBe(true)

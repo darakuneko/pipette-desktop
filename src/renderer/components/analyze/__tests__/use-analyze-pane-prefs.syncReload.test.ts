@@ -86,3 +86,41 @@ describe('useAnalyzePanePrefs sync reload', () => {
     expect(result.current.typingTestResults).toBe(typingTestResults)
   })
 })
+
+describe('useAnalyzePanePrefs with settings that cannot be read', () => {
+  const STORED = settings({ fingerAssignments: { '0,0': 'left-pinky' }, showBenchmark: true }, [RESULT])
+
+  async function renderUnread(failures: number) {
+    for (let i = 0; i < failures; i++) getSpy.mockRejectedValueOnce(new Error('unreadable'))
+    getSpy.mockResolvedValue(STORED)
+    const rendered = renderHook(() => useAnalyzePanePrefs('kb'))
+    await waitFor(() => expect(rendered.result.current.fingersLoading).toBe(false))
+    return rendered
+  }
+
+  // The fingers shown are not the stored ones: they are read again before a
+  // save, and the change goes on top.
+  it('saves nothing while they cannot be read, then adds to the stored fingers', async () => {
+    const { result } = await renderUnread(2)
+    await act(async () => { await result.current.handleFingerAssignmentsSave({ '0,1': 'left-ring' }) })
+    expect(patchSpy).not.toHaveBeenCalled()
+
+    await act(async () => { await result.current.handleShowBenchmarkChange(false) })
+    const fingers = { '0,0': 'left-pinky', '0,1': 'left-ring' }
+    expect(patchSpy).toHaveBeenCalledExactlyOnceWith('kb', { analyze: { fingerAssignments: fingers, showBenchmark: false } })
+    expect(result.current.fingerAssignments).toEqual(fingers)
+    expect(result.current.showBenchmark).toBe(false)
+    expect(result.current.typingTestResults).toHaveLength(1)
+  })
+
+  it('saves the changes on top when a sync merge brings the file', async () => {
+    const { result } = await renderUnread(2)
+    await act(async () => { await result.current.handleFingerAssignmentsSave({ '0,1': 'left-ring' }) })
+    await act(async () => { dispatchSyncUnitApplied('keyboards/kb/settings') })
+
+    await waitFor(() => expect(patchSpy).toHaveBeenCalledOnce())
+    expect(patchSpy.mock.calls[0][1]).toEqual({
+      analyze: { fingerAssignments: { '0,0': 'left-pinky', '0,1': 'left-ring' } },
+    })
+  })
+})

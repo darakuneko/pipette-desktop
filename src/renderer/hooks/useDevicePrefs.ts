@@ -67,7 +67,7 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     entryHoverPreview, updateEntryHoverPreview,
     keycodeTabOrder, updateKeycodeTabOrder,
     appliedUid, setAppliedUid,
-    uidRef, applySeqRef, patchTrackerRef,
+    uidRef, applySeqRef, unreadRef, readAgainRef, patchTrackerRef,
     savePrefs,
     applyValidated,
   } = useDevicePrefsState({
@@ -221,6 +221,7 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
 
   const { holdSyncReload } = useDevicePrefsReload({
     uidRef, applySeqRef, appliedUid, patchTrackerRef, validate: validatePrefs, applyValidated,
+    unreadRef, readAgainRef, savePrefs,
   })
 
   const applyDevicePrefs = useCallback(async (uid: string) => {
@@ -229,14 +230,18 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     const seq = ++applySeqRef.current
 
     let prefs: ValidatedPrefs | null = null
+    let unread = false
     try {
       const raw = await window.vialAPI.pipetteSettingsGet(uid)
       if (applySeqRef.current !== seq) return
       prefs = validatePrefs(raw)
     } catch {
       // IPC failure — fall through to defaults
+      unread = true
     }
     if (applySeqRef.current !== seq) return
+    if (unread) unreadRef.current = { uid, changes: {} }
+    else if (unreadRef.current?.uid === uid) unreadRef.current = null
 
     const resolved: ValidatedPrefs = prefs ?? {
       keyboardLayout: defaultLayout,

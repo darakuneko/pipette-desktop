@@ -189,6 +189,28 @@ const MERGES_OVER_NO_INDEX: &[(&str, usize)] = &[
     ("packs: the roster, bodies before and after it, v1 metas and bundles", 11),
 ];
 
+/// The recorded merge over a settings file that is not JSON: the remote
+/// settings have an unreadable time, so it is recorded as leaving the file.
+/// Here the file is set aside for them (tests/unreadable_settings.rs).
+const MERGES_OVER_NO_SETTINGS: &[(&str, usize)] = &[("settings: last writer wins on _updatedAt", 3)];
+
+/// The recorded bundle of a settings file that a merge of a malformed remote
+/// value left as no JSON, by scenario, step and unit. It is not sent here.
+const BUNDLES_OF_NO_SETTINGS: &[(&str, usize, &str)] =
+    &[("settings: last writer wins on _updatedAt", 19, "keyboards/kb7/settings")];
+
+/// The tree without the copies of a settings file that was not JSON.
+fn without_settings_copies(mut tree: Tree) -> Tree {
+    tree.retain(|path, content| {
+        if !path.contains("pipette_settings.json.corrupt-") {
+            return true;
+        }
+        assert_eq!(content.as_deref(), Some("not json"), "{path}");
+        false
+    });
+    tree
+}
+
 #[test]
 fn scenarios_match() {
     let mut failures = Vec::new();
@@ -225,7 +247,8 @@ fn scenarios_match() {
 
         let Value::Array(steps) = get(&scenario, "steps") else { panic!() };
         for (i, item) in steps.iter().enumerate() {
-            if MERGES_OVER_NO_INDEX.contains(&(run.name.as_str(), i)) {
+            let at = (run.name.as_str(), i);
+            if MERGES_OVER_NO_INDEX.contains(&at) || MERGES_OVER_NO_SETTINGS.contains(&at) {
                 continue;
             }
             recorded.events.lock().unwrap().clear();
@@ -283,7 +306,11 @@ fn scenarios_match() {
                     recorded.pending.lock().unwrap().clone(),
                     strings(get(want, "pending")),
                 );
-                run.check(format!("{label}: tree"), read_tree(root), tree_of(get(want, "tree")));
+                run.check(
+                    format!("{label}: tree"),
+                    without_settings_copies(read_tree(root)),
+                    tree_of(get(want, "tree")),
+                );
             } else if let Some(gc) = opt(step, "gc") {
                 run_pack_gc_after_pass(&ctx, &strings(get(gc, "attempted")), &strings(get(gc, "failed")));
                 run.check(
@@ -291,7 +318,11 @@ fn scenarios_match() {
                     recorded.pending.lock().unwrap().clone(),
                     strings(get(want, "pending")),
                 );
-                run.check(format!("step {i} gc: tree"), read_tree(root), tree_of(get(want, "tree")));
+                run.check(
+                    format!("step {i} gc: tree"),
+                    without_settings_copies(read_tree(root)),
+                    tree_of(get(want, "tree")),
+                );
             } else if let Some(Value::Array(units)) = opt(step, "bundle") {
                 let Value::Array(bundles) = get(want, "bundles") else { panic!() };
                 for (unit, want) in units.iter().map(text).zip(bundles) {
@@ -300,13 +331,19 @@ fn scenarios_match() {
                         Ok(b) => b.map(|b| bundle_plaintext(&b)).map_or(Value::Null, Value::from),
                         Err(err) => error_value(bundle_error_name(&err)),
                     };
+                    let not_sent = BUNDLES_OF_NO_SETTINGS.contains(&(run.name.as_str(), i, unit.as_str()));
                     let want = match opt(want, "error") {
                         Some(kind) => error_value(&text(kind)),
+                        None if not_sent => Value::Null,
                         None => get(want, "plaintext").clone(),
                     };
                     run.check(format!("step {i} bundle {unit}"), got, want);
                 }
-                run.check(format!("step {i} bundle: tree"), read_tree(root), tree_of(get(want, "tree")));
+                run.check(
+                    format!("step {i} bundle: tree"),
+                    without_settings_copies(read_tree(root)),
+                    tree_of(get(want, "tree")),
+                );
             } else if let Some(collect) = opt(step, "collect") {
                 let all = collect_all_sync_units::<String>(&ctx, Ok((own_hash.clone(), typing_uids.clone())));
                 run.check(format!("step {i} collect: all"), all, strings(get(want, "all")));
