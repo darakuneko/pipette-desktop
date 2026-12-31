@@ -13,6 +13,7 @@ pub struct Composition {
     ime: ImeState,
     /// The text being composed, which the input method asks back.
     marked: String,
+    run_id: String,
 }
 
 impl Composition {
@@ -29,9 +30,14 @@ impl Composition {
         self.ime.ime_detected()
     }
 
-    /// Forgets the hint of another run.
-    pub fn sync_run(&mut self, run_id: &str) {
+    /// Forgets the hint of another run; says whether the run is another one.
+    pub fn sync_run(&mut self, run_id: &str) -> bool {
         self.ime.sync_run(run_id);
+        let another = self.run_id != run_id;
+        if another {
+            run_id.clone_into(&mut self.run_id);
+        }
+        another
     }
 
     /// The input method shows `text` as composed; `guide_shown` says romaji

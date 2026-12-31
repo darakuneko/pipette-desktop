@@ -56,7 +56,7 @@ fn not_responding(h: &Wired) -> Arc<AtomicBool> {
 // --- a silent keyboard ---
 
 #[test]
-fn a_silent_keyboard_is_shown_as_not_responding_and_given_up() {
+fn a_silent_keyboard_is_shown_as_not_responding_and_kept() {
     let mut h = unlocked(1);
     h.connect();
     let seen = not_responding(&h);
@@ -67,8 +67,37 @@ fn a_silent_keyboard_is_shown_as_not_responding_and_given_up() {
     assert_eq!(took, SILENT_REQUEST_MS);
     assert!(seen.load(Ordering::SeqCst));
     assert!(!h.snap().not_responding);
+    h.advance(120_000);
+    assert_eq!(h.snap().connection.mode(), Some(Mode::Device));
+    h.plugs[0].silent.store(false, Ordering::SeqCst);
+    let ticket = h.on().set_keycode(1, key(0, 3), KC_D, None);
+    assert_eq!(h.answer(ticket), Ok(()));
+}
+
+/// vial-qmk serves no raw HID while it runs a macro with delays.
+#[test]
+fn a_keyboard_busy_with_a_macro_keeps_recording_and_history() {
+    let mut h = recording();
+    h.connect();
+    let ticket = h.on().set_keycode(1, key(0, 3), KC_D, None);
+    assert_eq!(h.answer(ticket), Ok(()));
+    h.advance(3_000);
+    assert!(h.snap().recording.recording);
+    h.plugs[0].silent.store(true, Ordering::SeqCst);
+    h.plugs[0].clear_log();
+    h.advance(60_000);
+    // Asked less and less often while it says nothing.
+    let asked = h.plugs[0].log().len();
+    assert!(asked <= 60, "{asked}");
+    let snap = h.snap();
+    assert_eq!(snap.connection.mode(), Some(Mode::Device));
+    assert!(snap.recording.recording && snap.history.undo.is_some());
+
+    h.plugs[0].silent.store(false, Ordering::SeqCst);
     h.advance(10_000);
-    assert_eq!(h.snap().connection, Connection::Disconnected);
+    h.plugs[0].clear_log();
+    h.advance(200);
+    assert!(h.plugs[0].sent(MATRIX).len() >= 5, "recording goes on");
 }
 
 #[test]
@@ -152,11 +181,11 @@ fn a_matrix_poll_is_sent_once() {
     assert!(h.clock.now_ms() - start <= 520);
     assert_eq!(h.plugs[0].sent(MATRIX).len(), 1);
     h.advance(5_000);
-    assert_eq!(h.snap().connection, Connection::Disconnected);
+    assert_eq!(h.snap().connection.mode(), Some(Mode::Device));
 }
 
 #[test]
-fn a_prompt_of_a_silent_keyboard_ends() {
+fn a_prompt_of_a_silent_keyboard_is_closed_and_the_keyboard_kept() {
     let mut h = Wired::new(1);
     h.connect();
     h.on().request_unlock(false);
@@ -164,25 +193,60 @@ fn a_prompt_of_a_silent_keyboard_ends() {
     h.plugs[0].silent.store(true, Ordering::SeqCst);
     h.advance(5_000);
     assert!(h.snap().unlock.is_none());
+    assert_eq!(h.snap().connection.mode(), Some(Mode::Device));
+}
+
+#[test]
+fn a_dead_handle_at_the_same_path_is_opened_again() {
+    for h in [unlocked(1), recording()] {
+        let mut h = h;
+        h.connect();
+        let ticket = h.on().set_keycode(1, key(0, 3), KC_D, None);
+        assert_eq!(h.answer(ticket), Ok(()));
+        h.advance(3_000);
+        let recorded = h.snap().recording.recording;
+        h.plugs[0].dead.store(true, Ordering::SeqCst);
+        h.advance(8_000);
+        let snap = h.snap();
+        assert_eq!(snap.connection.mode(), Some(Mode::Device));
+        assert_eq!(snap.recording.recording, recorded);
+        assert!(snap.history.undo.is_some());
+        let ticket = h.on().set_keycode(1, key(0, 4), KC_D, None);
+        assert_eq!(h.answer(ticket), Ok(()));
+    }
+}
+
+#[test]
+fn a_path_that_cannot_be_opened_for_a_while_keeps_the_keyboard() {
+    let mut h = recording();
+    h.connect();
+    h.advance(3_000);
+    h.plugs[0].refuses.store(true, Ordering::SeqCst);
+    h.plugs[0].dead.store(true, Ordering::SeqCst);
+    h.advance(20_000);
+    assert_eq!(h.snap().connection.mode(), Some(Mode::Device));
+    let ticket = h.on().set_keycode(1, key(0, 3), KC_D, None);
+    assert!(h.answer(ticket).is_err());
+    h.plugs[0].refuses.store(false, Ordering::SeqCst);
+    h.advance(20_000);
+    assert!(h.snap().recording.recording);
+    let ticket = h.on().set_keycode(1, key(0, 3), KC_D, None);
+    assert_eq!(h.answer(ticket), Ok(()));
+    // Once it has gone from the list it is left.
+    h.plugs[0].listed.store(false, Ordering::SeqCst);
+    h.advance(2_000);
     assert_eq!(h.snap().connection, Connection::Disconnected);
 }
 
 #[test]
-fn a_dead_handle_at_the_same_path_is_a_lost_keyboard() {
-    for h in [unlocked(1), recording()] {
-        let mut h = h;
-        h.connect();
-        h.advance(3_000);
-        assert_eq!(h.snap().connection.mode(), Some(Mode::Device));
-        h.plugs[0].dead.store(true, Ordering::SeqCst);
-        h.advance(8_000);
-        let snap = h.snap();
-        assert_eq!(snap.connection, Connection::Disconnected);
-        assert!(!snap.recording.recording);
-        // Opened anew it works again.
-        h.connect();
-        assert_eq!(h.keyboard().layers(), 4);
-    }
+fn another_keyboard_at_the_path_of_a_dead_handle_is_not_taken_for_this_one() {
+    let mut h = unlocked(1);
+    h.connect();
+    h.advance(3_000);
+    h.plugs[0].replaced.store(true, Ordering::SeqCst);
+    h.plugs[0].dead.store(true, Ordering::SeqCst);
+    h.advance(8_000);
+    assert_eq!(h.snap().connection, Connection::Disconnected);
 }
 
 // --- a keyboard left in an unlock sequence ---

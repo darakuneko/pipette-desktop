@@ -7,7 +7,9 @@
 
 use std::collections::BTreeMap;
 
-use pipette_keyboard_data::qmk_settings::{QMK_SETTINGS_TABS, QmkSettingsField, QmkSettingsTab};
+use pipette_keyboard_data::qmk_settings::{
+    QMK_SETTINGS_TABS, QmkFieldKind, QmkSettingsField, QmkSettingsTab,
+};
 
 /// The settings tab called `name`.
 pub fn tab(name: &str) -> Option<&'static QmkSettingsTab> {
@@ -18,6 +20,12 @@ pub fn tab(name: &str) -> Option<&'static QmkSettingsTab> {
 pub fn width(qsid: u16) -> usize {
     let field = QMK_SETTINGS_TABS.iter().flat_map(|t| t.fields).find(|f| f.qsid == qsid);
     usize::from(field.and_then(|f| f.width).unwrap_or(1))
+}
+
+/// Whether the number of `qsid` is several booleans, a bit each.
+fn is_bits(qsid: u16) -> bool {
+    let mut fields = QMK_SETTINGS_TABS.iter().flat_map(|t| t.fields);
+    fields.any(|f| f.qsid == qsid && f.kind == QmkFieldKind::Boolean)
 }
 
 fn number(data: &[u8], width: usize) -> u32 {
@@ -95,9 +103,29 @@ impl QmkForm {
         self.edited.iter().any(|(qsid, value)| self.read.get(qsid) != Some(value))
     }
 
-    /// The keyboard holds what a Save wrote of `qsid`.
-    pub fn written(&mut self, qsid: u16, data: &[u8]) {
-        self.read.insert(qsid, number(data, width(qsid)));
+    /// The bits of `qsid` a Save is to change: of several booleans those
+    /// turned on or off, so that the others stay as the keyboard now has them.
+    pub fn mask(&self, qsid: u16) -> Vec<u8> {
+        let changed = match (self.read.get(&qsid), self.edited.get(&qsid)) {
+            (Some(read), Some(edited)) if is_bits(qsid) => read ^ edited,
+            _ => u32::MAX,
+        };
+        bytes(changed, width(qsid))
+    }
+
+    /// The keyboard holds `now` after a Save of `sent` of `qsid`; what was
+    /// changed here since stays.
+    pub fn written(&mut self, qsid: u16, sent: &[u8], now: &[u8]) {
+        let (sent, now) = (number(sent, width(qsid)), number(now, width(qsid)));
+        if let Some(edited) = self.edited.get_mut(&qsid) {
+            let since = *edited ^ sent;
+            if is_bits(qsid) {
+                *edited = (now & !since) | (*edited & since);
+            } else if since == 0 {
+                *edited = now;
+            }
+        }
+        self.read.insert(qsid, now);
     }
 
     /// Drops what was typed.
@@ -161,7 +189,7 @@ mod tests {
         assert_eq!(form.value(7), Some(term.min.unwrap_or(0)));
         form.revert();
         assert_eq!(form.value(7), Some(200));
-        form.written(7, &[100, 0]);
+        form.written(7, &[100, 0], &[100, 0]);
         assert!(form.has_changes(), "the edit differs from what was written");
     }
 }

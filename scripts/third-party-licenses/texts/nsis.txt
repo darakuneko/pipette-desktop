@@ -1,0 +1,9 @@
+The Windows installer and uninstaller are made with NSIS
+(https://nsis.sourceforge.io), which is under the zlib/libpng license; its
+LZMA compression module is under the Common Public License 1.0 with an
+exception that lets an installer use it without coming under that license.
+The license texts are at https://nsis.sourceforge.io/License.
+
+The installer also holds the NSIS plug-in nsis_tauri_utils
+(https://github.com/tauri-apps/nsis-tauri-utils), under the MIT license or the
+Apache License, Version 2.0.

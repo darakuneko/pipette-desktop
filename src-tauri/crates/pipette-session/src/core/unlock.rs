@@ -238,6 +238,10 @@ impl Core {
         }
         self.unlock.draining = true;
         while !self.unlock.prompting() {
+            // A write does not go to a handle already found to refuse.
+            if !self.unlock.waiting.is_empty() {
+                self.check_handle(1);
+            }
             let Some(front) = self.unlock.waiting.front() else { break };
             let macro_warning = front.macro_warning;
             let locked = self.keyboard.as_ref().is_none_or(|k| !k.unlocked());
@@ -269,6 +273,19 @@ impl Core {
             (next.job)(self, gate);
         }
         self.unlock.draining = false;
+    }
+
+    /// Reads whether the keyboard is locked: one that started again since it
+    /// was read is.
+    pub(super) fn read_lock_state(&mut self) {
+        if self.unlock.prompting() {
+            return;
+        }
+        let Ok(status) = self.once.get_unlock_status() else { return };
+        self.unlock.in_sequence = status.in_progress;
+        if let Some(keyboard) = self.keyboard_mut() {
+            keyboard.data.unlocked = Some(status.unlocked);
+        }
     }
 
     fn close_prompt(&mut self) {
@@ -329,14 +346,14 @@ impl Core {
                     self.run_waiting();
                 }
             }
-            UnlockStep::Disconnected => {
+            // No answer for a while: a connect under way fails, and an open
+            // keyboard's prompt is closed (`UnlockDialog.tsx`), which fails
+            // what waited for it.
+            UnlockStep::Disconnected if connecting => {
                 self.close_prompt();
-                if connecting {
-                    self.connect_failed(ConnectionError::DeviceLoadFailed);
-                } else {
-                    self.teardown(ConnectionError::Cancelled);
-                }
+                self.connect_failed(ConnectionError::DeviceLoadFailed);
             }
+            UnlockStep::Disconnected => self.cancel_unlock(),
         }
     }
 

@@ -54,7 +54,7 @@ pub(super) struct PackWindow {
     pub(super) search: Entity<InputState>,
     /// The row asked to confirm the removal of its post.
     pub(super) confirm_remove: Option<String>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl EventEmitter<Closed> for PackWindow {}
@@ -81,6 +81,11 @@ impl PackWindow {
                 InputEvent::Focus | InputEvent::Blur => {}
             }),
             cx.observe_in(&model, window, Self::follow),
+            // A preview goes with the window, also while the model waits for
+            // an answer.
+            cx.on_release(|this: &mut Self, cx| {
+                this.model.update(cx, |model, cx| model.stop_preview(cx));
+            }),
             cx.subscribe(&model, |this: &mut Self, _, missing: &MissingKeys, cx| {
                 this.missing = Some(missing.clone());
                 this.groups.clear();

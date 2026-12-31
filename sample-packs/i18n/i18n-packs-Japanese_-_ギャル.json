@@ -1,5 +1,5 @@
 {
-  "version": "0.1.145",
+  "version": "0.1.146",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -2012,6 +2012,7 @@
     "updating": "アプデちう…",
     "updateSuccess": "アプデおけ！",
     "updateFailed": "アプデ失敗したんだけどｗ",
+    "publicPostLeft": "公開の投稿、まだ Pipette Hub に残ってるんだけど！",
     "syncSuccess": "同期おけ！",
     "syncFailed": "同期失敗…サゲ。。",
     "removeFromHub": "ポイっちょ☆",

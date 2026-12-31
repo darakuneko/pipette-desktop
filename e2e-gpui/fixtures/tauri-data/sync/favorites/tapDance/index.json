@@ -1,0 +1,18 @@
+{
+  "type": "tapDance",
+  "entries": [
+    {
+      "id": "7db35015-5f32-45c4-80ea-3a8c6a2a1b0d",
+      "label": "Tauri favorite",
+      "filename": "tapDance_2026-12-31T12-34-27.017Z_7db35015-5f32-45c4-80ea-3a8c6a2a1b0d.json",
+      "savedAt": "2026-12-31T12:34:27.017Z",
+      "clocks": {
+        "created": "2026-12-31T12:34:27.017Z",
+        "body": "2026-12-31T12:34:27.017Z",
+        "name": "2026-12-31T12:34:27.017Z",
+        "hub": "2026-12-31T12:34:27.017Z"
+      },
+      "updatedAt": "2026-12-31T12:34:27.017Z"
+    }
+  ]
+}

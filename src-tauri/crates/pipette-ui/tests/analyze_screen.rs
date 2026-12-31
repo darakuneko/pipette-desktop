@@ -96,7 +96,7 @@ fn a_pointer_move_shows_the_point_and_builds_nothing(cx: &mut TestAppContext) {
     fixture.hover(cx, "analyze-wpm-chart-plot");
     let tip = fixture.label(cx, "analyze-chart-tip");
     // The point nearest the middle of the week is three days old.
-    assert_eq!(tip, "10-16 00:00\nWPM: 50\nBksp %: 0.0%");
+    assert_eq!(tip, "10-16 00:00\nBksp %: 0.0%\nWPM: 50");
     fixture.hover(cx, "analyze-tab-wpm");
     assert!(!fixture.exists(cx, "analyze-chart-tip"));
     assert_eq!(fixture.screen.read_with(cx, |screen, _| screen.models_built()), built);
@@ -189,7 +189,7 @@ fn the_trend_does_not_wait_for_the_backspaces(cx: &mut TestAppContext) {
     assert!(!fixture.exists(cx, bksp.clone()));
     fixture.hover(cx, "analyze-wpm-chart-plot");
     let tip = fixture.label(cx, "analyze-chart-tip");
-    assert!(tip.ends_with("Bksp %: —"), "{tip}");
+    assert!(tip.contains("Bksp %: —\nWPM: "), "{tip}");
     // The backspaces are asked for once the peaks are in.
     for _ in 0..2 {
         fixture.stub.release(slow);
@@ -328,4 +328,56 @@ fn the_slowest_read_is_sent_after_the_others(cx: &mut TestAppContext) {
     fixture.frame(cx);
     assert_eq!(fixture.stub.asked(slow), 1);
     assert!(fixture.exists(cx, "analyze-wpm-chart"));
+}
+
+/// A press outside an open list closes it and reaches what it was made on.
+#[gpui_kit::test]
+fn save_is_taken_at_once_beside_an_open_list(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-filter-chip");
+    fixture.click(cx, "analyze-filter-app");
+    assert!(fixture.exists(cx, "analyze-filter-app-option-none"));
+    fixture.click(cx, "analyze-filter-modal-apply");
+    assert!(!fixture.exists(cx, "analyze-filter-modal-apply"), "one press saves");
+}
+
+/// The goal's field holds five digits without scrolling the first one out of
+/// sight: a click at its left puts the caret before that digit.
+#[gpui_kit::test]
+fn a_five_digit_goal_is_shown_whole(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{InputEvent as _, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, point, px};
+
+    let fixture = open(cx);
+    let id = "analyze-streak-goal-keystrokes";
+    fixture.click(cx, id);
+    fixture.with(cx, |window, cx| {
+        window.press("ctrl-a", cx);
+        window.input("39000", cx);
+    });
+    fixture.frame(cx);
+    let field = fixture.with(cx, |window, _| window.find(id).bounds());
+    let position = point(field.left() + px(12.), field.center().y);
+    fixture.with(cx, |window, cx| {
+        let down = MouseDownEvent {
+            position,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+            first_mouse: false,
+        };
+        window.dispatch_event(down.to_platform_input(), cx);
+        let up = MouseUpEvent {
+            position,
+            button: MouseButton::Left,
+            modifiers: Modifiers::default(),
+            click_count: 1,
+        };
+        window.dispatch_event(up.to_platform_input(), cx);
+    });
+    fixture.frame(cx);
+    fixture.with(cx, |window, cx| window.input("1", cx));
+    fixture.frame(cx);
+    let typed = fixture.with(cx, |window, _| window.find(id).value().map(str::to_owned));
+    assert_eq!(typed.as_deref(), Some("139000"));
 }

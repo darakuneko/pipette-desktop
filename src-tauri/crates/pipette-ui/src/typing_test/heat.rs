@@ -94,6 +94,14 @@ impl TypingScreen {
             let mut window = HeatmapWindow::new(window_ms);
             let mut started = false;
             loop {
+                // Nothing is read for a window off the screen.
+                let Ok(hidden) = this.update(cx, |_, cx| crate::state::is_hidden(cx)) else { break };
+                if hidden {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(TYPING_HEATMAP_POLL_MS as u64))
+                        .await;
+                    continue;
+                }
                 let Ok((answer, now)) = this.update(cx, |this, _| {
                     let now = this.clock.now_ms() as f64;
                     let uid = this.keeper.uid.clone();
@@ -107,9 +115,12 @@ impl TypingScreen {
                     started = true;
                     let shown = heatmap(&cells, &window);
                     let updated = this.update(cx, |this, cx| {
-                        this.heat.shown = shown;
-                        this.mark_board(cx);
-                        cx.notify();
+                        // Most reads find what is shown already.
+                        if this.heat.shown != shown {
+                            this.heat.shown = shown;
+                            this.mark_board(cx);
+                            cx.notify();
+                        }
                     });
                     if updated.is_err() {
                         break;

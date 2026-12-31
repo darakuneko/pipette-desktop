@@ -202,14 +202,15 @@ impl QmkDialog {
         self.status = Status::Saving;
         self.saved_flash = None;
         let connection = self.connection.clone();
-        let changes = self.form.changes();
+        let changes: Vec<_> =
+            self.form.changes().into_iter().map(|(qsid, data)| (qsid, data, self.form.mask(qsid))).collect();
         cx.spawn(async move |this, cx| {
             let mut failed = false;
-            for (qsid, data) in changes {
-                let ticket = connection.session.on(&connection.snapshot).set_qmk_setting(qsid, data.clone());
-                match ticket.await {
-                    Ok(Ok(())) => {
-                        let _ = this.update(cx, |this, _| this.form.written(qsid, &data));
+            for (qsid, data, mask) in changes {
+                let on = connection.session.on(&connection.snapshot);
+                match on.change_qmk_setting(qsid, data.clone(), mask).await {
+                    Ok(Ok(now)) => {
+                        let _ = this.update(cx, |this, _| this.form.written(qsid, &data, &now));
                     }
                     Ok(Err(err)) => {
                         log::error!("The QMK setting {qsid} could not be saved: {err}");

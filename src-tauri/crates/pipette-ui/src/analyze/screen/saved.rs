@@ -140,7 +140,10 @@ impl AnalyzeScreen {
     fn load_condition(&mut self, id: String, then: Then, window: &mut Window, cx: &mut Context<Self>) {
         let Some(uid) = self.state.uid.clone() else { return };
         let answer = self.ports.conditions.load(uid.clone(), id.clone());
-        self.store.update(cx, |store, cx| store.set_loading(true, cx));
+        self.store.update(cx, |store, cx| {
+            store.tell(None, cx);
+            store.set_loading(true, cx);
+        });
         cx.spawn_in(window, async move |this, cx| {
             let answer = answer.await;
             this.update_in(cx, |this, window, cx| {
@@ -149,9 +152,11 @@ impl AnalyzeScreen {
                 if this.state.uid.as_deref() != Some(&uid) {
                     return;
                 }
-                let read = answer
-                    .map_err(|err| format!("{err:?}"))
-                    .and_then(|text| parse_filter_snapshot(&text).map_err(|err| err.key().to_owned()));
+                // The key of what is told, and what is logged.
+                let read =
+                    answer.map_err(|err| ("analyzeFilterStore.loadFailed", format!("{err:?}"))).and_then(
+                        |text| parse_filter_snapshot(&text).map_err(|err| (err.key(), err.key().to_owned())),
+                    );
                 match read {
                     Ok(payload) => {
                         this.apply_condition(&payload, window, cx);
@@ -161,7 +166,10 @@ impl AnalyzeScreen {
                             Then::Upload => this.open_export(Some(id), window, cx),
                         }
                     }
-                    Err(err) => log::warn!("[analyze] a saved condition could not be loaded: {err}"),
+                    Err((key, err)) => {
+                        log::warn!("[analyze] a saved condition could not be loaded: {err}");
+                        this.store.update(cx, |store, cx| store.tell(Some(key), cx));
+                    }
                 }
             })
             .ok();

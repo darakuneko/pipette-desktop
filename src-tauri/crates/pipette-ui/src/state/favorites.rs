@@ -5,6 +5,7 @@
 //! entry only ever reaches the dialog's draft, never the keyboard. The store
 //! and the files are read and written off the window's thread.
 
+use crate::state::pending_writes;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -279,7 +280,7 @@ impl FavoritesModel {
         done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     ) {
         let stores = self.stores.clone();
-        let task = cx.background_spawn(async move { op(&stores) });
+        let task = cx.background_spawn(pending_writes(cx).track(async move { op(&stores) }));
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| done(this, result, cx));
@@ -450,6 +451,7 @@ impl FavoritesModel {
         self.error = None;
         let stores = self.stores.clone();
         let files = Arc::clone(&self.files);
+        let writes = pending_writes(cx);
         cx.spawn(async move |this, cx| {
             let built = cx.background_spawn(async move { build(&stores) }).await;
             let written = match built {
@@ -465,7 +467,7 @@ impl FavoritesModel {
                                     .map(|()| true)
                                     .map_err(|e| e.to_string())
                             };
-                            cx.background_spawn(async move { write() }).await
+                            cx.background_spawn(writes.track(async move { write() })).await
                         }
                         Ok(Ok(None)) => Ok(false),
                         Ok(Err(err)) => Err(err.to_string()),
@@ -503,6 +505,7 @@ impl FavoritesModel {
         self.error = None;
         let stores = self.stores.clone();
         let files = Arc::clone(&self.files);
+        let writes = pending_writes(cx);
         let options = PathPromptOptions { files: true, directories: false, multiple: false, prompt: None };
         let chosen = cx.prompt_for_paths(options);
         cx.spawn(async move |this, cx| {
@@ -518,7 +521,7 @@ impl FavoritesModel {
                         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
                         work(&stores, &String::from_utf8_lossy(&bytes)).map(Some)
                     };
-                    cx.background_spawn(async move { read() }).await
+                    cx.background_spawn(writes.track(async move { read() })).await
                 }
                 Ok(None) => Ok(None),
                 Err(err) => Err(err),

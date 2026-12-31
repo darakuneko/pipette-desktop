@@ -242,8 +242,10 @@ impl PaneView {
                 .border_bottom_rem(1.)
                 .border_color(palette.edge)
                 .children(cells.into_iter().enumerate().map(|(i, cell)| {
-                    let width = [190., 210., 40., 110., 70.][i];
-                    div().w(rem(width)).text_color(color).when(i > 1, |this| this.text_right()).child(cell)
+                    // Each heading on one line; "TOTAL KEYSTROKES" is the widest.
+                    let width = [180., 200., 40., 140., 70.][i];
+                    let cell_box = div().w(rem(width)).whitespace_nowrap().text_color(color);
+                    cell_box.when(i > 1, |this| this.text_right()).child(cell)
                 }))
         };
         let body = if rows.is_empty() {

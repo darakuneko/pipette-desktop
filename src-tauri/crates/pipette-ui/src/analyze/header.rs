@@ -296,6 +296,7 @@ impl HeaderView {
             self.state.show_benchmark,
         )
         .hide_label()
+        .native()
         .on_change(move |on, _, cx| view.update(cx, |_, cx| cx.emit(HeaderEvent::ShowBenchmark(on))));
         Self::labelled(label, toggle, cx)
     }

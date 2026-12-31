@@ -3,6 +3,7 @@
 //! and of the keyboard's files, off the window's thread, with the narrowing
 //! and rounding the query handlers apply.
 
+use crate::state::PendingWrites;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -56,6 +57,7 @@ pub struct Backend {
     analytics: Arc<TypingAnalytics>,
     stores: StoreContext,
     sync: Option<Sync>,
+    writes: PendingWrites,
 }
 
 impl Backend {
@@ -66,7 +68,13 @@ impl Backend {
         stores: StoreContext,
         sync: Option<Sync>,
     ) -> Self {
-        Self { runtime, analytics, stores, sync }
+        Self { runtime, analytics, stores, sync, writes: PendingWrites::default() }
+    }
+
+    /// Has the app's quit wait for what this writes.
+    pub fn tracking(mut self, writes: PendingWrites) -> Self {
+        self.writes = writes;
+        self
     }
 
     /// The reads of `services`, with its typing data sync.
@@ -361,13 +369,16 @@ fn read_files(
 }
 
 impl Backend {
-    /// Runs a read or a write of the store files off the window's thread.
+    /// Runs a read or a write of the store files off the window's thread. The
+    /// quit waits for either.
     fn stored<T: Send + 'static>(
         &self,
         work: impl FnOnce(&StoreContext) -> Result<T, AnalyzeFilterError> + Send + 'static,
     ) -> Answer<Result<T, ConditionError>> {
         let stores = self.stores.clone();
+        let writing = self.writes.begin();
         let task = self.runtime.spawn_blocking(move || {
+            let _writing = writing;
             work(&stores).map_err(|err| {
                 log::warn!("[analyze] a saved condition could not be read or written: {err}");
                 match err {

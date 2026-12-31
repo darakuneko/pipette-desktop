@@ -4,17 +4,11 @@
 </p>
 Refining the way you interact with your Vial-powered keyboards.
 
-Pipette is an independent keymap editor compatible with [Vial](https://get.vial.today/), built with [Tauri](https://tauri.app/).  \
+Pipette is an independent keymap editor compatible with [Vial](https://get.vial.today/), written in Rust with [GPUI](https://gpui.rs/).  \
 Communicates with Vial keyboards via USB HID to configure keymaps, macros, lighting, and more.
 
-[![Tauri](https://img.shields.io/badge/Tauri_2-24C8D8?style=flat&logo=tauri&logoColor=white)](https://tauri.app/)
 [![Rust](https://img.shields.io/badge/Rust-000000?style=flat&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![React](https://img.shields.io/badge/React_19-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![WebdriverIO](https://img.shields.io/badge/WebdriverIO-EA5906?style=flat&logo=webdriverio&logoColor=white)](https://webdriver.io/)
+[![GPUI](https://img.shields.io/badge/GPUI-084CCF?style=flat)](https://gpui.rs/)
 [![pnpm](https://img.shields.io/badge/pnpm-F69220?style=flat&logo=pnpm&logoColor=white)](https://pnpm.io/)
 
 ## Table of Contents
@@ -55,7 +49,6 @@ Download the latest release for your platform:
 Run `Pipette-win-x64.exe`. Pipette is installed for your user only (no administrator rights needed), into `%LOCALAPPDATA%\Pipette` by default; the installer lets you choose another folder.
 
 - The installer is **not code-signed**, so SmartScreen may warn about it: choose **More info › Run anyway**.
-- Pipette uses the Microsoft Edge WebView2 runtime, which comes with Windows 11 and almost every Windows 10. If it is missing, the installer downloads it, so it needs a network connection.
 - Uninstalling Pipette does not delete your data folder (`%APPDATA%\pipette-desktop`), even with the uninstaller's option to delete app data: that option removes only the data stored under `app.pipette.desktop`.
 
 ### macOS disk image
@@ -64,11 +57,11 @@ Open `Pipette-mac-arm64.dmg` and drag **Pipette** into **Applications** (replace
 
 ### Linux AppImage
 
-Make the AppImage executable and run it; see [Platform Setup › Linux](#linux) for the udev rules keyboards need.
+Make the AppImage executable and run it; see [Platform Setup › Linux](#linux) for the udev rules keyboards need and [System Requirements](#system-requirements) for what the system has to provide.
 
 ## Migrating from 0.4
 
-Pipette 0.5 is the same app rebuilt on Tauri. It takes the 0.4 data over in place: it opens the same data folder that 0.4 used, without copying or converting it. The sync format is unchanged, so PCs still running 0.4 keep syncing with it.
+Pipette 0.5 and later take the 0.4 data over in place: it opens the same data folder that 0.4 used, without copying or converting it. The sync format is unchanged, so PCs still running 0.4 keep syncing with it.
 
 ### Before you install
 
@@ -108,6 +101,17 @@ Pipette's window has a minimum size of **1280×1024**, and defaults to **1440×1
 It might feel a bit large — but keyboards are wide, so this is what it takes to work with them comfortably. Sorry!
 
 On a display whose usable work area (screen space minus the Dock, taskbar, or menu bar) is smaller than that minimum — common on smaller MacBook screens — the window is clamped to fit the visible area instead.
+
+Pipette draws its window itself, with the graphics card or the system's software renderer. It needs no web view (WebView2 or WebKitGTK).
+
+| OS | Graphics | Also needed |
+|---|---|---|
+| Windows | Direct3D 11 (Windows' own software renderer is enough) | — |
+| macOS | Metal | macOS 12 or later on Apple Silicon |
+| Linux | A Vulkan or OpenGL driver. Mesa's software rendering is enough (on Debian and Ubuntu `mesa-vulkan-drivers` or `libgl1-mesa-dri`) | X11 or Wayland, and for the file dialogs [xdg-desktop-portal](https://github.com/flatpak/xdg-desktop-portal) with a backend that has a file chooser |
+
+- **Linux file dialogs:** GNOME, KDE Plasma and most desktops come with the portal. A bare window manager may not: install `xdg-desktop-portal` and a backend such as `xdg-desktop-portal-gtk`. Without it Pipette runs, but cannot import or export files, and says that it failed.
+- If the window cannot be opened, Pipette says so in a system message and quits. On Linux it uses `zenity`, `kdialog`, `xmessage` or a notification, whichever is there.
 
 ## Usage
 
@@ -274,62 +278,67 @@ See [Data Guide](https://darakuneko.github.io/pipette-desktop/guide.html#data) f
 
 - Node.js 24 and pnpm (the version in `package.json`'s `packageManager`)
 - Rust (the toolchain in `src-tauri/rust-toolchain.toml`, installed by rustup)
-- On Linux, the libraries Tauri and hidapi build against, e.g. on Ubuntu:
+- On Linux, the libraries the app and hidapi build against, e.g. on Ubuntu:
 
   ```bash
-  sudo apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf libudev-dev libdbus-1-dev
+  sudo apt-get install libudev-dev libdbus-1-dev libxkbcommon-x11-dev libfontconfig-dev
   ```
+
+  The Tauri app (see [Architecture](#architecture)) also needs `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf`.
 
 ### Commands
 
-```bash
-pnpm install        # Install dependencies
-pnpm dev            # Run the app with the development tools (Vite dev server + Tauri)
-pnpm build          # Release build and installer for this OS (src-tauri/target/release/bundle/)
-pnpm build:debug    # Debug build with the development tools, no installer (for the e2e tests)
-pnpm test           # Vitest
-pnpm test:watch     # Vitest (watch mode)
-pnpm lint           # ESLint
-pnpm typecheck      # TypeScript
-pnpm format         # Prettier
-pnpm test:e2e       # End-to-end tests (Linux; see below)
-pnpm doc:guide      # Rebuild docs/guide.html from the Markdown docs
-```
-
-The Rust backend is a Cargo workspace in `src-tauri/`:
+The app is a Cargo workspace in `src-tauri/`:
 
 ```bash
 cd src-tauri
-cargo test --workspace --features pipette-app/dev-tools
-cargo clippy --workspace --all-targets --features pipette-app/dev-tools -- -D warnings
+cargo build -p pipette-mcp                              # the MCP server the app starts beside it
+cargo run -p pipette-ui --features dev-tools            # Run the app with the development tools
+cargo build --release -p pipette-ui -p pipette-mcp      # Release programs
+cargo test --workspace --features pipette-app/dev-tools,pipette-ui/dev-tools
+cargo clippy --workspace --all-targets --features pipette-app/dev-tools,pipette-ui/dev-tools -- -D warnings
 cargo fmt --all
 ```
 
-The end-to-end tests (`e2e-tauri/`) drive the `pnpm build:debug` app through [tauri-driver](https://crates.io/crates/tauri-driver) and WebKitWebDriver, so they run on Linux only. They use a virtual keyboard and a temporary data folder, never your own; run them under Xvfb with a session bus of their own:
+On Linux, `bash scripts/package-appimage.sh` packs the AppImage from a release build made in `src-tauri/target/gpui` (`CARGO_TARGET_DIR`), after `(cd src-tauri && cargo fetch --locked) && pnpm run licenses:third-party` has written the list of third-party licences. The installers for Windows and macOS are made by the release workflow in `.github/workflows/`.
+
+The end-to-end tests (`e2e-gpui/`, Linux only) drive the built app on private X servers and session buses with a virtual keyboard and a temporary data folder, never your own. See [e2e-gpui/README.md](e2e-gpui/README.md) for what they need.
 
 ```bash
-pnpm build:debug
-xvfb-run --auto-servernum --server-args="-screen 0 1920x1200x24" dbus-run-session -- pnpm test:e2e
+pnpm install
+(cd src-tauri && cargo build -p pipette-mcp)
+(cd src-tauri && cargo build -p pipette-ui --features driver,dev-tools)
+pnpm test:e2e-gpui
 ```
 
-The release builds (signed macOS app, AppImage repacked with `scripts/repack-appimage.sh`) are made by the release workflow in `.github/workflows/`.
+Checks of the TypeScript parts (the Tauri app, the scripts and the tests):
+
+```bash
+pnpm test           # Vitest
+pnpm lint           # ESLint
+pnpm typecheck      # TypeScript
+pnpm doc:guide      # Rebuild docs/guide.html from the Markdown docs
+```
+
+The Tauri app has its own commands: `pnpm dev`, `pnpm build`, `pnpm build:debug` and `pnpm test:e2e` (WebdriverIO through [tauri-driver](https://crates.io/crates/tauri-driver), Linux only, after `pnpm build:debug`).
 
 ## Architecture
 
-Pipette is a [Tauri 2](https://tauri.app/) app: a Rust backend and a React UI in the OS WebView (WebView2 on Windows, WebKit on macOS, WebKitGTK on Linux).
+Pipette is a Rust app whose UI is drawn with [GPUI](https://gpui.rs/).
 
 ```
-src-tauri/          Rust backend: the app crate (src/: Tauri commands, windows, tray,
-                    quit sequence, updater) and the library crates (crates/: HID,
-                    VIA/Vial virtual keyboard, stores, cloud sync, Google auth,
-                    Drive, Hub, typing analytics, OS key store, autostart, ...)
-src/tauri-shim/     The `window.vialAPI` the UI calls, on top of the Tauri commands;
-                    the VIA/Vial protocol (protocol.ts) over the HID transport
-src/renderer/       React 19 UI (Tailwind CSS v4, i18next)
-src/shared/         Types, constants, keycodes, KLE parser shared by the UI and shim
+src-tauri/crates/pipette-ui/        The app: windows, views, tray, single instance, updates
+src-tauri/crates/pipette-session/   The keyboard connection, edits and undo, unlock, recording
+src-tauri/crates/                   The library crates: HID, Vial protocol, virtual keyboard,
+                                    stores, cloud sync, Google auth, Drive, Hub, typing
+                                    analytics, OS key store, autostart, ...
+src-tauri/vendor/                   A patched copy of GPUI's Linux platform crate
+src-tauri/src/, src/                The Tauri app (React UI in the OS web view)
 ```
 
-USB HID I/O runs in the backend (hidapi). The UI calls `window.vialAPI`; the shim turns each call into a Tauri command, and the commands the window may use are listed in `src-tauri/capabilities/` and `src-tauri/permissions/`.
+The tree also holds the Tauri app that Pipette was up to 0.6. It shares the library crates and the data folder. The release workflow builds it only when asked to, as a way back.
+
+USB HID I/O goes through hidapi (`pipette-hid`).
 
 ## Data & Privacy
 
@@ -373,8 +382,12 @@ is derived from the official index of [Aozora Bunko](https://www.aozora.gr.jp/) 
 are downloaded directly from Aozora Bunko, with Aozora's ruby and editorial annotation markup cleaned during import.
 Thank you to the Aozora Bunko volunteers for decades of careful digitization.
 
+The user interface is built with [GPUI](https://gpui.rs/) from the [Zed](https://github.com/zed-industries/zed) project and [gpui-kit](https://gpui-kit.com) (both Apache-2.0). The patched copy of GPUI's Linux platform crate in `src-tauri/vendor/` keeps its [Apache-2.0 license](src-tauri/vendor/gpui_platform_linux/LICENSE-APACHE). The icons are from [Lucide](https://lucide.dev/) (see [LICENSES/lucide.txt](LICENSES/lucide.txt)).
+
 The preview images of the layouts posted to Pipette Hub are drawn with [Liberation Sans](https://github.com/liberationfonts/liberation-fonts),
 licensed under the [SIL Open Font License 1.1](LICENSES/liberation-fonts.txt).
+
+The released packages carry `THIRD-PARTY-LICENSES.txt`, which lists the third-party software, fonts and data in them with their copyright notices and license texts.
 
 ## License
 

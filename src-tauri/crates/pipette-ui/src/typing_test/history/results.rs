@@ -8,8 +8,8 @@ use std::rc::Rc;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{
     AnyElement, App, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
-    Window, div, prelude::*,
+    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
+    TestSupportExt as _, Window, div, prelude::*,
 };
 use pipette_stats::format::{fmt_ms, format_duration};
 use pipette_typing_test::history::{
@@ -205,7 +205,29 @@ impl HistoryDialog {
             .child(figure("editor.typingTest.history.last10Avg", stats.last10_avg.to_string(), false))
             .child(figure("editor.typingTest.history.totalTests", stats.total_tests.to_string(), false))
             .child(figure("editor.typingTest.history.avgAccuracy", format!("{}%", stats.avg_accuracy), false))
-            .child(div().ml_auto().child(export))
+            .child(
+                div()
+                    .ml_auto()
+                    .flex()
+                    .items_center()
+                    .gap(space(2.))
+                    .children(self.export_error(cx))
+                    .child(export),
+            )
+    }
+
+    fn export_error(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        self.export_failed.then(|| {
+            let text = cx.t("analyze.export.failed");
+            div()
+                .id("typing-history-export-error")
+                .role(Role::Status)
+                .aria_label(text.clone())
+                .test_support()
+                .text_size(TEXT_XS)
+                .text_color(cx.palette().danger)
+                .child(text)
+        })
     }
 
     fn sort_header(

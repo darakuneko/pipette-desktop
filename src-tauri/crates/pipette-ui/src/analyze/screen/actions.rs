@@ -65,8 +65,14 @@ impl AnalyzeScreen {
         let Some(filters) = &mut self.state.filters else { return };
         let before = filters.clone();
         change(filters);
+        // The rankings of the other n-gram start from their own order.
+        let another_gram = filters.bigrams.gram != before.bigrams.gram;
         if *filters != before {
             self.save_filters(cx);
+        }
+        if another_gram {
+            let fresh = BigramSorts::default();
+            self.sorts = BigramSorts { top: fresh.top, slow: fresh.slow, ..self.sorts };
         }
     }
 

@@ -81,7 +81,11 @@ fn main() {
             .expect("the text is imported");
     }
     std::thread::spawn(move || play(&plug, &keys));
-    let os = OsHooks { tray: Box::new(PrintTray), autostart: Box::new(|_| {}) };
+    let os = OsHooks {
+        tray: Box::new(PrintTray),
+        autostart: Box::new(|_| {}),
+        visibility: std::rc::Rc::new(|_| None),
+    };
     gpui_kit::application().with_assets(Assets).run(move |cx| {
         pipette_ui::app::init(cx);
         state::init(backend, inbound, os, cx);

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Subscription, Task};
 use pipette_services::Services;
 use pipette_services::e2e_run::e2e_mark_present;
-use pipette_update::install::{AfterInstall, install_and_record};
+use pipette_update::install::{AfterInstall, check_replaceable, install_and_record};
 use pipette_update::{
     Running, Setup, Update, UpdateErrorCode, Updater, Verified, release_page_url, should_offer, take_failure,
 };
@@ -34,6 +34,10 @@ const SKIPPED_KEY: &str = "updateSkippedVersion";
 
 /// The install step: [`install_and_record`], or a test's own.
 pub type Install = Arc<dyn Fn(&Setup, &Verified, &std::path::Path) -> AfterInstall + Send + Sync>;
+
+/// Whether the program can be replaced: [`check_replaceable`], or a test's
+/// own.
+pub type Check = Arc<dyn Fn(&Setup) -> Result<(), pipette_update::UpdateError> + Send + Sync>;
 
 /// What the update window is to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,6 +77,7 @@ pub struct UpdatesModel {
     /// How this process updates itself, or why not; settled on first use.
     setup: Option<Result<Setup, String>>,
     install: Install,
+    check: Check,
     /// What the last check found.
     found: Option<Update>,
     activity: Activity,
@@ -99,6 +104,7 @@ pub fn model(cx: &mut App) -> Entity<UpdatesModel> {
         user_data,
         setup: None,
         install: Arc::new(install_and_record),
+        check: Arc::new(check_replaceable),
         found: None,
         activity: Activity::Idle,
         shown: None,
@@ -132,6 +138,11 @@ impl UpdatesModel {
     /// Takes `setup` instead of what this process and its environment say.
     pub fn set_setup(&mut self, setup: Setup) {
         self.setup = Some(Ok(setup));
+    }
+
+    /// Asks `check` whether the program can be replaced.
+    pub fn set_check(&mut self, check: Check) {
+        self.check = check;
     }
 
     /// Installs with `install` instead of replacing the running program.
@@ -305,7 +316,8 @@ impl UpdatesModel {
     }
 
     /// Downloads and verifies the version the last check found, when it is
-    /// `version`, and installs it after the quit sequence.
+    /// `version`, and installs it after the quit sequence. Where the program
+    /// cannot be replaced nothing is downloaded and the app stays.
     pub fn install(&mut self, version: &str, cx: &mut Context<Self>) {
         if self.activity != Activity::Idle {
             return self.set_phase(InstallPhase::Failed(UpdateError::Busy), cx);
@@ -322,7 +334,9 @@ impl UpdatesModel {
         self.set_phase(InstallPhase::Installing { downloaded: 0, total: None }, cx);
         log::info!("[update] downloading {version}");
         let (progress, mut told) = unbounded_channel();
+        let (check, checked) = (Arc::clone(&self.check), setup.clone());
         let job = self.services.spawn(async move {
+            check(&checked)?;
             let mut last: Option<Instant> = None;
             let mut pass_on = move |received: u64, total: Option<u64>| {
                 let done = total.is_some_and(|total| received >= total);
@@ -345,7 +359,7 @@ impl UpdatesModel {
             let _ = this.update(cx, |this, cx| match downloaded {
                 Ok(Ok(verified)) => this.apply(setup, verified, cx),
                 Ok(Err(err)) => {
-                    log::warn!("[update] download or verification failed: {err}");
+                    log::warn!("[update] the update was not fetched: {err}");
                     this.failed(error_of(err.code()), cx);
                 }
                 Err(err) => {

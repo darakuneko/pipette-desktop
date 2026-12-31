@@ -62,6 +62,7 @@ pub struct RootView {
     analyze: Entity<AnalyzePane>,
     unlock: Entity<UnlockDialog>,
     connecting: Option<Entity<Connecting>>,
+    draws: u64,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -110,6 +111,7 @@ impl RootView {
             analyze,
             unlock,
             connecting: None,
+            draws: 0,
             _subscriptions: subscriptions,
         }
     }
@@ -154,6 +156,11 @@ impl RootView {
     }
 
     /// The keymap editor, for tests and tools.
+    /// How many times the window has been drawn.
+    pub fn draws(&self) -> u64 {
+        self.draws
+    }
+
     pub fn keymap(&self) -> &Entity<KeymapPane> {
         &self.keymap
     }
@@ -202,6 +209,7 @@ impl RootView {
 
 impl Render for RootView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.draws += 1;
         // Nothing is left to use once the quit has started.
         if is_quitting(cx) {
             return div()

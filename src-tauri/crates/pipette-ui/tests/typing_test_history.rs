@@ -226,3 +226,16 @@ fn leaving_the_view_only_mode_brings_the_test_back(cx: &mut TestAppContext) {
     switch(cx, false);
     assert!(fixture.exists(cx, "typing-words"));
 }
+
+#[gpui_kit::test]
+fn an_export_that_cannot_be_written_is_told(cx: &mut TestAppContext) {
+    let fixture = history(cx, started());
+    let export = |cx: &mut TestAppContext, name: &'static str| {
+        fixture.click(cx, "typing-history-export");
+        cx.simulate_new_path_selection(move |_| Some(name.into()));
+        fixture.frame(cx);
+        fixture.exists(cx, "typing-history-export-error")
+    };
+    assert!(export(cx, "refused.csv"));
+    assert!(!export(cx, "chosen.csv"));
+}

@@ -229,6 +229,8 @@ pub(crate) struct LayoutRow<'a> {
     pub entry: &'a str,
     /// The post it shows.
     pub link: Option<&'a HubLink>,
+    /// The entry links the post itself, which can then be taken off the Hub.
+    pub removable: bool,
     pub origin: &'a str,
     /// Upload and Update are offered.
     pub writes: bool,
@@ -270,19 +272,23 @@ pub(crate) fn layout_post_row(
     if let Some(address) = address {
         buttons.push(open_button(id("share-link"), address, cx));
     }
-    if row.link.is_some() && row.confirming {
-        buttons.push(
-            button("remove-confirm", cx.t("hub.confirmRemove"), LayoutRowEvent::Remove).into_any_element(),
-        );
-        buttons.push(button("remove-cancel", cx.t("common.cancel"), LayoutRowEvent::Keep).into_any_element());
+    if row.link.is_some() && row.removable && row.confirming {
+        // The question is asked in text buttons (`CONFIRM_DELETE_BTN`,
+        // `ACTION_BTN`).
+        let remove = button("remove-confirm", cx.t("hub.confirmRemove"), LayoutRowEvent::Remove);
+        buttons.push(remove.variant(ButtonVariant::RowDanger).into_any_element());
+        let keep = button("remove-cancel", cx.t("common.cancel"), LayoutRowEvent::Keep);
+        buttons.push(keep.variant(ButtonVariant::RowPlain).into_any_element());
     } else if row.link.is_some() {
         if row.writes {
             let text = working("hub.updateOnHub", "hub.updating");
             let update = button("update", text, LayoutRowEvent::Update);
             buttons.push(update.disabled(disabled).into_any_element());
         }
-        let remove = button("remove", cx.t("hub.removeFromHub"), LayoutRowEvent::AskRemove);
-        buttons.push(remove.disabled(disabled).into_any_element());
+        if row.removable {
+            let remove = button("remove", cx.t("hub.removeFromHub"), LayoutRowEvent::AskRemove);
+            buttons.push(remove.disabled(disabled).into_any_element());
+        }
     } else if let Some(orphan) = row.orphan {
         if row.writes {
             let text = working("hub.uploadQuestion", "hub.uploading");

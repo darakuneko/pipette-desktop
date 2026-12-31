@@ -16,13 +16,15 @@ impl SaveTab {
         let disabled = state.layouts.read(cx).busy();
         let snapshot = state.session.read(cx).snapshot();
         let device = snapshot.connection.device().map(|d| d.info.product_name.as_str()).unwrap_or_default();
-        let link = rows.shown(&entry.label, entry.link.as_ref());
-        let orphan = link.is_none().then(|| rows.orphan(&entry.label, device)).flatten();
+        let linked = state.layouts.read(cx).linked();
+        let link = rows.shown(&entry.label, entry.link.as_ref(), linked);
+        let orphan = link.is_none().then(|| rows.orphan(&entry.label, device, linked)).flatten();
         let result = rows.result.as_ref().filter(|result| result.entry == entry.id);
         let row = LayoutRow {
             prefix: "layout-store-hub",
             entry: &entry.id,
             link: link.as_ref(),
+            removable: entry.link.is_some(),
             origin: &rows.origin,
             writes: rows.can_write,
             orphan: orphan.map(|post| post.id.as_str()),
@@ -56,13 +58,15 @@ impl SaveTab {
         let layouts = layouts.read(cx);
         let Some(target) = layouts.hub_target(id, cx) else { return };
         let entry = layouts.entries().iter().find(|entry| entry.id == id);
-        let link = entry.and_then(|e| self.hub.read(cx).layout_link(&e.label, e.link.as_ref()));
+        let own = entry.is_some_and(|e| e.link.is_some());
+        let link =
+            entry.and_then(|e| self.hub.read(cx).layout_link(&e.label, e.link.as_ref(), layouts.linked()));
         let hub = self.hub.clone();
         let action = match event {
-            LayoutRowEvent::Upload => return ask_layout_upload(hub, target, None, cx),
+            LayoutRowEvent::Upload => return ask_layout_upload(hub, target, None, false, cx),
             LayoutRowEvent::Update => {
                 if let Some(link) = link {
-                    ask_layout_upload(hub, target, Some(&link), cx);
+                    ask_layout_upload(hub, target, Some(&link), own, cx);
                 }
                 return;
             }

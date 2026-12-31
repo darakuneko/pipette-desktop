@@ -187,7 +187,7 @@ pub(super) fn upload_confirm(model: &Entity<UploadConfirm>, cx: &App) -> Option<
         .flex_col()
         .gap(space(2.))
         .child(choice(model, question, Visibility::Public, cx))
-        .child(choice(model, question, Visibility::Private, cx));
+        .children((!question.public_only).then(|| choice(model, question, Visibility::Private, cx)));
     let warning = question.changes_address().then(|| {
         let text = cx.t("hub.uploadConfirm.warnUrlExpiryChange");
         div()

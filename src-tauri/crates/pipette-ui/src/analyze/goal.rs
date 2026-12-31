@@ -104,7 +104,8 @@ impl GoalEditor {
             .flex()
             .items_center()
             .gap(space(1.))
-            .child(NumberInput::new(id, state, cx.t(label)).align_start().width(rem(88.)))
+            // Room for five digits beside the arrows, or the first one scrolls away.
+            .child(NumberInput::new(id, state, cx.t(label)).align_start().width(rem(104.)))
             .child(div().text_size(TEXT_XS).text_color(cx.palette().content_muted).child(cx.t(unit)))
             .children(confirm)
     }

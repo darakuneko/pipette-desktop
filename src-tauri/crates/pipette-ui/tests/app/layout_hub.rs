@@ -7,7 +7,7 @@ use std::sync::Arc;
 use gpui_kit::{ElementId, TestAppContext};
 use pipette_hub::fake::{FakeHub, Fault, LoggedRequest};
 use pipette_js_json::Value;
-use pipette_keyboard_stores::list_snapshots;
+use pipette_keyboard_stores::{list_snapshots, save_snapshot, set_snapshot_hub_post_id};
 use pipette_ui::i18n::Translate as _;
 use pipette_ui::state::app_state;
 
@@ -171,6 +171,147 @@ fn a_post_of_the_layouts_title_is_shown_on_it(cx: &mut TestAppContext) {
     says(&rig, cx, &part("badge", &id), "hub.private.badgePublic");
     wait_for(&rig, cx, &part("update", &id));
     assert!(saves(&rig, cx)[0].2.is_empty(), "shown, not recorded");
+    // A post the layout does not link is not taken off the Hub through it.
+    assert!(!rig.exists(cx, name(&part("remove", &id))));
+    click(&rig, cx, &format!("layout-entry-delete-{id}"));
+    click(&rig, cx, &format!("layout-entry-delete-confirm-{id}"));
+    rig.wait(cx, "the save to go", |rig, cx| saves(rig, cx).is_empty());
+    rig.settled(cx);
+    assert!(asked(&hub, "files.delete").is_empty());
+
+    // Updating it, which cannot make it private, links it to the layout.
+    let id = save(&rig, cx, "work");
+    click(&rig, cx, &part("update", &id));
+    wait_for(&rig, cx, "upload-confirm-visibility-public");
+    assert!(!rig.exists(cx, name("upload-confirm-visibility-private")));
+    click(&rig, cx, "upload-confirm-submit");
+    says(&rig, cx, &part("result", &id), "hub.updateSuccess");
+    assert!(!saves(&rig, cx)[0].2.is_empty());
+    wait_for(&rig, cx, &part("remove", &id));
+
+    // From then on it switches, and the public post goes.
+    click(&rig, cx, &part("update", &id));
+    click(&rig, cx, "upload-confirm-visibility-private");
+    click(&rig, cx, "upload-confirm-submit");
+    says(&rig, cx, &part("badge", &id), "hub.private.badgePrivate");
+    says(&rig, cx, &part("result", &id), "hub.updateSuccess");
+    assert_eq!(asked(&hub, "files.delete").len(), 1);
+}
+
+/// A switch to private that leaves the public post on the Hub says so: the
+/// post cannot be deleted, or another layout links it too.
+#[gpui_kit::test]
+fn a_public_post_left_behind_by_a_switch_is_told(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_save_tab(&rig, cx);
+    let id = save(&rig, cx, "one");
+    click(&rig, cx, &part("upload", &id));
+    click(&rig, cx, "upload-confirm-submit");
+    says(&rig, cx, &part("result", &id), "hub.uploadSuccess");
+    let post = saves(&rig, cx)[0].2.clone();
+    let switch = |rig: &Rig, cx: &mut TestAppContext| {
+        click(rig, cx, &part("update", &id));
+        click(rig, cx, "upload-confirm-visibility-private");
+        click(rig, cx, "upload-confirm-submit");
+    };
+
+    // The Hub does not delete: the layout stays public and the new post goes.
+    hub.inject(Fault::new(500, 1).only("files.delete"));
+    switch(&rig, cx);
+    says(&rig, cx, &part("result", &id), "hub.updateFailed");
+    says(&rig, cx, &part("badge", &id), "hub.private.badgePublic");
+    assert_eq!(saves(&rig, cx)[0].2, post);
+    assert_eq!(asked(&hub, "private.delete").len(), 1);
+
+    // Another layout links the post: it stays, and that is said.
+    let other = save(&rig, cx, "two");
+    let uid = rig.snapshot(cx).keyboard.as_ref().unwrap().uid();
+    let stores = cx.update(|cx| app_state(cx).backend().services.stores.clone());
+    set_snapshot_hub_post_id(&stores, &uid, &other, Some(&post)).unwrap();
+    switch(&rig, cx);
+    says(&rig, cx, &part("result", &id), "hub.publicPostLeft");
+    says(&rig, cx, &part("badge", &id), "hub.private.badgePrivate");
+    assert_eq!(asked(&hub, "files.delete").len(), 1);
+}
+
+/// Another keyboard of the model links the post of a title: a layout of the
+/// same title here neither shows, writes nor deletes it.
+#[gpui_kit::test]
+fn a_post_another_keyboard_links_is_left_alone(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let seeded = hub.seed_post(ALICE, "Default", Some("Virtual Keyboard"), None);
+    let post =
+        seeded.as_object().and_then(|post| post.get("id")).and_then(|id| id.as_str()).unwrap().to_owned();
+    let rig = start_online(cx, ON, &hub, ALICE);
+    let stores = cx.update(|cx| app_state(cx).backend().services.stores.clone());
+    let twin = save_snapshot(&stores, "0xTWIN", "{}", "Virtual Keyboard", "Default", Some(2.)).unwrap();
+    let twin = twin.id().unwrap().to_string_lossy().into_owned();
+    set_snapshot_hub_post_id(&stores, "0xTWIN", &twin, Some(&post)).unwrap();
+    open_save_tab(&rig, cx);
+    let id = save(&rig, cx, "Default");
+    says(&rig, cx, &part("badge", &id), "hub.pipetteHub");
+    wait_for(&rig, cx, &part("upload", &id));
+
+    let id = save(&rig, cx, "Default");
+    click(&rig, cx, &format!("layout-entry-label-{id}"));
+    rig.press(cx, "ctrl-a");
+    rig.type_text(cx, "Renamed");
+    rig.press(cx, "enter");
+    rig.wait(cx, "the name", |rig, cx| saves(rig, cx).iter().any(|save| save.1 == "Renamed"));
+    click(&rig, cx, &format!("layout-entry-delete-{id}"));
+    click(&rig, cx, &format!("layout-entry-delete-confirm-{id}"));
+    rig.wait(cx, "the save to go", |rig, cx| saves(rig, cx).is_empty());
+    rig.settled(cx);
+    for route in ["files.update", "files.patch", "files.delete"] {
+        assert!(asked(&hub, route).is_empty(), "{route}");
+    }
+    assert_eq!(saves_of(cx, "0xTWIN")[0].2, post);
+
+    // A post that two layouts link stays when one of them goes.
+    let id = save(&rig, cx, "mine");
+    let uid = rig.snapshot(cx).keyboard.as_ref().unwrap().uid();
+    set_snapshot_hub_post_id(&stores, &uid, &id, Some(&post)).unwrap();
+    cx.update(|cx| app_state(cx).layouts.clone().update(cx, |layouts, cx| layouts.refresh(cx)));
+    wait_for(&rig, cx, &part("remove", &id));
+    click(&rig, cx, &format!("layout-entry-delete-{id}"));
+    click(&rig, cx, &format!("layout-entry-delete-confirm-{id}"));
+    rig.wait(cx, "the save to go", |rig, cx| saves(rig, cx).is_empty());
+    rig.settled(cx);
+    assert!(asked(&hub, "files.delete").is_empty());
+}
+
+/// A post of a layout's title that the list of the keyboard's posts does not
+/// give is offered to be uploaded over or deleted.
+#[gpui_kit::test]
+fn a_post_the_keyboard_list_misses_is_uploaded_again_or_deleted(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    for title in ["one", "two"] {
+        hub.seed_post(ALICE, title, Some("Virtual Keyboard"), None);
+    }
+    hub.inject(Fault::new(500, 100).only("files.meKeyboard"));
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_save_tab(&rig, cx);
+    let (one, two) = (save(&rig, cx, "one"), save(&rig, cx, "two"));
+
+    // Upload again: the old post goes, and the new one is recorded.
+    click(&rig, cx, &part("reupload", &one));
+    says(&rig, cx, &part("result", &one), "hub.uploadSuccess");
+    // The new post is up before the old one goes.
+    let order: Vec<_> = hub.requests().iter().filter_map(|r| r.op).collect();
+    let at = |route: &str| order.iter().position(|op| *op == route);
+    assert!(at("files.create") < at("files.delete"), "{order:?}");
+    assert_eq!((asked(&hub, "files.delete").len(), asked(&hub, "files.create").len()), (1, 1));
+    let linked = |rig: &Rig, cx: &mut TestAppContext, id: &str| {
+        saves(rig, cx).into_iter().find(|save| save.0 == id).map(|save| save.2).unwrap_or_default()
+    };
+    assert!(!linked(&rig, cx, &one).is_empty());
+
+    // Delete: the post goes, and the layout can be uploaded.
+    click(&rig, cx, &part("delete-orphan", &two));
+    wait_for(&rig, cx, &part("upload", &two));
+    assert_eq!((asked(&hub, "files.delete").len(), asked(&hub, "files.create").len()), (2, 1));
+    assert!(linked(&rig, cx, &two).is_empty());
 }
 
 #[gpui_kit::test]

@@ -7,6 +7,7 @@ mod entries;
 mod rows;
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -80,6 +81,13 @@ impl Current {
             _ => Tab::Words,
         }
     }
+}
+
+/// What an import answers when no file could be asked for.
+fn failed() -> Value {
+    let mut answer = Object::new();
+    answer.insert("success", Value::Bool(false));
+    Value::Object(answer)
 }
 
 /// What an import the user gave up answers.
@@ -442,11 +450,16 @@ impl LanguageDialog {
         });
         let services = Arc::clone(&self.services);
         let answer: Answer<Value> = Box::pin(async move {
-            // A dialog that could not open counts as one closed.
-            let path = chosen.await.ok().and_then(Result::ok).flatten().and_then(|p| p.into_iter().next());
-            match path {
-                Some(path) => services.import_text(path).await,
-                None => cancelled(),
+            let path = |paths: Option<Vec<PathBuf>>| paths.and_then(|paths| paths.into_iter().next());
+            match chosen.await {
+                Ok(Ok(paths)) => match path(paths) {
+                    Some(path) => services.import_text(path).await,
+                    None => cancelled(),
+                },
+                err => {
+                    log::warn!("[typing-test] no file could be asked for: {err:?}");
+                    failed()
+                }
             }
         });
         self.ask(

@@ -68,3 +68,65 @@ fn a_fake_install_records_the_version_and_size_and_installs_nothing() {
     assert_eq!(record(&unwritable, &update(), dir.path(), never), AfterInstall::Exit);
     assert!(take_failure(dir.path()).is_some());
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_program_started_again_holds_none_of_this_one_s_descriptors() {
+    use std::os::fd::AsRawFd as _;
+
+    let dir = tempfile::tempdir().unwrap();
+    // Open to children, as the AppImage runtime's pipe is.
+    let held = dir.path().join("held");
+    let file = std::fs::File::create(&held).unwrap();
+    rustix::io::fcntl_setfd(&file, rustix::io::FdFlags::empty()).unwrap();
+    assert!(file.as_raw_fd() > 2);
+    let list = dir.path().join("descriptors");
+    let script = r#"exec > "$1"; for fd in /proc/$$/fd/*; do readlink "$fd"; done; true"#;
+    let args = ["-c".into(), script.into(), "sh".into(), list.clone().into()].to_vec();
+    let relaunch = Relaunch { program: "/bin/sh".into(), args };
+    assert!(relaunch.command().unwrap().status().unwrap().success());
+    let listed = std::fs::read_to_string(list).unwrap();
+    assert!(!listed.contains(held.to_str().unwrap()), "{listed}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_program_started_again_does_not_work_inside_the_old_mount() {
+    let mut command = Command::new("/bin/true");
+    leave_behind(&mut command, Some(std::env::current_dir().unwrap())).unwrap();
+    assert_eq!(command.get_current_dir(), Some(Path::new("/")));
+    let mut command = Command::new("/bin/true");
+    let elsewhere = tempfile::tempdir().unwrap();
+    leave_behind(&mut command, Some(elsewhere.path().to_owned())).unwrap();
+    assert_eq!(command.get_current_dir(), None);
+}
+
+#[test]
+fn a_folder_that_takes_and_renames_a_file_can_be_replaced_in() {
+    let dir = tempfile::tempdir().unwrap();
+    try_a_file(dir.path()).unwrap();
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_written_is_refused() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("apps");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+    // Root writes anyway: then there is nothing to check.
+    if std::fs::write(folder.join("probe"), b"").is_err() {
+        let err = UpdateError::from(try_a_file(&folder).unwrap_err());
+        assert_eq!(err.code(), UpdateErrorCode::Permission);
+    }
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn a_read_only_file_system_is_told_as_one_that_cannot_be_written() {
+    let err = UpdateError::Io(io::ErrorKind::ReadOnlyFilesystem.into());
+    assert_eq!(err.code(), UpdateErrorCode::Permission);
+}

@@ -368,6 +368,36 @@ fn a_dropped_download_counts_as_failed_and_packs_already_pulled_are_not_asked() 
     assert_eq!(h.cloud.asked().len(), 1);
 }
 
+/// Until one download of the keyboard's files has ended whole, another is
+/// asked for, less and less often.
+#[test]
+fn a_keyboard_download_that_did_not_complete_is_asked_again_later() {
+    for outcome in [SyncOutcome::Skipped, SyncOutcome::Partial, SyncOutcome::Failed] {
+        let mut h = syncing_harness();
+        h.app.put("packsPulledOnce", Value::Bool(true));
+        let device = h.rig.virtual_keyboard();
+        let _ticket = h.session.connect(device);
+        h.run();
+        h.cloud.finish(outcome);
+        h.run();
+        h.advance(4_000);
+        assert_eq!(h.cloud.asked().len(), 1, "{outcome:?}");
+        h.advance(1_000);
+        assert_eq!(h.cloud.asked().len(), 2, "{outcome:?}");
+        assert_eq!(h.cloud.asked()[1], DownloadScope::FavoritesAndKeyboard(UID.into()));
+        h.cloud.finish(outcome);
+        h.run();
+        h.advance(9_000);
+        assert_eq!(h.cloud.asked().len(), 2, "{outcome:?}");
+        h.advance(1_000);
+        assert_eq!(h.cloud.asked().len(), 3, "{outcome:?}");
+        h.cloud.finish(SyncOutcome::Completed);
+        h.run();
+        h.advance(600_000);
+        assert_eq!(h.cloud.asked().len(), 3, "{outcome:?}");
+    }
+}
+
 #[test]
 fn nothing_is_downloaded_until_sync_is_ready() {
     for readiness in [

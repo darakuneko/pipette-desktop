@@ -142,7 +142,8 @@ impl TypingServices for Services {
     fn export_csv(&self, path: PathBuf, content: String) -> Answer<bool> {
         self.note(format!("export {}", path.display()));
         *lock(&self.csv) = content;
-        ready(true)
+        // A file of this name cannot be written.
+        ready(!path.ends_with("refused.csv"))
     }
 
     fn matrix_heatmap(&self, _: String, layer: u32, _: f64) -> Answer<Result<HeatmapCells, ()>> {

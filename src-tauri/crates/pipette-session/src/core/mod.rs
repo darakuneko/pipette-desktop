@@ -56,8 +56,18 @@ use unlock::UnlockState;
 /// that a dead handle is noticed.
 pub const DEVICE_POLL_INTERVAL_MS: u64 = 1000;
 
-/// Requests failing in a row after which the keyboard counts as lost.
+/// Requests refused in a row after which a connect under way is given up.
 pub const MAX_FAILED_REQUESTS: u32 = 5;
+
+/// Requests refused in a row after which the open keyboard's path is opened
+/// again.
+const REOPEN_AFTER: u32 = 2;
+
+/// How long to wait after the `tries`th request in a row without an answer:
+/// longer each time, up to eight polls.
+fn quiet_wait(tries: u32) -> u64 {
+    DEVICE_POLL_INTERVAL_MS << tries.saturating_sub(1).min(3)
+}
 
 /// Everything the session reaches outside itself with.
 pub struct SessionDeps {
@@ -116,6 +126,13 @@ pub(crate) struct Core {
     /// The open keyboard is being disconnected.
     disconnecting: bool,
     error: Option<ConnectionError>,
+    /// The open keyboard's handle is closed until its path can be opened
+    /// again, and how often that was tried and when it is next.
+    handle_closed: bool,
+    reopen_tries: u32,
+    reopen_at: u64,
+    /// When a keyboard that says nothing is next asked for its status.
+    ask_again_at: u64,
     restore: SessionRestore,
 
     keyboard: Option<Arc<Keyboard>>,
@@ -130,6 +147,8 @@ pub(crate) struct Core {
     pub(crate) giving_up: Option<Arc<AtomicBool>>,
     auto_lock: AutoLock,
     matrix: MatrixState,
+    /// The window is off the screen, so nothing sees the typing view.
+    window_hidden: bool,
     recording: Recording,
     history: History,
     sync: SyncState,
@@ -171,6 +190,10 @@ impl Core {
             generation: 0,
             disconnecting: false,
             error: None,
+            handle_closed: false,
+            reopen_tries: 0,
+            reopen_at: 0,
+            ask_again_at: 0,
             restore: SessionRestore::new(enabled, last, now),
             keyboard: None,
             file: None,
@@ -180,6 +203,7 @@ impl Core {
             giving_up: None,
             auto_lock: AutoLock::default(),
             matrix: MatrixState::default(),
+            window_hidden: false,
             recording: Recording::new(),
             history: History::new(max_history),
             sync: SyncState::default(),
@@ -268,6 +292,7 @@ impl Core {
             self.unlock.next_poll(),
             self.matrix.next_poll(),
             self.auto_lock.deadline_ms(),
+            self.next_download_retry(),
             tap_hold,
         ]
         .into_iter()
@@ -298,6 +323,10 @@ impl Core {
             self.guard(Core::poll_matrix);
             ran = true;
         }
+        if self.next_download_retry().is_some_and(|at| at <= self.mono()) {
+            self.guard(Core::download_retry_due);
+            ran = true;
+        }
         if self.auto_lock.fire(self.mono()) {
             self.guard(Core::auto_lock_now);
             ran = true;
@@ -312,7 +341,6 @@ impl Core {
     /// publishes it.
     fn after_change(&mut self) {
         if !self.stopped {
-            self.check_lost();
             self.show_layer_names();
             self.sync_matrix_with_lock();
             self.sync_recording();

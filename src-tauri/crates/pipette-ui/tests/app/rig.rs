@@ -36,6 +36,9 @@ use crate::wire::{Plug, service};
 use tokio::sync::mpsc::UnboundedSender;
 
 const WAIT: Duration = Duration::from_secs(30);
+/// How long a session stays unchanged once a restore is over.
+#[cfg(unix)]
+const SETTLED: Duration = Duration::from_millis(500);
 
 pub struct Rig {
     pub dir: TempDir,
@@ -60,6 +63,31 @@ pub fn start(cx: &mut TestAppContext, config: &str) -> Rig {
 /// Starts the app on `dir`, as the next launch does.
 pub fn start_in(cx: &mut TestAppContext, dir: TempDir, plug: Arc<Plug>) -> Rig {
     let mut rig = launch(cx, dir, plug, Answer::Shown, |_| {});
+    rig.open_window(cx);
+    rig
+}
+
+/// Starts the app on `dir` with its models built only once the session has
+/// restored the last keyboard, as a restore that wins against the app's start.
+#[cfg(unix)]
+pub fn start_restored(cx: &mut TestAppContext, dir: TempDir, plug: Arc<Plug>) -> Rig {
+    // Restored, and nothing has changed for a while: no later change would
+    // tell the models of the keyboard.
+    let restored = |backend: &Backend| {
+        let deadline = Instant::now() + WAIT;
+        let (mut revision, mut since) = (0, Instant::now());
+        loop {
+            let snapshot = backend.session.snapshot();
+            if snapshot.revision != revision {
+                (revision, since) = (snapshot.revision, Instant::now());
+            } else if snapshot.settings.is_some() && since.elapsed() >= SETTLED {
+                break;
+            }
+            assert!(Instant::now() < deadline, "the last keyboard was not restored");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let mut rig = launch_with(cx, dir, plug, Answer::Shown, None, restored, |_| {});
     rig.open_window(cx);
     rig
 }
@@ -110,7 +138,7 @@ pub fn start_online(cx: &mut TestAppContext, config: &str, hub: &Arc<FakeHub>, e
         std::fs::write(dir.path().join("config.json"), config).unwrap();
     }
     let online = Online { hub: Arc::clone(hub), email };
-    let mut rig = launch_with(cx, dir, Plug::new(), Answer::Shown, Some(online), |_| {});
+    let mut rig = launch_with(cx, dir, Plug::new(), Answer::Shown, Some(online), |_| {}, |_| {});
     rig.open_window(cx);
     rig
 }
@@ -124,7 +152,7 @@ fn launch(
     answer: Answer,
     then: impl FnOnce(&mut App),
 ) -> Rig {
-    launch_with(cx, dir, plug, answer, None, then)
+    launch_with(cx, dir, plug, answer, None, |_| {}, then)
 }
 
 fn launch_with(
@@ -133,6 +161,7 @@ fn launch_with(
     plug: Arc<Plug>,
     answer: Answer,
     online: Option<Online>,
+    ready: impl FnOnce(&Backend),
     then: impl FnOnce(&mut App),
 ) -> Rig {
     // The session and the services answer from threads of their own.
@@ -154,6 +183,7 @@ fn launch_with(
         }
     })
     .unwrap();
+    ready(&backend);
     let asked = Rc::new(Asked::default());
     asked.answer.set(answer);
     let inbound = backend.inbound();
@@ -519,7 +549,8 @@ fn copy(from: &Path, to: &Path) {
         let target = to.join(entry.file_name());
         if entry.path().is_dir() {
             copy(&entry.path(), &target);
-        } else {
+        // Not the MCP socket, which is the running app's.
+        } else if entry.file_type().is_ok_and(|kind| kind.is_file()) {
             std::fs::copy(entry.path(), target).unwrap();
         }
     }

@@ -3,6 +3,7 @@
 //! this computer and of the other devices, their deletion, export and import
 //! (TypingAnalyticsContent.tsx and the typing branches of useDataNavTree.ts).
 
+use crate::state::pending_writes;
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -247,6 +248,7 @@ pub(super) fn export(
     cx: &mut Context<DataModel>,
 ) {
     let services = Arc::clone(&model.services);
+    let writes = pending_writes(cx);
     let options = PathPromptOptions { files: false, directories: true, multiple: false, prompt: None };
     let chosen = cx.prompt_for_paths(options);
     cx.spawn(async move |this, cx| {
@@ -254,10 +256,10 @@ pub(super) fn export(
             Ok(Ok(paths)) => match paths.and_then(|paths| paths.into_iter().next()) {
                 None => DataAnswer::TypingExported(None),
                 Some(destination) => {
-                    let running = services.spawn({
+                    let running = services.spawn(writes.track({
                         let services = Arc::clone(&services);
                         async move { export_days(&services, uid, dates, destination).await }
-                    });
+                    }));
                     match running.await.map_err(|err| err.to_string()) {
                         Ok(Ok(written)) => DataAnswer::TypingExported(Some(written)),
                         Ok(Err(err)) | Err(err) => DataAnswer::Done(Err(Some(err))),
@@ -275,6 +277,7 @@ pub(super) fn export(
 /// Asks for day files and imports them.
 pub(super) fn import(model: &mut DataModel, (origin, number): (u64, u64), cx: &mut Context<DataModel>) {
     let services = Arc::clone(&model.services);
+    let writes = pending_writes(cx);
     let options = PathPromptOptions { files: true, directories: false, multiple: true, prompt: None };
     let chosen = cx.prompt_for_paths(options);
     cx.spawn(async move |this, cx| {
@@ -286,7 +289,8 @@ pub(super) fn import(model: &mut DataModel, (origin, number): (u64, u64), cx: &m
         let result = match paths {
             Ok(paths) if paths.is_empty() => None,
             Ok(paths) => {
-                let running = services.spawn(import_files(Arc::clone(&services), paths));
+                let import = writes.track(import_files(Arc::clone(&services), paths));
+                let running = services.spawn(import);
                 Some(running.await.map_err(|err| err.to_string()).and_then(|done| done))
             }
             Err(err) => Some(Err(err)),

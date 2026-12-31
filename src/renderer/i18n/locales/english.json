@@ -1,5 +1,5 @@
 {
-  "version": "0.1.145",
+  "version": "0.1.146",
   "name": "English",
   "common": {
     "save": "Save",
@@ -2022,6 +2022,7 @@
     "updating": "Updating...",
     "updateSuccess": "Updated",
     "updateFailed": "Update failed",
+    "publicPostLeft": "The public post is still on Pipette Hub.",
     "syncSuccess": "Synced",
     "syncFailed": "Sync failed",
     "removeFromHub": "Remove",

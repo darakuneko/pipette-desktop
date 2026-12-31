@@ -2,12 +2,17 @@
 //! A lost keyboard, closing and opening the window, and quitting.
 
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
-use gpui_kit::{Keystroke, TestAppContext};
+use gpui_kit::{ElementId, Keystroke, TestAppContext, VisualTestContext};
 use pipette_session::Connection;
-use pipette_ui::state::{app_state, has_failed, is_quitting, quit_finished, request_quit};
+use pipette_ui::state::os::TrayEvent;
+use pipette_ui::state::{
+    FailureNotice, Inbound, app_state, has_failed, is_quitting, quit_finished, request_quit, window_failed,
+};
 
-use crate::rig::{Rig, start, start_in};
+use crate::os::Answer;
+use crate::rig::{Rig, start, start_as_program, start_in, start_without_window};
 
 fn disconnected(rig: &Rig, cx: &mut TestAppContext) -> bool {
     matches!(rig.snapshot(cx).connection, Connection::Disconnected)
@@ -151,4 +156,180 @@ fn the_application_menu_holds_the_tauri_app_s_items_and_quits_through_the_sequen
     );
     rig.with(cx, |window, cx| window.dispatch_keystroke(Keystroke::parse("cmd-q").unwrap(), cx));
     rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
+}
+
+#[gpui_kit::test]
+fn a_window_that_cannot_open_is_told_about_before_the_app_quits(cx: &mut TestAppContext) {
+    let rig = start_without_window(cx);
+    let told = Arc::new(Mutex::new(Vec::new()));
+    let keep = Arc::clone(&told);
+    cx.update(|cx| {
+        cx.set_global(FailureNotice(Arc::new(move |message: &str| {
+            keep.lock().unwrap().push(message.to_owned());
+        })));
+        window_failed("no surface", cx);
+        assert!(has_failed(cx));
+    });
+    rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
+    let told = told.lock().unwrap();
+    assert_eq!(told.len(), 1);
+    assert!(told[0].ends_with("Details: no surface"), "{}", told[0]);
+}
+
+/// Lets what is due run, in real time for the session's thread, without
+/// asking for a frame: only a notification draws the window.
+fn idle(cx: &mut TestAppContext, mut done: impl FnMut(&mut TestAppContext) -> bool) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        cx.run_until_parked();
+        cx.executor().advance_clock(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        assert!(std::time::Instant::now() < until, "timed out");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+#[gpui_kit::test]
+fn keys_typed_while_recording_draw_nothing(cx: &mut TestAppContext) {
+    let rig = start(cx, r#"{"trayResident": true}"#);
+    rig.connect(cx);
+    let uid = rig.snapshot(cx).keyboard.as_ref().unwrap().uid();
+    rig.record(cx, &uid);
+    rig.settled(cx);
+    let pause = |cx: &mut TestAppContext| {
+        let mut left = 10;
+        idle(cx, |_| {
+            left -= 1;
+            left == 0
+        });
+    };
+    pause(cx);
+    let root = rig.root();
+    let draws = cx.update(|cx| root.read(cx).draws());
+    let typed = rig.snapshot(cx).recording.keystrokes;
+
+    for count in 1..=3 {
+        rig.plug.press(2, 2);
+        idle(cx, |cx| rig.snapshot(cx).recording.keystrokes == typed + count);
+        rig.plug.release(2, 2);
+        pause(cx);
+    }
+    // The tray is told of the counts once a second.
+    idle(cx, |_| rig.os.last().count == (typed + 3) as f64);
+    assert_eq!(cx.update(|cx| root.read(cx).draws()), draws);
+}
+
+#[gpui_kit::test]
+fn the_key_tester_draws_only_when_the_keys_held_change(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    rig.open_settings(cx);
+    let row = ElementId::Name("overlay-matrix-row".into());
+    rig.click(cx, ElementId::NamedChild(Arc::new(row), "toggle".into()));
+    rig.wait(cx, "the unlock prompt", |rig, cx| rig.exists(cx, "unlock-dialog"));
+    rig.unlock(cx);
+    rig.wait(cx, "the tester", |rig, cx| rig.snapshot(cx).matrix.tester);
+    let steps = |cx: &mut TestAppContext, mut left: u32| {
+        idle(cx, |_| {
+            left -= 1;
+            left == 0
+        });
+    };
+    steps(cx, 20);
+    let root = rig.root();
+    let draws = |cx: &mut TestAppContext| cx.update(|cx| root.read(cx).draws());
+    let idle_draws = draws(cx);
+    // The matrix is polled all along.
+    steps(cx, 20);
+    assert_eq!(draws(cx), idle_draws);
+
+    rig.plug.press(2, 2);
+    idle(cx, |cx| rig.snapshot(cx).matrix.pressed.contains(&(2, 2)));
+    steps(cx, 10);
+    let held = draws(cx);
+    assert!(held > idle_draws);
+    steps(cx, 20);
+    assert_eq!(draws(cx), held);
+}
+
+/// Asks the window to close, as its close button does.
+fn ask_to_close(rig: &Rig, cx: &mut TestAppContext) -> bool {
+    let window = cx.update(|cx| pipette_ui::state::main_window(cx)).expect("a window");
+    let closes = VisualTestContext::from_window(window, cx).simulate_close();
+    rig.frame(cx);
+    closes
+}
+
+#[gpui_kit::test]
+fn closing_to_the_tray_hides_the_window_with_its_drafts(cx: &mut TestAppContext) {
+    let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
+    rig.close_app_window(cx);
+    rig.open_window(cx);
+    rig.connect(cx);
+    rig.click(cx, ElementId::Name("picker-tab-tapDance".into()));
+    rig.click(cx, "tap-dance-json-editor-btn");
+    rig.wait(cx, "the JSON editor", |rig, cx| rig.exists(cx, "json-editor"));
+    rig.click(cx, "json-editor-textarea");
+    rig.press(cx, "ctrl-a");
+    // No JSON, which the editor says: the draft is in it.
+    rig.type_text(cx, "[ an hour of work ]");
+    assert!(rig.exists(cx, "json-editor-error"));
+
+    assert!(!ask_to_close(&rig, cx), "the window stays");
+    assert!(cx.update(|cx| pipette_ui::state::is_hidden(cx)));
+    assert!(!cx.update(|cx| is_quitting(cx)));
+    assert_eq!(*rig.os.visible.borrow(), [false]);
+
+    rig.inbound.send(Inbound::Tray(TrayEvent::Show)).unwrap();
+    rig.wait(cx, "the window", |_, cx| cx.update(|cx| !pipette_ui::state::is_hidden(cx)));
+    assert_eq!(*rig.os.visible.borrow(), [false, true]);
+    assert_eq!(cx.update(|cx| cx.windows().len()), 1);
+    assert!(rig.exists(cx, "json-editor-error"), "the draft is still there");
+
+    // Quitting from the tray asks nothing, as the Tauri app.
+    ask_to_close(&rig, cx);
+    rig.inbound.send(Inbound::Tray(TrayEvent::Quit)).unwrap();
+    rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
+}
+
+#[gpui_kit::test]
+fn a_window_without_a_tray_closes(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    assert!(ask_to_close(&rig, cx));
+    assert!(rig.os.visible.borrow().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_hidden_window_does_not_read_the_keys_for_the_key_tester(cx: &mut TestAppContext) {
+    let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
+    rig.close_app_window(cx);
+    rig.open_window(cx);
+    rig.connect(cx);
+    rig.open_settings(cx);
+    let row = ElementId::Name("overlay-matrix-row".into());
+    rig.click(cx, ElementId::NamedChild(Arc::new(row), "toggle".into()));
+    rig.wait(cx, "the unlock prompt", |rig, cx| rig.exists(cx, "unlock-dialog"));
+    rig.unlock(cx);
+    rig.wait(cx, "the tester", |rig, cx| rig.snapshot(cx).matrix.tester);
+
+    ask_to_close(&rig, cx);
+    rig.wait(cx, "hidden", |_, cx| cx.update(|cx| pipette_ui::state::is_hidden(cx)));
+    let pause = |cx: &mut TestAppContext| {
+        let mut left = 15;
+        idle(cx, |_| {
+            left -= 1;
+            left == 0
+        });
+    };
+    // The command reaches the session's thread.
+    pause(cx);
+    rig.plug.press(2, 2);
+    pause(cx);
+    assert!(rig.snapshot(cx).matrix.pressed.is_empty());
+
+    rig.inbound.send(Inbound::Tray(TrayEvent::Show)).unwrap();
+    rig.wait(cx, "the key down", |rig, cx| rig.snapshot(cx).matrix.pressed.contains(&(2, 2)));
 }

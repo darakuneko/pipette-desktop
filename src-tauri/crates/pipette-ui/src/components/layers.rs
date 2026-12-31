@@ -114,9 +114,9 @@ pub(crate) fn covered_at(id: EntityId, at: gpui_kit::Point<Pixels>, window: &Win
         .any(|layer| layer.kind == LayerKind::Modal || layer.bounds.contains(&at))
 }
 
-/// Whether a popover is open.
+/// Whether a popover or a select's list is open.
 pub(crate) fn has_popover(window: &Window, cx: &App) -> bool {
-    stack(window, cx).iter().any(|layer| layer.kind == LayerKind::Popover)
+    stack(window, cx).iter().any(|layer| layer.kind != LayerKind::Modal)
 }
 
 pub(crate) fn modal_count(window: &Window, cx: &App) -> usize {

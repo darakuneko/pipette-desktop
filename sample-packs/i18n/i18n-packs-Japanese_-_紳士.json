@@ -1,5 +1,5 @@
 {
-  "version": "0.1.145",
+  "version": "0.1.146",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -2012,6 +2012,7 @@
     "updating": "更新中...",
     "updateSuccess": "更新いたしました",
     "updateFailed": "更新に失敗いたしました",
+    "publicPostLeft": "公開の投稿は、依然として Pipette Hub に残っております。",
     "syncSuccess": "揃いました",
     "syncFailed": "揃えられませんでした",
     "removeFromHub": "抹消",

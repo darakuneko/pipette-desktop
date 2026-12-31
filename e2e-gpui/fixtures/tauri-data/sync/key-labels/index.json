@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "qwerty",
+      "name": "QWERTY",
+      "uploaderName": "pipette",
+      "filename": "qwerty_builtin.json",
+      "savedAt": "1970-01-01T00:00:00.000Z",
+      "clocks": {
+        "created": "1970-01-01T00:00:00.000Z",
+        "body": "1970-01-01T00:00:00.000Z",
+        "name": "1970-01-01T00:00:00.000Z",
+        "hub": "1970-01-01T00:00:00.000Z"
+      },
+      "updatedAt": "1970-01-01T00:00:00.000Z"
+    }
+  ]
+}

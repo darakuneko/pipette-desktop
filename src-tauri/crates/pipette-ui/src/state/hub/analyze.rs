@@ -25,7 +25,7 @@ use pipette_typing_analytics::TypingAnalytics;
 use pipette_typing_analytics::keymap_snapshots::get_keymap_snapshot_for_range;
 
 use super::confirm::{self, Upload, Visibility};
-use super::favorites::link_of;
+use super::favorites::{Done, Failure, link_of, replacement};
 use super::replace::{Entries, HubLink, Linked, Posts as _, PrivateLink, is_unlinked, replace_link};
 use super::{HubModel, localized, outcome};
 use crate::analyze::comparison_layout;
@@ -233,14 +233,6 @@ fn params(comparison: Option<Value>, uid: &str, id: &str, post: &AnalyzePost) ->
     Ok(Value::Object(params))
 }
 
-/// The text of a failure and the key of what is said without one.
-struct Failure {
-    error: String,
-    fallback: &'static str,
-}
-
-type Done = Result<&'static str, Failure>;
-
 /// One condition on its way to the Hub.
 struct Job {
     hub: Arc<Hub>,
@@ -317,11 +309,9 @@ impl Job {
             }
             return Ok("hub.uploadSuccess");
         };
-        if replace_link(self.hub.token(), &self.conditions, &self.id, Some(&current), &next).await {
-            Ok("hub.updateSuccess")
-        } else {
-            Err(fail(String::new()))
-        }
+        let replaced =
+            replace_link(self.hub.token(), &self.conditions, &self.id, Some(&current), &next).await;
+        replacement(replaced, "hub.updateSuccess", fallback)
     }
 
     /// `None` when the condition is gone, or has nothing to remove.

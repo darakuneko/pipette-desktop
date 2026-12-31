@@ -30,13 +30,13 @@ impl Drop for Server {
 
 fn start() -> Option<Server> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let tsx = root.join("node_modules/tsx/dist/cli.mjs");
-    if !tsx.exists() {
+    if !root.join("node_modules/tsx").exists() {
         return None;
     }
+    // Node itself with tsx's loader, one process: killing it stops the server
+    // (the tsx binary would leave its Node child running).
     let mut child = Command::new("node")
-        .arg(tsx)
-        .arg("scripts/fake-update/server.ts")
+        .args(["--import", "tsx", "scripts/fake-update/server.ts"])
         .current_dir(&root)
         .stdout(Stdio::piped())
         .spawn()

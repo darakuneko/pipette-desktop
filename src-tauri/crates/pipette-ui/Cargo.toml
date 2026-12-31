@@ -66,6 +66,8 @@ pipette-update = { path = "../pipette-update" }
 semver = "=1.0.28"
 # The files of a layout's Hub post.
 base64 = { version = "=0.22.1", default-features = false, features = ["alloc"] }
+# The system's fonts, for the characters of a thumbnail Liberation Sans lacks.
+fontdb = { version = "=0.24.0", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
 # The thumbnail of a PDF export: its shapes, and the letters of its font.
 tiny-skia = "=0.12.0"
 ttf-parser = "=0.25.1"
@@ -100,6 +102,12 @@ pipette-native = { path = "../pipette-native" }
 tray-icon = "=0.25.1"
 # The user's preferred language, which the environment does not tell there.
 sys-locale = "=0.3.2"
+# The system's message box, for when no window can be drawn.
+rfd = { version = "=0.16.0", default-features = false }
+
+# Whose the socket of the single instance is (macOS).
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "=1.1.2", features = ["process"] }
 
 # The named pipe of the single instance.
 [target.'cfg(target_os = "windows")'.dependencies]

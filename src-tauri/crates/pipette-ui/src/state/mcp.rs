@@ -8,6 +8,7 @@
 //! The tools run on the services' runtime and reach this side by messages
 //! ([`Port`]), so that they never wait for the main thread.
 
+use crate::state::pending_writes;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
@@ -448,6 +449,7 @@ impl McpModel {
         };
         let name = format!("{}{suffix}", sanitize_filename(&export.file_name));
         reveal_later(cx);
+        let writes = pending_writes(cx);
         cx.spawn(async move |_, cx| {
             let start = std::env::home_dir().unwrap_or_else(|| ".".into());
             let chosen = cx.update(|cx| cx.prompt_for_new_path(&start, Some(&name)));
@@ -458,7 +460,7 @@ impl McpModel {
                         Ok(()) => Exported::Saved(Some(path.to_string_lossy().into_owned())),
                         Err(err) => Exported::Failed(err.to_string()),
                     };
-                    cx.background_spawn(async move { write() }).await
+                    cx.background_spawn(writes.track(async move { write() })).await
                 }
                 Ok(Ok(None)) => Exported::Cancelled,
                 Ok(Err(err)) => Exported::Failed(err.to_string()),

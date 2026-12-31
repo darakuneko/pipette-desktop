@@ -9,9 +9,11 @@ use x11rb::connection::Connection as _;
 use x11rb::errors::ReplyError;
 use x11rb::properties::{AspectRatio, WmSizeHints};
 use x11rb::protocol::xproto::{
-    Atom, AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt as _, EventMask, Window as XWindow,
+    Atom, AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt as _, EventMask, PropMode,
+    UNMAP_NOTIFY_EVENT, UnmapNotifyEvent, Window as XWindow,
 };
 use x11rb::rust_connection::RustConnection;
+use x11rb::wrapper::ConnectionExt as _;
 
 use super::window_geometry::Hints;
 
@@ -39,6 +41,12 @@ pub struct Place {
     pub y: i32,
     pub width: u32,
     pub height: u32,
+}
+
+/// What [`X11Window::withdraw`] found of the window, to show it again with.
+pub struct Withdrawn {
+    place: Place,
+    states: Vec<Atom>,
 }
 
 fn text(err: impl std::fmt::Display) -> String {
@@ -96,6 +104,54 @@ impl X11Window {
             width: size.width.into(),
             height: size.height.into(),
         })
+    }
+
+    fn states(&self) -> Result<Vec<Atom>, String> {
+        let reply = self
+            .connection
+            .get_property(false, self.window, self.state, AtomEnum::ATOM, 0, 64)
+            .map_err(text)?
+            .reply()
+            .map_err(text)?;
+        Ok(reply.value32().map(Iterator::collect).unwrap_or_default())
+    }
+
+    /// Takes the window off the screen without destroying it: it is withdrawn
+    /// (ICCCM), so the window manager forgets it until it is shown again.
+    pub fn withdraw(&self) -> Result<Withdrawn, String> {
+        let withdrawn = Withdrawn { place: self.place()?, states: self.states()? };
+        self.connection.unmap_window(self.window).map_err(text)?;
+        let event = UnmapNotifyEvent {
+            response_type: UNMAP_NOTIFY_EVENT,
+            sequence: 0,
+            event: self.root,
+            window: self.window,
+            from_configure: false,
+        };
+        let mask = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
+        self.connection.send_event(false, self.root, mask, event).map_err(text)?;
+        self.sync()?;
+        Ok(withdrawn)
+    }
+
+    /// Shows a withdrawn window again, where and as it was: a window manager
+    /// drops the state of a withdrawn window and places one it sees anew
+    /// where it likes, and reads both from a window as it is mapped.
+    pub fn restore(&self, withdrawn: &Withdrawn) -> Result<(), String> {
+        let Withdrawn { place, states } = withdrawn;
+        self.connection
+            .change_property32(PropMode::REPLACE, self.window, self.state, AtomEnum::ATOM, states)
+            .map_err(text)?;
+        self.connection.map_window(self.window).map_err(text)?;
+        let mut sized_by_the_manager = false;
+        for name in [
+            &b"_NET_WM_STATE_MAXIMIZED_VERT"[..],
+            b"_NET_WM_STATE_MAXIMIZED_HORZ",
+            b"_NET_WM_STATE_FULLSCREEN",
+        ] {
+            sized_by_the_manager |= states.contains(&atom(&self.connection, name).map_err(text)?);
+        }
+        if sized_by_the_manager { self.sync() } else { self.set_place(*place) }
     }
 
     /// Moves the frame to `place` and gives the content its size.

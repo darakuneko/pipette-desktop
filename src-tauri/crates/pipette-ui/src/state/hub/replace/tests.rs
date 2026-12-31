@@ -103,7 +103,8 @@ async fn the_new_post_is_linked_and_the_old_one_deleted() {
     for (from, to) in SWITCHES {
         let hub = Hub::holding(&["old", "new"]);
         let store = Store::of(&[("e-1", Some(from("old")))]);
-        assert!(replace_link(&hub, &store, "e-1", Some(&from("old")), &to("new")).await);
+        let done = replace_link(&hub, &store, "e-1", Some(&from("old")), &to("new")).await;
+        assert_eq!(done, Replaced::Done);
         assert_eq!(hub.left(), ["new"]);
         assert_eq!(store.links(), [("e-1", Some(to("new")))]);
     }
@@ -114,7 +115,8 @@ async fn an_old_private_post_that_cannot_be_deleted_is_left() {
     for (from, to) in &SWITCHES[..2] {
         let hub = Hub { undeletable: ["old"].into(), ..Hub::holding(&["old", "new"]) };
         let store = Store::of(&[("e-1", Some(from("old")))]);
-        assert!(replace_link(&hub, &store, "e-1", Some(&from("old")), &to("new")).await);
+        let done = replace_link(&hub, &store, "e-1", Some(&from("old")), &to("new")).await;
+        assert_eq!(done, Replaced::Done);
         assert_eq!(store.links(), [("e-1", Some(to("new")))]);
         assert_eq!(hub.left(), ["new", "old"]);
     }
@@ -124,7 +126,8 @@ async fn an_old_private_post_that_cannot_be_deleted_is_left() {
 async fn a_post_that_stays_public_does_not_look_private() {
     let hub = Hub { undeletable: ["old"].into(), ..Hub::holding(&["old", "new"]) };
     let store = Store::of(&[("e-1", Some(public("old")))]);
-    assert!(!replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await);
+    let done = replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await;
+    assert_eq!(done, Replaced::Failed);
     assert_eq!(hub.left(), ["old"]);
     assert_eq!(store.links(), [("e-1", Some(public("old")))]);
 }
@@ -133,7 +136,8 @@ async fn a_post_that_stays_public_does_not_look_private() {
 async fn both_posts_stay_when_the_public_link_cannot_be_put_back() {
     let hub = Hub { undeletable: ["old"].into(), ..Hub::holding(&["old", "new"]) };
     let store = Store { refuses_public: true, ..Store::of(&[("e-1", Some(public("old")))]) };
-    assert!(!replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await);
+    let done = replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await;
+    assert_eq!(done, Replaced::PublicLeft);
     assert_eq!(hub.left(), ["new", "old"]);
     assert_eq!(store.links(), [("e-1", Some(private("new")))]);
 }
@@ -143,7 +147,10 @@ async fn a_post_another_entry_links_is_kept() {
     for from in [private, public] {
         let hub = Hub::holding(&["old", "new"]);
         let store = Store::of(&[("e-1", Some(from("old"))), ("e-2", Some(from("old")))]);
-        assert!(replace_link(&hub, &store, "e-1", Some(&from("old")), &private("new")).await);
+        let done = replace_link(&hub, &store, "e-1", Some(&from("old")), &private("new")).await;
+        // A public post that stays is told of.
+        assert_eq!(done == Replaced::PublicLeft, from("old") == public("old"));
+        assert_ne!(done, Replaced::Failed);
         assert_eq!(hub.left(), ["new", "old"]);
         assert_eq!(store.links()[0], ("e-1", Some(private("new"))));
     }
@@ -154,12 +161,14 @@ async fn a_post_another_entry_shows_by_its_title_is_kept() {
     let hub = Hub::holding(&["old", "new"]);
     let store =
         Store { title_post: Some("old"), ..Store::of(&[("e-1", Some(public("old"))), ("e-2", None)]) };
-    assert!(replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await);
+    let done = replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await;
+    assert_eq!(done, Replaced::PublicLeft);
     assert_eq!(hub.left(), ["new", "old"]);
 
     let hub = Hub::holding(&["old", "new"]);
     let store = Store { title_post: Some("old"), ..Store::of(&[("e-1", None)]) };
-    assert!(replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await);
+    let done = replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await;
+    assert_eq!(done, Replaced::Done);
     assert_eq!(hub.left(), ["new"]);
 }
 
@@ -168,13 +177,15 @@ async fn a_post_no_entry_takes_is_deleted() {
     // The entry is gone by the time the upload is done.
     let hub = Hub::holding(&["old", "new"]);
     let store = Store::of(&[]);
-    assert!(!replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await);
+    let done = replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await;
+    assert_eq!(done, Replaced::Failed);
     assert_eq!(hub.left(), ["old"]);
 
     // The link cannot be recorded.
     let hub = Hub::holding(&["old", "new"]);
     let store = Store { refuses_private: true, ..Store::of(&[("e-1", Some(public("old")))]) };
-    assert!(!replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await);
+    let done = replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await;
+    assert_eq!(done, Replaced::Failed);
     assert_eq!(hub.left(), ["old"]);
 }
 
@@ -182,7 +193,8 @@ async fn a_post_no_entry_takes_is_deleted() {
 async fn nothing_is_deleted_when_the_entries_cannot_be_read() {
     let hub = Hub::holding(&["old", "new"]);
     let store = Store { unreadable: true, ..Store::of(&[("e-1", Some(public("old")))]) };
-    assert!(replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await);
+    let done = replace_link(&hub, &store, "e-1", Some(&public("old")), &private("new")).await;
+    assert_eq!(done, Replaced::PublicLeft);
     assert_eq!(hub.left(), ["new", "old"]);
     assert!(!is_unlinked(&public("old"), &store));
 }

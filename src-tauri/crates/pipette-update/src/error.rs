@@ -59,7 +59,14 @@ impl UpdateError {
                 UpdateErrorCode::Network
             }
             Self::Signature(_) => UpdateErrorCode::Signature,
-            Self::Io(err) if err.kind() == io::ErrorKind::PermissionDenied => UpdateErrorCode::Permission,
+            Self::Io(err)
+                if matches!(
+                    err.kind(),
+                    io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem
+                ) =>
+            {
+                UpdateErrorCode::Permission
+            }
             Self::PreviousAppNotRestored(_) => UpdateErrorCode::PreviousAppNotRestored,
             Self::Io(_) | Self::NotReplaceable(_) => UpdateErrorCode::Unknown,
         }

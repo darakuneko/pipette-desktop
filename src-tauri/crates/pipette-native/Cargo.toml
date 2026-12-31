@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 [package]
 name = "pipette-native"
-description = "The window calls Tauri does not make on Windows and macOS: a window's opacity and the aspect ratio of its content while the user resizes it, and the lookup of the window in front. The only crate of the workspace with unsafe code, behind safe functions"
+description = "The window calls Tauri does not make on Windows and macOS: a window's opacity and the aspect ratio of its content while the user resizes it, and the lookup of the window in front, and the key of the key event being handled. The only crate of the workspace with unsafe code, behind safe functions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,10 +14,15 @@ rust-version.workspace = true
 raw-window-handle = "=0.6.2"
 thiserror = { workspace = true }
 
+# fcntl, to keep descriptors from a program started by this one.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
 # Win32: the layered window's alpha, and the subclass procedure that keeps
 # the window layered and fits the size the user drags to the aspect ratio;
 # the foreground window, its process, its executable's version resource and
-# the packages of a UWP frame's processes.
+# the packages of a UWP frame's processes; the keyboard hook that notes scan
+# codes.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
@@ -26,6 +31,7 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
     "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
@@ -35,7 +41,8 @@ tokio = { version = "=1.53.3", features = ["net"] }
 
 # AppKit: NSWindow's alphaValue, contentAspectRatio, level, frame (the
 # screens for its coordinates) and contentLayoutRect; NSApplication's About
-# panel; NSWorkspace's frontmost application. Same versions as tao uses.
+# panel; NSWorkspace's frontmost application; the key event being handled.
+# Same versions as tao uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
@@ -48,6 +55,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
     "NSApplication",
+    "NSEvent",
     "NSResponder",
     "NSRunningApplication",
     "NSScreen",
@@ -56,6 +64,11 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "NSWorkspace",
     "objc2-core-foundation",
 ] }
+
+# The dead keys of named layouts, on the main thread (harness = false).
+[[test]]
+name = "macos_keys"
+harness = false
 
 # A real window for the tests of tests/macos_window.rs, which run on the
 # main thread (harness = false).
@@ -77,7 +90,7 @@ harness = false
 
 # The workspace forbids unsafe code; this crate denies it everywhere but in
 # the modules that call the system with it (src/windows.rs,
-# src/windows_active_window.rs, src/windows_pipe.rs, src/macos.rs) and their tests, where every
+# src/windows_active_window.rs, src/windows_keys.rs, src/windows_pipe.rs, src/macos.rs) and their tests, where every
 # unsafe block says why it is sound.
 [lints.rust]
 unsafe_code = "deny"

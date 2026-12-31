@@ -212,7 +212,11 @@ fn main() {
     .expect("the backend starts");
     // The script ends a scene with SIGTERM, which then quits as the program does.
     backend.listen_for_termination();
-    let os = OsHooks { tray: Box::new(NoTray), autostart: Box::new(|_| {}) };
+    let os = OsHooks {
+        tray: Box::new(NoTray),
+        autostart: Box::new(|_| {}),
+        visibility: std::rc::Rc::new(|_| None),
+    };
     gpui_kit::application().with_assets(Assets).run(move |cx| {
         pipette_ui::app::init(cx);
         state::init(backend, inbound, os, cx);

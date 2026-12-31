@@ -3,6 +3,7 @@
 //! template of the missing keys, the coverage of the installed language
 //! packs and Pull from Cloud. A file that fails its checks changes nothing.
 
+use crate::state::pending_writes;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -307,7 +308,10 @@ impl PacksModel {
         let (before, sort) = (self.rows.clone(), self.sort);
         let options = PathPromptOptions { files: true, directories: false, multiple: true, prompt: None };
         let chosen = cx.prompt_for_paths(options);
-        cx.spawn(async move |this, cx| {
+        let writes = pending_writes(cx);
+        // Held, so that the posts are updated after the window is closed too.
+        let model = cx.entity();
+        cx.spawn(async move |_, cx| {
             let paths = match chosen.await {
                 Ok(Ok(paths)) => Ok(paths.filter(|paths| !paths.is_empty())),
                 Ok(Err(err)) => Err(err.to_string()),
@@ -316,7 +320,7 @@ impl PacksModel {
             let paths = match paths {
                 Ok(Some(paths)) => paths,
                 other => {
-                    let _ = this.update(cx, |this, cx| {
+                    model.update(cx, |this, cx| {
                         this.importing = false;
                         if let Err(err) = other {
                             this.notice = Some(Notice::One(Message::Text(err)));
@@ -328,12 +332,11 @@ impl PacksModel {
             };
             let count = paths.len();
             let was = before.clone();
-            let imported = cx
-                .background_spawn(async move {
-                    files("import");
-                    import_all(&stores, kind, &paths, &was, sort)
-                })
-                .await;
+            let import = writes.track(async move {
+                files("import");
+                import_all(&stores, kind, &paths, &was, sort)
+            });
+            let imported = cx.background_spawn(import).await;
             cx.update(|cx| {
                 super::store_changed(kind, cx);
                 // The one pack imported is the one to use.
@@ -343,7 +346,7 @@ impl PacksModel {
                     set_config(key, &value, cx);
                 }
             });
-            let _ = this.update(cx, |this, cx| this.imported(imported, count, &before, cx));
+            model.update(cx, |this, cx| this.imported(imported, count, &before, cx));
         })
         .detach();
         cx.notify();
@@ -394,6 +397,7 @@ impl PacksModel {
         failed: impl FnOnce(&mut Self, Message, &mut Context<Self>) + 'static,
     ) {
         let (stores, files) = (self.stores.clone(), Arc::clone(&self.files));
+        let writes = pending_writes(cx);
         cx.spawn(async move |this, cx| {
             let built = cx.background_spawn(async move { build(&stores) }).await;
             let written = match built {
@@ -406,7 +410,7 @@ impl PacksModel {
                                 write_user_file(&path, file.content.as_bytes())
                                     .map_err(|err| Message::Text(err.to_string()))
                             };
-                            cx.background_spawn(async move { write() }).await
+                            cx.background_spawn(writes.track(async move { write() })).await
                         }
                         Ok(Ok(None)) => Ok(()),
                         Ok(Err(err)) => Err(Message::Text(err.to_string())),

@@ -12,6 +12,10 @@ use crate::snapshot::ConnectStage;
 
 const PACKS_PULLED_KEY: &str = "packsPulledOnce";
 const EMPTY_UID: &str = "0x0";
+/// The wait after a keyboard's download that did not complete, doubled after
+/// each further one, and the longest it grows to.
+const RETRY_FIRST_MS: u64 = 5_000;
+const RETRY_LONGEST_MS: u64 = 300_000;
 
 /// Whether cloud sync can run.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,8 +43,12 @@ enum Step {
 #[derive(Default)]
 pub(crate) struct SyncState {
     ready: bool,
-    /// The keyboard whose files were asked for since it was opened.
+    /// The keyboard whose files were asked for since it was opened; none once
+    /// that download did not complete.
     requested_uid: Option<String>,
+    /// When they are asked for again, and how often they did not complete.
+    retry_at: Option<u64>,
+    failed: u32,
     connect: Option<(u64, Step)>,
     background: Option<u64>,
     last_id: u64,
@@ -58,6 +66,8 @@ impl SyncState {
     /// A download still running is no longer waited for.
     pub(crate) fn forget_keyboard(&mut self) {
         self.requested_uid = None;
+        self.retry_at = None;
+        self.failed = 0;
         self.connect = None;
         self.background = None;
     }
@@ -111,9 +121,32 @@ impl Core {
         self.sync.connect = Some((id, Step::Keyboard));
     }
 
+    /// Until the keyboard's files have been downloaded whole, what is changed
+    /// is made on top of old files, so they are asked for again.
+    fn keyboard_download_ended(&mut self, outcome: SyncOutcome) {
+        if outcome == SyncOutcome::Completed {
+            self.sync.failed = 0;
+            return;
+        }
+        self.sync.requested_uid = None;
+        let wait = (RETRY_FIRST_MS << self.sync.failed.min(6)).min(RETRY_LONGEST_MS);
+        self.sync.failed += 1;
+        self.sync.retry_at = Some(self.mono() + wait);
+    }
+
+    /// When a download is next due.
+    pub(crate) fn next_download_retry(&self) -> Option<u64> {
+        self.sync.retry_at
+    }
+
+    pub(crate) fn download_retry_due(&mut self) {
+        self.sync.retry_at = None;
+    }
+
     fn download_done(&mut self, id: u64, outcome: SyncOutcome) {
         if self.sync.background == Some(id) {
             self.sync.background = None;
+            self.keyboard_download_ended(outcome);
             self.dirty = true;
             return;
         }
@@ -122,6 +155,9 @@ impl Core {
             return;
         }
         self.sync.connect = None;
+        if step == Step::Keyboard {
+            self.keyboard_download_ended(outcome);
+        }
         match step {
             // A failed download is not fatal: the local files are used. The
             // packs are pulled once, after the keyboard's pass.
@@ -146,7 +182,11 @@ impl Core {
     /// Downloads for a connected keyboard whose files were not asked for yet:
     /// sync became ready after it was opened.
     pub(crate) fn sync_auto_download(&mut self) {
-        if !self.sync.ready || self.sync.background.is_some() || self.mode() != Some(Mode::Device) {
+        if !self.sync.ready
+            || self.sync.background.is_some()
+            || self.sync.retry_at.is_some()
+            || self.mode() != Some(Mode::Device)
+        {
             return;
         }
         let Some(uid) = self.keyboard.as_ref().map(|k| k.uid()) else { return };

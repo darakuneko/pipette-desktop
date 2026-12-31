@@ -1,6 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../dist/THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt"
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "skip"

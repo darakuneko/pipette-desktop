@@ -108,6 +108,15 @@ impl MissingLabelModel {
     fn look(&mut self, cx: &mut Context<Self>) {
         let settings = self.session.read(cx).snapshot().settings.clone();
         let uid = settings.as_ref().map(|settings| settings.uid.clone());
+        // Another choice has arrived, as a sync brings one: there is nothing
+        // left to tell of.
+        if let (Some(missing), Some(settings)) = (&self.missing, &settings)
+            && missing.uid == settings.uid
+            && settings.prefs.keyboard_layout.to_string_lossy() != missing.layout
+        {
+            self.missing = None;
+            cx.notify();
+        }
         if uid == self.checked {
             return;
         }
@@ -152,10 +161,15 @@ impl MissingLabelModel {
         }
     }
 
-    /// The user has read it: the keyboard shows QWERTY from now on.
+    /// The user has read it: the keyboard shows QWERTY from now on, unless
+    /// another choice has been stored meanwhile.
     pub fn dismiss(&mut self, cx: &mut Context<Self>) {
         let Some(missing) = self.missing.take() else { return };
-        if self.checked.as_ref() == Some(&missing.uid) {
+        let settings = self.session.read(cx).snapshot().settings.clone();
+        let stored = settings.is_some_and(|settings| {
+            settings.uid == missing.uid && settings.prefs.keyboard_layout.to_string_lossy() == missing.layout
+        });
+        if stored {
             self.editor.update(cx, |editor, cx| editor.set_keyboard_layout(QWERTY_ENTRY_ID, cx));
         }
         self.read.insert((missing.uid, missing.layout));

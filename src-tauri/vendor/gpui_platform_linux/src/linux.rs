@@ -1,3 +1,4 @@
+// Modified for Pipette from gpui_platform_linux 0.3.0 (Apache-2.0).
 mod dispatcher;
 mod display_connection;
 mod headless;
@@ -27,6 +28,8 @@ pub(crate) use platform::*;
 pub(crate) use text_system::*;
 #[cfg(feature = "wayland")]
 pub(crate) use wayland::*;
+#[cfg(feature = "wayland")]
+pub use wayland::set_window_hidden;
 #[cfg(feature = "x11")]
 pub(crate) use x11::*;
 

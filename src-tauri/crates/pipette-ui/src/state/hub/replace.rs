@@ -95,39 +95,58 @@ pub fn is_unlinked(link: &HubLink, entries: &impl Entries) -> bool {
     entries.list().is_some_and(|entries| !entries.iter().any(shows))
 }
 
+/// How a replacement ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Replaced {
+    /// The entry links the new post.
+    Done,
+    /// The entry links a private post while the public one it was to replace
+    /// is still on the Hub, which the user has to be told.
+    PublicLeft,
+    /// The entry is as it was, as far as it could be kept so.
+    Failed,
+}
+
 /// Records the link of an uploaded post on its entry and deletes the post it
-/// replaces. Answers whether the entry is now linked as asked:
+/// replaces.
 /// - No entry holds the new link afterwards (the entry was overwritten or
 ///   deleted during the upload, or the link could not be recorded): the new
 ///   post is deleted and the old one stays.
 /// - A public post replaced by a private one cannot be deleted: it is still
 ///   public, so the old link is put back and the new post deleted. When the
 ///   link cannot be put back, both posts stay.
+/// - A public post replaced by a private one stays where another entry shows
+///   it, or where the entries cannot be read.
 pub async fn replace_link(
     posts: &impl Posts,
     entries: &impl Entries,
     entry: &str,
     old: Option<&HubLink>,
     next: &HubLink,
-) -> bool {
+) -> Replaced {
+    // Whether the replacement is to take a post out of public sight.
+    let hides = matches!((old, next), (Some(HubLink::Public(_)), HubLink::Private(_)));
+    let linked = if hides { Replaced::PublicLeft } else { Replaced::Done };
     let recorded = entries.link(entry, next);
     // Read after the write, so it shows what an overwrite made meanwhile took
     // over: the old link if it came first, the new one if it came second.
     // Unknown which post is linked: neither is deleted.
-    let Some(listed) = entries.list() else { return recorded };
+    let Some(listed) = entries.list() else {
+        return if recorded { linked } else { Replaced::Failed };
+    };
     let holds = |entry: &&Linked| entry.own.as_ref().is_some_and(|own| own.same_post(next));
     let holders: Vec<&str> = listed.iter().filter(holds).map(|entry| entry.id.as_str()).collect();
     if holders.is_empty() {
         posts.delete(next).await;
-        return false;
+        return Replaced::Failed;
     }
-    let Some(old) = old else { return true };
+    let Some(old) = old else { return Replaced::Done };
     let shows = |entry: &Linked| entry.shown.as_ref().is_some_and(|shown| shown.same_post(old));
-    if listed.iter().any(shows) || posts.delete(old).await {
-        return true;
+    if listed.iter().any(shows) {
+        return linked;
     }
-    if !matches!((old, next), (HubLink::Public(_), HubLink::Private(_))) {
-        return true;
+    if posts.delete(old).await || !hides {
+        return Replaced::Done;
     }
     for holder in holders {
         entries.link(holder, old);
@@ -135,8 +154,9 @@ pub async fn replace_link(
     let holds = |entry: &Linked| entry.own.as_ref().is_some_and(|own| own.same_post(next));
     if entries.list().is_some_and(|after| !after.iter().any(holds)) {
         posts.delete(next).await;
+        return Replaced::Failed;
     }
-    false
+    Replaced::PublicLeft
 }
 
 #[cfg(test)]

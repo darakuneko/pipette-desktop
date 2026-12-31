@@ -20,6 +20,7 @@ mod comparison;
 mod composition;
 mod config_ops;
 mod controls;
+mod dead_keys;
 mod dialogs;
 mod entropy;
 mod guide;
@@ -50,6 +51,7 @@ mod zoomed;
 use gpui_kit::{App, Global, KeyBinding, NoAction};
 
 pub use closer::TypingCloser;
+pub use dead_keys::{Dead, DeadKeys};
 pub use entropy::SystemEntropy;
 pub use keys::key_event;
 pub use ports::{TypingPorts, TypingStore};

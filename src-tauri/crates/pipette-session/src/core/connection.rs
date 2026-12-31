@@ -16,7 +16,10 @@ use pipette_vial::{
 use super::link::{Link, Policy, ProbeLink};
 use super::matrix::MatrixState;
 use super::unlock::UnlockState;
-use super::{Conn, Core, DEVICE_POLL_INTERVAL_MS, EditError, EditResult, MAX_FAILED_REQUESTS, protocol_of};
+use super::{
+    Conn, Core, DEVICE_POLL_INTERVAL_MS, EditError, EditResult, MAX_FAILED_REQUESTS, REOPEN_AFTER,
+    protocol_of, quiet_wait,
+};
 use crate::keyboard::{Keyboard, Mode, geometry, layout_of, probe_geometry};
 use crate::ports::Device;
 use crate::recording::Recording;
@@ -62,7 +65,7 @@ impl Core {
         }
         self.restore.give_up();
         self.error = None;
-        self.shared.failures.store(0, Ordering::SeqCst);
+        self.forget_failures();
         self.begin_connection();
         self.conn = Conn::Connecting { device: device.clone(), stage: ConnectStage::Opening, reply };
         self.publish_now();
@@ -295,7 +298,7 @@ impl Core {
         if device_open {
             self.step(|core| core.deps.device.close_device());
         }
-        self.shared.failures.store(0, Ordering::SeqCst);
+        self.forget_failures();
         self.shared.cut.store(false, Ordering::SeqCst);
         self.keyboard = None;
         self.file = None;
@@ -311,12 +314,80 @@ impl Core {
         }
     }
 
-    /// Leaves a keyboard that has stopped answering, though its path is
-    /// still listed.
-    pub(crate) fn check_lost(&mut self) {
-        if self.device_open() && self.shared.failures.load(Ordering::SeqCst) >= MAX_FAILED_REQUESTS {
-            log::warn!("The keyboard does not answer and is given up");
-            self.teardown(ConnectionError::Cancelled);
+    fn forget_failures(&mut self) {
+        self.shared.silent.store(0, Ordering::SeqCst);
+        self.shared.broken.store(0, Ordering::SeqCst);
+        self.handle_closed = false;
+        self.reopen_tries = 0;
+        self.reopen_at = 0;
+        self.ask_again_at = 0;
+    }
+
+    /// Sees to a handle that refused `refused` requests in a row, though its
+    /// path is still listed: a connect under way is given up, and the path of
+    /// an open keyboard is opened again. A keyboard that only says nothing, as
+    /// one busy with a macro, is waited for.
+    pub(crate) fn check_handle(&mut self, refused: u32) {
+        if self.shared.aborting() {
+            return;
+        }
+        let broken = self.shared.broken.load(Ordering::SeqCst);
+        match self.conn {
+            Conn::Connecting { .. } if broken >= MAX_FAILED_REQUESTS => {
+                log::warn!("The keyboard cannot be reached and is given up");
+                self.teardown(ConnectionError::Cancelled);
+            }
+            Conn::Open { mode: Mode::Device, .. }
+                if (broken >= refused || self.handle_closed) && self.mono() >= self.reopen_at =>
+            {
+                self.reopen();
+            }
+            _ => {}
+        }
+    }
+
+    /// Opens the keyboard's path again and keeps everything, when the keyboard
+    /// there gives the same uid.
+    fn reopen(&mut self) {
+        let Some(device) = self.connected_device().cloned() else { return };
+        let Some(uid) = self.keyboard.as_ref().map(|k| k.uid()) else { return };
+        self.handle_closed = true;
+        self.deps.device.close_device();
+        let opened = match self.deps.device.open_device(&device) {
+            // It has gone from the path.
+            Ok(false) => return self.teardown(ConnectionError::Cancelled),
+            Ok(true) => true,
+            Err(_) => false,
+        };
+        match opened.then(|| self.once.get_keyboard_id().ok()).flatten() {
+            Some(id) if id.uid == uid => {
+                log::info!("The keyboard's path was opened again");
+                self.forget_failures();
+                self.read_lock_state();
+            }
+            Some(_) => {
+                log::warn!("Another keyboard is at the path of the open one");
+                self.teardown(ConnectionError::Cancelled);
+            }
+            None => {
+                // Nothing more goes to a handle that has not said which
+                // keyboard it is on.
+                self.deps.device.close_device();
+                self.reopen_tries += 1;
+                self.reopen_at = self.mono() + quiet_wait(self.reopen_tries);
+            }
+        }
+    }
+
+    /// Whether the open keyboard is still where it was. With the handle closed
+    /// until the path can be opened again, the list tells.
+    fn still_there(&mut self) -> bool {
+        match self.connected_device() {
+            Some(device) if self.handle_closed => {
+                let listed = self.deps.device.list_devices();
+                listed.map_or(true, |devices| devices.iter().any(|d| d.path == device.path))
+            }
+            _ => matches!(self.deps.device.is_device_open(), Ok(true)),
         }
     }
 
@@ -369,10 +440,11 @@ impl Core {
                 }
             }
             if self.device_open() {
-                if !matches!(self.deps.device.is_device_open(), Ok(true)) {
-                    self.teardown(ConnectionError::Cancelled);
-                } else {
+                if self.still_there() {
+                    self.check_handle(REOPEN_AFTER);
                     self.check_answering();
+                } else {
+                    self.teardown(ConnectionError::Cancelled);
                 }
             }
         }
@@ -387,12 +459,24 @@ impl Core {
     }
 
     /// Asks an idle keyboard for its status: a handle left dead by a replug
-    /// at the same path only shows when something is sent.
+    /// at the same path only shows when something is sent. One that says
+    /// nothing is asked less and less often.
     fn check_answering(&mut self) {
-        let idle = self.mono().saturating_sub(self.shared.last_answer.load(Ordering::SeqCst));
-        if self.live() && idle >= DEVICE_POLL_INTERVAL_MS && !self.shared.aborting() {
+        let now = self.mono();
+        let idle = now.saturating_sub(self.shared.last_answer.load(Ordering::SeqCst));
+        let waiting = self.shared.silent.load(Ordering::SeqCst) > 0 && now < self.ask_again_at;
+        if self.live()
+            && !self.handle_closed
+            && !waiting
+            && idle >= DEVICE_POLL_INTERVAL_MS
+            && !self.shared.aborting()
+        {
             // The failures are counted by the link.
             drop(self.once.get_unlock_status());
+            self.ask_again_at = match self.shared.silent.load(Ordering::SeqCst) {
+                0 => 0,
+                silent => self.mono() + quiet_wait(silent),
+            };
         }
     }
 

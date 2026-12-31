@@ -7,6 +7,7 @@ use tiny_skia::{
 };
 use ttf_parser::Face;
 
+use super::card_text::{Glyph, SystemFonts};
 use super::raster::{Fonts, ThumbnailError, glyph, jpeg};
 
 const WIDTH: u32 = 800;
@@ -27,42 +28,62 @@ fn paint(rgb: u32) -> Paint<'static> {
     paint
 }
 
-fn advance(face: &Face, c: char, size: f32) -> f32 {
-    let units = face.glyph_index(c).and_then(|id| face.glyph_hor_advance(id)).unwrap_or(0);
-    f32::from(units) * size / f32::from(face.units_per_em())
+/// A face of the card and the system's fonts behind it.
+struct Type<'a> {
+    face: &'a Face<'a>,
+    bold: bool,
+    system: &'a mut SystemFonts,
 }
 
-fn width(face: &Face, text: &str, size: f32) -> f32 {
-    text.chars().map(|c| advance(face, c, size)).sum()
-}
-
-/// `text`, or as much of it as fits `max` with an ellipsis.
-fn truncated(face: &Face, text: &str, size: f32, max: f32) -> String {
-    if width(face, text, size) <= max {
-        return text.to_owned();
-    }
-    let mut kept: String = text.to_owned();
-    while kept.pop().is_some() {
-        if width(face, &kept, size) + advance(face, '\u{2026}', size) <= max {
-            break;
+impl Type<'_> {
+    fn glyph(&mut self, c: char) -> Option<Glyph> {
+        match self.face.glyph_index(c) {
+            Some(id) => Some(Glyph {
+                path: glyph(self.face, c),
+                units_per_em: f32::from(self.face.units_per_em()),
+                advance: f32::from(self.face.glyph_hor_advance(id).unwrap_or(0)),
+            }),
+            None => self.system.glyph(c, self.bold),
         }
     }
-    kept.push('\u{2026}');
-    kept
-}
 
-/// Writes `text` with its baseline starting at `(x, y)`.
-fn write(pixmap: &mut Pixmap, face: &Face, text: &str, y: f32, size: f32, rgb: u32) {
-    let ink = paint(rgb);
-    let scale = size / f32::from(face.units_per_em());
-    let mut x = LEFT;
-    for c in text.chars() {
-        if let Some(path) = glyph(face, c) {
-            // A glyph's y goes up.
-            let at = Transform::from_row(scale, 0., 0., -scale, x, y);
-            pixmap.fill_path(&path, &ink, FillRule::Winding, at, None);
+    fn advance(&mut self, c: char, size: f32) -> f32 {
+        self.glyph(c).map_or(0., |glyph| glyph.advance * size / glyph.units_per_em)
+    }
+
+    fn width(&mut self, text: &str, size: f32) -> f32 {
+        text.chars().map(|c| self.advance(c, size)).sum()
+    }
+
+    /// `text`, or as much of it as fits `max` with an ellipsis.
+    fn truncated(&mut self, text: &str, size: f32, max: f32) -> String {
+        if self.width(text, size) <= max {
+            return text.to_owned();
         }
-        x += advance(face, c, size);
+        let mut kept: String = text.to_owned();
+        while kept.pop().is_some() {
+            if self.width(&kept, size) + self.advance('\u{2026}', size) <= max {
+                break;
+            }
+        }
+        kept.push('\u{2026}');
+        kept
+    }
+
+    /// Writes `text` with its baseline starting at `(LEFT, y)`.
+    fn write(&mut self, pixmap: &mut Pixmap, text: &str, y: f32, size: f32, rgb: u32) {
+        let ink = paint(rgb);
+        let mut x = LEFT;
+        for c in text.chars() {
+            let Some(glyph) = self.glyph(c) else { continue };
+            let scale = size / glyph.units_per_em;
+            if let Some(path) = &glyph.path {
+                // A glyph's y goes up.
+                let at = Transform::from_row(scale, 0., 0., -scale, x, y);
+                pixmap.fill_path(path, &ink, FillRule::Winding, at, None);
+            }
+            x += glyph.advance * scale;
+        }
     }
 }
 
@@ -90,13 +111,15 @@ pub fn analyze_card(
     }
     fill(&mut pixmap, HEIGHT as f32, &background);
     fill(&mut pixmap, 6., &paint(0x0ea5e9));
-    let (regular, bold) = (&fonts.regular, &fonts.bold);
-    write(&mut pixmap, bold, "Analytics", 96., 44., 0xe2e8f0);
-    let name = truncated(bold, keyboard, 30., (WIDTH as f32) - LEFT * 2.);
-    write(&mut pixmap, bold, &name, 152., 30., 0xcbd5e1);
-    write(&mut pixmap, regular, range, 220., 22., 0x94a3b8);
-    write(&mut pixmap, regular, device, 252., 22., 0x94a3b8);
-    write(&mut pixmap, bold, &total.to_string(), 380., 64., 0xf1f5f9);
-    write(&mut pixmap, regular, "keystrokes", 410., 22., 0x94a3b8);
+    let mut system = SystemFonts::default();
+    let mut bold = Type { face: &fonts.bold, bold: true, system: &mut system };
+    bold.write(&mut pixmap, "Analytics", 96., 44., 0xe2e8f0);
+    let name = bold.truncated(keyboard, 30., (WIDTH as f32) - LEFT * 2.);
+    bold.write(&mut pixmap, &name, 152., 30., 0xcbd5e1);
+    bold.write(&mut pixmap, &total.to_string(), 380., 64., 0xf1f5f9);
+    let mut regular = Type { face: &fonts.regular, bold: false, system: &mut system };
+    regular.write(&mut pixmap, range, 220., 22., 0x94a3b8);
+    regular.write(&mut pixmap, device, 252., 22., 0x94a3b8);
+    regular.write(&mut pixmap, "keystrokes", 410., 22., 0x94a3b8);
     jpeg(&pixmap, QUALITY)
 }

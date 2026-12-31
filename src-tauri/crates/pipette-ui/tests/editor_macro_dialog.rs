@@ -12,7 +12,10 @@ use std::time::Duration;
 use common::part;
 use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{App, Entity, KeyDownEvent, KeyUpEvent, Keystroke, TestAppContext, Window, point, px};
+use gpui_kit::{
+    App, Capslock, Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent,
+    TestAppContext, Window, point, px,
+};
 use picker_support::{Fixture, Shown, show, table};
 use pipette_keyboard_data::MacroAction;
 use pipette_ui::editors::macros::{MacroDialog, MacroDialogEvent, MacroDialogProps};
@@ -262,6 +265,52 @@ fn a_long_press_is_recorded_as_down_and_up(cx: &mut TestAppContext) {
     key(cx, &ui, "a", false);
     ui.press_id(cx, "macro-record");
     assert_eq!(actions(cx, &ui), [MacroAction::Down(vec![4]), MacroAction::Up(vec![4])]);
+}
+
+/// Caps Lock is told by its state, not as a key.
+#[gpui_kit::test]
+fn a_press_of_caps_lock_is_recorded_from_its_state(cx: &mut TestAppContext) {
+    let ui = open!(cx, empty());
+    let caps = |cx: &mut TestAppContext, modifiers: Modifiers, on: bool| {
+        gpui_kit::VisualTestContext::from_window(ui.window.into(), cx)
+            .simulate_event(ModifiersChangedEvent { modifiers, capslock: Capslock { on } });
+        ui.frame(cx);
+    };
+    ui.press_id(cx, "macro-record");
+    caps(cx, Modifiers::none(), true);
+    caps(cx, Modifiers::none(), false);
+    // A state that differs as a modifier changes was changed elsewhere.
+    caps(cx, Modifiers::shift(), true);
+    caps(cx, Modifiers::none(), true);
+    // So was one first told after the window was away.
+    gpui_kit::VisualTestContext::from_window(ui.window.into(), cx).deactivate_window();
+    ui.frame(cx);
+    ui.with(cx, |window, _| window.activate_window());
+    ui.frame(cx);
+    caps(cx, Modifiers::none(), false);
+    ui.press_id(cx, "macro-record");
+    let tap = |code| MacroAction::Tap(vec![code]);
+    assert_eq!(actions(cx, &ui), [tap(0x39), tap(0x39), tap(0xe1)]);
+}
+
+/// macOS reports no release of a key while Command is held.
+#[gpui_kit::test]
+fn a_release_of_command_closes_the_keys_whose_releases_never_came(cx: &mut TestAppContext) {
+    let ui = open!(cx, empty());
+    let command = |cx: &mut TestAppContext, held: bool| {
+        let modifiers = if held { Modifiers::command() } else { Modifiers::none() };
+        gpui_kit::VisualTestContext::from_window(ui.window.into(), cx).simulate_modifiers_change(modifiers);
+        ui.frame(cx);
+    };
+    ui.press_id(cx, "macro-record");
+    for _ in 0..2 {
+        command(cx, true);
+        key(cx, &ui, "cmd-v", true);
+        command(cx, false);
+    }
+    ui.press_id(cx, "macro-record");
+    let shortcut = [MacroAction::Down(vec![0xe3]), MacroAction::Tap(vec![0x19]), MacroAction::Up(vec![0xe3])];
+    assert_eq!(actions(cx, &ui), [shortcut.clone(), shortcut].concat());
 }
 
 #[gpui_kit::test]

@@ -388,14 +388,12 @@ impl FilterModal {
 
     fn popover(&self, id: &'static str, name: SharedString, cx: &mut Context<Self>) -> Popover {
         let view = cx.entity();
-        Popover::new(id, name, self.anchor).align(PopoverAlign::End).consume_outside_press().on_close(
-            move |_, cx| {
-                view.update(cx, |this, cx| {
-                    this.open = None;
-                    cx.notify();
-                });
-            },
-        )
+        Popover::new(id, name, self.anchor).align(PopoverAlign::End).on_close(move |_, cx| {
+            view.update(cx, |this, cx| {
+                this.open = None;
+                cx.notify();
+            });
+        })
     }
 
     /// The multi-select `picker` over `selected`.
@@ -429,12 +427,12 @@ impl FilterModal {
                 let view = cx.entity();
                 let checked = selected.contains(&value);
                 let selected = selected.to_vec();
-                Checkbox::new(SharedString::from(format!("{id}-option-{value}")), label, checked).on_change(
-                    move |_, window, cx| {
+                Checkbox::new(SharedString::from(format!("{id}-option-{value}")), label, checked)
+                    .native()
+                    .on_change(move |_, window, cx| {
                         let next = toggle_selection(&selected, &value);
                         view.update(cx, |this, cx| this.change(window, cx, |draft| set(draft, next)));
-                    },
-                )
+                    })
             });
             let boxes: Vec<Checkbox> = boxes.collect();
             self.popover("analyze-multi-select", name, cx).child(

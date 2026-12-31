@@ -146,15 +146,19 @@ fn render(list: List, trigger: Bounds<Pixels>, window: &mut Window, cx: &mut App
             window.prevent_default();
             cx.stop_propagation();
         })
-        // A press elsewhere closes the list and goes no further, so that one
-        // press does not also close the modal around it.
+        // A form's list is a native `<select>`: a press elsewhere closes it and
+        // goes no further, so that one press does not also close the modal
+        // around it. The footer's is the app's own, whose press goes on to what
+        // is under it.
         .on_mouse_down_out(move |event, window, cx| {
             // A press on the trigger is the trigger's to handle.
             if trigger.contains(&event.position) || layers::covered_at(layer, event.position, window, cx) {
                 return;
             }
-            window.prevent_default();
-            cx.stop_propagation();
+            if !footer {
+                window.prevent_default();
+                cx.stop_propagation();
+            }
             outside.update(cx, State::close);
         })
         .child(with_scrollbar(child_id(&id, "scrollbar"), &scroll, rows))

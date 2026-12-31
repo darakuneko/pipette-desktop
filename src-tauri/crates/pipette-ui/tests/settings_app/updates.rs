@@ -9,7 +9,6 @@ use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-#[cfg(unix)]
 use std::sync::Arc;
 
 use gpui_kit::TestAppContext;
@@ -40,11 +39,11 @@ impl Drop for Server {
 
 fn server() -> Option<Server> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let tsx = root.join("node_modules/tsx/dist/cli.mjs");
-    let started = tsx.exists().then(|| {
+    // Node itself with tsx's loader, one process: killing it stops the server
+    // (the tsx binary would leave its Node child running).
+    let started = root.join("node_modules/tsx").exists().then(|| {
         Command::new("node")
-            .arg(&tsx)
-            .arg("scripts/fake-update/server.ts")
+            .args(["--import", "tsx", "scripts/fake-update/server.ts"])
             .current_dir(&root)
             .stdout(Stdio::piped())
             .spawn()
@@ -270,6 +269,25 @@ fn a_file_that_does_not_verify_is_told_and_nothing_quits(cx: &mut TestAppContext
     rig.click(cx, "update-modal-install");
     rig.wait(cx, "the quit", |_, cx| quit_finished(cx));
     assert!(record.exists());
+}
+
+#[gpui_kit::test]
+fn a_program_that_cannot_be_replaced_is_told_at_once_and_stays(cx: &mut TestAppContext) {
+    let Some(server) = server() else { return };
+    server.release(NEW, "none");
+    let rig = start(cx, "");
+    let record = point(cx, &rig, &server);
+    let denied: updates::Check =
+        Arc::new(|_| Err(pipette_update::UpdateError::Io(std::io::ErrorKind::PermissionDenied.into())));
+    cx.update(|cx| updates::model(cx).update(cx, |model, _| model.set_check(denied)));
+    open_about(cx, &rig);
+    rig.click_in(cx, "settings-panel", "about-update-open");
+    rig.click(cx, "update-modal-install");
+    rig.wait_for(cx, "update-modal-error");
+    assert_eq!(rig.label(cx, "update-modal-error"), "Pipette cannot write to the folder it is installed in.");
+    assert!(rig.exists(cx, "update-modal-release-link"));
+    assert!(!record.exists() && !quit_finished(cx));
+    assert!(!server.ask("GET", "/__control/requests", "").contains("/download/"), "it was downloaded");
 }
 
 /// Writes a file when dropped: stands for the single instance.

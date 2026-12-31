@@ -32,9 +32,10 @@ use gpui_kit::{
     AnyElement, App, Context, ElementId, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement, Refineable as _, Rems, RenderOnce, Role, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, TestSupportExt as _, WeakFocusHandle, Window,
-    anchored, deferred, div, prelude::*, relative,
+    anchored, div, prelude::*, relative,
 };
 
+use super::cached::layered;
 use super::layers::{self, Layer, LayerKind};
 use super::scroll::scroll_area;
 use super::select::FORM_SELECT_CONTEXT;
@@ -346,7 +347,8 @@ impl RenderOnce for Modal {
             .w(area.size.width)
             .h(area.size.height)
             .bg(backdrop())
-            // A press that closes a popover does not close the modal too.
+            // A press that closes a popover or a list does not close the modal
+            // too.
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 press.set(!layers::has_popover(window, cx));
             })
@@ -359,7 +361,7 @@ impl RenderOnce for Modal {
             })
             .child(panel);
 
-        deferred(anchored().position(area.origin).child(overlay))
+        layered(anchored().position(area.origin).child(overlay))
             .with_priority(layers::priority(layer, window, cx))
     }
 }

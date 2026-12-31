@@ -240,6 +240,8 @@ pub struct Stub {
     /// The saved conditions and their texts.
     pub conditions: Mutex<Vec<(SavedCondition, String)>>,
     pub changes: Mutex<Vec<ConditionChange>>,
+    /// While set, every change of the saved conditions fails with it.
+    pub refusal: Mutex<Option<ConditionError>>,
 }
 
 impl Stub {
@@ -302,6 +304,9 @@ impl SavedConditions for Stub {
 
     fn change(&self, _: String, change: ConditionChange) -> Answer<Result<(), ConditionError>> {
         lock(&self.changes).push(change.clone());
+        if let Some(refusal) = *lock(&self.refusal) {
+            return Box::pin(async move { Err(refusal) });
+        }
         let mut list = lock(&self.conditions);
         match change {
             ConditionChange::Save { json, label, summary, replace } => {

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.145",
+  "version": "0.1.146",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -2022,6 +2022,7 @@
     "updating": "更新中...",
     "updateSuccess": "更新しました",
     "updateFailed": "更新に失敗しました",
+    "publicPostLeft": "公開の投稿は Pipette Hub に残っています。",
     "syncSuccess": "同期しました",
     "syncFailed": "同期に失敗しました",
     "removeFromHub": "削除",

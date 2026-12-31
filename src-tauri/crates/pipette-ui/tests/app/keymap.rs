@@ -83,6 +83,13 @@ fn swaps_keys_by_dragging_and_undoes(cx: &mut TestAppContext) {
     rig.settled(cx);
     rig.press(cx, "ctrl-z");
     rig.wait(cx, "the undo", |rig, _| rig.plug.key(0, 0, 0) == a);
+    rig.settled(cx);
+    // Command does what Control does, as on macOS.
+    rig.press(cx, "cmd-shift-z");
+    rig.wait(cx, "the redo", |rig, _| rig.plug.key(0, 0, 0) == b);
+    rig.settled(cx);
+    rig.press(cx, "cmd-z");
+    rig.wait(cx, "the undo", |rig, _| rig.plug.key(0, 0, 0) == a);
 }
 
 #[gpui_kit::test]

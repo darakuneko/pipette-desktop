@@ -17,7 +17,7 @@ use pipette_keyboard_stores::{
 use pipette_services::hub::Hub;
 
 use super::confirm::{self, Upload, Visibility};
-use super::replace::{Entries, HubLink, Linked, Posts as _, PrivateLink, replace_link};
+use super::replace::{Entries, HubLink, Linked, Posts as _, PrivateLink, Replaced, replace_link};
 use super::{HubModel, now_ms, outcome};
 use crate::state::packs::Message;
 
@@ -70,6 +70,17 @@ pub(super) struct Failure {
 }
 
 pub(super) type Done = Result<&'static str, Failure>;
+
+/// What an action that replaced a post answers: `done`, what is told of a
+/// public post left behind, or `failed`.
+pub(super) fn replacement(replaced: Replaced, done: &'static str, failed: &'static str) -> Done {
+    let failure = |fallback| Err(Failure { error: String::new(), fallback });
+    match replaced {
+        Replaced::Done => Ok(done),
+        Replaced::PublicLeft => failure("hub.publicPostLeft"),
+        Replaced::Failed => failure(failed),
+    }
+}
 
 /// The post a favorite's entry links.
 pub fn link_of(entry: &pipette_entry_store::Entry) -> Option<HubLink> {
@@ -224,11 +235,8 @@ impl Post {
         }
         // Uploaded first, so that a failed upload leaves the entry as it was.
         let Some(next) = self.create(upload).await.map_err(fail)? else { return Ok("hub.updateSuccess") };
-        if replace_link(self.hub.token(), &self.store, &self.id, Some(current), &next).await {
-            Ok("hub.updateSuccess")
-        } else {
-            Err(fail(String::new()))
-        }
+        let replaced = replace_link(self.hub.token(), &self.store, &self.id, Some(current), &next).await;
+        replacement(replaced, "hub.updateSuccess", "hub.updateFailed")
     }
 
     async fn remove(&self, current: &HubLink) -> Done {

@@ -4,8 +4,8 @@
 //! and on Escape.
 //!
 //! The caller draws it while it is open. A press outside goes on to what is
-//! under it, as in the React popover, except over a modal's backdrop, which
-//! the first press does not close; see [`Popover::consume_outside_press`].
+//! under it, as in the React popover; a modal's backdrop under it sees for
+//! itself that the same press does not close the modal too.
 
 use std::rc::Rc;
 
@@ -13,11 +13,12 @@ use gpui_kit::base::ElementExt as _;
 use gpui_kit::{
     Anchor, AnyElement, App, Bounds, Context, ElementId, InteractiveElement as _, IntoElement, ParentElement,
     Pixels, Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Subscription, TestSupportExt as _, Window, anchored, deferred, div, point,
-    prelude::*, relative,
+    StyleRefinement, Styled, Subscription, TestSupportExt as _, Window, anchored, div, point, prelude::*,
+    relative,
 };
 
 use super::RemStyled as _;
+use super::cached::layered;
 use super::layers::{self, LayerKind};
 use super::surface::surface_text;
 use crate::metrics::{Elevation, RADIUS_LG, TEXT_BASE, VIEWPORT_MARGIN_PX, to_pixels};
@@ -53,7 +54,6 @@ pub struct Popover {
     align: PopoverAlign,
     offset: f32,
     match_anchor_width: bool,
-    consume: bool,
     on_close: Option<CloseHandler>,
     style: StyleRefinement,
     children: Vec<AnyElement>,
@@ -70,7 +70,6 @@ impl Popover {
             align: PopoverAlign::default(),
             offset: OFFSET_PX,
             match_anchor_width: false,
-            consume: false,
             on_close: None,
             style: StyleRefinement::default(),
             children: Vec::new(),
@@ -96,12 +95,6 @@ impl Popover {
     /// At least as wide as the anchor.
     pub fn match_anchor_width(mut self) -> Self {
         self.match_anchor_width = true;
-        self
-    }
-
-    /// The press that closes the popover does nothing else.
-    pub fn consume_outside_press(mut self) -> Self {
-        self.consume = true;
         self
     }
 
@@ -174,9 +167,6 @@ impl RenderOnce for Popover {
             (PopoverSide::Above, false) => (Anchor::BottomLeft, point(x, anchor.top() - gap)),
             (PopoverSide::Above, true) => (Anchor::BottomRight, point(x, anchor.top() - gap)),
         };
-        // Over a modal, a press that closes the popover must not also close
-        // the modal; the modal's backdrop sees to that itself.
-        let consume = self.consume;
 
         let mut surface = surface_text(div(), TEXT_BASE, relative(1.5), window, cx)
             .id(self.id.clone())
@@ -201,10 +191,6 @@ impl RenderOnce for Popover {
                 if anchor.contains(&event.position) || layers::covered_at(layer, event.position, window, cx) {
                     return;
                 }
-                if consume {
-                    window.prevent_default();
-                    cx.stop_propagation();
-                }
                 if let Some(close) = &on_close {
                     close(window, cx);
                 }
@@ -212,7 +198,7 @@ impl RenderOnce for Popover {
             .on_prepaint(move |bounds, window, cx| layers::set_bounds(layer, bounds, window, cx));
 
         let margin = to_pixels(VIEWPORT_MARGIN_PX, window);
-        deferred(
+        layered(
             anchored().anchor(corner).position(position).snap_to_window_with_margin(margin).child(surface),
         )
         .with_priority(layers::priority(layer, window, cx))

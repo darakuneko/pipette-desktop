@@ -27,6 +27,8 @@ pub enum Upload {
 pub struct Question {
     /// How the post that is updated is shown; `None` for a new one.
     pub current: Option<Visibility>,
+    /// The post can only stay public.
+    pub public_only: bool,
     pub chosen: Visibility,
     pub days: u32,
 }
@@ -76,8 +78,18 @@ impl UploadConfirm {
         cx: &mut Context<Self>,
     ) {
         let chosen = current.unwrap_or(Visibility::Public);
-        self.open = Some((Question { current, chosen, days: DEFAULT_DAYS }, Box::new(reply)));
+        let question = Question { current, public_only: false, chosen, days: DEFAULT_DAYS };
+        self.open = Some((question, Box::new(reply)));
         cx.notify();
+    }
+
+    /// [`Self::ask`] about the update of a public post that is not to be made
+    /// private.
+    pub fn ask_public(&mut self, reply: impl FnOnce(Upload, &mut App) + 'static, cx: &mut Context<Self>) {
+        self.ask(Some(Visibility::Public), reply, cx);
+        if let Some((question, _)) = &mut self.open {
+            question.public_only = true;
+        }
     }
 
     pub fn choose(&mut self, visibility: Visibility, cx: &mut Context<Self>) {

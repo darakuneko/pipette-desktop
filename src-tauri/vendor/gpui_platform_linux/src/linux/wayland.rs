@@ -1,3 +1,4 @@
+// Modified for Pipette from gpui_platform_linux 0.3.0 (Apache-2.0).
 mod client;
 mod clipboard;
 mod cursor;
@@ -10,6 +11,7 @@ mod window;
 pub mod layer_shell;
 
 pub(crate) use client::*;
+pub use window::set_window_hidden;
 
 use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::Shape;
 

@@ -47,8 +47,11 @@ pub(crate) struct Shared {
     pub(crate) quit: Arc<AtomicBool>,
     /// A request failed while giving up: nothing more waits for the device.
     pub(crate) cut: AtomicBool,
-    /// Requests that failed in a row.
-    pub(crate) failures: AtomicU32,
+    /// Requests in a row the keyboard did not answer in time.
+    pub(crate) silent: AtomicU32,
+    /// Requests in a row the handle refused at once, as one does that a replug
+    /// or a suspend has left behind.
+    pub(crate) broken: AtomicU32,
     /// When the device last answered, on the monotonic clock.
     pub(crate) last_answer: AtomicU64,
     not_responding: AtomicBool,
@@ -78,7 +81,8 @@ impl Shared {
             served: AtomicU64::new(0),
             quit: Arc::default(),
             cut: AtomicBool::new(false),
-            failures: AtomicU32::new(0),
+            silent: AtomicU32::new(0),
+            broken: AtomicU32::new(0),
             last_answer: AtomicU64::new(0),
             not_responding: AtomicBool::new(false),
             rewriting: Arc::default(),

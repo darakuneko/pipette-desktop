@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Closing the last window, and the quit sequence every way out goes through:
+//! Closing the window, and the quit sequence every way out goes through:
 //! the session's shutdown, the recorder drained and the services' quit, then
 //! the app ends.
 //!
@@ -13,12 +13,13 @@
 //! nothing.
 
 use std::any::Any;
+use std::sync::Arc;
 
-use gpui_kit::{App, Global};
+use gpui_kit::{App, AppContext as _, Global, Task, Window};
 use pipette_services::shutdown::{ExitDecision, MARKER_TIMEOUT, QUIT_DEADLINE, record_interruption};
 use tokio::task::JoinError;
 
-use super::{app_state, window};
+use super::{AppState, app_state, startup_failure, window};
 
 /// Set when the quit starts, for the window to stop looking usable.
 #[derive(Default)]
@@ -99,6 +100,28 @@ pub fn keeps_running_without_windows(cx: &App) -> bool {
     cfg!(target_os = "macos") || app_state(cx).tray.read(cx).is_shown()
 }
 
+/// What a request to close `window` does. While the tray icon can bring it
+/// back it is hidden with all that is open in it, as the Tauri app does; true
+/// lets it close.
+pub fn close_requested(window: &mut Window, cx: &mut App) -> bool {
+    // A window of its own, such as a refusal's, has no app behind it.
+    if !cx.has_global::<AppState>() || is_quitting(cx) || !app_state(cx).tray.read(cx).is_shown() {
+        return true;
+    }
+    if !window::hide(window, cx) {
+        return true;
+    }
+    log::info!("[app] the window is hidden; the app keeps running");
+    false
+}
+
+/// Closes `window`, or hides it ([`close_requested`]).
+pub fn close_window(window: &mut Window, cx: &mut App) {
+    if close_requested(window, cx) {
+        window.remove_window();
+    }
+}
+
 fn window_closed(cx: &mut App) {
     window::save_window_state(cx);
     if !cx.windows().is_empty() || is_quitting(cx) {
@@ -122,7 +145,33 @@ pub fn window_failed(reason: &str, cx: &mut App) {
     eprintln!("Pipette could not open its window: {reason}");
     log::error!("[app] the window could not be opened: {reason}");
     cx.set_global(Failed(true));
-    request_quit(cx);
+    let Some(told) = tell_window_failed(reason, cx) else {
+        return request_quit(cx);
+    };
+    cx.spawn(async move |cx| {
+        told.await;
+        cx.update(|cx| {
+            // A second request would cut the quit sequence short.
+            if !is_quitting(cx) {
+                request_quit(cx);
+            }
+        });
+    })
+    .detach();
+}
+
+/// Shows the message it is given where the user sees it without a window,
+/// and returns once they have. The program sets it; tests have no dialogs.
+pub struct FailureNotice(pub Arc<dyn Fn(&str) + Send + Sync>);
+
+impl Global for FailureNotice {}
+
+/// Tells the user that a window could not be opened because of `reason`; the
+/// task ends once they have seen it. None without a [`FailureNotice`].
+pub(super) fn tell_window_failed(reason: &str, cx: &mut App) -> Option<Task<()>> {
+    let show = Arc::clone(&cx.try_global::<FailureNotice>()?.0);
+    let message = startup_failure::window_message(reason);
+    Some(cx.background_spawn(async move { show(&message) }))
 }
 
 /// Whether the process is to end with a failure.

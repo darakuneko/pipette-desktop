@@ -1,3 +1,4 @@
+// Modified for Pipette from gpui_platform_linux 0.3.0 (Apache-2.0).
 use anyhow::{Context as _, anyhow};
 use ashpd::WindowIdentifier;
 use calloop::{

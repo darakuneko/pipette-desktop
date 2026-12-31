@@ -208,3 +208,28 @@ fn tab_closes_the_list_even_when_the_focus_stays(cx: &mut TestAppContext) {
         assert!(ui.focused(cx, "view"), "the only stop");
     }
 }
+
+fn footer_row(state: &mut Choice, _: &mut Window, cx: &mut Context<Host<Choice>>) -> gpui_kit::AnyElement {
+    div()
+        .absolute()
+        .right(px(10.))
+        .bottom(px(10.))
+        .flex()
+        .gap(px(200.))
+        .child(Button::new("after", "After"))
+        .child(select(state, cx, SelectKind::Footer))
+        .into_any_element()
+}
+
+/// The footer's list is the app's own (`UpwardSelect`), not a native one: the
+/// press that closes it reaches what is under it.
+#[gpui_kit::test]
+fn a_press_beside_the_footers_list_reaches_what_it_is_on(cx: &mut TestAppContext) {
+    init(cx);
+    let ui = open(cx, choice(), footer_row);
+    ui.click(cx, "view");
+    assert!(list_open(&ui, cx));
+    ui.click(cx, "after");
+    assert!(!list_open(&ui, cx));
+    assert!(ui.focused(cx, "after"));
+}

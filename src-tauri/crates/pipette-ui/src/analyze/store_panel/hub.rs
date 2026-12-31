@@ -32,6 +32,7 @@ impl StorePanel {
             prefix: "analyze-filter-store-hub",
             entry: &entry.id,
             link: entry.link.as_ref(),
+            removable: true,
             origin: &hub.origin,
             writes: true,
             orphan: None,

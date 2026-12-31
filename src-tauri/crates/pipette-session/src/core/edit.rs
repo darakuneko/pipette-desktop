@@ -328,6 +328,41 @@ impl Core {
         });
     }
 
+    /// Writes the bits `mask` takes of `data` over what the setting holds now,
+    /// so that a change made meanwhile to its other bits stays. Answers with
+    /// what was written.
+    pub(crate) fn change_qmk_setting(
+        &mut self,
+        qsid: u16,
+        data: Vec<u8>,
+        mask: Vec<u8>,
+        reply: Reply<EditResult<Vec<u8>>>,
+    ) {
+        self.submit_write(move |core, gate| {
+            let result = gate.and_then(|()| {
+                let present = if core.live() {
+                    core.fetch_qmk(qsid)?
+                } else {
+                    let keyboard = core.keyboard.as_ref().ok_or(EditError::NotConnected)?;
+                    keyboard.data.file_qmk_setting(qsid)
+                };
+                let merged: Vec<u8> = data
+                    .iter()
+                    .enumerate()
+                    .map(|(at, &byte)| {
+                        let was = present.get(at).copied().unwrap_or(0);
+                        let taken = mask.get(at).copied().unwrap_or(0);
+                        (was & !taken) | (byte & taken)
+                    })
+                    .collect();
+                core.send(|p| p.qmk_settings_set(qsid, &merged))?;
+                core.store_qmk(qsid, &normalize_qmk_setting_data(qsid, &merged))?;
+                Ok(merged)
+            });
+            reply.send(result);
+        });
+    }
+
     /// Resets the keyboard's settings to their defaults, or a file's to what
     /// it was opened with.
     pub(crate) fn reset_qmk_settings(&mut self, reply: Reply<EditResult>) {

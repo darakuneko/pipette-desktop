@@ -19,7 +19,7 @@ use pipette_session::{Connection, Mode, Snapshot};
 use self::status::TrayStatus;
 use super::config::ConfigModel;
 use super::os::{TrayEvent, TrayPort};
-use super::session::SessionModel;
+use super::session::{Counted, SessionModel};
 use super::{lifecycle, window};
 
 /// How often the counters of a recording are sent at most.
@@ -53,7 +53,7 @@ pub struct TrayModel {
     counters: Option<Task<()>>,
     launch: Launch,
     failure_logged: bool,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 /// The status of a snapshot: a connected keyboard's name (not a dummy or a
@@ -83,6 +83,7 @@ impl TrayModel {
         cx.new(|cx| {
             let subscriptions = [
                 cx.observe(&session, |this: &mut Self, _, cx| this.follow_session(cx)),
+                cx.subscribe(&session, |this: &mut Self, _, _: &Counted, cx| this.follow_status(cx)),
                 cx.observe(&config, |this: &mut Self, config, cx| {
                     let wanted = config.read(cx).flag("trayResident");
                     this.set_wanted(wanted, cx);
@@ -242,7 +243,7 @@ impl TrayModel {
         let prompting = self.session.read(cx).snapshot().unlock.is_some();
         match self.launch {
             Launch::Hidden if prompting => {
-                if window::main_window(cx).is_some() {
+                if window::is_shown(cx) {
                     self.launch = Launch::Done;
                 } else {
                     self.launch = Launch::Unlocking;
@@ -254,7 +255,9 @@ impl TrayModel {
                 if let Some(handle) = window::main_window(cx) {
                     self.launch = Launch::Done;
                     cx.defer(move |cx| {
-                        if let Err(err) = handle.update(cx, |_, window, _| window.remove_window()) {
+                        if let Err(err) =
+                            handle.update(cx, |_, window, cx| lifecycle::close_window(window, cx))
+                        {
                             log::warn!("The window could not be closed: {err}");
                         }
                     });
@@ -267,7 +270,7 @@ impl TrayModel {
 
 /// Brings a window up when there is none and the app is not ending.
 fn open_window_if_none(cx: &mut App) {
-    if window::main_window(cx).is_none() && !lifecycle::is_quitting(cx) {
+    if !window::is_shown(cx) && !lifecycle::is_quitting(cx) {
         window::reveal(cx);
     }
 }

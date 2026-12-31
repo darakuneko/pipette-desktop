@@ -238,7 +238,7 @@ fn a_sequence_that_cannot_start_fails_what_waits() {
 }
 
 #[test]
-fn five_failed_polls_in_a_row_give_the_keyboard_up() {
+fn five_failed_polls_in_a_row_close_the_prompt() {
     let mut h = Harness::connected();
     let mut ticket = pick(&mut h, QK_BOOT_V6);
     h.rig.fail(POLL, 1, 4);
@@ -248,7 +248,7 @@ fn five_failed_polls_in_a_row_give_the_keyboard_up() {
     h.advance(1_000);
     assert!(h.snap().unlock.is_none());
     assert_eq!(ticket.try_take(), Some(Ok(Err(EditError::UnlockCancelled))));
-    assert_eq!(h.snap().connection, Connection::Disconnected);
+    assert_eq!(h.snap().connection.mode(), Some(Mode::Device));
 }
 
 #[test]

@@ -82,6 +82,9 @@ pub struct DataDialog {
     /// The import or export of the app's data, during which the window stays.
     moving: Option<u64>,
     data_imported: Option<Result<(), String>>,
+    /// Why the last export of the app's data failed; shown in place of the
+    /// import's outcome until the next export or import that ends.
+    export_error: Option<String>,
 }
 
 impl EventEmitter<DataEvent> for DataDialog {}
@@ -96,6 +99,7 @@ impl DataDialog {
             number: 0,
             moving: None,
             data_imported: None,
+            export_error: None,
         }
     }
 
@@ -182,9 +186,14 @@ impl DataDialog {
     pub fn answer(&mut self, number: u64, answer: DataAnswer, cx: &mut Context<Self>) {
         if self.moving == Some(number) {
             self.moving = None;
-            // A dialog the user closed leaves the last outcome.
-            if let DataAnswer::DataImported(Some(outcome)) = answer {
-                self.data_imported = Some(outcome);
+            match answer {
+                // A dialog the user closed leaves the last outcome.
+                DataAnswer::DataImported(Some(outcome)) => {
+                    self.data_imported = Some(outcome);
+                    self.export_error = None;
+                }
+                DataAnswer::Done(Err(message)) => self.export_error = Some(message.unwrap_or_default()),
+                _ => {}
             }
             cx.notify();
             return;
@@ -196,6 +205,22 @@ impl DataDialog {
         self.page.waiting = None;
         match (request, answer) {
             (DataRequest::ImportFavorites(_), DataAnswer::Imported(result)) => self.page.imported = result,
+            (DataRequest::ImportFavorites(_), DataAnswer::Done(Err(_))) => {
+                self.page.imported = None;
+                self.page.error = Some("favoriteStore.importFailed".to_owned());
+            }
+            (
+                DataRequest::ExportFavorite { .. } | DataRequest::ExportFavorites(_),
+                DataAnswer::Done(Err(_)),
+            ) => self.page.error = Some("favoriteStore.exportFailed".to_owned()),
+            (DataRequest::ExportSave { format, .. }, DataAnswer::Done(Err(_))) => {
+                let key = match format {
+                    SaveFormat::Vil => "error.saveFailed",
+                    SaveFormat::KeymapC => "error.exportKeymapCFailed",
+                    SaveFormat::Pdf => "error.exportPdfFailed",
+                };
+                self.page.error = Some(key.to_owned());
+            }
             (DataRequest::RenamePost { post, .. }, DataAnswer::Done(Err(_))) => {
                 self.page.post_error = Some((post, "hub.renameFailed"));
             }

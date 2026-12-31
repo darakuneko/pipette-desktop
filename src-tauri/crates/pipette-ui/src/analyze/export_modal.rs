@@ -3,6 +3,7 @@
 //! categories, all of them picked at first, and the write of their files into
 //! a chosen directory, or their upload to the Hub.
 
+use crate::state::pending_writes;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -24,7 +25,7 @@ use crate::assets::IconName;
 use crate::components::{Button, ButtonVariant, IconButton, Modal, RemStyled as _};
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, MODAL_NOTIFY, RADIUS_2XL, RADIUS_MD, TEXT_SM, TEXT_XS, space};
-use crate::theme::{ActivePalette as _, color::with_alpha};
+use crate::theme::{ActivePalette as _, Palette, color::with_alpha};
 
 pub enum ExportEvent {
     Close,
@@ -124,6 +125,7 @@ impl ExportModal {
             self.picked(),
         );
         let built = cx.background_executor().spawn(build);
+        let writes = pending_writes(cx);
         cx.spawn(async move |this, cx| {
             let files = built.await;
             let options =
@@ -143,7 +145,7 @@ impl ExportModal {
                 return;
             };
             // A failed write does not stop the others; the first is told.
-            let written = cx.background_executor().spawn(async move {
+            let written = cx.background_executor().spawn(writes.track(async move {
                 let mut first = None;
                 for file in files {
                     if let Err(err) = write_user_file(&directory.join(&file.name), file.content.as_bytes()) {
@@ -151,7 +153,7 @@ impl ExportModal {
                     }
                 }
                 first
-            });
+            }));
             let failed = written.await;
             let _ = this.update(cx, |this, cx| match failed {
                 Some(error) => this.failed(error, cx),
@@ -248,21 +250,7 @@ impl ExportModal {
             .items_start()
             .w_full()
             .gap(space(1.))
-            .rounded(RADIUS_MD)
-            .border_rem(1.)
-            .px(space(3.))
-            .py(space(2.))
-            .map(|this| {
-                if active {
-                    this.border_color(palette.accent)
-                        .bg(with_alpha(palette.accent, 0.1))
-                        .text_color(palette.content)
-                } else {
-                    this.border_color(palette.edge).text_color(palette.content_muted)
-                }
-            })
             .when(available, |this| this.cursor_pointer())
-            .when(!available, |this| this.opacity(0.6))
             .child(
                 div().text_size(TEXT_SM).line_height(LINE_SM).font_weight(FontWeight::SEMIBOLD).child(name),
             )
@@ -274,12 +262,26 @@ impl ExportModal {
                 cx.notify();
             }));
         match &self.upload {
+            // The card holds the category and the layouts it is made of.
             Some(upload) if picking => {
                 let picker = self.target_picker(upload, cx);
-                div().flex().flex_col().child(button).child(picker).into_any_element()
+                card(div().flex().flex_col().gap(space(1.)), active, &palette)
+                    .child(button)
+                    .child(picker)
+                    .into_any_element()
             }
-            _ => button.into_any_element(),
+            _ => card(button, active, &palette).when(!available, |this| this.opacity(0.6)).into_any_element(),
         }
+    }
+}
+
+/// The look of a category's card (`categoryRowClass`).
+fn card<S: Styled>(element: S, active: bool, palette: &Palette) -> S {
+    let element = element.rounded(RADIUS_MD).border_rem(1.).px(space(3.)).py(space(2.));
+    if active {
+        element.border_color(palette.accent).bg(with_alpha(palette.accent, 0.1)).text_color(palette.content)
+    } else {
+        element.border_color(palette.edge).text_color(palette.content_muted)
     }
 }
 
@@ -335,7 +337,7 @@ impl Render for ExportModal {
             None => (cx.t("analyze.export.confirm"), self.exporting),
         };
         let confirm = Button::new("analyze-export-confirm", label)
-            .variant(ButtonVariant::Format)
+            .variant(ButtonVariant::Filter)
             .disabled(busy || self.picked().is_empty())
             .on_click(cx.listener(|this, _, _, cx| this.confirm(cx)));
         let footer = div()

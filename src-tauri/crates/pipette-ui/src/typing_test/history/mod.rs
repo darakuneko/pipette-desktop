@@ -127,6 +127,8 @@ pub(super) struct HistoryDialog {
     sort: (SortColumn, SortDirection),
     shown: Shown,
     confirm_delete: Option<String>,
+    /// The last CSV export did not reach a file.
+    export_failed: bool,
     rename: Option<Rename>,
     timeline: Option<Timeline>,
     /// The runs with a saved keystroke log.
@@ -168,6 +170,7 @@ impl HistoryDialog {
             sort: (SortColumn::Date, SortDirection::Desc),
             shown: Shown::default(),
             confirm_delete: None,
+            export_failed: false,
             rename: None,
             timeline: None,
             run_ids: HashSet::new(),
@@ -342,7 +345,7 @@ impl HistoryDialog {
         }
     }
 
-    fn export(&self, cx: &mut Context<Self>) {
+    fn export(&mut self, cx: &mut Context<Self>) {
         let csv = pipette_typing_test::history::build_results_csv(&self.shown.filtered);
         let slug = pipette_typing_test::history::export_filter_slug(
             self.tab,
@@ -359,13 +362,30 @@ impl HistoryDialog {
         let start = std::env::home_dir().unwrap_or_else(|| PathBuf::from("."));
         let chosen = cx.prompt_for_new_path(&start, Some(&format!("{name}.csv")));
         let services = Arc::clone(&self.services);
-        cx.spawn(async move |_, _| {
+        self.export_failed = false;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
             // Nothing is written when the dialog is closed.
-            if let Ok(Ok(Some(path))) = chosen.await
-                && !services.export_csv(path.clone(), csv).await
-            {
-                log::warn!("[typing-test] the CSV could not be written to {}", path.display());
-            }
+            let written = match chosen.await {
+                Ok(Ok(Some(path))) => {
+                    let written = services.export_csv(path.clone(), csv).await;
+                    if !written {
+                        log::warn!("[typing-test] the CSV could not be written to {}", path.display());
+                    }
+                    written
+                }
+                // No dialog, as without a desktop portal.
+                Ok(Err(err)) => {
+                    log::warn!("[typing-test] no place could be chosen for the CSV: {err:#}");
+                    false
+                }
+                Ok(Ok(None)) | Err(_) => true,
+            };
+            // Gone with the dialog.
+            let _ = this.update(cx, |this, cx| {
+                this.export_failed = !written;
+                cx.notify();
+            });
         })
         .detach();
     }

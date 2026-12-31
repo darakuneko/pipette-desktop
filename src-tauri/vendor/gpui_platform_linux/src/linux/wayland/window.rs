@@ -1,3 +1,4 @@
+// Modified for Pipette from gpui_platform_linux 0.3.0 (Apache-2.0).
 use std::{
     cell::{Cell, Ref, RefCell, RefMut},
     ffi::c_void,
@@ -130,8 +131,18 @@ pub struct WaylandWindowState {
     background_appearance: WindowBackgroundAppearance,
     fullscreen: bool,
     maximized: bool,
-    /// `Hidden` while the `xdg_toplevel` `suspended` state (xdg-shell v6) is set.
+    /// `Hidden` while the `xdg_toplevel` `suspended` state (xdg-shell v6) is set,
+    /// or while the app keeps the window unmapped.
     visibility: WindowVisibility,
+    /// Unmapped by [`set_window_hidden`]: nothing is drawn or presented.
+    unmapped: bool,
+    /// A configure arrived and was acknowledged while unmapped.
+    configured_unmapped: bool,
+    /// What was asked of the toplevel, asked again when it is mapped again.
+    title: Option<String>,
+    /// Maximized, and full screen, as it was unmapped.
+    mapped_as: (bool, bool),
+    min_size: Option<Size<Pixels>>,
     tiling: Tiling,
     window_bounds: Bounds<Pixels>,
     client: WaylandClientStatePtr,
@@ -598,9 +609,10 @@ impl WaylandWindowState {
             WgpuRenderer::new(gpu_context, &raw_window, config, compositor_gpu)?
         };
 
+        let title = options.titlebar.and_then(|titlebar| titlebar.title).map(|title| title.to_string());
         if let WaylandSurfaceState::Xdg(ref xdg_state) = surface_state {
-            if let Some(title) = options.titlebar.and_then(|titlebar| titlebar.title) {
-                xdg_state.toplevel.set_title(title.to_string());
+            if let Some(title) = &title {
+                xdg_state.toplevel.set_title(title.clone());
             }
 
             if let Some(app_id) = options.app_id.as_ref() {
@@ -621,6 +633,11 @@ impl WaylandWindowState {
             children: FxHashMap::default(),
             surface,
             app_id: options.app_id,
+            unmapped: false,
+            configured_unmapped: false,
+            title,
+            mapped_as: (false, false),
+            min_size: options.window_min_size,
             kde_blur: None,
             background_effects: None,
             viewport,
@@ -780,8 +797,30 @@ pub enum ImeInput {
     DeleteText,
 }
 
+thread_local! {
+    /// The windows of this thread, for [`set_window_hidden`].
+    static WINDOWS: RefCell<Vec<WaylandWindowStatePtr>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Unmaps the window whose `wl_surface` is `surface` (the pointer of its raw
+/// window handle), keeping it and what it holds, or maps it again. False when
+/// this thread has no such window. Called outside of any update of the app.
+pub fn set_window_hidden(surface: *const std::ffi::c_void, hidden: bool) -> bool {
+    let window = WINDOWS.with(|windows| {
+        windows
+            .borrow()
+            .iter()
+            .find(|window| window.state.borrow().surface.id().as_ptr().cast_const().cast() == surface)
+            .cloned()
+    });
+    let Some(window) = window else { return false };
+    window.set_unmapped(hidden);
+    true
+}
+
 impl Drop for WaylandWindow {
     fn drop(&mut self) {
+        WINDOWS.with(|windows| windows.borrow_mut().retain(|window| !Rc::ptr_eq(&window.state, &self.0.state)));
         self.0.frame_loop.set(FrameLoop::Parked);
 
         let mut state = self.0.state.borrow_mut();
@@ -897,6 +936,8 @@ impl WaylandWindow {
             frame_ping,
         });
 
+        WINDOWS.with(|windows| windows.borrow_mut().push(this.0.clone()));
+
         // Kick things off
         surface.commit();
 
@@ -953,6 +994,9 @@ impl WaylandWindowStatePtr {
     }
 
     pub fn frame(&self, signal_at: Option<Instant>, signal_source: FrameRequestSource) {
+        if self.state.borrow().unmapped {
+            return;
+        }
         self.frame_loop.set(FrameLoop::Ticking);
         let mut state = self.state.borrow_mut();
         state.resize_throttle = false;
@@ -1056,6 +1100,65 @@ impl WaylandWindowStatePtr {
 
     pub fn is_configured(&self) -> bool {
         self.frame_loop.get() != FrameLoop::Unconfigured
+    }
+
+    /// Unmaps the window, keeping it and everything in it, or maps it again.
+    /// An unmapped toplevel starts over (xdg-shell), so what was asked of it
+    /// is asked again, and its configure draws it.
+    fn set_unmapped(&self, unmapped: bool) {
+        let mut state = self.state.borrow_mut();
+        let Some(toplevel) = state.surface_state.toplevel().cloned() else {
+            return;
+        };
+        if state.unmapped == unmapped {
+            return;
+        }
+        state.unmapped = unmapped;
+        state.pending_frame_callback = None;
+        let mut configured = false;
+        if unmapped {
+            state.mapped_as = (state.maximized, state.fullscreen);
+            state.configured_unmapped = false;
+            state.surface.attach(None, 0, 0);
+            state.visibility = WindowVisibility::Hidden;
+        } else {
+            configured = std::mem::take(&mut state.configured_unmapped);
+            if let Some(title) = &state.title {
+                toplevel.set_title(title.clone());
+            }
+            if let Some(app_id) = &state.app_id {
+                toplevel.set_app_id(app_id.clone());
+            }
+            if let Some(size) = state.min_size {
+                toplevel.set_min_size(f32::from(size.width) as i32, f32::from(size.height) as i32);
+            }
+            if let Some(max) = state.renderer.as_ref().map(|renderer| renderer.max_texture_size() as i32) {
+                toplevel.set_max_size(max, max);
+            }
+            if let Some(decoration) = state.surface_state.decoration() {
+                decoration.set_mode(state.decorations.to_xdg());
+            }
+            match state.mapped_as {
+                (_, true) => toplevel.set_fullscreen(None),
+                (true, false) => toplevel.set_maximized(),
+                (false, false) => {}
+            }
+            state.redraw_requested = true;
+            if configured {
+                state.visibility = WindowVisibility::Visible;
+            }
+        }
+        state.surface.commit();
+        drop(state);
+        if unmapped {
+            self.frame_loop.set(FrameLoop::Unconfigured);
+            self.report_visibility(WindowVisibility::Hidden);
+        } else if configured {
+            // The compositor will not configure it again.
+            self.frame_loop.set(FrameLoop::Parked);
+            self.report_visibility(WindowVisibility::Visible);
+            self.schedule_frame();
+        }
     }
 
     pub fn schedule_frame(&self) {
@@ -1176,8 +1279,9 @@ impl WaylandWindowStatePtr {
                     }
                 }
             }
-            let state = self.state.borrow_mut();
+            let mut state = self.state.borrow_mut();
             state.surface_state.ack_configure(serial);
+            state.configured_unmapped |= state.unmapped;
 
             let window_geometry = inset_by_tiling(
                 state.bounds.map_origin(|_| px(0.0)),
@@ -1945,8 +2049,10 @@ impl PlatformWindow for WaylandWindow {
     }
 
     fn set_title(&mut self, title: &str) {
-        if let Some(toplevel) = self.borrow().surface_state.toplevel() {
-            toplevel.set_title(title.to_string());
+        let mut state = self.borrow_mut();
+        state.title = Some(title.to_owned());
+        if let Some(toplevel) = state.surface_state.toplevel() {
+            toplevel.set_title(title.to_owned());
         }
     }
 
@@ -2068,6 +2174,10 @@ impl PlatformWindow for WaylandWindow {
     fn draw(&self, scene: &Scene) {
         let mut state = self.borrow_mut();
         let state = &mut *state;
+        // Presenting a buffer would map the window again.
+        if state.unmapped {
+            return;
+        }
         let Some(renderer) = &mut state.renderer else {
             return;
         };

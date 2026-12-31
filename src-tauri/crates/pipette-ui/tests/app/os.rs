@@ -29,6 +29,8 @@ pub struct Asked {
     pub updates: RefCell<Vec<TrayStatus>>,
     pub removed: Cell<usize>,
     pub autostart: RefCell<Vec<bool>>,
+    /// The window shown (`true`) and hidden, in turn.
+    pub visible: RefCell<Vec<bool>>,
 }
 
 impl Asked {
@@ -69,8 +71,13 @@ impl TrayPort for FakeTray {
 
 pub fn hooks(asked: &Rc<Asked>, inbound: UnboundedSender<Inbound>) -> OsHooks {
     let autostart = Rc::clone(asked);
+    let visibility = Rc::clone(asked);
     OsHooks {
         tray: Box::new(FakeTray { asked: Rc::clone(asked), inbound }),
         autostart: Box::new(move |enabled| autostart.autostart.borrow_mut().push(enabled)),
+        visibility: Rc::new(move |_| {
+            let asked = Rc::clone(&visibility);
+            Some(Box::new(move |shown| asked.visible.borrow_mut().push(shown)))
+        }),
     }
 }

@@ -18,7 +18,7 @@ use x11rb::properties::{AspectRatio, WmSizeHints};
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
     Atom, AtomEnum, ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt as _, CreateWindowAux,
-    EventMask, PropMode, WindowClass,
+    EventMask, MapState, PropMode, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
@@ -120,6 +120,16 @@ fn manage(connection: RustConnection, root: u32, stop: Arc<AtomicBool>) {
                 connection.map_window(frame).unwrap();
                 connection.map_window(e.window).unwrap();
                 frames.push((e.window, frame));
+            }
+            // A client says that it withdraws its window (ICCCM): the frame
+            // goes, and so does the window's state.
+            Event::UnmapNotify(e) if e.event == root && e.response_type & 0x80 != 0 => {
+                if let Some(at) = frames.iter().position(|(w, _)| *w == e.window) {
+                    let (window, frame) = frames.remove(at);
+                    connection.reparent_window(window, root, 0, 0).unwrap();
+                    connection.destroy_window(frame).unwrap();
+                    connection.delete_property(window, state).unwrap();
+                }
             }
             Event::ConfigureRequest(e) => {
                 let frame = frames.iter().find(|(w, _)| *w == e.window).map(|(_, f)| *f);
@@ -241,6 +251,67 @@ fn a_framed_window_is_placed_hinted_and_kept_above() {
     wait("above", true, kept);
     port.set_above(false).unwrap();
     wait("not above", false, kept);
+
+    stop.store(true, Ordering::SeqCst);
+    managing.join().unwrap();
+}
+
+#[test]
+fn a_window_taken_off_the_screen_comes_back_where_and_as_it_was() {
+    let Some(server) = Server::start() else {
+        eprintln!("skipped: no Xvfb");
+        return;
+    };
+    let (manager, screen) = x11rb::connect(Some(&server.display)).unwrap();
+    let root = manager.setup().roots[screen].root;
+    let mask = ChangeWindowAttributesAux::new()
+        .event_mask(EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY);
+    manager.change_window_attributes(root, &mask).unwrap().check().unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let managing = {
+        let stop = Arc::clone(&stop);
+        std::thread::spawn(move || manage(manager, root, stop))
+    };
+
+    let (client, _) = x11rb::connect(Some(&server.display)).unwrap();
+    let window = client.generate_id().unwrap();
+    client
+        .create_window(
+            x11rb::COPY_DEPTH_FROM_PARENT,
+            window,
+            root,
+            40,
+            50,
+            640,
+            480,
+            0,
+            WindowClass::INPUT_OUTPUT,
+            x11rb::COPY_FROM_PARENT,
+            &CreateWindowAux::new(),
+        )
+        .unwrap();
+    client.map_window(window).unwrap();
+    client.flush().unwrap();
+    let port = X11Window::open(Some(&server.display), window).unwrap();
+    let at = Place { x: 40, y: 50, width: 640, height: 480 };
+    wait("framed", at, || port.place().unwrap());
+    port.set_above(true).unwrap();
+    let state = atom(&client, "_NET_WM_STATE");
+    let above = atom(&client, "_NET_WM_STATE_ABOVE");
+    let kept = || {
+        let reply = client.get_property(false, window, state, AtomEnum::ATOM, 0, 64).unwrap().reply();
+        reply.unwrap().value32().is_some_and(|mut states| states.any(|s| s == above))
+    };
+    wait("above", true, kept);
+    let mapped = || client.get_window_attributes(window).unwrap().reply().unwrap().map_state;
+
+    let withdrawn = port.withdraw().unwrap();
+    wait("off the screen", MapState::UNMAPPED, mapped);
+    wait("forgotten", false, kept);
+    port.restore(&withdrawn).unwrap();
+    wait("on the screen", MapState::VIEWABLE, mapped);
+    wait("back in its place", at, || port.place().unwrap());
+    assert!(kept(), "still above");
 
     stop.store(true, Ordering::SeqCst);
     managing.join().unwrap();

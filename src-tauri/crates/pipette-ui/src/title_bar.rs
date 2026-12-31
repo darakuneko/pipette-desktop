@@ -48,11 +48,11 @@ impl Control {
         })
     }
 
-    fn run(self, window: &mut Window) {
+    fn run(self, window: &mut Window, cx: &mut App) {
         match self {
             Self::Minimize => window.minimize_window(),
             Self::Maximize | Self::Restore => window.zoom_window(),
-            Self::Close => window.remove_window(),
+            Self::Close => crate::state::close_window(window, cx),
         }
     }
 }
@@ -98,7 +98,7 @@ impl RenderOnce for TitleBar {
                     window.prevent_default();
                     cx.stop_propagation();
                 })
-                .on_click(move |_, window, _| control.run(window))
+                .on_click(move |_, window, cx| control.run(window, cx))
                 .child(
                     Icon::new(icon)
                         .size(ICON_SM)

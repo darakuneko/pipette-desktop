@@ -26,11 +26,15 @@ mod mcp;
 mod migration;
 mod os;
 mod packs;
+mod pending_writes;
 mod popover;
 mod preview;
 mod qmk;
 mod regressions;
 mod resident;
+// Asks the MCP server, over its Unix socket.
+#[cfg(unix)]
+mod restored;
 mod rig;
 mod states;
 mod tester;

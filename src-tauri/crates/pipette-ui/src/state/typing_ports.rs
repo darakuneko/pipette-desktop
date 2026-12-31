@@ -6,6 +6,7 @@
 //! file writes, in the order it comes. The quit waits for that queue, so what
 //! was handed over before the quit began is written by its deadline.
 
+use crate::state::PendingWrites;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -45,7 +46,7 @@ pub(crate) fn ports(cx: &App) -> TypingPorts {
     TypingPorts {
         store: Arc::new(store),
         settings: Arc::new(session.clone()),
-        services: Arc::new(AppServices { services }),
+        services: Arc::new(AppServices { services, writes: backend.writes().clone() }),
         recorder: backend.recorder(),
         clock,
         entropy: Box::new(SystemEntropy::default()),
@@ -143,6 +144,7 @@ impl TypingStore for SessionStore {
 
 struct AppServices {
     services: Arc<Services>,
+    writes: PendingWrites,
 }
 
 fn parsed(text: &str) -> Value {
@@ -449,7 +451,12 @@ impl TypingServices for AppServices {
     }
 
     fn export_csv(&self, path: PathBuf, content: String) -> Answer<bool> {
-        self.blocking(move |_| pipette_fs::write_file_atomic(&path, content.as_bytes()).is_ok(), || false)
+        let writing = self.writes.begin();
+        let write = move |_: &Services| {
+            let _writing = writing;
+            pipette_fs::write_file_atomic(&path, content.as_bytes()).is_ok()
+        };
+        self.blocking(write, || false)
     }
 
     fn matrix_heatmap(&self, uid: String, layer: u32, since_ms: f64) -> Answer<Result<HeatmapCells, ()>> {

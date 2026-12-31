@@ -177,7 +177,8 @@ fn a_launch_into_a_silent_tray_opens_the_window_after_a_while(cx: &mut TestAppCo
 }
 
 /// The launch starts in the tray with recording on: the restored keyboard
-/// asks for the unlock, which the window opens for and leaves with.
+/// asks for the unlock, which the window opens for and hides with, to be the
+/// window a second start shows.
 #[gpui_kit::test]
 fn a_launch_into_the_tray_opens_the_window_for_the_unlock(cx: &mut TestAppContext) {
     let rig = start(cx, RESIDENT);
@@ -202,7 +203,12 @@ fn a_launch_into_the_tray_opens_the_window_for_the_unlock(cx: &mut TestAppContex
     next.adopt_window(cx);
     next.wait(cx, "the unlock dialog", |rig, cx| rig.exists(cx, "unlock-dialog"));
     next.plug.hold_unlock_keys();
-    next.wait(cx, "the window gone again", |_, cx| !has_window(cx));
+    next.wait(cx, "the window hidden again", |_, cx| cx.update(|cx| state::is_hidden(cx)));
     assert!(next.plug.unlocked());
     assert!(!cx.update(|cx| is_quitting(cx)));
+    assert_eq!(*next.os.visible.borrow(), [false]);
+    send(&next, cx, Inbound::SecondLaunch);
+    assert!(!cx.update(|cx| state::is_hidden(cx)));
+    assert_eq!(*next.os.visible.borrow(), [false, true]);
+    assert_eq!(windows(cx), 1);
 }

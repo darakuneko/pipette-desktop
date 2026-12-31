@@ -3,6 +3,7 @@
 //! keyboard has connected (`useSnapshotMigration.ts`), and their Hub posts
 //! written again.
 
+use crate::state::pending_writes;
 use std::sync::Arc;
 
 use gpui_kit::{AppContext as _, Context, Subscription};
@@ -91,6 +92,7 @@ impl LayoutsModel {
         }
         self.upgrades.checked = Some(uid.clone());
         let (stores, name) = (self.stores.clone(), device_name(snapshot));
+        let writes = pending_writes(cx);
         cx.spawn(async move |this, cx| {
             let (from, of) = (stores.clone(), uid.clone());
             let old = cx.background_spawn(async move { old_layouts(&from, &of) }).await;
@@ -106,7 +108,8 @@ impl LayoutsModel {
                 }
                 let (to, of, id, keyboard_of) =
                     (stores.clone(), uid.clone(), layout.id.clone(), Arc::clone(&keyboard));
-                if !cx.background_spawn(async move { upgrade(&to, &of, &id, &keyboard_of) }).await {
+                let upgraded = writes.track(async move { upgrade(&to, &of, &id, &keyboard_of) });
+                if !cx.background_spawn(upgraded).await {
                     continue;
                 }
                 done += 1;

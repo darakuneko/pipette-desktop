@@ -16,24 +16,23 @@ type Cx<'a> = Context<'a, DataDialog>;
 
 fn outcome(this: &DataDialog, cx: &mut Cx) -> AnyElement {
     let palette = cx.palette();
-    let mut part = div().min_w_0();
-    if let Some(result) = &this.data_imported {
-        let (key, color) = match result {
-            Ok(()) => ("sync.importComplete", palette.accent),
-            Err(_) => ("sync.importFailed", palette.danger),
-        };
-        part = part.child(
-            with_text(text_sm().id("local-data-import-result"), cx.t(key)).test_support().text_color(color),
-        );
-        if let Err(message) = result {
-            part = part.child(
-                with_text(text_xs().id("local-data-import-error"), message.clone().into())
-                    .test_support()
-                    .text_color(palette.content_muted),
-            );
-        }
-    }
-    part.into_any_element()
+    let part = div().min_w_0();
+    let (key, color, message) = match (&this.export_error, &this.data_imported) {
+        (Some(message), _) => ("analyze.export.failed", palette.danger, Some(message)),
+        (None, Some(Ok(()))) => ("sync.importComplete", palette.accent, None),
+        (None, Some(Err(message))) => ("sync.importFailed", palette.danger, Some(message)),
+        (None, None) => return part.into_any_element(),
+    };
+    let detail = message.filter(|message| !message.is_empty()).map(|message| {
+        with_text(text_xs().id("local-data-import-error"), message.clone().into())
+            .test_support()
+            .text_color(palette.content_muted)
+    });
+    part.child(
+        with_text(text_sm().id("local-data-import-result"), cx.t(key)).test_support().text_color(color),
+    )
+    .children(detail)
+    .into_any_element()
 }
 
 /// The import or export, during which the window stays.
@@ -42,6 +41,9 @@ fn transfer(id: &'static str, key: &str, request: DataRequest, this: &DataDialog
         cx,
         move |this, _, cx| {
             if this.moving.is_none() {
+                if request == DataRequest::ExportData {
+                    this.export_error = None;
+                }
                 this.moving = Some(this.send(request.clone(), cx));
             }
         },

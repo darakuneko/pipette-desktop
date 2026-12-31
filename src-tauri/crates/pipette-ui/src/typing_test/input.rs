@@ -2,13 +2,14 @@
 //! The keys and the input method of the window.
 
 use gpui_kit::{
-    App, Bounds, Context, EntityInputHandler, KeyDownEvent, KeyUpEvent, Modifiers, Pixels, Point,
+    App, Bounds, Context, EntityInputHandler, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, Pixels, Point,
     UTF16Selection, Window,
 };
 use pipette_typing_test::host::Event;
 use pipette_typing_test::run_state::RunStatus;
 
-use super::keys::key_event;
+use super::dead_keys::Waiting;
+use super::keys::{key_event, with_caps_lock};
 use super::ports::lock;
 use super::screen::TypingScreen;
 use crate::components::modal_open;
@@ -25,25 +26,39 @@ impl TypingScreen {
             return;
         }
         let keycode = keycode();
-        if self.take_key(&event.keystroke, window.modifiers(), keycode, event.is_held, cx) {
+        // GPUI's macOS characters follow Shift and Option only.
+        let capped =
+            (cfg!(target_os = "macos") && window.capslock().on).then(|| with_caps_lock(&event.keystroke));
+        let keystroke = capped.as_ref().unwrap_or(&event.keystroke);
+        if self.take_key(keystroke, window.modifiers(), keycode, event.is_held, cx) {
             cx.stop_propagation();
             window.prevent_default();
         }
     }
 
-    /// Types one key press; `keycode` is the XKB keycode where the platform
+    /// Types one key press; `keycode` is the platform's key code, where it
     /// gives one. Returns whether the test took it, so that nothing else
     /// does.
     pub fn take_key(
         &mut self,
-        keystroke: &gpui_kit::Keystroke,
+        keystroke: &Keystroke,
         modifiers: Modifiers,
         keycode: Option<u32>,
         is_held: bool,
         cx: &mut Context<Self>,
     ) -> bool {
-        let repeat = self.held.press(keycode, is_held);
+        // X11 does not say that a press repeats, so it is told from the keys
+        // held. Windows and macOS do say, and macOS reports no release of a
+        // key while Command is held.
+        let repeat = if cfg!(any(target_os = "linux", target_os = "freebsd")) {
+            self.held.press(keycode, is_held)
+        } else {
+            is_held
+        };
         self.repeated = repeat;
+        if let Some(taken) = self.dead_key_press(keystroke, modifiers, keycode, repeat, cx) {
+            return taken;
+        }
         if self.composition.is_composing() {
             // A key of a dead key or compose sequence, which types nothing
             // by itself.
@@ -71,6 +86,7 @@ impl TypingScreen {
         if !active {
             // Releases made elsewhere are not seen.
             self.held.clear();
+            self.waiting = None;
             for event in self.composition.end("") {
                 self.send(event, cx);
             }
@@ -97,13 +113,18 @@ impl TypingScreen {
     }
 }
 
-/// The XKB keycode of the key event being handled, where the platform tells.
+/// The key code of the key event being handled, where the platform tells
+/// (see `keys::physical` for what each gives).
 fn keycode() -> Option<u32> {
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     {
         gpui_platform_linux::last_key_code()
     }
-    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    {
+        pipette_native::last_key_code()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "windows", target_os = "macos")))]
     {
         None
     }
@@ -148,6 +169,17 @@ impl EntityInputHandler for TypingScreen {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // What the system made of a dead key left to it counts as the key
+        // that typed it, as a composed key does on the other systems.
+        if matches!(self.waiting, Some(Waiting::System)) {
+            self.waiting = None;
+            for event in self.composition.end("") {
+                self.send(event, cx);
+            }
+            let typed = Keystroke { key: text.to_owned(), ..Keystroke::default() };
+            self.type_text_as_keys(text, &typed, window.modifiers(), keycode(), false, cx);
+            return;
+        }
         // Typed text comes without a composition only on Linux, where keys a
         // compose sequence or an input method commits reach the field alone.
         let allowed = cfg!(any(target_os = "linux", target_os = "freebsd")) && self.taking_keys(window, cx);
@@ -164,7 +196,13 @@ impl EntityInputHandler for TypingScreen {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let guide_shown = self.guide_shown();
+        // A dead key left to the system composes without an input method, and
+        // an emptied one was cancelled.
+        let dead = matches!(self.waiting, Some(Waiting::System));
+        if dead && new_text.is_empty() {
+            self.waiting = None;
+        }
+        let guide_shown = !dead && self.guide_shown();
         let events = self.composition.preedit(new_text, guide_shown);
         self.send_all(events, cx);
     }

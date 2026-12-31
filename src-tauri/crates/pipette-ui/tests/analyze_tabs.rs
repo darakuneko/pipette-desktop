@@ -118,3 +118,16 @@ fn a_comparison_waits_for_a_target(cx: &mut TestAppContext) {
     let first = fixture.label(cx, ("analyze-layout-comparison-row", 0_usize));
     assert!(first.ends_with("60.0%, 40.0%"), "{first}");
 }
+
+/// The rankings of the other n-gram start from their own order.
+#[gpui_kit::test]
+fn a_change_of_gram_gives_up_the_chosen_sort(cx: &mut TestAppContext) {
+    let fixture = with_pairs(cx);
+    fixture.click(cx, "analyze-tab-bigrams");
+    let default = row(&fixture, cx, "analyze-bigrams-top-ranking", 0);
+    fixture.click(cx, "analyze-bigrams-top-sort-count");
+    assert_ne!(row(&fixture, cx, "analyze-bigrams-top-ranking", 0), default);
+    fixture.click(cx, "analyze-bigrams-gram-toggle-3");
+    fixture.click(cx, "analyze-bigrams-gram-toggle-2");
+    assert_eq!(row(&fixture, cx, "analyze-bigrams-top-ranking", 0), default);
+}

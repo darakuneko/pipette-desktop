@@ -12,6 +12,9 @@ use crate::{LocalZone, js};
 pub enum Locale {
     #[default]
     EnUs,
+    /// `en-US-u-va-posix`: the webview's locale under `C.UTF-8`, which
+    /// groups no digits.
+    EnUsPosix,
     EnGb,
     JaJp,
     ZhCn,
@@ -34,6 +37,11 @@ struct NumberFormat {
 impl Locale {
     /// The locale of a POSIX or BCP 47 tag (`ja_JP.UTF-8`, `ja-JP`, `ja`).
     pub fn from_tag(tag: &str) -> Self {
+        // `C` and `POSIX` on their own read as `en-US`; with a character set
+        // the webview keeps the POSIX form.
+        if tag.starts_with("C.") {
+            return Self::EnUsPosix;
+        }
         let tag = tag.split(['.', '@']).next().unwrap_or("");
         let mut parts = tag.split(['-', '_']);
         let language = parts.next().unwrap_or("").to_ascii_lowercase();
@@ -57,6 +65,7 @@ impl Locale {
         let format = |group, decimal, min_grouping| NumberFormat { group, decimal, min_grouping };
         match self {
             Self::EnUs | Self::EnGb | Self::JaJp | Self::ZhCn | Self::KoKr => format(",", ".", 1),
+            Self::EnUsPosix => format("", ".", 1),
             Self::DeDe | Self::PtBr => format(".", ",", 1),
             Self::EsEs | Self::ItIt => format(".", ",", 2),
             Self::FrFr => format("\u{202f}", ",", 1),
@@ -131,7 +140,7 @@ pub fn date(locale: Locale, zone: &LocalZone, ms: f64) -> String {
     let Some(p) = zone.parts(ms) else { return "Invalid Date".to_owned() };
     let (y, m, d) = (p.year, p.month, p.day);
     match locale {
-        Locale::EnUs => format!("{m}/{d}/{y}"),
+        Locale::EnUs | Locale::EnUsPosix => format!("{m}/{d}/{y}"),
         Locale::EnGb | Locale::FrFr | Locale::ItIt | Locale::PtBr => format!("{d:02}/{m:02}/{y}"),
         Locale::JaJp | Locale::ZhCn => format!("{y}/{m}/{d}"),
         Locale::KoKr => format!("{y}. {m}. {d}."),

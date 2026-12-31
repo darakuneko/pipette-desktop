@@ -259,6 +259,15 @@ jobs:
       - name: Build the MCP sidecar
         run: node scripts/build-sidecar.mjs
 
+      # The list of the third-party software in the packages, which each
+      # packaging step puts beside LICENSE (scripts/third-party-licenses/).
+      # One list covers every system's crates, so Cargo fetches more than
+      # this runner built.
+      - name: List the third-party licences
+        run: |
+          (cd src-tauri && cargo fetch --locked)
+          npx tsx scripts/third-party-licenses/cli.ts
+
       - name: Require the updater key
         if: startsWith(github.ref, 'refs/tags/')
         env:

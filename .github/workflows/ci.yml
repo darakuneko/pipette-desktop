@@ -197,6 +197,16 @@ jobs:
           pnpm run test:fake-update
           pnpm run test:update-manifest
 
+      # The list of third-party software the released packages carry
+      # (scripts/third-party-licenses/). Writing it fails on a crate without a
+      # licence file that tables.ts does not list, which would otherwise stop
+      # the release.
+      - name: Third-party licence list
+        run: |
+          pnpm run test:third-party-licenses
+          (cd src-tauri && cargo fetch --locked)
+          pnpm run licenses:third-party
+
       # --intent-to-add makes a new file show up in the diff too;
       # comparing with HEAD keeps a deleted one in it even when the add
       # stages the deletion.
@@ -237,6 +247,39 @@ jobs:
         env:
           PIPETTE_E2E_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1200x24" dbus-run-session -- pnpm test:e2e
+
+  # The end-to-end tests of the app (e2e-gpui), which drive the debug build
+  # with the development tools and the UI driver. They start Xvfb servers and
+  # session buses of their own.
+  e2e-gpui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-node-pnpm
+
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-key: e2e-gpui
+
+      # The apt index is fresh from setup-rust.
+      - name: Install what the tests run the app with
+        run: sudo apt-get install -y xvfb dbus python3-dbus python3-gi mesa-vulkan-drivers x11-utils imagemagick
+
+      - name: Build the app and the MCP sidecar
+        working-directory: src-tauri
+        run: |
+          cargo build -p pipette-mcp
+          cargo build -p pipette-ui --features driver,dev-tools
+
+      - name: e2e (GPUI)
+        run: pnpm test:e2e-gpui
 
   # The app (pipette-ui) and everything but the Tauri app on the other two
   # systems it is released for: clippy in the debug and release builds, the
@@ -311,7 +354,7 @@ jobs:
   # failed, cancelled or skipped job fails it).
   check:
     if: always()
-    needs: [pnpm, rust-lint, rust-test, e2e, gpui]
+    needs: [pnpm, rust-lint, rust-test, e2e, gpui, e2e-gpui]
     runs-on: ubuntu-latest
     steps:
       - name: Every check passed

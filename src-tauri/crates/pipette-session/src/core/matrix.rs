@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use pipette_analyze::snapshot::{SnapshotSource, build_keymap_snapshot};
 use pipette_js_json::Value;
@@ -13,7 +14,7 @@ use pipette_layout::matrix_state::parse_matrix_state;
 use pipette_typing_test::host::{AnalyticsKeyboard, Event};
 use pipette_typing_test::run_state::Now;
 
-use super::Core;
+use super::{Core, DEVICE_POLL_INTERVAL_MS};
 use crate::keyboard::{Keyboard, Mode};
 use crate::recording::{RecordTarget, Taking};
 use crate::snapshot::{MatrixSample, MatrixView, TypingMode};
@@ -325,16 +326,34 @@ impl Core {
         }
     }
 
-    /// Polls while anything watches an unlocked keyboard's matrix.
+    pub(crate) fn set_window_hidden(&mut self, hidden: bool) {
+        self.window_hidden = hidden;
+        self.schedule_matrix_poll();
+    }
+
+    /// Polls while anything watches an unlocked keyboard's matrix, or records
+    /// it. A window off the screen watches nothing.
     pub(crate) fn schedule_matrix_poll(&mut self) {
         let wanted = self.matrix_readable()
             && self.unlocked()
             && !self.unlock.prompting()
-            && (self.matrix.watched() || self.recording.target().is_some());
+            && (self.matrix.watched() && !self.window_hidden || self.recording.target().is_some());
         if !wanted {
             self.matrix.next_poll = None;
         } else if self.matrix.next_poll.is_none() {
             self.matrix.next_poll = Some(self.mono());
+        }
+    }
+
+    /// Until the next matrix poll: longer while the keyboard cannot be reached
+    /// or says nothing, since each poll then holds the session for its wait.
+    fn matrix_poll_wait(&self) -> u64 {
+        if self.handle_closed {
+            return DEVICE_POLL_INTERVAL_MS;
+        }
+        match self.shared.silent.load(Ordering::SeqCst) {
+            0 => MATRIX_POLL_INTERVAL_MS,
+            silent => (MATRIX_POLL_INTERVAL_MS << silent.min(7)).min(2 * DEVICE_POLL_INTERVAL_MS),
         }
     }
 
@@ -343,7 +362,7 @@ impl Core {
         // stay due and run again at once, for ever.
         self.matrix.next_poll = Some(self.mono() + MATRIX_POLL_INTERVAL_MS);
         let response = self.once.get_matrix_state();
-        self.matrix.next_poll = Some(self.mono() + MATRIX_POLL_INTERVAL_MS);
+        self.matrix.next_poll = Some(self.mono() + self.matrix_poll_wait());
         // A keyboard that has gone is found by the connection check.
         let Ok(data) = response else { return };
         let Some(keyboard) = self.keyboard.clone() else { return };

@@ -83,9 +83,7 @@ fn text(value: Option<&Value>) -> String {
 fn row(meta: &pipette_entry_store::Entry) -> Option<PackRow> {
     let id = meta.id()?.as_str()?.to_owned();
     let updated = meta.get("hubUpdatedAt").and_then(Value::as_str).filter(|time| !time.is_empty());
-    let minutes = |time: &str| {
-        pipette_notification::date_parse_ms(time).map_or_else(|| time.to_owned(), dates::minutes_of)
-    };
+    let minutes = |time: &str| dates::read(time).map_or_else(|| time.to_owned(), dates::minutes_of);
     let post = meta.get("hubPostId").and_then(Value::as_str).filter(|post| !post.is_empty());
     Some(PackRow {
         id,

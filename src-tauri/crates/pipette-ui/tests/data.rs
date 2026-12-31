@@ -654,3 +654,56 @@ fn a_target_of_one_word_is_not_broken_by_the_question(cx: &mut TestAppContext) {
     let name = ui.with(cx, |window, _| window.find("row-label-Favorite").bounds().size.height);
     assert_eq!(name, gpui_kit::px(20.), "one line");
 }
+
+/// A file that could not be written or chosen, as without a desktop portal,
+/// is told on the page that asked.
+#[gpui_kit::test]
+fn a_file_that_could_not_be_saved_is_told(cx: &mut TestAppContext) {
+    let ui = open(cx, props_with(saves("a")));
+    ui.change(cx, |view, _, cx| view.open(keyboard_page(), cx));
+    for (button, key) in [
+        ("layout-store-entry-export-vil-s1", "Failed to save layout file"),
+        ("layout-store-entry-export-keymap-c-s1", "Failed to export keymap.c file"),
+    ] {
+        ui.press_id(cx, button);
+        let number = requests(&ui, cx)[0].0;
+        ui.change(cx, |view, _, cx| view.answer(number, DataAnswer::Done(Err(None)), cx));
+        assert_eq!(told(&ui, cx, "kb-saves-delete-all-error").as_deref(), Some(key), "{button}");
+    }
+}
+
+#[gpui_kit::test]
+fn a_favorite_file_that_could_not_be_chosen_is_told(cx: &mut TestAppContext) {
+    let row = FavoriteRow { id: "f1".into(), label: "One".into(), date: String::new(), link: None };
+    let content = Content::Favorites { kind: EntryKind::Macro, entries: vec![row] };
+    let ui = open(cx, props_with(content));
+    ui.change(cx, |view, _, cx| view.open(NavPath::Favorites(EntryKind::Macro), cx));
+    for (button, key) in [
+        ("data-modal-fav-import-btn", "Failed to import favorites"),
+        ("data-modal-fav-export-all-btn", "Failed to export favorites"),
+        ("data-modal-fav-export-entry-btn-f1", "Failed to export favorites"),
+    ] {
+        ui.press_id(cx, button);
+        let number = requests(&ui, cx)[0].0;
+        ui.change(cx, |view, _, cx| view.answer(number, DataAnswer::Done(Err(None)), cx));
+        assert_eq!(told(&ui, cx, "data-modal-fav-error").as_deref(), Some(key), "{button}");
+    }
+}
+
+#[gpui_kit::test]
+fn a_failed_export_of_the_apps_data_is_told(cx: &mut TestAppContext) {
+    let ui = open(cx, props_with(Content::None));
+    ui.change(cx, |view, _, cx| view.open(NavPath::Application, cx));
+    ui.press_id(cx, "local-data-export");
+    let number = requests(&ui, cx)[0].0;
+    let failed = DataAnswer::Done(Err(Some("no portal".to_owned())));
+    ui.change(cx, |view, _, cx| view.answer(number, failed, cx));
+    assert_eq!(told(&ui, cx, "local-data-import-result").as_deref(), Some("Export failed."));
+    assert_eq!(told(&ui, cx, "local-data-import-error").as_deref(), Some("no portal"));
+    ui.press_id(cx, "local-data-export");
+    assert!(!ui.has(cx, "local-data-import-result"), "the next export starts over");
+}
+
+fn told(ui: &Ui, cx: &mut TestAppContext, id: &'static str) -> Option<String> {
+    ui.with(cx, |window, _| window.find(id).label().map(str::to_owned))
+}

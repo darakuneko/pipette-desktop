@@ -27,7 +27,6 @@ const K = await import('../../src/shared/keycodes/keycodes')
 const { parseDefinitionLayout } = await import('../../src/shared/kle/definition-layout')
 const { parseLayoutLabels } = await import('../../src/shared/layout-options')
 const { decodeLayoutOptions } = await import('../../src/shared/kle/layout-options')
-const { deriveLayerCount } = await import('../../src/shared/vil-file')
 import type { VilFile, KeyboardDefinition } from '../../src/shared/types/protocol'
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '../../..')

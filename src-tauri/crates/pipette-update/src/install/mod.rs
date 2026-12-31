@@ -15,6 +15,7 @@ mod macos;
 mod nsis;
 
 use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -33,9 +34,77 @@ pub struct Relaunch {
 impl Relaunch {
     /// Starts it, after the caller has given up what only one program may
     /// hold (the userData lock, the single instance).
-    pub fn spawn(&self) -> std::io::Result<()> {
-        Command::new(&self.program).args(&self.args).spawn().map(drop)
+    pub fn spawn(&self) -> io::Result<()> {
+        self.command()?.spawn().map(drop)
     }
+
+    /// The command that starts it.
+    fn command(&self) -> io::Result<Command> {
+        let mut command = Command::new(&self.program);
+        command.args(&self.args);
+        #[cfg(target_os = "linux")]
+        leave_behind(&mut command, std::env::var_os("APPDIR").map(PathBuf::from))?;
+        Ok(command)
+    }
+}
+
+/// Has the program `command` starts take along nothing of the AppImage mounted
+/// at `mount`: no descriptor but the standard three, and neither those nor the
+/// working directory inside it. What it held of that mount (also the pipe by
+/// which the AppImage runtime knows its program runs) would keep the old
+/// image's runtime, mount and replaced file until it ends.
+#[cfg(target_os = "linux")]
+fn leave_behind(command: &mut Command, mount: Option<PathBuf>) -> io::Result<()> {
+    pipette_native::close_others_on_exec()?;
+    let Some(mount) = mount.and_then(|mount| std::fs::canonicalize(mount).ok()) else { return Ok(()) };
+    let inside = |link: &str| std::fs::read_link(link).is_ok_and(|path| path.starts_with(&mount));
+    if inside("/proc/self/fd/0") {
+        command.stdin(std::process::Stdio::null());
+    }
+    if inside("/proc/self/fd/1") {
+        command.stdout(std::process::Stdio::null());
+    }
+    if inside("/proc/self/fd/2") {
+        command.stderr(std::process::Stdio::null());
+    }
+    if inside("/proc/self/cwd") {
+        command.current_dir("/");
+    }
+    Ok(())
+}
+
+/// Whether the running program can be replaced, tried before the app quits
+/// for it: the folder that would be written takes a new file and lets that be
+/// renamed. The replacement checks again.
+pub fn check_replaceable(setup: &Setup) -> Result<(), UpdateError> {
+    // A fake install replaces nothing.
+    match replaced_folder().filter(|_| setup.fake_install.is_none()) {
+        Some(folder) => Ok(try_a_file(&folder)?),
+        None => Ok(()),
+    }
+}
+
+/// The folder a replacement writes in: the AppImage's on Linux, the installed
+/// program's on Windows. None on macOS, where an administrator is asked when
+/// the user cannot write it.
+fn replaced_folder() -> Option<PathBuf> {
+    #[cfg(target_os = "linux")]
+    let replaced = std::env::var_os("APPIMAGE").filter(|_| pipette_fs::is_appimage_run()).map(PathBuf::from);
+    #[cfg(windows)]
+    let replaced = std::env::current_exe().ok();
+    #[cfg(not(any(target_os = "linux", windows)))]
+    let replaced: Option<PathBuf> = None;
+    replaced.and_then(|file| file.parent().map(Path::to_path_buf))
+}
+
+/// Makes a file in `folder` and renames it over another, as a replacement
+/// does; neither stays.
+fn try_a_file(folder: &Path) -> io::Result<()> {
+    let file = || tempfile::Builder::new().prefix(".pipette-update-").tempfile_in(folder);
+    // Closed before the rename, which Windows refuses otherwise.
+    let (new, old) = (file()?.into_temp_path(), file()?.into_temp_path());
+    new.persist(&old).map_err(|err| err.error)?;
+    old.close()
 }
 
 /// What the running program does once the install step is over.

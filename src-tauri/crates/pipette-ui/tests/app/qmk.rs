@@ -166,3 +166,22 @@ fn numbers_stand_at_the_left_of_their_fields(cx: &mut TestAppContext) {
     rig.type_text(cx, "1");
     assert_eq!(rig.find(cx, name("qmk-field-7-0")).value(), Some(format!("{before}1").as_str()));
 }
+
+/// A bit changed meanwhile, as by an MCP client, is not put back by a Save of
+/// another bit of the same number.
+#[gpui_kit::test]
+fn a_save_keeps_the_bits_changed_meanwhile(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    open(&rig, cx, "behavior", "magic-settings-btn");
+    let ticket = cx.update(|cx| {
+        pipette_ui::state::app_state(cx).session.read(cx).commands().set_qmk_setting(21, vec![0b100, 0, 0, 0])
+    });
+    rig.wait(cx, "the other write", |rig, _| rig.plug.setting(21, 4) == [0b100, 0, 0, 0]);
+    drop(ticket);
+
+    rig.click(cx, name("qmk-field-21-1"));
+    saved(&rig, cx);
+    assert_eq!(rig.plug.setting(21, 4), [0b110, 0, 0, 0]);
+    assert_eq!(checked(&rig, cx, "qmk-field-21-2"), Some(true));
+}

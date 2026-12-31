@@ -5,7 +5,8 @@
 //! out, and what the Tauri app asks about, is confirmed before anything is
 //! written.
 
-use std::collections::VecDeque;
+use crate::state::pending_writes;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Context, Entity, Subscription};
@@ -16,13 +17,13 @@ use pipette_keyboard_data::vil_file::{MigrationContext, VilFile, is_vil_file};
 use pipette_keyboard_data::{LayoutFile, VILFILE_CURRENT_VERSION};
 use pipette_keyboard_stores::{
     KEYBOARD_META_SYNC_UNIT, SnapshotError, StoreContext, delete_snapshot, list_snapshots, load_snapshot,
-    rename_snapshot, replace_snapshot, save_snapshot, snapshots_sync_unit, update_snapshot,
+    rename_snapshot, replace_snapshot, save_snapshot, update_snapshot,
 };
 use pipette_session::{Applied, ApplyError, Keyboard, Mode, Snapshot};
 
 use super::hub;
 use super::hub::favorites::link_of;
-use super::hub::layouts::LayoutAction;
+use super::hub::layouts::{LayoutAction, Taken, linked_posts};
 use super::hub::replace::HubLink;
 use super::session::SessionModel;
 
@@ -163,6 +164,9 @@ pub struct LayoutsModel {
     generation: u64,
     uid: Option<String>,
     entries: Arc<[SavedEntry]>,
+    /// The public posts that saved layouts of any keyboard link, as read
+    /// with the list; `None` until then and when they cannot be read.
+    linked: Option<Arc<HashSet<String>>>,
     loading: bool,
     /// Counts the list requests, so that an older answer is dropped.
     listing: u64,
@@ -222,6 +226,7 @@ impl LayoutsModel {
                 generation: 0,
                 uid: None,
                 entries: Arc::default(),
+                linked: None,
                 loading: false,
                 listing: 0,
                 saving: false,
@@ -245,6 +250,11 @@ impl LayoutsModel {
 
     pub fn entries(&self) -> &Arc<[SavedEntry]> {
         &self.entries
+    }
+
+    /// See [`Taken`].
+    pub fn linked(&self) -> Taken<'_> {
+        self.linked.as_deref()
     }
 
     pub fn loading(&self) -> bool {
@@ -336,6 +346,7 @@ impl LayoutsModel {
         self.generation = snapshot.generation;
         self.uid = uid;
         self.entries = Arc::default();
+        self.linked = None;
         self.loading = false;
         self.listing += 1;
         self.imported = false;
@@ -350,15 +361,14 @@ impl LayoutsModel {
 
     /// A sync brought changes of `unit`.
     pub fn sync_applied(&mut self, unit: &str, cx: &mut Context<Self>) {
-        if self.uid.as_deref().is_some_and(|uid| snapshots_sync_unit(uid) == unit) {
-            self.refresh(cx);
-        }
         if unit.starts_with("favorites/") {
             self.favorites_synced += 1;
             cx.notify();
         }
         // The stored keyboards or their saved layouts may have changed.
         if unit == KEYBOARD_META_SYNC_UNIT || unit.starts_with("keyboards/") {
+            // Another keyboard may link other posts now.
+            self.refresh(cx);
             self.synced += 1;
             cx.notify();
         }
@@ -381,7 +391,7 @@ impl LayoutsModel {
         done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     ) {
         let stores = self.stores.clone();
-        let task = cx.background_spawn(async move { op(&stores) });
+        let task = cx.background_spawn(pending_writes(cx).track(async move { op(&stores) }));
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| done(this, result, cx));
@@ -396,12 +406,14 @@ impl LayoutsModel {
         self.loading = self.entries.is_empty();
         self.store(
             cx,
-            move |stores| list_snapshots(stores, &uid),
-            move |this, listed, cx| {
+            move |stores| (list_snapshots(stores, &uid), linked_posts(stores)),
+            move |this, (listed, linked), cx| {
                 if this.listing != request {
                     return;
                 }
                 this.loading = false;
+                this.linked =
+                    linked.map(|linked| Arc::new(linked.into_iter().map(|(_, post)| post).collect()));
                 match listed {
                     Ok(entries) => this.entries = entries.iter().filter_map(SavedEntry::of).collect(),
                     Err(err) => log::warn!("The saved layouts could not be listed: {err}"),
@@ -427,7 +439,8 @@ impl LayoutsModel {
         let old = overwrite.as_ref().and_then(|id| self.entries.iter().find(|e| &e.id == id));
         // The public post the replaced layout shows; the new one keeps the
         // link recorded on it, and takes this one when there is none.
-        let post = old.and_then(|e| public(hub.read(cx).layout_link(&e.label, e.link.as_ref())));
+        let post =
+            old.and_then(|e| public(hub.read(cx).layout_link(&e.label, e.link.as_ref(), self.linked())));
         let activity = snapshot.activity;
         self.saving = true;
         self.errors.store = None;
@@ -487,7 +500,8 @@ impl LayoutsModel {
         let (id, label) = (id.to_owned(), label.to_owned());
         let hub = hub::model(cx);
         let shown = self.entries.iter().find(|e| e.id == id);
-        let post = shown.and_then(|e| public(hub.read(cx).layout_link(&e.label, e.link.as_ref())));
+        let post =
+            shown.and_then(|e| public(hub.read(cx).layout_link(&e.label, e.link.as_ref(), self.linked())));
         let target = post.as_ref().and_then(|_| self.hub_target(&id, cx));
         self.errors.store = None;
         self.store(
@@ -515,8 +529,8 @@ impl LayoutsModel {
         let Some(uid) = self.uid.clone() else { return };
         let id = id.to_owned();
         let hub = hub::model(cx);
-        let shown = self.entries.iter().find(|e| e.id == id);
-        let link = shown.and_then(|e| hub.read(cx).layout_link(&e.label, e.link.as_ref()));
+        // Only a post the layout itself links goes with it.
+        let link = self.entries.iter().find(|e| e.id == id).and_then(|e| e.link.clone());
         let (stores, keyboard) = (self.stores.clone(), uid.clone());
         self.errors.store = None;
         self.store(

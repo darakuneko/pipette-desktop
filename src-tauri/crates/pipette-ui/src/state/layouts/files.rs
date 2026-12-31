@@ -3,6 +3,7 @@
 //! `useSideloadJson.ts`): import, export and a sideloaded definition, each
 //! through a dialog of the system.
 
+use crate::state::pending_writes;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -242,6 +243,7 @@ impl LayoutsModel {
         let chosen = cx.prompt_for_new_path(&start_dir(), Some(name));
         let generation = self.generation;
         let steps = self.file_watcher();
+        let writes = pending_writes(cx);
         cx.spawn(async move |this, cx| {
             let written = match chosen.await {
                 // The dialog has asked before a file that exists is taken.
@@ -250,7 +252,7 @@ impl LayoutsModel {
                         steps("write");
                         write_user_file(&path, &bytes).map(|()| true).map_err(|e| e.to_string())
                     };
-                    cx.background_spawn(async move { write() }).await
+                    cx.background_spawn(writes.track(async move { write() })).await
                 }
                 Ok(Ok(None)) => Ok(false),
                 Ok(Err(err)) => Err(err.to_string()),

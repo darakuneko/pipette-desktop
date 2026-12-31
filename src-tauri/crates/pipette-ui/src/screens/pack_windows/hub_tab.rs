@@ -129,7 +129,8 @@ impl PackWindow {
         let palette = cx.palette();
         let prefix = Self::prefix(kind);
         let model = self.model.read(cx);
-        let busy = model.importing() || model.pending() == Some(item.post.as_str());
+        let busy =
+            model.importing() || model.pending() == Some(item.post.as_str()) || model.downloading(&item.post);
         let installed = model.installed(item);
         let previewing = model.previewing() == Some(item.post.as_str());
         let origin = model.origin(cx);

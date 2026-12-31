@@ -172,3 +172,30 @@ fn the_analyze_card_is_a_dark_picture_with_an_accent_stripe() {
         std::fs::write(path, card).unwrap();
     }
 }
+
+/// A Japanese keyboard name is drawn where the system has a font for it, as
+/// the web view draws it; without one the card is made without it.
+#[test]
+fn the_analyze_card_writes_japanese_with_a_system_font() {
+    let ink = |name: &str| {
+        let card = analyze_card(name, "range", 0, "device").unwrap();
+        let picture = image::load_from_memory_with_format(&card, image::ImageFormat::Jpeg).unwrap().to_rgb8();
+        // The light pixels of the name's line.
+        let line = (48..600u32).flat_map(|x| (128..160u32).map(move |y| (x, y)));
+        line.filter(|&(x, y)| picture.get_pixel(x, y).0[0] > 120).count()
+    };
+    let mut fonts = fontdb::Database::new();
+    fonts.load_system_fonts();
+    let japanese = fonts.faces().any(|face| {
+        let has = |data: &[u8], index| {
+            ttf_parser::Face::parse(data, index).is_ok_and(|face| face.glyph_index('\u{65e5}').is_some())
+        };
+        fonts.with_face_data(face.id, has) == Some(true)
+    });
+    assert_eq!(ink(""), 0);
+    assert_eq!(ink("\u{65e5}\u{672c}\u{8a9e}") > 100, japanese);
+    if let Some(path) = std::env::var_os("PIPETTE_CARD") {
+        let name = "\u{81ea}\u{4f5c}\u{30ad}\u{30fc}\u{30dc}\u{30fc}\u{30c9} Corne v4";
+        std::fs::write(path, analyze_card(name, "2026/01/01 – 2026/01/07", 0, "この端末").unwrap()).unwrap();
+    }
+}

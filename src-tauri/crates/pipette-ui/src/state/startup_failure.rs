@@ -102,7 +102,11 @@ mod linux {
     pub(super) fn run_first(commands: &[Invocation]) -> Option<&'static str> {
         commands.iter().find_map(|(program, args)| {
             let started = Instant::now();
-            let status = Command::new(program).args(args).stdin(Stdio::null()).status().ok()?;
+            let mut command = Command::new(program);
+            // GTK 4 (zenity) draws on the CPU: the graphics that failed the
+            // app can leave its window blank.
+            command.args(args).env("GSK_RENDERER", "cairo").stdin(Stdio::null());
+            let status = command.status().ok()?;
             // Closing a dialog by its window is a failure status too.
             (status.success() || started.elapsed() >= APPEARED).then_some(*program)
         })

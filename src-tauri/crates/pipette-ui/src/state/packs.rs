@@ -11,6 +11,8 @@ mod online;
 mod requests;
 mod rows;
 
+use crate::state::pending_writes;
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -163,6 +165,8 @@ pub struct PacksModel {
     badges: Vec<(String, Badge)>,
     /// The row something is being done with.
     pending: Option<String>,
+    /// The posts being installed.
+    downloading: HashSet<String>,
     importing: bool,
     pulling: bool,
     account: Entity<HubModel>,
@@ -255,6 +259,7 @@ impl PacksModel {
                 feedback: None,
                 badges: Vec::new(),
                 pending: None,
+                downloading: HashSet::new(),
                 importing: false,
                 pulling: false,
                 reveal: None,
@@ -376,18 +381,20 @@ impl PacksModel {
         done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     ) {
         let (stores, kind, files) = (self.stores.clone(), self.kind, Arc::clone(&self.files));
-        cx.spawn(async move |this, cx| {
-            let outcome = cx
-                .background_spawn(async move {
-                    files("store");
-                    work(&stores)
-                })
-                .await;
+        let stored = pending_writes(cx).track(async move {
+            files("store");
+            work(&stores)
+        });
+        // Held, so that what follows the write happens after the window is
+        // closed too.
+        let model = cx.entity();
+        cx.spawn(async move |_, cx| {
+            let outcome = cx.background_spawn(stored).await;
             cx.update(|cx| {
                 store_changed(kind, cx);
                 then(&outcome, cx);
             });
-            let _ = this.update(cx, |this, cx| {
+            model.update(cx, |this, cx| {
                 this.refresh(cx);
                 done(this, outcome, cx);
                 cx.notify();

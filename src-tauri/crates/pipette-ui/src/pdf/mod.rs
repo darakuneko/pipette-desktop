@@ -6,6 +6,7 @@
 
 mod canvas;
 mod card;
+mod card_text;
 mod keymap;
 mod keys;
 mod layout;

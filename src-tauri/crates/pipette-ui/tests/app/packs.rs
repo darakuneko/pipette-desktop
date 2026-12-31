@@ -657,3 +657,21 @@ fn a_label_list_that_cannot_be_used_says_nothing_about_the_label(cx: &mut TestAp
     assert!(!rig.exists(cx, "missing-key-label-dialog"));
     assert_eq!(layout(&rig, cx), "not-installed");
 }
+
+/// A choice that arrives while the notice is open, as a sync brings one,
+/// closes it and stays.
+#[gpui_kit::test]
+fn the_notice_of_a_missing_label_goes_with_a_newer_choice(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    choose_layout(cx, "not-installed");
+    rig.wait(cx, "the layout", |rig, cx| layout(rig, cx) == "not-installed");
+    disconnect(&rig, cx);
+    rig.connect(cx);
+    wait_for(&rig, cx, "missing-key-label-dialog");
+
+    choose_layout(cx, "colemak");
+    rig.wait(cx, "the choice", |rig, cx| layout(rig, cx) == "colemak");
+    assert!(!rig.exists(cx, "missing-key-label-dialog"));
+    assert_eq!(layout(&rig, cx), "colemak");
+}

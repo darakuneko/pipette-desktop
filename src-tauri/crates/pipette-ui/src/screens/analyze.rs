@@ -45,7 +45,7 @@ fn ports(cx: &gpui_kit::App) -> Option<AnalyzePorts> {
     let state = app_state(cx);
     let app = state.backend();
     let runtime = app.runtime()?;
-    let backend = Arc::new(Backend::of(&app.services, runtime));
+    let backend = Arc::new(Backend::of(&app.services, runtime).tracking(app.writes().clone()));
     Some(AnalyzePorts {
         conditions: backend.clone(),
         services: backend,

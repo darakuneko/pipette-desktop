@@ -22,6 +22,10 @@ tempfile = { workspace = true }
 thiserror = "=2.0.21"
 url = "=2.5.8"
 
+# Starting the new AppImage without the old one's descriptors.
+[target.'cfg(target_os = "linux")'.dependencies]
+pipette-native = { path = "../pipette-native" }
+
 # Replacing the application bundle: the archive, and the exchange of the two
 # directories in one step.
 [target.'cfg(target_os = "macos")'.dependencies]

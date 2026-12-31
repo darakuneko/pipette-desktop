@@ -18,7 +18,7 @@ const ENABLED: &str = r#"{"mcpEnabled": true}"#;
 const AUTO: &str = r#"{"mcpEnabled": true, "mcpAutoApprove": true}"#;
 
 /// An MCP client's connection with one request in flight.
-struct Client {
+pub struct Client {
     stream: UnixStream,
     token: String,
     reply: Receiver<Value>,
@@ -26,7 +26,7 @@ struct Client {
 
 impl Client {
     /// Sends `tool`; the reply is read on a thread of its own.
-    fn ask(rig: &Rig, cx: &mut TestAppContext, tool: &str, args: Value) -> Self {
+    pub fn ask(rig: &Rig, cx: &mut TestAppContext, tool: &str, args: Value) -> Self {
         let socket = socket_path(rig.user_data());
         let mut stream = None;
         rig.wait(cx, "the MCP socket", |_, _| {
@@ -51,7 +51,7 @@ impl Client {
         writeln!(self.stream, "{}", json!({ "cancel": 1, "token": self.token })).unwrap();
     }
 
-    fn reply(&self, rig: &Rig, cx: &mut TestAppContext) -> Value {
+    pub fn reply(&self, rig: &Rig, cx: &mut TestAppContext) -> Value {
         let mut reply = None;
         rig.wait(cx, "the reply", |_, _| {
             reply = self.reply.try_recv().ok();
@@ -284,4 +284,28 @@ fn an_export_is_written_where_the_save_dialog_says(cx: &mut TestAppContext) {
     let reply = client.reply(&rig, cx);
     assert_eq!(reply["result"]["saved"], true, "{reply}");
     assert!(std::fs::read_to_string(path).unwrap().contains("\"layout\""));
+}
+
+// The dialog holds a view drawn from its last frame, and is replayed while the
+// approval is up: drawing the view from an older frame brought the app down.
+#[gpui_kit::test]
+fn a_change_approved_over_an_edited_entry_keeps_the_window_and_the_input(cx: &mut TestAppContext) {
+    let rig = start(cx, ENABLED);
+    rig.connect(cx);
+    rig.click(cx, "picker-tab-tapDance");
+    rig.click(cx, "td-tile-0");
+    rig.click(cx, "td-tapping-term");
+    rig.press(cx, "ctrl-a");
+    rig.type_text(cx, "250");
+
+    let entry = json!({ "index": 0, "on_tap": "KC_B", "on_hold": "KC_LCTRL", "on_double_tap": "KC_NO",
+        "on_tap_hold": "KC_NO", "tapping_term": 200 });
+    let client = Client::ask(&rig, cx, "set_tap_dance", entry);
+    wait_asking(&rig, cx);
+    rig.click(cx, "mcp-approval-approve");
+
+    let reply = client.reply(&rig, cx);
+    assert_eq!(reply["ok"], true, "{reply}");
+    gone(&rig, cx);
+    assert_eq!(rig.find(cx, "td-tapping-term").value(), Some("250"));
 }

@@ -105,6 +105,7 @@ fn hub_row(this: &DataDialog, uid: &str, row: &SaveRow, cx: &mut Cx) -> Option<A
     let drawn = LayoutRow {
         prefix: "layout-store-hub",
         entry: &row.id,
+        removable: true,
         link: row.link.as_ref(),
         origin: &hub.origin,
         writes: true,

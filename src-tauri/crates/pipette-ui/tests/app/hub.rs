@@ -5,17 +5,17 @@
 use std::sync::Arc;
 
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{ElementId, ScrollDelta, TestAppContext, point, px};
+use gpui_kit::{AppContext as _, ElementId, ScrollDelta, TestAppContext, point, px};
 use pipette_hub::fake::{FakeHub, Fault, LoggedRequest, PackKind};
 use pipette_js_json::Value;
 use pipette_keyboard_stores::{StoreContext, list_key_labels};
 use pipette_pack_stores::Field;
 use pipette_pack_stores::{i18n as language_packs, theme as theme_packs};
 use pipette_ui::i18n::Translate as _;
-use pipette_ui::state::app_state;
+use pipette_ui::state::{self, app_state};
 use pipette_ui::theme::{self, ThemeSelection};
 
-use crate::rig::{Rig, start_online};
+use crate::rig::{Rig, start, start_online};
 
 const ALICE: &str = "alice@example.com";
 const BOB: &str = "bob@example.com";
@@ -245,7 +245,10 @@ fn a_language_is_found_downloaded_and_synced(cx: &mut TestAppContext) {
     wait_for(&rig, cx, &row);
 
     click(&rig, cx, &format!("language-packs-hub-download-{french}"));
-    rig.wait(cx, "the pack", |_, cx| languages(cx).len() == 1);
+    // The store has the pack before the app has the answer that chooses it.
+    rig.wait(cx, "the pack to be chosen", |_, cx| {
+        config(cx, "language").is_some_and(|language| language.starts_with("pack:"))
+    });
     let (id, _, post) = languages(cx).remove(0);
     assert_eq!(post, french);
     assert_eq!(config(cx, "language"), Some(format!("pack:{id}")));
@@ -262,6 +265,127 @@ fn a_language_is_found_downloaded_and_synced(cx: &mut TestAppContext) {
     assert_eq!(rig.label(cx, name(&result)), translated(cx, "common.synced"));
     // The Hub is asked once about the posts, not at every list.
     assert_eq!(asked(&hub, "i18n.timestamps").len(), 1);
+}
+
+/// Clicks `id` and then `close` without letting anything else run, so that
+/// what the first click started is not answered before the window is gone.
+fn click_and_close(rig: &Rig, cx: &mut TestAppContext, id: &str, close: &str) {
+    wait_for(rig, cx, id);
+    let (id, close) = (name(id), name(close));
+    let window = cx.update(|cx| state::main_window(cx)).expect("a window");
+    let clicked = cx.update_window(window, |_, window, cx| {
+        window.click(id, cx);
+        window.click(close, cx);
+    });
+    clicked.expect("the window is open");
+}
+
+#[gpui_kit::test]
+fn a_downloaded_language_is_chosen_after_the_window_is_closed(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let french = id_of(&hub.seed_pack(PackKind::I18n, BOB, &language_export("French", "0.1.0"), None));
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_window(&rig, cx, "language-packs");
+    click(&rig, cx, "language-packs-tab-hub");
+
+    let download = format!("language-packs-hub-download-{french}");
+    click_and_close(&rig, cx, &download, "language-packs-modal-close");
+
+    rig.wait(cx, "the pack to be chosen", |_, cx| {
+        let found = languages(cx);
+        found.first().is_some_and(|(id, ..)| config(cx, "language") == Some(format!("pack:{id}")))
+    });
+}
+
+#[gpui_kit::test]
+fn a_delete_goes_on_after_the_window_is_closed(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let rig = start_online(cx, ON, &hub, ALICE);
+    let pack = json(&sample("themes/kanagawa-wave.json"));
+    let input = theme_packs::SaveThemeInput { pack: Some(pack), ..Default::default() };
+    let meta = theme_packs::save_pack(&stores(cx), input).unwrap();
+    let id = meta.id().unwrap().to_string_lossy().into_owned();
+    open_window(&rig, cx, "theme-packs");
+    click(&rig, cx, &format!("theme-packs-upload-{id}"));
+    rig.wait(cx, "the link", |_, cx| !themes(cx)[0].2.is_empty());
+    wait_for(&rig, cx, &format!("theme-packs-remove-{id}"));
+
+    click(&rig, cx, &format!("theme-packs-delete-{id}"));
+    let confirm = format!("theme-packs-confirm-delete-{id}");
+    click_and_close(&rig, cx, &confirm, "theme-packs-close");
+
+    rig.wait(cx, "the delete", |_, cx| themes(cx).is_empty());
+    assert_eq!(asked(&hub, "theme.delete").len(), 1);
+}
+
+#[gpui_kit::test]
+fn a_name_kept_by_closing_the_window_reaches_the_post(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let rig = start_online(cx, ON, &hub, ALICE);
+    let pack = json(&sample("i18n/i18n-packs-Japanese.json"));
+    let input = language_packs::SavePackInput { pack: Some(pack), ..Default::default() };
+    let meta = language_packs::save_pack(&stores(cx), input).unwrap();
+    let id = meta.id().unwrap().to_string_lossy().into_owned();
+    open_window(&rig, cx, "language-packs");
+    click(&rig, cx, &format!("language-packs-upload-{id}"));
+    rig.wait(cx, "the link", |_, cx| !languages(cx)[0].2.is_empty());
+    wait_for(&rig, cx, &format!("language-packs-update-{id}"));
+
+    replace_text(&rig, cx, &format!("language-packs-name-{id}"), "Mine");
+    rig.click(cx, name("language-packs-modal-close"));
+
+    rig.wait(cx, "the update", |_, _| asked(&hub, "i18n.update").len() == 1);
+    assert_eq!(languages(cx)[0].1, "Mine");
+}
+
+#[gpui_kit::test]
+fn a_preview_ends_with_a_window_that_is_still_waiting(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let wave = json(&sample("themes/kanagawa-wave.json"));
+    let post = id_of(&hub.seed_pack(PackKind::Theme, BOB, &wave, None));
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_window(&rig, cx, "theme-packs");
+    click(&rig, cx, "theme-packs-tab-hub");
+    click(&rig, cx, &format!("theme-packs-hub-preview-{post}"));
+    rig.wait(cx, "the colors", |_, cx| {
+        cx.update(|cx| matches!(theme::selection(cx), ThemeSelection::Pack { .. }))
+    });
+
+    click_and_close(&rig, cx, &format!("theme-packs-hub-download-{post}"), "theme-packs-close");
+
+    // Still waiting for the download, and the colors are back already.
+    cx.update(|cx| assert_eq!(theme::selection(cx), &ThemeSelection::System));
+    rig.wait(cx, "the pack", |_, cx| themes(cx).len() == 1);
+    assert!(!rig.exists(cx, name("theme-packs-list")));
+}
+
+#[gpui_kit::test]
+fn a_second_download_does_not_wait_for_the_first(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let seed = |name: &str| id_of(&hub.seed_pack(PackKind::I18n, BOB, &language_export(name, "0.1.0"), None));
+    let (french, german) = (seed("French"), seed("German"));
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_window(&rig, cx, "language-packs");
+    click(&rig, cx, "language-packs-tab-hub");
+    wait_for(&rig, cx, &format!("language-packs-hub-row-{french}"));
+    wait_for(&rig, cx, &format!("language-packs-hub-row-{german}"));
+
+    let download = |post: &str| name(&format!("language-packs-hub-download-{post}"));
+    let (first, second) = (download(&french), download(&german));
+    rig.with(cx, |window, cx| {
+        window.click(first, cx);
+        window.click(second, cx);
+    });
+
+    // Both are installed, and one of the two is in use.
+    rig.wait(cx, "both packs, one chosen", |_, cx| {
+        let chosen = config(cx, "language");
+        let found = languages(cx);
+        found.len() == 2 && found.iter().any(|(id, ..)| chosen == Some(format!("pack:{id}")))
+    });
+    for post in [&french, &german] {
+        wait_for(&rig, cx, &format!("language-packs-hub-installed-{post}"));
+    }
 }
 
 #[gpui_kit::test]
@@ -332,6 +456,7 @@ fn deleting_an_own_posted_pack_deletes_the_post_first(cx: &mut TestAppContext) {
     open_window(&rig, cx, "theme-packs");
     click(&rig, cx, &format!("theme-packs-upload-{id}"));
     rig.wait(cx, "the link", |_, cx| !themes(cx)[0].2.is_empty());
+    wait_for(&rig, cx, &format!("theme-packs-remove-{id}"));
 
     // The Hub refuses: the pack stays.
     hub.inject(Fault::new(500, 1).only("theme.delete"));
@@ -449,6 +574,34 @@ fn a_search_that_fails_is_told(cx: &mut TestAppContext) {
     wait_for(&rig, cx, "language-packs-error");
     // The hint and its link are there before a search has found anything.
     assert!(rig.exists(cx, name("language-packs-hub-initial-link")));
+}
+
+/// Signed in, the status bar tells whether the Hub answers: it does not
+/// while it is switched off.
+#[gpui_kit::test]
+fn the_status_bar_tells_whether_the_hub_answers(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let rig = start_online(cx, r#"{"hubEnabled": true}"#, &hub, ALICE);
+    rig.connect(cx);
+    let told = |rig: &Rig, cx: &mut TestAppContext, key: &str| {
+        let want = translated(cx, key);
+        rig.wait(cx, key, |rig, cx| {
+            rig.exists(cx, name("hub-status")) && rig.label(cx, name("hub-status")) == want
+        });
+    };
+    told(&rig, cx, "hub.hubConnected");
+    cx.update(|cx| {
+        let config = app_state(cx).config.clone();
+        config.update(cx, |config, cx| config.set("hubEnabled", Value::Bool(false), cx));
+    });
+    told(&rig, cx, "hub.hubDisconnected");
+}
+
+#[gpui_kit::test]
+fn the_status_bar_says_nothing_of_the_hub_while_signed_out(cx: &mut TestAppContext) {
+    let rig = start(cx, r#"{"hubEnabled": true}"#);
+    rig.connect(cx);
+    assert!(!rig.exists(cx, name("hub-status")));
 }
 
 /// A failed search of the key labels says why, as the Hub's answer does.

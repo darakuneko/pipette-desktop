@@ -15,6 +15,11 @@ use pipette_ui::state::{app_state, has_failed, is_quitting, quit_finished, reque
 
 use crate::rig::{Rig, start, start_without_window};
 
+/// Whether a write is still waiting for the keyboard's answer.
+fn writing(cx: &mut TestAppContext) -> bool {
+    !cx.update(|cx| app_state(cx).editor.read(cx).settled())
+}
+
 /// Picks the source keycodes `KC_A`, `KC_B` and `KC_C` to paste.
 fn pick_three(cx: &mut TestAppContext) {
     cx.update(|cx| {
@@ -39,15 +44,20 @@ fn a_paste_being_written_lets_no_other_write_in(cx: &mut TestAppContext) {
     rig.frame(cx);
     let second_row = rig.plug.key(0, 3, 1);
     rig.plug.taken();
-    rig.plug.set_write_delay(Duration::from_millis(700));
+    // No write is answered until everything below was asked for, so that the
+    // paste is under way for all of it however long that takes.
+    rig.plug.hold_writes(true);
     rig.click_key(cx, 1, 1);
     // A second click, a double click's second, a swap and an undo.
     rig.click_key(cx, 3, 1);
     rig.click_key(cx, 1, 1);
     rig.drag_keys(cx, (2, 1), (2, 2));
     rig.press(cx, "ctrl-z");
+    // Told after the writes are let go: a failure must not leave them held.
+    let pasting = writing(cx);
+    rig.plug.hold_writes(false);
     rig.settled(cx);
-    rig.plug.set_write_delay(Duration::ZERO);
+    assert!(pasting, "the paste was still being written");
     assert_eq!(keycode_writes(&rig), 3);
     assert_eq!([1, 2, 3].map(|col| rig.plug.key(0, 1, col)), [0x04, 0x05, 0x06]);
     assert_eq!(rig.plug.key(0, 3, 1), second_row);
@@ -63,7 +73,7 @@ fn a_keycode_waits_for_a_paste(cx: &mut TestAppContext) {
     let rig = start(cx, "");
     rig.connect(cx);
     pick_three(cx);
-    rig.plug.set_write_delay(Duration::from_millis(700));
+    rig.plug.hold_writes(true);
     rig.click_key(cx, 1, 1);
     rig.click_key(cx, 3, 5);
     let before = rig.plug.key(0, 3, 5);
@@ -74,8 +84,10 @@ fn a_keycode_waits_for_a_paste(cx: &mut TestAppContext) {
             editor.assign(0x1d, cx);
         });
     });
+    let pasting = writing(cx);
+    rig.plug.hold_writes(false);
     rig.settled(cx);
-    rig.plug.set_write_delay(Duration::ZERO);
+    assert!(pasting, "the paste was still being written");
     assert_eq!(rig.plug.key(0, 3, 5), before);
 }
 

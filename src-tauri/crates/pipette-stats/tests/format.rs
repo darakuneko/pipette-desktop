@@ -43,6 +43,9 @@ fn locales_match() {
 fn locale_tags() {
     assert_eq!(Locale::from_tag("ja_JP.UTF-8"), Locale::JaJp);
     assert_eq!(Locale::from_tag("C"), Locale::EnUs);
+    // As WebKitGTK reads the POSIX form: digits are not grouped.
+    assert_eq!(Locale::from_tag("C.UTF-8"), Locale::EnUsPosix);
+    assert_eq!(locale::number(Locale::from_tag("C.utf8"), 1_234_567.5), "1234567.5");
     assert_eq!(Locale::from_tag(""), Locale::EnUs);
     assert_eq!(Locale::from_tag("de_CH"), Locale::EnUs);
     assert_eq!(Locale::from_tag("pt-BR"), Locale::PtBr);

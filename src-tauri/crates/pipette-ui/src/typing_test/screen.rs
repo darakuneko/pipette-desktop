@@ -29,6 +29,7 @@ use super::closer::TypingCloser;
 use super::comparison::ComparisonDialog;
 use super::composition::Composition;
 use super::config_ops::Toggles;
+use super::dead_keys::{self, DeadKeys, Waiting};
 use super::heat::Heat;
 use super::history::HistoryDialog;
 use super::keys::HeldKeys;
@@ -160,6 +161,9 @@ pub struct TypingScreen {
     pub(super) name: (String, String),
     pub(super) dialog: Option<Dialog>,
     pub(super) held: HeldKeys,
+    pub(super) dead_keys: DeadKeys,
+    /// The dead key waiting for the key after it.
+    pub(super) waiting: Option<Waiting>,
     pub(super) repeated: bool,
     pub(super) composition: Composition,
     pub(super) layout: Rc<RefCell<LayoutCache>>,
@@ -196,6 +200,11 @@ impl TypingScreen {
         let TypingSetup { uid, device_name, prefs, host: switches, layers, library, run_logs } = setup;
         let TypingPorts { store, settings, services, recorder, clock, entropy, session } = ports;
         let options = prefs.options(TypingOptions { host: switches, ..TypingOptions::default() });
+        // Kana input judges the position of a key, which GPUI leaves out.
+        #[cfg(target_os = "windows")]
+        if let Err(err) = pipette_native::watch_keys() {
+            log::warn!("the positions of the keys will not be told: {err}");
+        }
         let host = TypingTestHost::new(
             HostSetup {
                 config: prefs.config.clone(),
@@ -275,6 +284,8 @@ impl TypingScreen {
             name: (String::new(), String::new()),
             dialog: None,
             held: HeldKeys::default(),
+            dead_keys: dead_keys::platform(),
+            waiting: None,
             repeated: false,
             composition: Composition::default(),
             layout: Rc::default(),
@@ -468,7 +479,9 @@ impl TypingScreen {
             let host = lock(&self.host);
             (host.state().status, host.state().run_id.clone())
         };
-        self.composition.sync_run(&run_id);
+        if self.composition.sync_run(&run_id) {
+            self.forget_accent();
+        }
         match status {
             RunStatus::Countdown if self.countdown.is_none() => {
                 self.countdown = Some(Self::after_delay(cx, COUNTDOWN_MS, false, Event::CountdownDone));

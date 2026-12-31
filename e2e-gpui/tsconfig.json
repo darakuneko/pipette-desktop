@@ -1,0 +1,17 @@
+{
+  // Type checking only (`pnpm typecheck`); Vitest loads the files.
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ESNext", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["**/*.ts"],
+  // A WebdriverIO spec, checked with the Tauri app's e2e files.
+  "exclude": ["tools/make-tauri-data-folder.e2e.ts"]
+}

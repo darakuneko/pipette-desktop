@@ -5,8 +5,8 @@
 
 use gpui_kit::base::ElementExt as _;
 use gpui_kit::{
-    AnyElement, Bounds, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Task, TestSupportExt as _, div,
+    AnyElement, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Task, TestSupportExt as _, div,
 };
 use pipette_analyze::by_app::TYPING_APP_UNKNOWN_NAME;
 use pipette_analyze::labels::toggle_selection;
@@ -16,7 +16,9 @@ use pipette_analyze::layout_comparison::{
 
 use super::export_modal::{ExportEvent, ExportModal};
 use super::ports::{Data, Query};
-use crate::components::{Button, ButtonVariant, Checkbox, Popover, PopoverAlign, RemStyled as _};
+use crate::components::{
+    Button, ButtonVariant, Checkbox, Popover, PopoverAlign, PopoverSide, RemStyled as _,
+};
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_XS, RADIUS_MD, TEXT_SM, TEXT_XS, rem, space};
 use crate::state::hub::analyze::AnalyzeRows;
@@ -155,9 +157,9 @@ impl ExportModal {
         let button = div()
             .child(
                 Button::new(id, text)
+                    .variant(ButtonVariant::Format)
                     .aria_label(name.clone())
                     .expanded(open)
-                    .text_size(TEXT_XS)
                     .on_click(cx.listener(move |this, _, _, cx| this.open_multi(picker, cx))),
             )
             .on_prepaint(move |bounds, _, cx| {
@@ -172,8 +174,8 @@ impl ExportModal {
         let popover = open.then(|| {
             let view = cx.entity();
             Popover::new("analyze-export-multi", name, upload.anchor)
+                .side(PopoverSide::Above)
                 .align(PopoverAlign::Start)
-                .consume_outside_press()
                 .on_close(move |_, cx| {
                     view.update(cx, |this, cx| {
                         if let Some(upload) = &mut this.upload {
@@ -223,6 +225,7 @@ impl ExportModal {
                     let checked = targets.contains(&id);
                     let targets = targets.clone();
                     Checkbox::new(SharedString::from(format!("analyze-export-target-{id}")), label, checked)
+                        .native()
                         .on_change(move |_, _, cx| {
                             let next = toggle_selection(&targets, &id);
                             view.update(cx, |this, cx| {
@@ -275,18 +278,30 @@ impl ExportModal {
         let boxes: Vec<AnyElement> = {
             let all = apps.clone();
             let every = Button::new("analyze-export-apps-all", cx.t("analyze.export.appDataApps.selectAll"))
-                .variant(ButtonVariant::RowPlain)
+                .variant(ButtonVariant::LinkAccent)
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_apps(all.clone(), cx)));
             let none =
                 Button::new("analyze-export-apps-none", cx.t("analyze.export.appDataApps.deselectAll"))
-                    .variant(ButtonVariant::RowPlain)
+                    .variant(ButtonVariant::LinkAccent)
                     .on_click(cx.listener(|this, _, _, cx| this.pick_apps(Vec::new(), cx)));
-            let head = div().flex().gap(space(1.)).child(every).child(none).into_any_element();
+            let palette = cx.palette();
+            let slash = div().text_color(palette.content_muted).child("/");
+            let head = div()
+                .flex()
+                .gap(space(1.))
+                .pb(space(1.))
+                .border_bottom_rem(1.)
+                .border_color(palette.edge)
+                .child(every)
+                .child(slash)
+                .child(none)
+                .into_any_element();
             let rows = apps.into_iter().map(|app| {
                 let view = cx.entity();
                 let checked = picked.contains(&app);
                 let picked = picked.clone();
                 Checkbox::new(SharedString::from(format!("analyze-export-app-{app}")), app.clone(), checked)
+                    .native()
                     .on_change(move |_, _, cx| {
                         let next = toggle_selection(&picked, &app);
                         view.update(cx, |this, cx| this.pick_apps(next, cx));
@@ -314,7 +329,13 @@ impl ExportModal {
                         .flex()
                         .items_center()
                         .gap(space(2.))
-                        .child(div().text_size(TEXT_SM).child(label))
+                        .child(
+                            div()
+                                .text_size(TEXT_SM)
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(palette.content)
+                                .child(label),
+                        )
                         .child(picker),
                 )
                 .child(

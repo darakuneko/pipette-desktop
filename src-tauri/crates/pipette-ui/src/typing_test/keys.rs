@@ -60,14 +60,39 @@ fn dom_key(keystroke: &Keystroke) -> String {
     }
 }
 
-/// The physical key of an XKB keycode, the position Linux reports.
+/// The physical key of a platform's key code: an XKB keycode on Linux, a scan
+/// code (`0xE0xx` when extended) on Windows, a virtual key code on macOS.
 fn physical(keycode: Option<u32>) -> Option<PhysicalKey> {
-    keycode.map(|code| PhysicalKey::from_xkb(code).unwrap_or(PhysicalKey::Unidentified))
+    keycode.map(|code| {
+        let key = if cfg!(target_os = "windows") {
+            u16::try_from(code).ok().and_then(|scan| PhysicalKey::from_windows_scan(scan, false))
+        } else if cfg!(target_os = "macos") {
+            u16::try_from(code).ok().and_then(PhysicalKey::from_macos)
+        } else {
+            PhysicalKey::from_xkb(code)
+        };
+        key.unwrap_or(PhysicalKey::Unidentified)
+    })
+}
+
+/// `keystroke` with the upper case Caps Lock gives its letter, for a platform
+/// that leaves Caps Lock out of the typed character (macOS).
+pub fn with_caps_lock(keystroke: &Keystroke) -> Keystroke {
+    let mut shifted = keystroke.clone();
+    let upper = keystroke.key_char.as_deref().and_then(|typed| {
+        let mut upper = typed.chars().flat_map(char::to_uppercase);
+        let first = upper.next()?;
+        (typed.chars().count() == 1 && upper.next().is_none()).then(|| first.to_string())
+    });
+    if let Some(upper) = upper {
+        shifted.key_char = Some(upper);
+    }
+    shifted
 }
 
 /// The key event of a keystroke. `shift` is read from the window: GPUI leaves
-/// it out of a keystroke that types a shifted symbol. `keycode` is the XKB
-/// keycode where the platform gives one.
+/// it out of a keystroke that types a shifted symbol. `keycode` is the
+/// platform's key code, where it gives one.
 pub fn key_event(
     keystroke: &Keystroke,
     modifiers: Modifiers,
@@ -162,6 +187,21 @@ mod tests {
         assert_eq!(code(97), Some(PhysicalKey::IntlRo));
         assert_eq!(code(5000), Some(PhysicalKey::Unidentified));
         assert_eq!(event(&backslash).code, None);
+    }
+
+    #[test]
+    fn caps_lock_gives_a_letter_its_upper_case() {
+        let typed = |key: &str, key_char: Option<&str>| {
+            with_caps_lock(&stroke(key, key_char)).key_char.map(|c| c.to_string())
+        };
+        assert_eq!(typed("a", Some("a")).as_deref(), Some("A"));
+        assert_eq!(typed("a", Some("A")).as_deref(), Some("A"));
+        assert_eq!(typed("é", Some("é")).as_deref(), Some("É"));
+        assert_eq!(typed("2", Some("2")).as_deref(), Some("2"));
+        // One whose upper case is two characters is left as it is.
+        assert_eq!(typed("ß", Some("ß")).as_deref(), Some("ß"));
+        assert_eq!(typed("enter", Some("\n")).as_deref(), Some("\n"));
+        assert_eq!(typed("a", None), None);
     }
 
     #[test]

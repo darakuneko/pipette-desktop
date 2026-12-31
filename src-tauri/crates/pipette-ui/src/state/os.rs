@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the app asks of the system beyond its windows and files: the tray
-//! icon and starting at sign-in. [`OsHooks::system`] asks the system; tests
+//! icon, starting at sign-in and hiding the window. [`OsHooks::system`] asks the system; tests
 //! give their own.
 
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::backend::{Backend, Inbound};
 use super::tray::status::TrayStatus;
+use super::window_visibility::{self, Hider};
 
 pub struct OsHooks {
     pub tray: Box<dyn TrayPort>,
     /// Registers the app to start at sign-in, or unregisters it.
     pub autostart: Box<dyn Fn(bool)>,
+    /// How to hide a window and show it again; `None` when it cannot be.
+    pub visibility: Hider,
 }
 
 /// The tray icon. What becomes of it arrives as [`TrayEvent`]s on the inbound
@@ -45,6 +49,7 @@ impl OsHooks {
         Self {
             tray: system_tray(backend.inbound(), backend.runtime()),
             autostart: Box::new(move |enabled| super::autostart::apply(enabled, &user_data)),
+            visibility: Rc::new(window_visibility::of),
         }
     }
 }

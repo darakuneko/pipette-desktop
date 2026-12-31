@@ -220,6 +220,20 @@ variants! {
         ..small(STANDARD)
     },
     /// A file format a layout is exported as (`FORMAT_BTN`).
+    /// The Analyze filters' button (`FILTER_BUTTON`): `rounded-md border px-2
+    /// py-1 text-xs` on the surface.
+    Filter => ButtonLook {
+        radius: 6.,
+        pad_x: 8.,
+        pad_y: 4.,
+        text_size: 12.,
+        line_height: 16.,
+        background: Some(|p| p.surface),
+        border: Some(|p| p.edge),
+        hover_background: Some(|p| p.surface_dim),
+        disabled_opacity: Some(0.4),
+        ..STANDARD
+    },
     Format => ButtonLook {
         radius: 4.,
         pad_x: 8.,

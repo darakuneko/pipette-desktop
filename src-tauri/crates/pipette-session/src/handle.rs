@@ -82,6 +82,12 @@ impl SessionHandle {
         drop(self.sender.send(Box::new(command)));
     }
 
+    /// Whether the app's window is off the screen with all it holds: the matrix
+    /// is then read only for the recording.
+    pub fn set_window_hidden(&self, hidden: bool) {
+        self.tell(move |core| core.set_window_hidden(hidden));
+    }
+
     pub fn snapshot(&self) -> Arc<Snapshot> {
         self.shared.latest()
     }
@@ -396,6 +402,11 @@ impl KeyboardCommands<'_> {
 
     pub fn set_qmk_setting(&self, qsid: u16, data: Vec<u8>) -> Ticket<EditResult> {
         self.edit(move |core, reply| core.set_qmk_setting(qsid, data, reply))
+    }
+
+    /// Writes the bits `mask` takes of `data` over what the setting holds now.
+    pub fn change_qmk_setting(&self, qsid: u16, data: Vec<u8>, mask: Vec<u8>) -> Ticket<EditResult<Vec<u8>>> {
+        self.edit(move |core, reply| core.change_qmk_setting(qsid, data, mask, reply))
     }
 
     pub fn reset_qmk_settings(&self) -> Ticket<EditResult> {

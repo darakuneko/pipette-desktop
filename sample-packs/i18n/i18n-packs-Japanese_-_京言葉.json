@@ -1,5 +1,5 @@
 {
-  "version": "0.1.145",
+  "version": "0.1.146",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -2012,6 +2012,7 @@
     "updating": "更新してますえ…",
     "updateSuccess": "更新しましたえ",
     "updateFailed": "更新があきまへんでしたえ",
+    "publicPostLeft": "公開の投稿は、まだ Pipette Hub に残ってはりますえ。",
     "syncSuccess": "同期しましたえ",
     "syncFailed": "同期があきまへんでしたえ",
     "removeFromHub": "消しますえ",

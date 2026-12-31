@@ -3,6 +3,7 @@
 //! fails leaves everything as it was. The files the user chooses are read and
 //! written off the window's thread.
 
+use crate::state::pending_writes;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -108,11 +109,12 @@ async fn choose(cx: &mut AsyncApp) -> Result<Option<PathBuf>, String> {
 /// Asks where to save `content` as `name` and writes it there. A dialog
 /// closed without a path writes nothing.
 async fn save_as(cx: &mut AsyncApp, name: String, content: Vec<u8>) -> Result<(), String> {
+    let writes = cx.update(|cx| pending_writes(cx));
     let chosen = cx.update(|cx| cx.prompt_for_new_path(&start_dir(), Some(&name)));
     match chosen.await {
         // The dialog has asked before a file that exists is taken.
         Ok(Ok(Some(path))) => cx
-            .background_spawn(async move { write_user_file(&path, &content) })
+            .background_spawn(writes.track(async move { write_user_file(&path, &content) }))
             .await
             .map_err(|err| err.to_string()),
         Ok(Ok(None)) => Ok(()),
@@ -140,7 +142,7 @@ fn export(
             log::warn!("[data] the file could not be written: {err}");
         }
         let _ = this.update(cx, |this, cx| {
-            this.answer(origin, number, DataAnswer::Done(written.map_err(|_| None)), cx);
+            this.answer(origin, number, DataAnswer::Done(written.map_err(Some)), cx);
         });
     })
     .detach();
@@ -227,6 +229,12 @@ pub(super) fn layout_post(
     LayoutPost::new(&file, vil, keymap_c, &sheet, label, device)
 }
 
+/// Why no favorites came in.
+enum Failed {
+    Dialog(String),
+    File(String),
+}
+
 /// The favorites of an export file, saved; what was saved before a failure
 /// stays.
 fn import_from(stores: &StoreContext, path: &PathBuf) -> Result<(usize, usize), String> {
@@ -247,16 +255,27 @@ fn import_from(stores: &StoreContext, path: &PathBuf) -> Result<(usize, usize), 
 
 fn import_favorites_file(model: &mut DataModel, origin: u64, number: u64, cx: &mut Context<DataModel>) {
     let stores = model.stores.clone();
+    let writes = pending_writes(cx);
     cx.spawn(async move |this, cx| {
         let result = match choose(cx).await {
-            Ok(Some(path)) => cx.background_spawn(async move { import_from(&stores, &path) }).await.map(Some),
+            Ok(Some(path)) => {
+                let import = writes.track(async move { import_from(&stores, &path) });
+                cx.background_spawn(import).await.map(Some).map_err(Failed::File)
+            }
             Ok(None) => Ok(None),
-            Err(err) => Err(err),
+            Err(err) => Err(Failed::Dialog(err)),
         };
-        let answer = DataAnswer::Imported(result.unwrap_or_else(|err| {
-            log::warn!("[data] the favorites could not be imported: {err}");
-            Some((0, 0))
-        }));
+        let answer = match result {
+            Ok(imported) => DataAnswer::Imported(imported),
+            Err(Failed::Dialog(err)) => {
+                log::warn!("[data] no file could be asked for: {err}");
+                DataAnswer::Done(Err(None))
+            }
+            Err(Failed::File(err)) => {
+                log::warn!("[data] the favorites could not be imported: {err}");
+                DataAnswer::Imported(Some((0, 0)))
+            }
+        };
         let _ = this.update(cx, |this, cx| this.answer(origin, number, answer, cx));
     })
     .detach();
@@ -274,9 +293,13 @@ fn import_app_data(stores: &StoreContext, path: &PathBuf) -> Result<(), String> 
 
 fn import_data(model: &mut DataModel, origin: u64, number: u64, cx: &mut Context<DataModel>) {
     let stores = model.stores.clone();
+    let writes = pending_writes(cx);
     cx.spawn(async move |this, cx| {
         let result = match choose(cx).await {
-            Ok(Some(path)) => Some(cx.background_spawn(async move { import_app_data(&stores, &path) }).await),
+            Ok(Some(path)) => {
+                let import = writes.track(async move { import_app_data(&stores, &path) });
+                Some(cx.background_spawn(import).await)
+            }
             Ok(None) => None,
             Err(err) => Some(Err(err)),
         };
@@ -332,12 +355,12 @@ fn store_change_then(
     cx: &mut Context<DataModel>,
 ) {
     let stores = model.stores.clone();
-    let work = async move {
+    let work = pending_writes(cx).track(async move {
         match tokio::task::spawn_blocking(move || change(&stores)).await {
             Ok(result) => result,
             Err(err) => Err(err.to_string()),
         }
-    };
+    });
     model.run(cx, work, move |this, result, cx| {
         match &result {
             Ok(()) => after(cx),

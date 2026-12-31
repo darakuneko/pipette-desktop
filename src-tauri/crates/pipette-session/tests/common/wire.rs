@@ -32,6 +32,10 @@ pub struct Plug {
     pub silent: AtomicBool,
     /// The open handle fails, though the path stays listed.
     pub dead: AtomicBool,
+    /// The path cannot be opened.
+    pub refuses: AtomicBool,
+    /// Another keyboard is at the path: it gives another uid.
+    pub replaced: AtomicBool,
     log: Mutex<Vec<Report>>,
     /// Called on every read that times out.
     on_timeout: Mutex<Option<Hook>>,
@@ -110,7 +114,15 @@ impl HidHandle for Handle {
         lock(&self.plug.log).push(request);
         if !self.plug.silent.load(Ordering::SeqCst) {
             let answer = lock(&self.plug.device).handle_report(&request, self.clock.now_ms());
-            *lock(&self.answer) = answer.ok();
+            let mut answer = answer.ok();
+            // CMD_VIAL_GET_KEYBOARD_ID: the uid follows the protocol version.
+            if let Some(answer) = &mut answer
+                && self.plug.replaced.load(Ordering::SeqCst)
+                && request.starts_with(&[0xfe, 0x00])
+            {
+                answer[4..12].copy_from_slice(&0x1111_1111_1111_1111_u64.to_le_bytes());
+            }
+            *lock(&self.answer) = answer;
         }
         Ok(data.len())
     }
@@ -146,6 +158,9 @@ impl HidBackend for Wire {
 
     fn open_path(&self, path: &CString) -> Result<Arc<dyn HidHandle>, HidError> {
         let plug = self.plugs.iter().find(|p| &p.path == path).ok_or(HidError::NotOpen)?;
+        if plug.refuses.load(Ordering::SeqCst) {
+            return Err(HidError::Backend("the path cannot be opened".into()));
+        }
         lock(&plug.device).open();
         plug.dead.store(false, Ordering::SeqCst);
         Ok(Arc::new(Handle { clock: self.clock.clone(), plug: plug.clone(), answer: Mutex::new(None) }))
@@ -223,6 +238,8 @@ impl Wired {
                     listed: AtomicBool::new(true),
                     silent: AtomicBool::new(false),
                     dead: AtomicBool::new(false),
+                    refuses: AtomicBool::new(false),
+                    replaced: AtomicBool::new(false),
                     log: Mutex::default(),
                     on_timeout: Mutex::default(),
                 })

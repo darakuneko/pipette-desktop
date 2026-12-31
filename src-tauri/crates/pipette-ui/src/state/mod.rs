@@ -25,6 +25,7 @@ pub mod mcp;
 pub mod missing_label;
 pub mod os;
 pub mod packs;
+mod pending_writes;
 pub mod qmk_form;
 pub mod refusal;
 mod session;
@@ -32,6 +33,7 @@ pub mod settings_notices;
 pub mod settings_sync;
 pub mod single_instance;
 pub mod start;
+mod startup_failure;
 #[cfg(test)]
 #[cfg(target_os = "linux")]
 mod test_bus;
@@ -44,6 +46,7 @@ mod window;
 pub mod window_controls;
 pub mod window_geometry;
 pub mod window_state;
+pub mod window_visibility;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub mod window_x11;
 
@@ -67,15 +70,16 @@ pub use layouts::{
     ErrorSource, Errors, ExportAs, FileWatcher, LayoutsModel, Question, SavedEntry, keeps_layouts,
 };
 pub use lifecycle::{
-    Quitting, ending, has_failed, hold_until_relaunch, is_quitting, keeps_running_without_windows,
-    quit_finished, request_quit, window_failed,
+    FailureNotice, Quitting, close_requested, close_window, ending, has_failed, hold_until_relaunch,
+    is_quitting, keeps_running_without_windows, quit_finished, request_quit, window_failed,
 };
-pub use session::{FRAME, SessionModel};
+pub use pending_writes::{PendingWrites, pending_writes};
+pub use session::{Counted, FRAME, SessionModel};
 pub(crate) use typing::SyncApplied;
 pub use typing::{TypingModel, TypingView, typing_model};
 pub(crate) use typing_ports::{CONSENT_KEY, ports as typing_ports};
 pub(crate) use window::remember;
-pub use window::{main_window, open_first_window, open_main_window, reveal, save_window_state};
+pub use window::{is_hidden, main_window, open_first_window, open_main_window, reveal, save_window_state};
 
 /// The entities of the app's state.
 pub struct AppState {
@@ -88,6 +92,7 @@ pub struct AppState {
     pub layouts: Entity<LayoutsModel>,
     pub tray: Entity<tray::TrayModel>,
     autostart: Rc<dyn Fn(bool)>,
+    visibility: window_visibility::Hider,
     _inbound: Task<()>,
 }
 
@@ -119,6 +124,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
     let layouts = LayoutsModel::new(session.clone(), stores_of_layouts, cx);
     let tray = tray::TrayModel::new(os.tray, session.clone(), config.clone(), cx);
     let autostart: Rc<dyn Fn(bool)> = os.autostart.into();
+    let visibility = os.visibility;
     match backend.config.get("autoLaunch") {
         Ok(stored) => autostart(stored.is_some_and(|value| value.is_truthy())),
         // Not taken as off: that would remove the entry over a read error.
@@ -139,6 +145,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
         layouts,
         tray,
         autostart,
+        visibility,
         _inbound: inbound,
     });
     lifecycle::init(cx);
@@ -163,10 +170,8 @@ fn receive(message: Inbound, cx: &mut App) {
             if key == "autoLaunch" {
                 (app_state(cx).autostart.clone())(value.is_truthy());
             }
-            if key == "debugMode"
-                && let Err(err) = pipette_logger::set_file_enabled(value.is_truthy())
-            {
-                log::warn!("The log files could not be switched: {err}");
+            if key == "debugMode" {
+                start::apply_debug_mode(value.is_truthy());
             }
             config.update(cx, |config, cx| config.changed(&key, value, cx));
         }

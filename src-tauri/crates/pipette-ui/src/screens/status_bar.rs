@@ -24,6 +24,7 @@ use crate::i18n::Translate as _;
 use crate::metrics::space;
 use crate::settings::sync::SyncState;
 use crate::shell::{StatusBar, status_separator};
+use crate::state::hub::{self, HubModel};
 use crate::state::{
     AnalyzeOrigin, QWERTY_LAYOUT, TypingView, analyze_model, app_state, settings_sync, typing_model,
 };
@@ -36,7 +37,8 @@ pub(super) struct Footer {
     record: Entity<RecordDialog>,
     /// The selects are replaced by the buttons of their pack windows.
     editing: bool,
-    _subscriptions: [Subscription; 8],
+    hub: Entity<HubModel>,
+    _subscriptions: [Subscription; 9],
 }
 
 /// The colour a sync state is told in, `None` where nothing is told
@@ -73,6 +75,16 @@ fn sync_status(cx: &App) -> Option<AnyElement> {
     })
 }
 
+/// Whether the Hub answers, once signed in.
+fn hub_status(hub: &Entity<HubModel>, cx: &App) -> Option<impl IntoElement + use<>> {
+    let connected = hub.read(cx).status(cx)?;
+    let text = cx.t(if connected { "hub.hubConnected" } else { "hub.hubDisconnected" });
+    let palette = cx.palette();
+    let color = if connected { palette.accent } else { palette.content_muted };
+    let item = item("hub-status", text.clone()).role(Role::Status).aria_label(text);
+    Some(item.test_support().text_color(color))
+}
+
 /// A short text of the bar, named for the tests.
 fn item(id: &'static str, text: impl Into<SharedString>) -> gpui_kit::Stateful<gpui_kit::Div> {
     let text = text.into();
@@ -105,6 +117,7 @@ impl Footer {
         );
         let layouts = state.layouts.clone();
         let sync = settings_sync::model(cx);
+        let hub = hub::model(cx);
         let subscriptions = [
             cx.observe(&session, |this: &mut Self, session, cx| {
                 // The next keyboard starts with the selects.
@@ -120,6 +133,7 @@ impl Footer {
             cx.observe(&layouts, |_, _, cx| cx.notify()),
             cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
             cx.observe(&sync, |_, _, cx| cx.notify()),
+            cx.observe(&hub, |_, _, cx| cx.notify()),
         ];
         let empty = || SelectOptions::new(Vec::new());
         let mut this = Self {
@@ -128,6 +142,7 @@ impl Footer {
             layouts: empty(),
             record,
             editing: false,
+            hub,
             _subscriptions: subscriptions,
         };
         this.refresh(cx);
@@ -407,6 +422,9 @@ impl Render for Footer {
         bar = bar.left(self.lock_status(&snapshot, keyboard, cx));
         if let Some(sync) = sync_status(cx) {
             bar = bar.left(separator(cx)).left(sync);
+        }
+        if let Some(status) = hub_status(&self.hub, cx) {
+            bar = bar.left(separator(cx)).left(status);
         }
         let recording = settings.is_some_and(|s| s.prefs.typing_record_enabled);
         if recording {

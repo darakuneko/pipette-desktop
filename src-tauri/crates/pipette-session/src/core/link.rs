@@ -66,11 +66,16 @@ impl Transport for Link {
         shared.set_not_responding(false);
         match &result {
             Ok(_) => {
-                shared.failures.store(0, Ordering::SeqCst);
+                shared.silent.store(0, Ordering::SeqCst);
+                shared.broken.store(0, Ordering::SeqCst);
                 shared.last_answer.store(self.clock.monotonic_ms(), Ordering::SeqCst);
             }
-            Err(_) => {
-                shared.failures.fetch_add(1, Ordering::SeqCst);
+            Err(err) => {
+                match err {
+                    HidError::ReadTimeout => drop(shared.silent.fetch_add(1, Ordering::SeqCst)),
+                    HidError::NotOpen => {}
+                    _ => drop(shared.broken.fetch_add(1, Ordering::SeqCst)),
+                }
                 if self.policy == Policy::Edit && shared.aborting() {
                     shared.cut.store(true, Ordering::SeqCst);
                 }

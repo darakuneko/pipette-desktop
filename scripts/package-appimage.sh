@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Build dist/Pipette-linux-x86_64.AppImage of the app from its release build:
 # pipette (crates/pipette-ui) and pipette-mcp, the udev rules, the desktop
-# entry, the icon and the AppStream metainfo, and the libraries a desktop may
+# entry, the icon and the AppStream metainfo, the licences (LICENSE and the
+# list of the third-party software, dist/THIRD-PARTY-LICENSES.txt, which
+# `pnpm run licenses:third-party` writes), and the libraries a desktop may
 # not have (xkbcommon's X11 keyboard library and what it needs), found next to
 # the program by its run path. The rest comes from the system: glibc, D-Bus,
 # udev, XCB, fontconfig and the Vulkan or GL driver.
@@ -29,6 +31,8 @@ RELEASE="${1-$ROOT/src-tauri/target/gpui/release}"
 for program in pipette pipette-mcp; do
   [[ -f "$RELEASE/$program" ]] || die "$RELEASE/$program not found; build it first"
 done
+NOTICES="$DIST/THIRD-PARTY-LICENSES.txt"
+[[ -f "$NOTICES" ]] || die "$NOTICES not found; write it with pnpm run licenses:third-party"
 # The Tauri app's program carries the address of its page.
 ! grep -a -q 'tauri\.html' "$RELEASE/pipette" || die "$RELEASE/pipette is the Tauri app, not the GPUI one"
 for tool in patchelf ldd readelf node; do
@@ -57,6 +61,9 @@ ln -s usr/bin/pipette "$APPDIR/AppRun"
 
 # Where the Tauri app's AppImage has the udev rules.
 install -Dm644 "$ROOT/scripts/59-vial.rules" "$APPDIR/usr/lib/Pipette/udev/59-vial.rules"
+
+install -Dm644 "$ROOT/LICENSE" "$APPDIR/usr/share/doc/pipette/LICENSE"
+install -Dm644 "$NOTICES" "$APPDIR/usr/share/doc/pipette/THIRD-PARTY-LICENSES.txt"
 
 install -m644 "$ROOT/src-tauri/crates/pipette-ui/packaging/linux/pipette-desktop.desktop" \
   "$APPDIR/pipette-desktop.desktop"

@@ -13,7 +13,7 @@ use pipette_analyze::filters::{AnalysisTab, DeviceScope};
 use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_js_json::Value;
 use pipette_keyboard_stores::{analyze_filters_sync_unit, settings_sync_unit};
-use pipette_ui::analyze::{ConditionChange, PageEvent, Query, SavedCondition};
+use pipette_ui::analyze::{ConditionChange, ConditionError, PageEvent, Query, SavedCondition};
 use pipette_ui::i18n::{Catalog, set_catalog};
 
 /// Types `text` into the box `id`.
@@ -56,8 +56,18 @@ fn a_condition_is_saved_under_a_label_and_overwritten_after_asking(cx: &mut Test
     fixture.click(cx, "analyze-filter-store-toggle");
     assert!(fixture.exists(cx, "analyze-filter-store-empty"));
     type_into(&fixture, cx, "analyze-filter-store-save-input", "Mine");
+    // The write may be answered while another window has the keys.
+    gpui_kit::VisualTestContext::from_window(fixture.window.into(), cx).deactivate_window();
     fixture.click(cx, "analyze-filter-store-save-submit");
     assert!(fixture.exists(cx, "analyze-filter-store-saved-flash"));
+    // The box is empty for the next one, and the panel is as wide as the
+    // entry's line of filters.
+    let (typed, panel) = fixture.with(cx, |window, _| {
+        let typed = window.find("analyze-filter-store-save-input").value().map(str::to_owned);
+        (typed, window.find("analyze-filter-store-panel").bounds().size.width)
+    });
+    assert_eq!(typed.unwrap_or_default(), "");
+    assert!(panel > gpui_kit::px(320.), "{panel:?}");
     let saved = lock(&fixture.stub.changes).clone();
     let [ConditionChange::Save { json, label, summary, replace: None }] = saved.as_slice() else {
         panic!("{saved:?}")
@@ -136,6 +146,9 @@ fn an_export_writes_a_file_for_each_picked_category(cx: &mut TestAppContext) {
     fixture.click(cx, "analyze-filter-store-export-current-csv");
     let header = fixture.label(cx, "analyze-export-common");
     assert!(header.contains("All apps"), "{header}");
+    // The filters' button (`px-2 py-1 text-xs`), not the faint one of a format.
+    let button = fixture.with(cx, |window, _| window.find("analyze-export-confirm").bounds().size.height);
+    assert_eq!(button, gpui_kit::px(26.));
     fixture.click(cx, "analyze-export-toggle-byApp");
     fixture.click(cx, "analyze-export-confirm");
     assert!(cx.did_prompt_for_paths());
@@ -326,4 +339,40 @@ fn a_change_of_language_builds_the_view_again(cx: &mut TestAppContext) {
     fixture.with(cx, |_, cx| set_catalog(Catalog::with_pack("test", &body), cx));
     fixture.frame(cx);
     assert_eq!(fixture.label(cx, id), "Touches: 3,384 keys");
+}
+
+/// A save the store refuses and a rename and a delete it cannot write are
+/// told in the panel; what was typed stays.
+#[gpui_kit::test]
+fn a_refused_change_is_told_in_the_panel(cx: &mut TestAppContext) {
+    let fixture = open_with_saved(cx);
+    let told = |fixture: &Fixture, cx: &mut TestAppContext| {
+        fixture
+            .exists(cx, "analyze-filter-store-error")
+            .then(|| fixture.label(cx, "analyze-filter-store-error"))
+    };
+    *lock(&fixture.stub.refusal) = Some(ConditionError::Full);
+    type_into(&fixture, cx, "analyze-filter-store-save-input", "Fifty-first");
+    fixture.click(cx, "analyze-filter-store-save-submit");
+    let full = told(&fixture, cx).expect("the error");
+    assert!(full.contains("(50)"), "{full}");
+    assert!(!fixture.exists(cx, "analyze-filter-store-saved-flash"));
+    let typed = fixture
+        .with(cx, |window, _| window.find("analyze-filter-store-save-input").value().map(str::to_owned));
+    assert_eq!(typed.as_deref(), Some("Fifty-first"));
+    let banner = ElementId::Name("analyze-filter-store-error".into());
+    fixture.click(cx, ElementId::NamedChild(Arc::new(banner), "close".into()));
+    assert!(told(&fixture, cx).is_none());
+
+    *lock(&fixture.stub.refusal) = Some(ConditionError::Failed);
+    fixture.click(cx, part("delete", "a"));
+    fixture.click(cx, part("delete-confirm", "a"));
+    let failed = told(&fixture, cx).expect("the error");
+    assert_eq!(failed, "Failed to save search condition");
+
+    // The next change that goes through takes it away.
+    *lock(&fixture.stub.refusal) = None;
+    fixture.click(cx, part("delete", "a"));
+    fixture.click(cx, part("delete-confirm", "a"));
+    assert!(told(&fixture, cx).is_none());
 }

@@ -104,7 +104,9 @@ impl PacksModel {
     }
 
     /// Runs `work` on the services' runtime, has the app read the stores
-    /// again, then gives the outcome to `done` if the window is still open.
+    /// again, then gives the outcome to `done`. The model is held until then:
+    /// what follows an answer (using a downloaded language, deleting a pack
+    /// whose post is gone) happens after the window is closed too.
     pub(super) fn request<T: Send + 'static>(
         &mut self,
         cx: &mut Context<Self>,
@@ -112,11 +114,11 @@ impl PacksModel {
         done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     ) {
         let running = app_state(cx).backend().services.spawn(work);
-        let kind = self.kind;
-        cx.spawn(async move |this: WeakEntity<Self>, cx: &mut AsyncApp| match running.await {
+        let (model, kind) = (cx.entity(), self.kind);
+        cx.spawn(async move |_: WeakEntity<Self>, cx: &mut AsyncApp| match running.await {
             Ok(answer) => {
                 cx.update(|cx| super::store_changed(kind, cx));
-                let _ = this.update(cx, |this, cx| {
+                model.update(cx, |this, cx| {
                     this.refresh(cx);
                     done(this, answer, cx);
                     cx.notify();
@@ -267,12 +269,20 @@ impl PacksModel {
         });
     }
 
-    /// Installs the post `post`.
+    /// Whether the post `post` is being installed.
+    pub fn downloading(&self, post: &str) -> bool {
+        self.downloading.contains(post)
+    }
+
+    /// Installs the post `post`. Other posts can be asked for meanwhile.
     pub fn download(&mut self, post: &str, cx: &mut Context<Self>) {
-        if !self.start_on(post, cx) {
+        if self.importing || !self.downloading.insert(post.to_owned()) {
             return;
         }
+        self.notice = None;
+        self.set_badges(Vec::new(), cx);
         let (target, post) = (self.target(cx), post.to_owned());
+        let asked = post.clone();
         // The list the new pack takes its place in.
         let (before, sort, kind) = (self.rows.clone(), self.sort, self.kind);
         let work = async move {
@@ -286,7 +296,7 @@ impl PacksModel {
             Ok((saved, new, unordered))
         };
         self.request(cx, work, move |this, done: Result<_, Message>, cx| {
-            this.pending = None;
+            this.downloading.remove(&asked);
             let ((id, name), new, unordered) = match done {
                 Ok(done) => done,
                 Err(err) => {

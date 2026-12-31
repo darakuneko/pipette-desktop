@@ -16,6 +16,9 @@ pub(super) struct Recording {
     recorder: Recorder,
     /// The modifiers held, which report no key presses of their own.
     modifiers: Modifiers,
+    /// Whether Caps Lock is on; unset until it is told again after the window
+    /// was away.
+    capslock: Option<bool>,
     /// The dialogs open when it started.
     modals: usize,
     _keys: Subscription,
@@ -51,6 +54,7 @@ impl MacroDialog {
         self.recording = Some(Recording {
             recorder: Recorder::default(),
             modifiers: window.modifiers(),
+            capslock: Some(window.capslock().on),
             modals: modal_count(window, cx),
             _keys: keys,
         });
@@ -86,6 +90,7 @@ impl MacroDialog {
         if let Some(recording) = &mut self.recording {
             recording.recorder.release_all(now);
             recording.modifiers = Modifiers::default();
+            recording.capslock = None;
         }
     }
 
@@ -125,6 +130,16 @@ impl MacroDialog {
     ) {
         let now = cx.background_executor().now();
         let Some(recording) = &mut self.recording else { return };
+        // Caps Lock reports no key press either, only its state. A press of it
+        // changes no modifier, so a state that differs along with one was
+        // changed elsewhere.
+        let on = event.capslock.on;
+        let pressed = recording.capslock.replace(on).is_some_and(|was| was != on)
+            && event.modifiers == recording.modifiers;
+        if pressed {
+            recording.recorder.down("capslock", "CapsLock".to_owned(), now);
+            recording.recorder.up("capslock", &self.props.picker.table, now);
+        }
         let before = named(recording.modifiers);
         recording.modifiers = event.modifiers;
         for ((was, key, name), (is, ..)) in before.into_iter().zip(named(event.modifiers)) {

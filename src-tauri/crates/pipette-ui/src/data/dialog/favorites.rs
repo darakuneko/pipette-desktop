@@ -212,6 +212,9 @@ fn footer(this: &DataDialog, kind: EntryKind, cx: &mut Cx) -> AnyElement {
             .test_support()
             .text_color(palette.accent)
     });
+    let error = this.page.error.as_ref().map(|error| {
+        with_text(text_sm().id("data-modal-fav-error"), cx.t(error)).test_support().text_color(palette.danger)
+    });
     let busy = this.busy();
     let button = |id: &'static str, key: &str, request: DataRequest, cx: &mut Cx| {
         Button::new(id, cx.t(key))
@@ -236,6 +239,7 @@ fn footer(this: &DataDialog, kind: EntryKind, cx: &mut Cx) -> AnyElement {
         .border_top_rem(1.)
         .border_color(palette.edge)
         .children(result)
+        .children(error)
         .child(div().flex().ml_auto().items_center().gap(space(2.)).child(import).child(export))
         .into_any_element()
 }

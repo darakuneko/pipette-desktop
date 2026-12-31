@@ -5,6 +5,7 @@
 //! its translations), then the process exits with 1. Without a display there
 //! is no window.
 
+use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -18,6 +19,7 @@ use pipette_services::owner::OwnerError;
 use crate::assets::Assets;
 use crate::components::{Button, ButtonVariant};
 use crate::metrics::{LINE_SM, TEXT_SM, space};
+use crate::state::startup_failure;
 use crate::theme::ActivePalette as _;
 
 /// Why the app does not start: the 0.4 build (process `pid`, when known)
@@ -93,7 +95,17 @@ impl Render for Refusal {
 }
 
 fn show(message: String) {
+    let same = message.clone();
+    let ran = panic::catch_unwind(AssertUnwindSafe(move || window(message)));
+    if ran.is_err() {
+        startup_failure::show(&same);
+    }
+}
+
+/// The window of its own; the system's dialog when it cannot be drawn.
+fn window(message: String) {
     gpui_kit::application().with_assets(Assets).run(move |cx: &mut App| {
+        let same = message.clone();
         crate::app::init(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(480.), px(260.)), cx))),
@@ -108,6 +120,7 @@ fn show(message: String) {
         });
         cx.spawn(async move |cx| {
             if opened.await.is_err() {
+                cx.background_spawn(async move { startup_failure::show(&same) }).await;
                 cx.update(|cx| cx.quit());
             }
         })

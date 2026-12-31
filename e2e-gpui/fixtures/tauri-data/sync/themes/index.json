@@ -1,0 +1,18 @@
+{
+  "metas": [
+    {
+      "id": "f8704bd1-f28e-4f19-a20c-cedde095ef06",
+      "filename": "packs/f8704bd1-f28e-4f19-a20c-cedde095ef06.json",
+      "name": "Catppuccin Mocha",
+      "version": "1.0.0",
+      "savedAt": "2026-12-31T12:34:27.055Z",
+      "clocks": {
+        "created": "2026-12-31T12:34:27.055Z",
+        "body": "2026-12-31T12:34:27.055Z",
+        "name": "2026-12-31T12:34:27.055Z",
+        "hub": "2026-12-31T12:34:27.055Z"
+      },
+      "updatedAt": "2026-12-31T12:34:27.055Z"
+    }
+  ]
+}

@@ -22,9 +22,9 @@ use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, HWND_NOTOPMOST,
-    HWND_TOPMOST, LWA_ALPHA, MINMAXINFO, STYLESTRUCT, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageW,
-    SetLayeredWindowAttributes, SetWindowLongW, SetWindowPos, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING,
-    WM_STYLECHANGING, WS_EX_LAYERED,
+    HWND_TOPMOST, IsIconic, IsWindow, LWA_ALPHA, MINMAXINFO, STYLESTRUCT, SW_HIDE, SW_RESTORE, SW_SHOW,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageW, SetLayeredWindowAttributes, SetWindowLongW,
+    SetWindowPos, ShowWindow, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING, WM_STYLECHANGING, WS_EX_LAYERED,
 };
 
 use crate::Error;
@@ -75,6 +75,26 @@ pub(crate) fn set_always_on_top(window: &impl HasWindowHandle, on: bool) -> Resu
         return Err(last_error("SetWindowPos"));
     }
     Ok(())
+}
+
+pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool)>, Error> {
+    let hwnd = hwnd(window)?;
+    // The closure holds a raw pointer, so it stays on this thread.
+    Ok(Box::new(move |visible| {
+        // SAFETY: IsWindow and IsIconic only ask, and ShowWindow is called
+        // on a window that exists, on the thread that owns it (checked above).
+        unsafe {
+            if IsWindow(hwnd) == 0 {
+                return;
+            }
+            let command = match (visible, IsIconic(hwnd) != 0) {
+                (false, _) => SW_HIDE,
+                (true, true) => SW_RESTORE,
+                (true, false) => SW_SHOW,
+            };
+            ShowWindow(hwnd, command);
+        }
+    }))
 }
 
 pub(crate) fn set_opacity(window: &impl HasWindowHandle, opacity: f64) -> Result<(), Error> {

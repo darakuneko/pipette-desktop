@@ -7,6 +7,7 @@
 //! A second launch hands over to the running app before it touches the
 //! directory, and ends.
 
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -16,9 +17,11 @@ use gpui_kit::QuitMode;
 use pipette_app_config::AppConfigStore;
 use pipette_hid::{HidService, VirtualDeviceMode};
 use pipette_services::owner::UserDataLock;
+use pipette_typing_analytics::identity::{os_arch, os_platform, os_release};
 
-use super::{Backend, BackendDeps, os::OsHooks, refusal};
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+use super::backend::APP_VERSION;
+use super::{Backend, BackendDeps, os::OsHooks, refusal, startup_failure};
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use super::{Inbound, single_instance};
 use crate::assets::Assets;
 
@@ -41,8 +44,18 @@ fn apply_stored_debug_mode(config: &AppConfigStore) {
             return;
         }
     };
-    if let Err(err) = pipette_logger::set_file_enabled(stored.is_some_and(|value| value.is_truthy())) {
+    apply_debug_mode(stored.is_some_and(|value| value.is_truthy()));
+}
+
+/// Applies Debug Mode to the log files: on, lines go to them from now on, and
+/// the version and the system are logged first; off, the files are removed and
+/// nothing more is written to them.
+pub(super) fn apply_debug_mode(enabled: bool) {
+    if let Err(err) = pipette_logger::set_file_enabled(enabled) {
         log::warn!("The log files could not be switched: {err}");
+    }
+    if enabled {
+        log::info!("Pipette {APP_VERSION} on {} {} ({})", os_platform(), os_release(), os_arch());
     }
 }
 
@@ -85,7 +98,7 @@ fn lock_against_v04(dir: &Path) -> Result<(), String> {
 }
 
 /// Passes the second launches on to the main thread.
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn forward_launches(mut launches: tokio::sync::mpsc::UnboundedReceiver<()>, backend: &Backend) {
     let Some(runtime) = backend.runtime() else { return };
     let inbound = backend.inbound();
@@ -117,7 +130,9 @@ pub fn run(user_data: PathBuf) -> ExitCode {
     let claimed = single_instance::claim(&single_instance::Bus::Session);
     #[cfg(target_os = "windows")]
     let claimed = single_instance::claim(&user_data);
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    let claimed = single_instance::claim();
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     let instance = match claimed {
         single_instance::Claim::First(instance, launches) => Ok((instance, launches)),
         single_instance::Claim::Second => return ExitCode::SUCCESS,
@@ -156,7 +171,7 @@ pub fn run(user_data: PathBuf) -> ExitCode {
     // Installed before the window opens: a signal from then on runs the quit
     // sequence.
     backend.listen_for_termination();
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     let instance = match instance {
         Ok((instance, launches)) => {
             forward_launches(launches, &backend);
@@ -170,24 +185,36 @@ pub fn run(user_data: PathBuf) -> ExitCode {
     let os = OsHooks::system(&backend);
     let services = Arc::clone(&backend.services);
 
-    let application = gpui_kit::application().with_assets(Assets).with_quit_mode(QuitMode::Explicit);
-    application.on_reopen(super::show_window);
     let failed = Arc::new(AtomicBool::new(false));
     let report = Arc::clone(&failed);
-    application.run(move |cx| {
-        crate::app::init(cx);
-        super::init(backend, inbound, os, cx);
-        #[cfg(any(target_os = "linux", target_os = "windows"))]
-        super::hold_until_relaunch(instance, cx);
-        super::open_first_window(cx);
-        super::settings_sync::start_at_launch(cx);
-        services.start_hub_background();
-        cx.on_app_quit(move |cx| {
-            report.store(super::has_failed(cx), Ordering::SeqCst);
-            async {}
-        })
-        .detach();
-    });
+    // Where the platform or its graphics cannot start, GPUI panics instead of
+    // returning an error on Windows.
+    let ran = panic::catch_unwind(AssertUnwindSafe(move || {
+        let application = gpui_kit::application().with_assets(Assets).with_quit_mode(QuitMode::Explicit);
+        application.on_reopen(super::show_window);
+        application.run(move |cx| {
+            crate::app::init(cx);
+            cx.set_global(super::FailureNotice(Arc::new(startup_failure::show)));
+            super::init(backend, inbound, os, cx);
+            #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+            super::hold_until_relaunch(instance, cx);
+            super::open_first_window(cx);
+            super::settings_sync::start_at_launch(cx);
+            services.start_hub_background();
+            cx.on_app_quit(move |cx| {
+                report.store(super::has_failed(cx), Ordering::SeqCst);
+                async {}
+            })
+            .detach();
+        });
+    }));
+    if let Err(payload) = ran {
+        let Some(message) = startup_failure::panic_message(payload.as_ref()) else {
+            panic::resume_unwind(payload);
+        };
+        startup_failure::show(&message);
+        return ExitCode::FAILURE;
+    }
     if failed.load(Ordering::SeqCst) { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }
 

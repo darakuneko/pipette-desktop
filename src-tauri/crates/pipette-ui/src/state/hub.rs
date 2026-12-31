@@ -220,6 +220,12 @@ impl HubModel {
         self.enabled(cx) && self.authenticated(cx) && self.account.connected
     }
 
+    /// Whether the Hub answers, as the status bar tells it: nothing while
+    /// signed out.
+    pub fn status(&self, cx: &App) -> Option<bool> {
+        self.authenticated(cx).then_some(self.account.connected)
+    }
+
     /// Whether posts can be written: they are shown under a display name.
     pub fn can_write(&self, cx: &App) -> bool {
         let named = self.account.display_name.as_deref().is_some_and(|name| !name.trim().is_empty());

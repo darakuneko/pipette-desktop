@@ -41,7 +41,7 @@ mod tooltip;
 
 pub use banner::{Banner, BannerTone, ERROR_DISMISS};
 pub use button::{Button, ButtonVariant};
-pub use cached::cached_view;
+pub use cached::{cached_view, layered};
 pub(crate) use card::Card;
 pub use checkbox::Checkbox;
 pub use confirm_button::{ConfirmAction, ConfirmButton};

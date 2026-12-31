@@ -25,6 +25,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::JoinHandle;
 
 use super::os::TrayEvent;
+use super::pending_writes::PendingWrites;
 
 /// The app's version (package.json).
 pub const APP_VERSION: &str = env!("PIPETTE_APP_VERSION");
@@ -98,6 +99,7 @@ impl EventSink for Sink {
 /// waits for the typing records, as the pending marker names them.
 const SESSION_STEP: &str = "keyboardSession";
 const RECORDS_STEP: &str = "typingRecords";
+const WRITES_STEP: &str = "fileWrites";
 
 /// The quit as far as this side of the services knows it.
 #[derive(Default)]
@@ -123,6 +125,7 @@ pub struct Backend {
     /// The next quit sequence panics, for a test.
     quit_fault: Cell<bool>,
     quit_progress: Arc<QuitProgress>,
+    writes: PendingWrites,
 }
 
 impl Drop for Backend {
@@ -199,6 +202,7 @@ impl Backend {
             quit_deadline: Cell::new(QUIT_DEADLINE),
             quit_fault: Cell::new(false),
             quit_progress: Arc::default(),
+            writes: PendingWrites::default(),
         };
         backend.refresh_sync_readiness();
         Ok((backend, received))
@@ -212,6 +216,12 @@ impl Backend {
 
     pub fn user_data(&self) -> &Path {
         &self.user_data
+    }
+
+    /// The background tasks that write the user's files, which the quit waits
+    /// for.
+    pub fn writes(&self) -> &PendingWrites {
+        &self.writes
     }
 
     /// Tells the session whether cloud sync can run. The key store is asked
@@ -294,6 +304,7 @@ impl Backend {
         let recording = Arc::clone(&self.recording);
         let services = Arc::clone(&self.services);
         let progress = Arc::clone(&self.quit_progress);
+        let writes = self.writes.clone();
         let user_data = self.user_data.clone();
         let fault = self.quit_fault.replace(false);
         // The sync counts as quitting from here on: polling stops and no
@@ -313,6 +324,12 @@ impl Backend {
             if tokio::time::timeout(left(), recording.drained()).await.is_err() {
                 log::warn!("[quit] the typing records were not written in time");
                 unfinished = unfinished.or(Some(RECORDS_STEP));
+            }
+            // Before the services' quit, whose flush sends what they wrote.
+            progress.enter(Some(WRITES_STEP));
+            if tokio::time::timeout(left(), writes.drained()).await.is_err() {
+                log::warn!("[quit] the user's files were not written in time");
+                unfinished = unfinished.or(Some(WRITES_STEP));
             }
             progress.enter(None);
             let outcome = services.quit(left()).await;

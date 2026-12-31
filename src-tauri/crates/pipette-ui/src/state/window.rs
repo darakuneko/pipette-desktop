@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The app's one window: opened at the saved size and position, and saved as
-//! `windowState` when it closes and when the app quits.
+//! The app's one window: opened at the saved size and position, hidden rather
+//! than closed while the tray can bring it back, and saved as `windowState`
+//! when it goes and when the app quits.
+
+use std::rc::Rc;
 
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, Task, TaskExt as _, Window, WindowBounds,
@@ -23,6 +26,12 @@ impl Global for LastBounds {}
 struct MainWindow(AnyWindowHandle);
 
 impl Global for MainWindow {}
+
+/// How to show the window again while it is hidden.
+#[derive(Default)]
+struct Hidden(Option<Rc<dyn Fn(bool)>>);
+
+impl Global for Hidden {}
 
 /// Set while the window is being opened, so that a second request does not
 /// open a second one.
@@ -64,11 +73,61 @@ pub fn main_window(cx: &App) -> Option<AnyWindowHandle> {
     cx.windows().contains(&handle).then_some(handle)
 }
 
-/// Brings the window forward, or opens it again after it was closed.
+/// Whether the window is there but off the screen.
+pub fn is_hidden(cx: &App) -> bool {
+    main_window(cx).is_some() && cx.try_global::<Hidden>().is_some_and(|hidden| hidden.0.is_some())
+}
+
+/// Whether the window is there and on the screen.
+pub(super) fn is_shown(cx: &App) -> bool {
+    main_window(cx).is_some() && !is_hidden(cx)
+}
+
+/// Hides `window` with all that is open in it; false where it cannot be.
+pub(super) fn hide(window: &Window, cx: &mut App) -> bool {
+    let Some(visibility) = (app_state(cx).visibility)(window) else { return false };
+    remember(window, cx);
+    save_window_state(cx);
+    let visibility: Rc<dyn Fn(bool)> = visibility.into();
+    cx.set_global(Hidden(Some(Rc::clone(&visibility))));
+    tell_session(true, cx);
+    // After this update: the system tells the window at once.
+    cx.spawn(async move |_| visibility(false)).detach();
+    true
+}
+
+/// A window off the screen watches nothing of the keyboard.
+fn tell_session(hidden: bool, cx: &App) {
+    app_state(cx).session.read(cx).handle().set_window_hidden(hidden);
+}
+
+fn activate(window: AnyWindowHandle, shown_again: bool, cx: &mut App) {
+    let done = window.update(cx, |_, window, cx| {
+        window.activate_window();
+        if shown_again {
+            super::window_controls::shown_again(window, cx);
+        }
+    });
+    if let Err(err) = done {
+        log::warn!("The window could not be brought forward: {err}");
+    }
+}
+
+/// Brings the window forward, shows it again, or opens it after it was closed.
 pub fn reveal(cx: &mut App) {
     if let Some(window) = main_window(cx) {
-        if let Err(err) = window.update(cx, |_, window, _| window.activate_window()) {
-            log::warn!("The window could not be brought forward: {err}");
+        let hidden = cx.default_global::<Hidden>().0.take();
+        if hidden.is_some() {
+            tell_session(false, cx);
+        }
+        match hidden {
+            None => activate(window, false, cx),
+            Some(visibility) => cx
+                .spawn(async move |cx| {
+                    visibility(true);
+                    cx.update(|cx| activate(window, true, cx));
+                })
+                .detach(),
         }
         return;
     }
@@ -123,6 +182,9 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
                     // from would leave the app running unseen.
                     if !cx.has_global::<MainWindow>() && !app_state(cx).tray.read(cx).is_shown() {
                         super::window_failed(&err.to_string(), cx);
+                    } else if let Some(told) = super::lifecycle::tell_window_failed(&err.to_string(), cx) {
+                        // The app goes on, so only the user has to know.
+                        told.detach();
                     }
                 });
                 return Err(err);
@@ -132,9 +194,14 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
             cx.default_global::<Opening>().0 = false;
             cx.set_global(MainWindow(window));
             cx.set_global(LastBounds::default());
+            cx.set_global(Hidden::default());
+            tell_session(false, cx);
             super::window_controls::reset(cx);
         });
-        window.update(cx, |_, window, cx| remember(window, cx))?;
+        window.update(cx, |_, window, cx| {
+            remember(window, cx);
+            window.on_window_should_close(cx, super::lifecycle::close_requested);
+        })?;
         Ok((window, view))
     })
 }
