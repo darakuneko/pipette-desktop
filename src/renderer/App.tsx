@@ -19,7 +19,7 @@ import { useEntryOperations } from './hooks/useEntryOperations'
 import { useHubState } from './hooks/useHubState'
 import { useSnapshotMigration } from './hooks/useSnapshotMigration'
 import { useDeviceLifecycle } from './hooks/useDeviceLifecycle'
-import { useSessionRestore, toLastDevice } from './hooks/useSessionRestore'
+import { useSessionRestore, toLastDevice, sameLastDevice } from './hooks/useSessionRestore'
 import { useBootHiddenWindow } from './hooks/useBootHiddenWindow'
 import { useMissingKeyLabelNotice } from './hooks/useMissingKeyLabelNotice'
 import { useTypingRecordingTray } from './hooks/use-typing-recording-tray'
@@ -186,12 +186,7 @@ export function App() {
     // remembered.
     saveLastDevice: (dev) => {
       const next = toLastDevice(dev)
-      const cur = appConfig.config.lastDevice
-      if (cur &&
-          cur.vendorId === next.vendorId &&
-          cur.productId === next.productId &&
-          cur.serialNumber === next.serialNumber &&
-          cur.path === next.path) return
+      if (sameLastDevice(appConfig.config.lastDevice, next)) return
       appConfig.set('lastDevice', next)
     },
     clearLastDevice: () => {

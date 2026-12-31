@@ -47,6 +47,9 @@ export function useKeyboardReload(
     const api = window.vialAPI
 
     const fail = (reason: 'notVial' | 'loadFailed', err: unknown): ReloadResult => {
+      // A reload that a reset or a newer one has replaced has nothing to
+      // report, and the loading state is not its own to end.
+      if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
       console.error(`[KB] reload failed during ${currentPhase}:`, err)
       setState((s) => ({ ...s, loading: false }))
       return { ok: false, reason }
@@ -126,6 +129,7 @@ export function useKeyboardReload(
       // as it came: what was read above is not from it. Finish the sequence,
       // with what the dialog shows, then read the keyboard again.
       if (newState.unlockStatus.inProgress) {
+        if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
         setState({
           ...newState,
           loadingProgress: currentPhase,
@@ -141,7 +145,11 @@ export function useKeyboardReload(
           requestUnlock()
           await new Promise((resolve) => setTimeout(resolve, SEQUENCE_CHECK_MS))
           if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
-          inSequence = (await api.getUnlockStatus()).inProgress
+          const status = await api.getUnlockStatus()
+          // Again: a keyboard can be disconnected, and another connected,
+          // while the answer is on its way.
+          if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
+          inSequence = status.inProgress
         }
         return await reload()
       }
@@ -353,6 +361,8 @@ export function useKeyboardReload(
         }
       }
 
+      // What was read is not of the keyboard shown now.
+      if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
       newState.loading = false
       setState(newState)
       return { ok: true, uid: newState.uid }

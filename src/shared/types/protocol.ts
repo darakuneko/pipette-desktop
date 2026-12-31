@@ -10,6 +10,9 @@ export interface DeviceInfo {
   /** Where the device is listed; the only thing that tells apart keyboards of
    *  one model. Absent on the dummy and `.pipette` file entries. */
   path?: string
+  /** Where the device is plugged in, when the system tells it (Linux). Unlike
+   *  `path` there, it does not depend on the order devices appear in. */
+  place?: string
   type: DeviceType
 }
 

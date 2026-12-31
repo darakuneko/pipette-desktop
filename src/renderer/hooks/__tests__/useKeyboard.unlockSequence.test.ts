@@ -11,10 +11,21 @@ import { useKeyboard } from '../useKeyboard'
 import type { ReloadResult } from '../keyboard-types'
 import { FakeFirmware, fakeFirmwareMembers } from './fake-vial-firmware'
 
-const fake = vi.hoisted(() => ({ firmware: null as unknown as { exchange(report: Uint8Array): Uint8Array } }))
+const fake = vi.hoisted(() => ({
+  firmware: null as unknown as { exchange(report: Uint8Array): Uint8Array },
+  /** Holds back the answers to unlock status reads until it settles. */
+  statusGate: null as Promise<void> | null,
+  heldReads: 0,
+}))
 
 vi.mock('../../../tauri-shim/hid-transport', () => ({
-  sendReceive: async (report: Uint8Array) => fake.firmware.exchange(report),
+  sendReceive: async (report: Uint8Array) => {
+    if (fake.statusGate && report[0] === 0xfe && report[1] === 0x05) {
+      fake.heldReads++
+      await fake.statusGate
+    }
+    return fake.firmware.exchange(report)
+  },
   send: async (report: Uint8Array) => { fake.firmware.exchange(report) },
 }))
 
@@ -24,6 +35,8 @@ let firmware: FakeFirmware
 beforeEach(() => {
   firmware = new FakeFirmware()
   fake.firmware = firmware
+  fake.statusGate = null
+  fake.heldReads = 0
   window.vialAPI = {
     ...fakeFirmwareMembers(),
     pipetteSettingsGet: vi.fn().mockResolvedValue(null),
@@ -144,6 +157,41 @@ describe('useKeyboard reload of a keyboard left in an unlock sequence', () => {
     const asked = prompts.mock.calls.length
     await settle()
     expect(prompts.mock.calls.length).toBe(asked)
+    expect(result.current.keymap.size).toBe(0)
+  })
+
+  it.each([
+    { name: 'answers', fails: false },
+    { name: 'fails', fails: true },
+  ])('gives up when the keyboard is reset while a status read that then $name is under way', async ({ fails }) => {
+    firmware.inProgress = true
+    const { result, outcome, prompts } = await startReload()
+    let release!: () => void
+    fake.statusGate = new Promise<void>((resolve) => { release = resolve })
+    await vi.waitFor(() => expect(fake.heldReads).toBe(1), { timeout: 2_000 })
+    const asked = prompts.mock.calls.length
+
+    act(() => { result.current.reset() })
+    firmware.gone = fails
+    fake.statusGate = null
+    release()
+    await settle()
+
+    expect(outcome.result).toEqual({ ok: false, reason: 'cancelled' })
+    expect(prompts.mock.calls.length).toBe(asked)
+  })
+
+  it('shows nothing of a keyboard that was reset while it was read', async () => {
+    const { result } = renderHook(() => useKeyboard())
+    let outcome: ReloadResult | undefined
+
+    await act(async () => {
+      const reloading = result.current.reload()
+      result.current.reset()
+      outcome = await reloading
+    })
+
+    expect(outcome).toEqual({ ok: false, reason: 'cancelled' })
     expect(result.current.keymap.size).toBe(0)
   })
 

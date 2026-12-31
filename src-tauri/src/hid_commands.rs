@@ -5,9 +5,13 @@
 //! runs in the WebView.
 
 use std::ffi::CString;
+use std::path::Path;
 use std::sync::Arc;
 
-use pipette_hid::{DeviceInfo, DeviceType, HidError, HidService, Interface, MSG_LEN, classify_device};
+use pipette_hid::{
+    DeviceInfo, DeviceType, HIDRAW_CLASS_DIR, HidError, HidService, Interface, MSG_LEN, classify_device,
+    device_place,
+};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use ts_rs::TS;
@@ -53,16 +57,23 @@ pub struct DeviceInfoDto {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     path: Option<String>,
+    /// Where the device is plugged in ([`device_place`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    place: Option<String>,
 }
 
-impl From<Interface> for DeviceInfoDto {
-    fn from(Interface { info: d, path }: Interface) -> Self {
+impl DeviceInfoDto {
+    /// `interface` as listed, its place read under `class_dir`
+    /// ([`HIDRAW_CLASS_DIR`]).
+    fn listed(Interface { info: d, path }: Interface, class_dir: &Path) -> Self {
         Self {
             vendor_id: d.vendor_id,
             product_id: d.product_id,
             product_name: d.product_name,
             serial_number: d.serial_number,
             device_type: d.device_type.into(),
+            place: device_place(class_dir, &path),
             path: Some(path.to_string_lossy().into_owned()),
         }
     }
@@ -119,7 +130,9 @@ where
 #[tauri::command]
 pub async fn list_devices(hid: State<'_, Hid>) -> Result<Vec<DeviceInfoDto>, CommandError> {
     blocking(&hid, |service| {
-        service.list_interfaces().map(|listed| listed.into_iter().map(DeviceInfoDto::from).collect())
+        let class_dir = Path::new(HIDRAW_CLASS_DIR);
+        let listed = service.list_interfaces()?;
+        Ok(listed.into_iter().map(|interface| DeviceInfoDto::listed(interface, class_dir)).collect())
     })
     .await
 }
@@ -248,16 +261,24 @@ mod tests {
             device_type: DeviceType::Vial,
         };
         let listed = Interface { info, path: CString::from(c"/dev/hidraw0") };
-        assert_eq!(
-            serde_json::to_value(DeviceInfoDto::from(listed)).unwrap(),
-            json!({
-                "vendorId": 0x5049,
-                "productId": 1,
-                "productName": "Virtual Keyboard",
-                "serialNumber": "vial:f64c2b3c",
-                "type": "vial",
-                "path": "/dev/hidraw0",
-            })
-        );
+        let class_dir = tempfile::tempdir().unwrap();
+        let mut expected = json!({
+            "vendorId": 0x5049,
+            "productId": 1,
+            "productName": "Virtual Keyboard",
+            "serialNumber": "vial:f64c2b3c",
+            "type": "vial",
+            "path": "/dev/hidraw0",
+        });
+        let serialized = |listed: &Interface| {
+            serde_json::to_value(DeviceInfoDto::listed(listed.clone(), class_dir.path())).unwrap()
+        };
+        assert_eq!(serialized(&listed), expected);
+
+        let device = class_dir.path().join("hidraw0/device");
+        std::fs::create_dir_all(&device).unwrap();
+        std::fs::write(device.join("uevent"), "HID_PHYS=usb-1/input1\n").unwrap();
+        expected["place"] = json!("usb-1/input1");
+        assert_eq!(serialized(&listed), expected);
     }
 }

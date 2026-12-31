@@ -40,18 +40,35 @@ export function toLastDevice(device: DeviceInfo): LastDeviceInfo {
     productId: device.productId,
     ...(device.serialNumber ? { serialNumber: device.serialNumber } : {}),
     ...(device.path ? { path: device.path } : {}),
+    ...(device.place ? { place: device.place } : {}),
   }
 }
 
+/** Whether what is remembered (`stored`) already says `next`. */
+export function sameLastDevice(stored: LastDeviceInfo | null | undefined, next: LastDeviceInfo): boolean {
+  return !!stored &&
+    stored.vendorId === next.vendorId &&
+    stored.productId === next.productId &&
+    stored.serialNumber === next.serialNumber &&
+    stored.path === next.path &&
+    stored.place === next.place
+}
+
 /** The device with the remembered ids, and serial number when one is stored.
- *  Of several, only the one at the remembered path: another keyboard of the
- *  model is not taken for it. */
+ *  Of several, another keyboard of the model is not taken for it: where the
+ *  remembered one and the listed ones have a place, only a sole one at that
+ *  place (over Bluetooth two can report the same one), else only the one at
+ *  the remembered path. */
 function findLastDeviceMatch(devices: DeviceInfo[], lastDevice: LastDeviceInfo): DeviceInfo | undefined {
   const matching = devices.filter((d) =>
     d.vendorId === lastDevice.vendorId &&
     d.productId === lastDevice.productId &&
     (!lastDevice.serialNumber || d.serialNumber === lastDevice.serialNumber))
   if (matching.length === 1) return matching[0]
+  if (lastDevice.place && matching.some((d) => d.place)) {
+    const there = matching.filter((d) => d.place === lastDevice.place)
+    return there.length === 1 ? there[0] : undefined
+  }
   return matching.find((d) => !!lastDevice.path && d.path === lastDevice.path)
 }
 
