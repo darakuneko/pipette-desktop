@@ -4,4 +4,8 @@ import type { DeviceType } from "./DeviceType";
 /**
  * Same shape as `DeviceInfo` in src/shared/types/protocol.ts.
  */
-export type DeviceInfo = { vendorId: number, productId: number, productName: string, serialNumber: string, type: DeviceType, };
+export type DeviceInfo = { vendorId: number, productId: number, productName: string, serialNumber: string, type: DeviceType, path?: string, 
+/**
+ * Where the device is plugged in ([`device_place`]).
+ */
+place?: string, };

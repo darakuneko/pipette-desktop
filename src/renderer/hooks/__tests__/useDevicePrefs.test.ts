@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act } from '@testing-library/react'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
 import { useDevicePrefs } from '../useDevicePrefs'
+import { dispatchSyncUnitApplied } from '../use-sync-unit-applied'
 import type { PipetteSettingsPatch, TypingTestResult, TypingTestMemory } from '../../../shared/types/pipette-settings'
 import type { TypingTestConfig } from '../../typing-test/types'
 import type { VialAPI } from '../../../shared/types/vial-api'
@@ -42,11 +43,14 @@ type SettingsMembers = Pick<VialAPI, 'pipetteSettingsGet' | 'pipetteSettingsPatc
  *  mockPipetteSettingsEnsureDir does. */
 function tauriSettingsMembers(): SettingsMembers {
   const files = new Map<string, string>()
+  const unreadable = new Set<string>()
   mockIPC(async (cmd, payload) => {
     const { uid, content, etag } = (payload ?? {}) as Record<string, string>
     switch (cmd) {
       case 'app_config_get_all': return window.vialAPI.appConfigGetAll()
-      case 'pipette_settings_read': return { content: files.get(uid) ?? null, etag: files.get(uid) ?? 'absent' }
+      case 'pipette_settings_read':
+        if (unreadable.has(uid)) throw new Error('unreadable')
+        return { content: files.get(uid) ?? null, etag: files.get(uid) ?? 'absent' }
       case 'pipette_settings_write':
         if (etag !== (files.get(uid) ?? 'absent')) return 'conflict'
         files.set(uid, content)
@@ -61,7 +65,11 @@ function tauriSettingsMembers(): SettingsMembers {
   })
   return {
     pipetteSettingsGet: async (uid) => {
-      const stored = await mockPipetteSettingsGet(uid).catch(() => null)
+      unreadable.delete(uid)
+      const stored = await mockPipetteSettingsGet(uid).catch(() => {
+        unreadable.add(uid)
+        return null
+      })
       if (stored == null) files.delete(uid)
       else files.set(uid, JSON.stringify(stored))
       return settingsApi.pipetteSettingsGet(uid)
@@ -503,6 +511,146 @@ describe.each(BACKENDS)('$name', (backend) => {
         })
         expect(result.current.layout).toBe('dvorak')
         expect(result.current.autoAdvance).toBe(true)
+      })
+
+      describe('after the settings could not be read', () => {
+        const OLD: TypingTestResult = {
+          date: '2024-01-01T00:00:00.000Z', wpm: 60, accuracy: 90, wordCount: 30,
+          correctChars: 100, incorrectChars: 5, durationSeconds: 30,
+        }
+        const NEW: TypingTestResult = { ...OLD, date: '2024-02-02T00:00:00.000Z', wpm: 70 }
+        const BASELINE = { kind: 'pinned' as const, pinnedDate: OLD.date }
+        const STORED = {
+          _rev: 1 as const, keyboardLayout: 'german', autoAdvance: false,
+          layerNames: ['Base', 'Nav'], typingTestResults: [OLD],
+          typingTestComparisonBaselines: { 'words|30': BASELINE },
+          viewMatrix: { '0,0': { row: 3, col: 3 } },
+        }
+
+        /** Connects a keyboard whose first `failures` reads fail. */
+        async function connectUnread(failures: number) {
+          setupMocks({})
+          for (let i = 0; i < failures; i++) mockPipetteSettingsGet.mockRejectedValueOnce(new Error('unreadable'))
+          // A file that takes the patches, as the stored one does.
+          let file: Record<string, unknown> = STORED
+          mockPipetteSettingsGet.mockImplementation(async () => file as never)
+          mockPipetteSettingsPatch.mockImplementation(async (_uid, patch) => {
+            file = { ...file, ...patch }
+            return { success: true }
+          })
+          const rendered = renderHookWithConfig(() => useDevicePrefs())
+          await act(async () => {})
+          await act(async () => {
+            await rendered.result.current.applyDevicePrefs('0xAABB')
+          })
+          return rendered
+        }
+
+        const sent = (): PipetteSettingsPatch[] => mockPipetteSettingsPatch.mock.calls.map(([, patch]) => patch)
+
+        it('reads them again before saving, and adds a result to the stored ones', async () => {
+          const { result } = await connectUnread(1)
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+
+          expect(sent()).toHaveLength(1)
+          expect(sent()[0].typingTestResults).toEqual([NEW, OLD])
+          expect(result.current.typingTestResults).toEqual([NEW, OLD])
+          expect(result.current.layout).toBe('german')
+          expect(result.current.autoAdvance).toBe(false)
+        })
+
+        it('keeps what was changed on screen on top of the stored values', async () => {
+          const { result } = await connectUnread(1)
+          await act(async () => {
+            result.current.setAutoAdvance(true)
+            result.current.setLayerNames(['', 'Sym'])
+            result.current.setTypingTestComparisonBaseline('time|60', BASELINE)
+          })
+
+          expect(result.current.autoAdvance).toBe(true)
+          expect(result.current.layerNames).toEqual(['Base', 'Sym'])
+          expect(Object.keys(result.current.typingTestComparisonBaselines)).toEqual(['words|30', 'time|60'])
+          expect(sent()).toEqual([expect.objectContaining({
+            autoAdvance: true,
+            layerNames: ['Base', 'Sym'],
+            typingTestComparisonBaselines: { 'words|30': BASELINE, 'time|60': BASELINE },
+          })])
+        })
+
+        it('saves nothing while they still cannot be read, and tries again on the next change', async () => {
+          const { result } = await connectUnread(2)
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+          expect(sent()).toEqual([])
+          expect(result.current.typingTestResults).toEqual([NEW])
+
+          await act(async () => { result.current.setAutoAdvance(true) })
+          expect(sent()).toEqual([expect.objectContaining({ autoAdvance: true, typingTestResults: [NEW, OLD] })])
+        })
+
+        // Taking an entry back and Reset both leave no entry to send.
+        it('keeps the stored view matrix when the one change made is taken back', async () => {
+          const { result } = await connectUnread(2)
+          await act(async () => { result.current.setViewMatrix({ '1,1': { row: 2, col: 1 } }) })
+          await act(async () => { result.current.setViewMatrix(undefined) })
+
+          // Nothing is left to save, and what is stored shows.
+          expect(sent()).toEqual([])
+          expect(result.current.viewMatrix).toEqual(STORED.viewMatrix)
+        })
+
+        it('clears the stored view matrix on Reset, keeping entries made after it', async () => {
+          const { result } = await connectUnread(3)
+          await act(async () => { result.current.setViewMatrix(undefined, true) })
+          await act(async () => { result.current.setViewMatrix({ '1,1': { row: 2, col: 1 } }) })
+          expect(sent()).toEqual([])
+          await act(async () => { result.current.setAutoAdvance(true) })
+
+          expect(sent()).toEqual([expect.objectContaining({ viewMatrix: { '1,1': { row: 2, col: 1 } } })])
+        })
+
+        it('takes the changes still waiting when the keyboard is connected again', async () => {
+          const { result } = await connectUnread(2)
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+          await act(async () => { await result.current.applyDevicePrefs('0xAABB') })
+
+          expect(sent()).toEqual([expect.objectContaining({ typingTestResults: [NEW, OLD] })])
+          expect(result.current.typingTestResults).toEqual([NEW, OLD])
+        })
+
+        it('keeps the changes waiting over a connect whose read fails too', async () => {
+          const { result } = await connectUnread(3)
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+          await act(async () => { await result.current.applyDevicePrefs('0xAABB') })
+          expect(sent()).toEqual([])
+          expect(result.current.typingTestResults).toEqual([NEW])
+          await act(async () => { await result.current.applyDevicePrefs('0xAABB') })
+
+          expect(sent()).toEqual([expect.objectContaining({ typingTestResults: [NEW, OLD] })])
+        })
+
+        it('saves to its keyboard a read that ends after another one is shown', async () => {
+          const { result } = await connectUnread(1)
+          let release!: () => void
+          mockPipetteSettingsGet.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(STORED as never) }))
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+          mockPipetteSettingsGet.mockResolvedValueOnce(null)
+          await act(async () => { await result.current.applyDevicePrefs('0xOTHER') })
+          await act(async () => { release() })
+
+          const calls = mockPipetteSettingsPatch.mock.calls
+          expect(calls.map(([uid]) => uid)).toEqual(['0xAABB'])
+          expect(calls[0][1].typingTestResults).toEqual([NEW, OLD])
+          expect(result.current.typingTestResults).toEqual([])
+        })
+
+        it('saves the changes on top when a sync merge brings the file', async () => {
+          const { result } = await connectUnread(2)
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+          await act(async () => { dispatchSyncUnitApplied('keyboards/0xAABB/settings') })
+
+          expect(sent()).toEqual([expect.objectContaining({ typingTestResults: [NEW, OLD] })])
+          expect(result.current.typingTestResults).toEqual([NEW, OLD])
+        })
       })
     })
 

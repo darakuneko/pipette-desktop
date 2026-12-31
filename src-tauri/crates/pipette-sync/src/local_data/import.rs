@@ -19,7 +19,8 @@
 //! cannot be read, or is nested too deeply to read, fails the import. One
 //! that is no index of the unit is copied aside as part of the plan before
 //! it is written over, and so is a body no local entry names that the plan
-//! would replace while there is such a copy. An undo removes a copy only
+//! would replace while there is such a copy; a settings file that holds no
+//! JSON object is copied aside the same way. An undo removes a copy only
 //! when what it was taken of is as it was.
 
 use std::collections::{HashMap, HashSet};
@@ -324,13 +325,13 @@ fn updated_at_ms(settings: &Value) -> Option<f64> {
     }
 }
 
-/// Plans the write of one keyboard's settings bundle: the file's settings
+/// Plans the writes of one keyboard's settings bundle: the file's settings
 /// when they are newer by `_updatedAt` than the local ones, or the local
-/// file cannot be compared (not JSON, `null`); `None` when the bundle has
-/// no settings or they are not newer. Settings that are not JSON fail the
-/// import before anything is written; so does a local file that exists
-/// but cannot be read, or is too deeply nested to compare.
-fn plan_settings_bundle(dir: &Path, bundle: &Value) -> Result<Option<PlannedWrite>> {
+/// file holds no JSON object, which is then copied aside first; none when
+/// the bundle has no settings or they are not newer. Settings that are not
+/// JSON fail the import before anything is written; so does a local file
+/// that exists but cannot be read, or is too deeply nested to compare.
+fn plan_settings_bundle(dir: &Path, bundle: &Value) -> Result<Vec<PlannedWrite>> {
     let bundle = as_record(Some(bundle)).ok_or(LocalDataImportError::InvalidFormat)?;
     let files = match bundle.get("files") {
         None => None,
@@ -338,7 +339,7 @@ fn plan_settings_bundle(dir: &Path, bundle: &Value) -> Result<Option<PlannedWrit
         Some(_) => return Err(LocalDataImportError::InvalidFormat),
     };
     let remote_content = match files.and_then(|f| f.get("pipette_settings.json")) {
-        None | Some(Value::Null) => return Ok(None),
+        None | Some(Value::Null) => return Ok(Vec::new()),
         Some(Value::String(content)) => content.to_string_lossy().into_owned(),
         Some(_) => return Err(LocalDataImportError::InvalidFormat),
     };
@@ -346,21 +347,24 @@ fn plan_settings_bundle(dir: &Path, bundle: &Value) -> Result<Option<PlannedWrit
 
     let path = dir.join("pipette_settings.json");
     let local = read_existing(&path)?;
+    let mut writes = Vec::new();
     if let Some(bytes) = &local {
-        let newer = match pipette_js_json::parse(&lossy(bytes)) {
-            Ok(local) => updated_at_ms(&local).zip(updated_at_ms(&remote)).is_none_or(|(l, r)| r > l),
+        match pipette_js_json::parse(&lossy(bytes)) {
+            Ok(local @ Value::Object(_)) => {
+                let newer = updated_at_ms(&local).zip(updated_at_ms(&remote)).is_none_or(|(l, r)| r > l);
+                if !newer {
+                    return Ok(writes);
+                }
+            }
             Err(err) if err.is_nesting_too_deep() => {
                 let text = format!("{}: nested too deeply to read", path.display());
                 return Err(LocalDataImportError::Io(io::Error::other(text)));
             }
-            // A local file that is not JSON is replaced.
-            Err(_) => true,
-        };
-        if !newer {
-            return Ok(None);
+            Ok(_) | Err(_) => writes.push(PlannedWrite::copy_of(&path, bytes.clone())),
         }
     }
-    Ok(Some(PlannedWrite::new(path, remote_content, local)))
+    writes.push(PlannedWrite::new(path, remote_content, local));
+    Ok(writes)
 }
 
 /// The safe keys of `data[category]`, with their bundles, in the object's
@@ -404,8 +408,9 @@ fn build_plan(ctx: &StoreContext, data: &Object) -> Result<Plan> {
         }
     }
     for (uid, bundle) in bundles(data, "settings") {
-        if let Some(write) = plan_settings_bundle(&keyboards.join(uid), bundle)? {
-            plan.writes.push(write);
+        let writes = plan_settings_bundle(&keyboards.join(uid), bundle)?;
+        if !writes.is_empty() {
+            plan.writes.extend(writes);
             plan.changed_units.push(format!("keyboards/{uid}/settings"));
         }
     }

@@ -14,11 +14,16 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
-const CONNECTED: DeviceInfo = { vendorId: 1, productId: 2, serialNumber: 'a', productName: 'Test KB', type: 'vial' }
+const CONNECTED: DeviceInfo = {
+  vendorId: 1, productId: 2, serialNumber: 'a', productName: 'Test KB', type: 'vial', path: '/dev/hidraw0',
+}
 const OTHER: DeviceInfo = { vendorId: 3, productId: 4, serialNumber: 'b', productName: 'Probed KB', type: 'vial' }
 const definition = { name: 'Other', matrix: { rows: 1, cols: 1 }, layouts: { keymap: [['0,0']] } }
 /** KC_MS_U in Vial protocol 5. */
 const keymap = { '0,0,0': 0xf0 }
+
+/** A second keyboard of the connected one's model. */
+const TWIN: DeviceInfo = { ...CONNECTED, productName: 'Twin KB', path: '/dev/hidraw1' }
 
 const onSelect = vi.fn()
 const loadLayout = vi.fn()
@@ -32,7 +37,7 @@ function Host() {
     effectiveLayoutOptions: new Map(),
     advancableKeys: [],
     scale: 1,
-    devices: [CONNECTED, OTHER],
+    devices: [CONNECTED, OTHER, TWIN],
     connectedDevice: CONNECTED,
     selectedKey: { row: 0, col: 0 },
     selectedEncoder: null,
@@ -98,5 +103,16 @@ describe('useLayoutPicker with a keyboard of another Vial protocol', () => {
     fireEvent.click(await screen.findByText('Probed KB'))
     await clickKey(container)
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ qmkId: 'KC_MS_U' }))
+  })
+
+  it('probes the other keyboard of the connected model at its own path', async () => {
+    probeDevice.mockResolvedValue({
+      uid: 'other', name: 'Twin KB', vialProtocol: 6, definition, layers: 1, rows: 1, cols: 1,
+      keymap, encoderLayout: {}, encoderCount: 0, layoutOptions: 0,
+    })
+    render(<Host />)
+    fireEvent.click(await screen.findByText('Twin KB'))
+
+    await waitFor(() => expect(probeDevice).toHaveBeenCalledWith(1, 2, 'a', '/dev/hidraw1'))
   })
 })

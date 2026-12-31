@@ -22,6 +22,8 @@ interface UseSessionRestoreOptions {
   restoreEnabled: boolean
   devices: DeviceInfo[]
   connectedDevice: DeviceInfo | null
+  /** A device is being opened; `connectedDevice` is set only once it is. */
+  connecting: boolean
   /** Same latching rule as restoreEnabled: only the snapshot present at
    * the moment configLoaded first becomes true is used. */
   lastDevice: LastDeviceInfo | null
@@ -31,14 +33,43 @@ interface UseSessionRestoreOptions {
   connect: (device: DeviceInfo) => void | Promise<void>
 }
 
-function findLastDeviceMatch(devices: DeviceInfo[], lastDevice: LastDeviceInfo): DeviceInfo | undefined {
-  if (lastDevice.serialNumber) {
-    return devices.find((d) =>
-      d.vendorId === lastDevice.vendorId &&
-      d.productId === lastDevice.productId &&
-      d.serialNumber === lastDevice.serialNumber)
+/** What is remembered of `device` to connect it at the next launch. */
+export function toLastDevice(device: DeviceInfo): LastDeviceInfo {
+  return {
+    vendorId: device.vendorId,
+    productId: device.productId,
+    ...(device.serialNumber ? { serialNumber: device.serialNumber } : {}),
+    ...(device.path ? { path: device.path } : {}),
+    ...(device.place ? { place: device.place } : {}),
   }
-  return devices.find((d) => d.vendorId === lastDevice.vendorId && d.productId === lastDevice.productId)
+}
+
+/** Whether what is remembered (`stored`) already says `next`. */
+export function sameLastDevice(stored: LastDeviceInfo | null | undefined, next: LastDeviceInfo): boolean {
+  return !!stored &&
+    stored.vendorId === next.vendorId &&
+    stored.productId === next.productId &&
+    stored.serialNumber === next.serialNumber &&
+    stored.path === next.path &&
+    stored.place === next.place
+}
+
+/** The device with the remembered ids, and serial number when one is stored.
+ *  Of several, another keyboard of the model is not taken for it: where the
+ *  remembered one and the listed ones have a place, only a sole one at that
+ *  place (over Bluetooth two can report the same one), else only the one at
+ *  the remembered path. */
+function findLastDeviceMatch(devices: DeviceInfo[], lastDevice: LastDeviceInfo): DeviceInfo | undefined {
+  const matching = devices.filter((d) =>
+    d.vendorId === lastDevice.vendorId &&
+    d.productId === lastDevice.productId &&
+    (!lastDevice.serialNumber || d.serialNumber === lastDevice.serialNumber))
+  if (matching.length === 1) return matching[0]
+  if (lastDevice.place && matching.some((d) => d.place)) {
+    const there = matching.filter((d) => d.place === lastDevice.place)
+    return there.length === 1 ? there[0] : undefined
+  }
+  return matching.find((d) => !!lastDevice.path && d.path === lastDevice.path)
 }
 
 /**
@@ -62,7 +93,7 @@ function findLastDeviceMatch(devices: DeviceInfo[], lastDevice: LastDeviceInfo):
  * real HID devices from `listDevices()`, and connectDummy()/
  * connectPipetteFile() never add entries to it.
  */
-export function useSessionRestore({ configLoaded, restoreEnabled, devices, connectedDevice, lastDevice, connect }: UseSessionRestoreOptions): void {
+export function useSessionRestore({ configLoaded, restoreEnabled, devices, connectedDevice, connecting, lastDevice, connect }: UseSessionRestoreOptions): void {
   const attemptedRef = useRef(false)
   const armedRef = useRef(false)
   const latchedRef = useRef(false)
@@ -94,8 +125,8 @@ export function useSessionRestore({ configLoaded, restoreEnabled, devices, conne
   useEffect(() => {
     if (!armedRef.current || attemptedRef.current) return
 
-    if (connectedDevice) {
-      // The user connected something themselves before a match was found.
+    if (connectedDevice || connecting) {
+      // The user chose something themselves before a match was found.
       attemptedRef.current = true
       return
     }
@@ -108,5 +139,5 @@ export function useSessionRestore({ configLoaded, restoreEnabled, devices, conne
 
     attemptedRef.current = true
     void connectRef.current(match)
-  }, [configLoaded, devices, connectedDevice])
+  }, [configLoaded, devices, connectedDevice, connecting])
 }

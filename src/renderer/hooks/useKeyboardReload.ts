@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   VIAL_PROTOCOL_DYNAMIC,
   VIAL_PROTOCOL_QMK_SETTINGS,
@@ -19,13 +19,24 @@ import { emptyState, isEchoDetected } from './keyboard-types'
 import type { SetState, KeyboardRefs, ReloadResult } from './keyboard-types'
 import { parseDefinitionLayout } from '../../shared/kle/definition-layout'
 
+/** How often a waiting reload asks whether the unlock sequence is over. */
+const SEQUENCE_CHECK_MS = 500
+
 export function useKeyboardReload(
   setState: SetState,
   refs: Pick<KeyboardRefs, 'qmkSettingsBaselineRef'>,
-): { reload: () => Promise<ReloadResult> } {
+  /** Shows the unlock dialog; nothing happens when it is shown already. */
+  requestUnlock: () => void,
+): { reload: () => Promise<ReloadResult>; cancelReload: () => void } {
   const { qmkSettingsBaselineRef } = refs
+  // Raised by each reload, by a reset and on unmount: a reload that waits for
+  // the user gives up when it is no longer the latest.
+  const generationRef = useRef(0)
+  const cancelReload = useCallback(() => { generationRef.current++ }, [])
+  useEffect(() => cancelReload, [cancelReload])
 
-  const reload = useCallback(async (): Promise<ReloadResult> => {
+  const reload: () => Promise<ReloadResult> = useCallback(async (): Promise<ReloadResult> => {
+    const generation = ++generationRef.current
     let currentPhase = ''
     const progress = (key: string) => {
       currentPhase = key
@@ -36,6 +47,9 @@ export function useKeyboardReload(
     const api = window.vialAPI
 
     const fail = (reason: 'notVial' | 'loadFailed', err: unknown): ReloadResult => {
+      // A reload that a reset or a newer one has replaced has nothing to
+      // report, and the loading state is not its own to end.
+      if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
       console.error(`[KB] reload failed during ${currentPhase}:`, err)
       setState((s) => ({ ...s, loading: false }))
       return { ok: false, reason }
@@ -72,7 +86,8 @@ export function useKeyboardReload(
       // Phase 2: Layer count + macros metadata
       progress('loading.definition')
       newState.layers = await api.getLayerCount()
-      const prefs = await api.pipetteSettingsGet(newState.uid)
+      // Settings that cannot be read give no layer names; the load goes on.
+      const prefs = await api.pipetteSettingsGet(newState.uid).catch(() => null)
       const storedNames = prefs?.layerNames ?? []
       newState.layerNames = Array.from({ length: newState.layers }, (_, i) =>
         i < storedNames.length && typeof storedNames[i] === 'string' ? storedNames[i] : '',
@@ -95,7 +110,52 @@ export function useKeyboardReload(
       newState.layout = layout
       newState.encoderCount = encoderCount
 
-      // Phase 2.6: Lighting data load
+      // Phase 2.6: Unlock status
+      if (newState.vialProtocol >= 0) {
+        try {
+          newState.unlockStatus = await api.getUnlockStatus()
+          newState.unlockStatusKnown = true
+        } catch (err) {
+          console.error('[KB] unlock status fetch failed:', err)
+          newState.connectionWarning ??= 'warning.partialLoad'
+        }
+      } else {
+        // VIA-only keyboards are always unlocked
+        newState.unlockStatus = { unlocked: true, inProgress: false, keys: [] }
+        newState.unlockStatusKnown = true
+      }
+
+      // A keyboard left in an unlock sequence answers only the commands that
+      // identify it and finish the sequence, and sends every other one back
+      // as it came: what was read above is not from it. Finish the sequence,
+      // with what the dialog shows, then read the keyboard again.
+      if (newState.unlockStatus.inProgress) {
+        if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
+        setState({
+          ...newState,
+          loadingProgress: currentPhase,
+          // Locked until then, as far as writes go.
+          unlockStatus: { ...newState.unlockStatus, unlocked: false },
+        })
+        // The dialog only shows the keys. Whether the sequence is over is
+        // asked of the keyboard, so that nothing that closes the dialog
+        // leaves this waiting: it is shown again, and a keyboard that is gone
+        // fails the read.
+        let inSequence = true
+        while (inSequence) {
+          requestUnlock()
+          await new Promise((resolve) => setTimeout(resolve, SEQUENCE_CHECK_MS))
+          if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
+          const status = await api.getUnlockStatus()
+          // Again: a keyboard can be disconnected, and another connected,
+          // while the answer is on its way.
+          if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
+          inSequence = status.inProgress
+        }
+        return await reload()
+      }
+
+      // Phase 2.7: Lighting data load
       const lt = newState.definition.lighting
       try {
         if (lt === 'vialrgb') {
@@ -302,28 +362,15 @@ export function useKeyboardReload(
         }
       }
 
-      // Phase 9: Unlock status
-      if (newState.vialProtocol >= 0) {
-        try {
-          newState.unlockStatus = await api.getUnlockStatus()
-          newState.unlockStatusKnown = true
-        } catch (err) {
-          console.error('[KB] unlock status fetch failed:', err)
-          newState.connectionWarning ??= 'warning.partialLoad'
-        }
-      } else {
-        // VIA-only keyboards are always unlocked
-        newState.unlockStatus = { unlocked: true, inProgress: false, keys: [] }
-        newState.unlockStatusKnown = true
-      }
-
+      // What was read is not of the keyboard shown now.
+      if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
       newState.loading = false
       setState(newState)
       return { ok: true, uid: newState.uid }
     } catch (err) {
       return fail('loadFailed', err)
     }
-  }, [setState, qmkSettingsBaselineRef])
+  }, [setState, qmkSettingsBaselineRef, requestUnlock])
 
-  return { reload }
+  return { reload, cancelReload }
 }

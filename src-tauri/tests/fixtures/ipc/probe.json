@@ -1,12 +1,13 @@
 [
   {
     "member": "device.probeOpen",
-    "args": [4660, 22136, "vial:f64c2b3c:probe"],
+    "args": [4660, 22136, "vial:f64c2b3c:probe", "/dev/hidraw-probe"],
     "command": "hid_probe_open",
     "invokeArgs": {
       "vendorId": 4660,
       "productId": 22136,
-      "serialNumber": "vial:f64c2b3c:probe"
+      "serialNumber": "vial:f64c2b3c:probe",
+      "path": "/dev/hidraw-probe"
     },
     "response": 1
   },

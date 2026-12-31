@@ -1679,8 +1679,7 @@
             ]
           },
           "answer": {
-            "success": false,
-            "error": "Hub delete failed: 404 Not Found"
+            "success": true
           },
           "requests": [
             {

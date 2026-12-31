@@ -133,6 +133,20 @@ describe('UnlockDialog', () => {
     expect(onComplete).toHaveBeenCalledTimes(1)
   })
 
+  it('waits for a sequence still under way on an unlocked keyboard to end', async () => {
+    // Byte 1: the firmware ignores writes until the sequence ends.
+    unlockPoll.mockResolvedValue([1, 1, 50])
+    await act(async () => { renderDialog() })
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    expect(onComplete).not.toHaveBeenCalled()
+
+    unlockPoll.mockResolvedValue([1, 0, 0])
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+
+    expect(onComplete).toHaveBeenCalledTimes(1)
+  })
+
   it('does not render a cancel button', async () => {
     unlockPoll.mockResolvedValue([0, 0, 50])
     await act(async () => { renderDialog() })

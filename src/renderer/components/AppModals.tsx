@@ -69,6 +69,11 @@ export function AppModals({
     rejectPendingUnlock()
   }, [setPollSuspended, setShowUnlockDialog, setUnlockMacroWarning, rejectPendingUnlock])
 
+  // The dialog stops the device polls. However it closes, also when a
+  // disconnect resets the UI or takes this view away, they start again.
+  const unlockShown = editorUI.showUnlockDialog && !device.isDummy
+  useEffect(() => (unlockShown ? () => setPollSuspended(false) : undefined), [unlockShown, setPollSuspended])
+
   useEffect(() => {
     window.addEventListener(MCP_UNLOCK_CLOSE_EVENT, closeUnlockDialog)
     return () => window.removeEventListener(MCP_UNLOCK_CLOSE_EVENT, closeUnlockDialog)
@@ -76,13 +81,20 @@ export function AppModals({
 
   return (
     <>
-      <McpApprovalModal unlockDialogOpen={editorUI.showUnlockDialog && !device.isDummy} />
-      {editorUI.showUnlockDialog && !device.isDummy && (
+      <McpApprovalModal unlockDialogOpen={unlockShown} />
+      {unlockShown && (
         <UnlockDialog
           keys={keyboard.layout?.keys ?? []}
           unlockKeys={keyboard.unlockStatus.keys}
           layoutOptions={decodedLayoutOptions}
-          unlockStart={() => { device.setPollSuspended(true); return api.unlockStart() }}
+          unlockStart={async () => {
+            device.setPollSuspended(true)
+            // From the start of a sequence until the keys have been held, the
+            // firmware ignores every write, so none is started on a keyboard
+            // that is unlocked or already in one.
+            const status = await api.getUnlockStatus()
+            if (!status.unlocked && !status.inProgress) await api.unlockStart()
+          }}
           unlockPoll={api.unlockPoll}
           onComplete={async () => {
             device.setPollSuspended(false)

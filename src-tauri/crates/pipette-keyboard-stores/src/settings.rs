@@ -14,7 +14,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use pipette_entry_store::is_safe_path_segment;
+use pipette_entry_store::{
+    IndexFileError, expire_copies, is_safe_path_segment, read_index_file, set_aside_invalid_index,
+};
 use pipette_js_json::{Object, Value};
 use sha2::{Digest, Sha256};
 
@@ -22,7 +24,7 @@ use crate::keyboard_meta::read_active_names;
 use crate::stored_keyboards::{keyboard_dirs, snapshot_device_name};
 use crate::{StoreContext, StoreError};
 
-/// The etag of a settings file that cannot be read, a missing one included.
+/// The etag of a settings file that is not there.
 pub const SETTINGS_ETAG_ABSENT: &str = "absent";
 
 const SETTINGS_FILE: &str = "pipette_settings.json";
@@ -42,8 +44,8 @@ pub enum SettingsError {
     Io(#[from] io::Error),
 }
 
-/// A settings file as read: its text (`None` when it cannot be read) and
-/// the etag a write of a text built from it must name.
+/// A settings file as read: its text (`None` when there is none) and the
+/// etag a write of a text built from it must name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SettingsFile {
     pub content: Option<String>,
@@ -73,26 +75,31 @@ fn read_text(path: &Path) -> Option<String> {
 
 /// The file at `path` as [`read_text`] reads it, with its etag: the
 /// SHA-256 of its bytes in lowercase hex, or [`SETTINGS_ETAG_ABSENT`] when
-/// it cannot be read.
-fn read_file(path: &Path) -> SettingsFile {
+/// there is no file. One that is there but cannot be read is an error, so
+/// that nothing built without it is written over it.
+fn read_file(path: &Path) -> io::Result<SettingsFile> {
     match fs::read(path) {
-        Ok(bytes) => SettingsFile {
+        Ok(bytes) => Ok(SettingsFile {
             etag: format!("{:x}", Sha256::digest(&bytes)),
             content: Some(String::from_utf8_lossy(&bytes).into_owned()),
-        },
-        Err(_) => SettingsFile { content: None, etag: SETTINGS_ETAG_ABSENT.to_owned() },
+        }),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            Ok(SettingsFile { content: None, etag: SETTINGS_ETAG_ABSENT.to_owned() })
+        }
+        Err(err) => Err(err),
     }
 }
 
 /// `uid`'s settings file as it is now. Reads without waiting for the lock,
 /// as the handler does; the etag tells a later write whether it changed.
 pub fn read_pipette_settings(ctx: &StoreContext, uid: &str) -> Result<SettingsFile, SettingsError> {
-    Ok(read_file(&keyboard_dir(ctx, uid)?.join(SETTINGS_FILE)))
+    Ok(read_file(&keyboard_dir(ctx, uid)?.join(SETTINGS_FILE))?)
 }
 
 /// Writes `content` as `uid`'s settings file when the file still has
 /// `etag`, creating the keyboard's directory, and reports the settings
-/// unit. Under the uid's write lock.
+/// unit. A file that holds no JSON object is first set aside beside it, and
+/// copies set aside too long ago are removed. Under the uid's write lock.
 pub fn write_pipette_settings(
     ctx: &StoreContext,
     uid: &str,
@@ -102,10 +109,16 @@ pub fn write_pipette_settings(
     let dir = keyboard_dir(ctx, uid)?;
     ctx.locks.with_write_lock(uid, || {
         let path = dir.join(SETTINGS_FILE);
-        if read_file(&path).etag != etag {
+        if read_file(&path)?.etag != etag {
             return Ok(SettingsWrite::Conflict);
         }
         fs::create_dir_all(&dir)?;
+        // `JSON.parse` reads any depth, so a file nested too deeply to check
+        // here is written over as a settings object is.
+        if !matches!(read_index_file(&path, |_| true), Err(IndexFileError::TooDeep)) {
+            set_aside_invalid_index(&path, |_| true)?;
+        }
+        expire_copies(&dir);
         pipette_fs::write_file_atomic(&path, content.as_bytes())?;
         ctx.notify(&settings_sync_unit(uid));
         Ok(SettingsWrite::Written)

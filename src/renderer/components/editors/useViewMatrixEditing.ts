@@ -20,7 +20,7 @@ export interface UseViewMatrixEditingOptions {
   /** The visible, selectable keys — the Shift-range order. */
   selectableKeys: KleKey[]
   viewMatrix?: Record<string, ViewMatrixCell>
-  onViewMatrixChange?: (next: Record<string, ViewMatrixCell> | undefined) => void
+  onViewMatrixChange?: (next: Record<string, ViewMatrixCell> | undefined, reset?: boolean) => void
   /** Persisted wiring-overlay toggle (`PipetteSettings.viewMatrixWires` in
    *  `pipette-settings.ts`); the modal's footer switches it. */
   viewMatrixWires?: boolean
@@ -139,7 +139,7 @@ export function useViewMatrixEditing({
     onKeyClick,
     onDeselect: clearSelection,
     panel: {
-      onReset: () => onViewMatrixChange?.(undefined),
+      onReset: () => onViewMatrixChange?.(undefined, true),
       wires: !!viewMatrixWires,
       onWiresChange: (next) => onViewMatrixWiresChange?.(next),
       selectionCount: selectedPositions.length,
