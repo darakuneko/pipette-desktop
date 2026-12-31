@@ -157,7 +157,7 @@ function startReload(
   if (initialBaseline) {
     refs.qmkSettingsBaselineRef.current = initialBaseline
   }
-  const { result } = renderHook(() => useKeyboardReload(setState, refs))
+  const { result } = renderHook(() => useKeyboardReload(setState, refs, vi.fn()))
   return { promise: result.current.reload(), getState, refs }
 }
 

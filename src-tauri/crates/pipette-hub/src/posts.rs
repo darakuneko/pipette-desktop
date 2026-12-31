@@ -20,7 +20,7 @@
 use pipette_js_json::{Object, Value};
 
 use crate::endpoint::Endpoint;
-use crate::http::{HubError, RequestBody};
+use crate::http::{HubError, RequestBody, StatusKind};
 use crate::multipart::{KeymapFiles, MultipartBody, keymap_post_body, post_boundary};
 use crate::token::{HubFailure, HubToken, Jwt};
 use crate::validate::{
@@ -237,10 +237,17 @@ pub async fn delete_post(token: &HubToken, post_id: Option<&str>) -> Value {
         validate_post_id(post_id)?;
         let endpoint = Endpoint::DeletePost { post_id };
         token.with_token_retry(|jwt| send(token, &endpoint, jwt, RequestBody::None)).await?;
-        Ok(Vec::new())
+        Ok::<_, HubFailure>(())
     }
     .await;
-    answer(result)
+    match result {
+        // A 404 means the post is gone already, which counts as deleted.
+        Err(err) if !err.is(StatusKind::NotFound) => {
+            log::warn!("The Hub post {} could not be deleted: {}", post_id.unwrap_or_default(), err.message);
+            answer(Err(err))
+        }
+        _ => answer(Ok(Vec::new())),
+    }
 }
 
 /// `HubFetchMyPostsParams`: `None` for an absent `page` / `per_page` (and

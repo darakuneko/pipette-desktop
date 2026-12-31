@@ -31,6 +31,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 hex = "0.4"
 log = { version = "=0.4.34", features = ["std"] }
+# The sysfs-like directories of tests/place.rs.
+tempfile = { workspace = true }
 pipette-logger = { path = "../pipette-logger" }
 
 [lints]

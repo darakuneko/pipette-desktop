@@ -488,7 +488,9 @@ export async function getUnlockStatus(): Promise<UnlockStatus> {
     cmd(CMD_VIA_VIAL_PREFIX, CMD_VIAL_GET_UNLOCK_STATUS),
   )
   const unlocked = resp[0] === 1
-  const inProgress = resp[1] !== 0
+  // Exactly 1: a keyboard without this command sends it back, whose second
+  // byte is the subcommand.
+  const inProgress = resp[1] === 1
   const keys: [number, number][] = []
   for (let i = 0; i < 15; i++) {
     const row = resp[2 + i * 2]
