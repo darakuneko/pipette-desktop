@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The merge of a keyboard's settings file: last writer wins on the
 //! file's `_updatedAt`, under the uid's lock (the lock the settings writes
-//! of the app take too, which check the file's etag before they write).
+//! of the app take too, which check the file's etag before they write). A
+//! local file that holds no JSON object counts as older than any settings
+//! object, is set aside before it is replaced and is never sent; one that
+//! cannot be read fails the unit.
 
+use std::io;
+
+use pipette_entry_store::{IndexFile, read_index_file, set_aside_invalid_index};
 use pipette_js_json::Value;
 use pipette_time::date_value_ms;
 
@@ -12,15 +18,6 @@ use super::{MergeEnv, MergeError, prop};
 /// corrupt time always loses.
 fn safe_timestamp(value: Option<&Value>) -> f64 {
     value.filter(|v| v.is_truthy()).and_then(date_value_ms).unwrap_or(0.0)
-}
-
-/// `JSON.parse(text)._updatedAt` of the local file; 0 when it cannot be
-/// read.
-fn local_time(text: Option<String>) -> f64 {
-    match text.map(|t| pipette_js_json::parse(&t)) {
-        Some(Ok(Value::Object(settings))) => safe_timestamp(settings.get("_updatedAt")),
-        _ => 0.0,
-    }
 }
 
 /// What `fs.writeFile` writes for a value that is not a string: an array is
@@ -74,17 +71,25 @@ pub(super) fn merge_settings(
 
     env.ctx.locks().with_write_lock(uid, || {
         let path = dir.join("pipette_settings.json");
-        let local = local_time(std::fs::read(&path).ok().map(|b| String::from_utf8_lossy(&b).into_owned()));
-        let remote = match pipette_js_json::parse(&content) {
+        let found = read_index_file(&path, |_| true)
+            .map_err(|err| io::Error::other(format!("{}: {err}", path.display())))?;
+        let (remote, remote_is_object) = match pipette_js_json::parse(&content) {
             Ok(Value::Null) => {
                 return Err(MergeError::Type("Cannot read properties of null (reading '_updatedAt')".into()));
             }
-            Ok(Value::Object(settings)) => safe_timestamp(settings.get("_updatedAt")),
-            Ok(_) => 0.0,
+            Ok(Value::Object(settings)) => (safe_timestamp(settings.get("_updatedAt")), true),
+            Ok(_) => (0.0, false),
             Err(err) => return Err(MergeError::Type(format!("SyntaxError: {err}"))),
         };
-        if remote > local {
-            pipette_fs::write_file_atomic(&path, &bytes?)?;
+        let (local, damaged) = match found {
+            IndexFile::Index(settings) => (safe_timestamp(settings.get("_updatedAt")), false),
+            IndexFile::Invalid => (0.0, true),
+            IndexFile::Missing => (0.0, false),
+        };
+        if remote > local || (damaged && remote_is_object) {
+            let bytes = bytes?;
+            set_aside_invalid_index(&path, |_| true)?;
+            pipette_fs::write_file_atomic(&path, &bytes)?;
             env.events.unit_applied(unit);
             return Ok(false);
         }

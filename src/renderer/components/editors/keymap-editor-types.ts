@@ -150,7 +150,7 @@ export interface KeymapEditorProps {
    *  `PipetteSettings.viewMatrix` (`pipette-settings.ts`). Also drives the View Matrix modal's
    *  effective-position display and editing. */
   viewMatrix?: Record<string, ViewMatrixCell>
-  onViewMatrixChange?: (next: Record<string, ViewMatrixCell> | undefined) => void
+  onViewMatrixChange?: (next: Record<string, ViewMatrixCell> | undefined, reset?: boolean) => void
   /** Shows the View Matrix wiring overlay (row/col wires + node dots) on
    *  the primary keymap surface and the View Matrix modal's keymap — see
    *  `PipetteSettings.viewMatrixWires` (`pipette-settings.ts`). */

@@ -25,6 +25,14 @@ function useStateRef<T>(initial: T): [T, (v: T) => void, React.RefObject<T>] {
   return [value, update, ref]
 }
 
+/** The changes made to a keyboard whose settings could not be read that are
+ *  not saved yet. */
+export interface UnreadSettings {
+  changes: PipetteSettingsPatch
+  /** Reset cleared the view matrix, the stored entries with it. */
+  matrixReset?: boolean
+}
+
 /** Save bookkeeping shared by `savePrefs` and the sync reload. */
 export interface PatchTracker {
   /** Bumped by every save, so a reader can tell a save started meanwhile. */
@@ -92,6 +100,12 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
 
   const uidRef = useRef('')
   const applySeqRef = useRef(0)
+  /** By uid, the keyboards whose settings could not be read. What is held for
+   *  one is not what is stored, so the file is read again before a save
+   *  (`use-device-prefs-reload.ts`). An entry stays until a read of that uid
+   *  takes it, over switches and connects. */
+  const unreadRef = useRef(new Map<string, UnreadSettings>())
+  const readAgainRef = useRef<() => void>(() => {})
   const patchTrackerRef = useRef<PatchTracker>({ generation: 0, inFlight: 0, onSettled: null })
 
   /** Persists only the fields a setter changed. A field-level PATCH leaves
@@ -100,9 +114,7 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
    *  fields send `null`: the main-side merge skips `undefined`.
    *  Every call is counted in `patchTrackerRef`, which the sync reload
    *  (`use-device-prefs-reload.ts`) reads to drop a read that raced a save. */
-  const savePrefs = useCallback((partial: PipetteSettingsPatch) => {
-    const uid = uidRef.current
-    if (!uid) return
+  const writePrefs = useCallback((uid: string, partial: PipetteSettingsPatch) => {
     const tracker = patchTrackerRef.current
     tracker.generation++
     tracker.inFlight++
@@ -122,6 +134,18 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
         if (tracker.inFlight === 0) tracker.onSettled?.()
       })
   }, [])
+
+  const savePrefs = useCallback((partial: PipetteSettingsPatch) => {
+    const uid = uidRef.current
+    if (!uid) return
+    const unread = unreadRef.current.get(uid)
+    if (unread) {
+      Object.assign(unread.changes, partial)
+      readAgainRef.current()
+      return
+    }
+    writePrefs(uid, partial)
+  }, [writePrefs])
 
   /** Applies a resolved (defaulted/migrated) prefs snapshot to every state
    *  slot in one synchronous pass — no await between updates, so a caller
@@ -222,8 +246,8 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
     entryHoverPreview, updateEntryHoverPreview,
     keycodeTabOrder, updateKeycodeTabOrder,
     appliedUid, setAppliedUid,
-    uidRef, applySeqRef, patchTrackerRef,
-    savePrefs,
+    uidRef, applySeqRef, unreadRef, readAgainRef, patchTrackerRef,
+    savePrefs, writePrefs,
     applyValidated,
   }
 }

@@ -86,6 +86,19 @@ fn the_shim_commands_leave_the_recorded_files() {
         };
         assert_eq!(h.notified(), notified, "{name}: notified units");
         let want: BTreeMap<_, _> = tree_of(scenario.get("after").unwrap()).into_iter().collect();
-        assert_eq!(recorded(h.user_data()), want, "{name}: files");
+        // A settings file that holds no object is set aside before a write
+        // replaces it, which the recorded app did not do: each copy holds what
+        // a file of the starting tree held.
+        let mut got = recorded(h.user_data());
+        let start: Vec<_> =
+            tree_of(scenario.get("tree").unwrap()).into_iter().map(|(_, node)| node).collect();
+        got.retain(|path, node| {
+            if !path.contains("pipette_settings.json.corrupt-") {
+                return true;
+            }
+            assert!(start.contains(node), "{name}: {path}");
+            false
+        });
+        assert_eq!(got, want, "{name}: files");
     }
 }
