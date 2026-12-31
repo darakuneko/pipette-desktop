@@ -14,7 +14,7 @@
 // rather than a full HID-driven run.
 
 import { describe, it, expect, vi } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { renderHook, act } from '@testing-library/react'
 import type { RefObject } from 'react'
 import { useTypingTestResultSave } from '../use-typing-test-result-save'
 import type { UseTypingTestResultSaveOptions } from '../use-typing-test-result-save'
@@ -24,6 +24,7 @@ import { DEFAULT_CONFIG } from '../../../typing-test/types'
 import type { TypingTestConfig } from '../../../typing-test/types'
 import type { UseRunLogRecorderReturn } from '../use-run-log-recorder'
 import type { RunKeystrokeLog } from '../../../../shared/types/typing-run-log'
+import type { TypingTestResult } from '../../../../shared/types/pipette-settings'
 
 // Real-line sources (word-supply.ts): both route through
 // parseFileImportText (typing-test-text-store.ts), so both carry genuine
@@ -46,6 +47,7 @@ function makeState(overrides: Partial<TypingTestState> = {}): TypingTestState {
       { word: 'd', typed: 'd', correct: true },
     ],
     startTime: 1000,
+    startedAt: 1000,
     endTime: 2000,
     correctChars: 4,
     incorrectChars: 0,
@@ -484,5 +486,54 @@ describe('useTypingTestResultSave — average key-hold duration wiring', () => {
     const saved = onSaveTypingTestResult.mock.calls[0][0]
     expect(saved.holdSumMs).toBe(90)
     expect(saved.holdSamples).toBe(1)
+  })
+})
+
+describe('useTypingTestResultSave — naming the finished result', () => {
+  function setup() {
+    const history: TypingTestResult[] = []
+    const onRename = vi.fn()
+    const runLog: UseRunLogRecorderReturn = {
+      record: vi.fn(),
+      noteRegistration: vi.fn(),
+      noteCharContext: vi.fn(),
+      finishAndSave: vi.fn().mockReturnValue(null),
+      currentRunHoldStats: vi.fn().mockReturnValue({ holdSumMs: 0, holdSamples: 0 }),
+      discardRun: vi.fn(),
+    }
+    const base: UseTypingTestResultSaveOptions = {
+      typingTest: makeTypingTest({}, DEFAULT_CONFIG),
+      onSaveTypingTestResult: (result) => { history.unshift(result) },
+      onRenameTypingTestResult: onRename,
+      saveUnnamed: true,
+      savedMemoryRef: { current: undefined } as RefObject<undefined>,
+      onMemoryChangeRef: { current: undefined } as RefObject<undefined>,
+      keyboardRef: { current: undefined },
+      flushAfterPendingEmits: vi.fn(),
+      runLog,
+    }
+    const hook = renderHook(
+      (typingTestHistory: TypingTestResult[]) => useTypingTestResultSave({ ...base, typingTestHistory }),
+      { initialProps: [] as TypingTestResult[] },
+    )
+    const saved = history[0]
+    const other: TypingTestResult = { ...saved, date: '2031-01-01T00:00:00.000Z', runId: 'run-2', wpm: 7 }
+    return { hook, onRename, saved, other }
+  }
+
+  it('names the run that finished when another result is in front of it in the history', () => {
+    const { hook, onRename, saved, other } = setup()
+    hook.rerender([other, saved])
+    expect(hook.result.current.finishedResult?.date).toBe(saved.date)
+    act(() => hook.result.current.nameFinishedResult('mine'))
+    expect(onRename).toHaveBeenCalledWith(saved.date, 'mine')
+  })
+
+  it('names no other result once the finished one is deleted', () => {
+    const { hook, onRename, saved, other } = setup()
+    hook.rerender([other])
+    expect(hook.result.current.finishedResult?.date).toBe(saved.date)
+    act(() => hook.result.current.nameFinishedResult('mine'))
+    expect(onRename.mock.calls.map((call) => call[0])).toEqual([saved.date])
   })
 })

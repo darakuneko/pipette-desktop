@@ -469,6 +469,33 @@ describe('useInputModes — run-log recording', () => {
     expect(totalKeystrokes).toBe(word1.length + word2.length)
   })
 
+  // As on pause, the times of the log would no longer match the run's.
+  it('saves no raw log of a run that had a sleep taken out', async () => {
+    const { result } = renderRunLogHook({ consent: true, wordCount: 1 })
+    const keymap = buildKeymap()
+    // The run of the saved config replaces the one of the first render.
+    await flushMicrotasks()
+    act(() => {
+      result.current.typingTest.setWindowFocused(true)
+    })
+    const [word] = result.current.typingTest.state.words
+    const type = (char: string): void => {
+      act(() => { result.current.typingTest.processMatrixFrame(new Set(['0,0']), keymap) })
+      act(() => { result.current.typingTest.processMatrixFrame(new Set(), keymap) })
+      act(() => { result.current.typingTest.processKeyEvent(char, false, false, false) })
+    }
+
+    type(word[0])
+    vi.setSystemTime(Date.now() + 600_000)
+    for (const char of word.slice(1)) type(char)
+    await flushMicrotasks()
+
+    expect(result.current.typingTest.state.status).toBe('finished')
+    expect(result.current.typingTest.state.gapped).toBe(true)
+    expect(mockTypingRunLogSave).not.toHaveBeenCalled()
+    expect(result.current.lastFinishedLog).toBeNull()
+  })
+
   it('discards the buffer on pause, so a resumed-then-finished run saves no raw log', async () => {
     // Pause/resume (memory mode) only exists for imported fileImport
     // text — captureMemory() returns null for every other mode, so

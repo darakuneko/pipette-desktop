@@ -1568,6 +1568,7 @@ The controls row below the reading window changes with the test state:
 
 - **Before a run starts**: **Next Test** generates a fresh test. When a paused File Import run is saved, a **Resume** button appears beside it
 - **While running or paused**: **Restart** starts the test over. In File Import mode a **Pause** (running) or **Resume** (paused) button joins it — pausing saves the run, and resuming asks whether to continue from the saved position or start over
+- **Time**: a test without a time limit leaves out the time in which the computer slept, or in which it did not update for 5 seconds or more (the system can slow the timers of a window in the background), as a pause is left out. A test with a time limit ends at its limit, and whether a sleep counts toward it depends on the system. No keystroke log is saved for a run with such a gap, or during which the computer's clock was set. Setting the clock does not change a run's time
 - **When finished**: a result-name field opens the naming modal, with quick-insert chips for the keyboard name, the test material, a timestamp, and the run's WPM / KPM / Accuracy; **Next Test** starts the next run
 
 **Completion screen**

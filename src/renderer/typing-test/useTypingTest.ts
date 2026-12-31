@@ -19,8 +19,10 @@ import {
   handleBackspace,
   handleSpace,
   tryFinishLastWord,
+  runStart,
+  takeOutGap,
 } from './run-state'
-import { isRomajiInputActive, processRomajiKeyEvent, buildRomajiWordsTable, buildRomajiGuideProgress, romajiDetail } from './romaji-input'
+import { isRomajiInputActive, processRomajiKeyEvent, buildRomajiWordsTable, buildRomajiGuideProgress, romajiDetail, carryRomajiFields } from './romaji-input'
 import { isKanaInputActive, processKanaKeyEvent, buildKanaWordsTable, buildKanaGuideProgress } from './kana-input'
 import { deriveExpectedChar, deriveMistakeKey, deriveKanaCorrectOverride, stateForKeystroke } from './expected-char'
 import { useTypingTestMatrix } from './use-typing-test-matrix'
@@ -261,13 +263,13 @@ export function useTypingTest<TPreparedEvent = unknown>(
   /** Snapshot the in-progress test so it can be persisted and resumed.
    *  Returns null unless an imported fileImport text is active. */
   const captureMemory = useCallback((): TypingTestMemory | null => {
-    return buildMemorySnapshot(stateRef.current, configRef.current)
+    return buildMemorySnapshot(takeOutGap(stateRef.current, configRef.current), configRef.current)
   }, [])
 
   /** Stop accepting input and freeze the timer (endTime pins elapsed/WPM)
    *  without discarding progress. */
   const pause = useCallback(() => {
-    setState((s) => (s.status === 'running' ? { ...s, status: 'paused', endTime: Date.now() } : s))
+    setState((s) => (s.status === 'running' ? { ...takeOutGap(s, configRef.current), status: 'paused', endTime: performance.now() } : s))
   }, [])
 
   /** Load a persisted snapshot's text and restore its progress.
@@ -275,8 +277,13 @@ export function useTypingTest<TPreparedEvent = unknown>(
    *  shows it frozen ('paused') — used on re-entry so the user must confirm
    *  before continuing. Returns false when the text can no longer be loaded
    *  (e.g. deleted) so the caller can fall back to a fresh test. */
-  const restoreState = useCallback(async (memory: TypingTestMemory, resume: boolean): Promise<boolean> => {
-    const cfg: TypingTestConfig = { mode: 'fileImport', textId: memory.textId }
+  const restoreState = useCallback(async (memory: TypingTestMemory, resume: boolean, saved?: TypingTestConfig): Promise<boolean> => {
+    // The paused run goes on with the Japanese input settings of its text:
+    // those of the config in force, carried over if that is of another one.
+    const inForce = saved ?? configRef.current
+    const cfg: TypingTestConfig = inForce.mode === 'fileImport' && inForce.textId === memory.textId
+      ? inForce
+      : { mode: 'fileImport', textId: memory.textId, ...carryRomajiFields(inForce) }
     setConfigState(cfg)
     configRef.current = cfg
     const seq = ++seqRef.current
@@ -341,7 +348,8 @@ export function useTypingTest<TPreparedEvent = unknown>(
       // state derived from this already-incremented `s`, so a rejected/
       // no-op keystroke still counts as retyping cost without each branch
       // having to add it separately.
-      const s = countsAsKeystroke ? { ...rawState, totalKeystrokes: rawState.totalKeystrokes + 1 } : rawState
+      const current = takeOutGap(rawState, configRef.current)
+      const s = countsAsKeystroke ? { ...current, totalKeystrokes: current.totalKeystrokes + 1 } : current
 
       // Romaji mode has its own key semantics for every key kind — see
       // processRomajiKeyEvent's doc comment in romaji-input.ts. Dispatch
@@ -367,7 +375,7 @@ export function useTypingTest<TPreparedEvent = unknown>(
       // Space always advances and Enter is always ignored.
       if (isSubmitKey(key) || key === 'Enter') {
         if (s.status === 'waiting') {
-          return { ...s, status: 'running', startTime: Date.now() }
+          return { ...s, status: 'running', ...runStart() }
         }
         const expectsEnter = s.lineBreaks.has(s.currentWordIndex)
         const wrongSubmitKey = key === 'Enter' ? !expectsEnter : expectsEnter
@@ -385,7 +393,7 @@ export function useTypingTest<TPreparedEvent = unknown>(
       if (key.length === 1) {
         let current = s
         if (current.status === 'waiting') {
-          current = { ...current, status: 'running', startTime: Date.now() }
+          current = { ...current, status: 'running', ...runStart() }
         }
         current = handleChar(current, key)
         // Auto-finish when last char of last word is typed (words/quote modes,
@@ -426,8 +434,9 @@ export function useTypingTest<TPreparedEvent = unknown>(
   }, [])
 
   const processCompositionEnd = useCallback((data: string) => {
-    setState((s) => {
-      if (s.status !== 'waiting' && s.status !== 'running') return s
+    setState((rawState) => {
+      if (rawState.status !== 'waiting' && rawState.status !== 'running') return rawState
+      const s = takeOutGap(rawState, configRef.current)
       // Any composition end during a run means at least some keystrokes were
       // routed through the IME instead of processKeyEvent's per-key counter
       // — composing keydowns never reach processKeyEvent at all (see the
@@ -447,7 +456,7 @@ export function useTypingTest<TPreparedEvent = unknown>(
       }
       let current = s2
       if (current.status === 'waiting') {
-        current = { ...current, status: 'running', startTime: Date.now() }
+        current = { ...current, status: 'running', ...runStart() }
       }
       current = { ...current, currentInput: current.currentInput + data, compositionText: '' }
       if (!isTimeBoundedRun(configRef.current)) {
