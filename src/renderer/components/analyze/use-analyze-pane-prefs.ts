@@ -13,6 +13,7 @@ import type { FingerType } from '../../../shared/kle/kle-ergonomics'
 import type { PipetteSettings, TypingTestResult } from '../../../shared/types/pipette-settings'
 import { isValidTypingTestResult } from '../../../shared/types/pipette-settings'
 import { sanitizeTypingTestResult } from '../../typing-test/typing-test-result-sanitize'
+import { addEntries } from '../../../shared/pipette-settings-lists'
 
 export interface UseAnalyzePanePrefsReturn {
   fingerAssignments: Record<string, FingerType>
@@ -72,7 +73,7 @@ export function useAnalyzePanePrefs(selectedUid: string | null): UseAnalyzePaneP
     unreadRef.current.delete(uid)
     const changes = { ...waiting }
     if (changes.fingerAssignments) {
-      changes.fingerAssignments = { ...prefs?.analyze?.fingerAssignments, ...changes.fingerAssignments }
+      changes.fingerAssignments = addEntries(prefs?.analyze?.fingerAssignments, changes.fingerAssignments)
     }
     if (selectedUidRef.current === uid) {
       show(prefs)

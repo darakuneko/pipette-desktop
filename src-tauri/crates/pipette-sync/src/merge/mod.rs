@@ -9,6 +9,7 @@
 //! atomically, and reports `sync:unit-applied` (or the pack list change)
 //! only after it wrote. It answers whether Drive needs this device's copy.
 
+mod after_damage;
 mod analytics_day;
 mod deleted_ranges;
 mod index_store;
@@ -22,6 +23,8 @@ use pipette_js_json::Value;
 use pipette_keyboard_stores::{KeyboardMetaMergeError, StoreContext, apply_remote_keyboard_meta_index};
 use pipette_sync_runtime::RemoteMemory;
 
+pub use after_damage::add_to_stored;
+pub(crate) use after_damage::{for_others, imported, imported_at, time_of, unmerged};
 pub use analytics_day::merge_device_day_bundle;
 pub use deleted_ranges::{
     AnalyticsMerge, merge_typing_deleted_ranges_bundle, queue_own_deleted_ranges_apply,
@@ -29,6 +32,7 @@ pub use deleted_ranges::{
 pub use packs::PackRosters;
 use pipette_typing_analytics::DataOps;
 use pipette_typing_analytics::deleted_ranges::apply::ResetHolds;
+pub(crate) use settings::settle as settle_settings;
 
 use crate::units::{
     is_keyboard_meta_unit, pack_index_store, parse_deleted_ranges_unit, parse_device_day_unit,

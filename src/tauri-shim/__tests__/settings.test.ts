@@ -31,6 +31,11 @@ async function settle(): Promise<void> {
 
 type Args = Record<string, unknown>
 
+const RESULT: TypingTestResult = {
+  date: '2026-01-01T00:00:00.000Z', wpm: 60, accuracy: 90, wordCount: 30,
+  correctChars: 100, incorrectChars: 5, durationSeconds: 30,
+}
+
 /** A backend holding each uid's file text, whose writes compare etags as
  *  the Rust one does (the etag is the text itself here). `log` records
  *  each command with its uid. */
@@ -255,6 +260,135 @@ describe('pipetteSettingsPatch', () => {
   })
 })
 
+// A file written in place of a damaged one must not outrank the copy on
+// Drive until the sync has merged the two (pipette-sync).
+describe('pipetteSettingsPatch over a damaged file', () => {
+  it('writes no time, and the names of the fields changed since with the time of the change', async () => {
+    atFixedTime()
+    const { files } = storeBackend({ '0xA': '{"_rev":1,' })
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.5 })
+    expect(JSON.parse(files['0xA'])).toEqual({
+      _rev: 1, keyboardLayout: 'qwerty', autoAdvance: true, layerNames: [], keymapScale: 1.5,
+      _afterDamage: { fields: ['keymapScale'], at: T },
+    })
+
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.2, analyze: { showBenchmark: false } })
+    const stored = JSON.parse(files['0xA']) as Record<string, unknown>
+    expect(stored._afterDamage).toEqual({ fields: ['keymapScale', 'analyze.showBenchmark'], at: T })
+    expect(stored).not.toHaveProperty('_updatedAt')
+  })
+
+  // A version that does not know the marker writes a time and keeps it.
+  it('drops a marker that stands beside a time', async () => {
+    atFixedTime()
+    const { files } = storeBackend({ '0xA': '{"_rev":1,"keyboardLayout":"german","autoAdvance":true,"_afterDamage":{"fields":["autoAdvance"],"at":"x"},"_updatedAt":"2026-01-01T00:00:00.000Z"}' })
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.5 })
+    const stored = JSON.parse(files['0xA']) as Record<string, unknown>
+    expect(stored).not.toHaveProperty('_afterDamage')
+    expect(stored._updatedAt).toBe(T)
+  })
+
+  // The lists of this patch were made without the stored ones, which the merge
+  // that landed between the read and the write has brought back.
+  it.each<[string, string]>([
+    ['a damaged', '{"_rev":1,'],
+    ['a marked', '{"_rev":1,"keyboardLayout":"qwerty","autoAdvance":true,"_afterDamage":{"fields":[],"at":"x"}}'],
+  ])('adds the lists when the merge lands after %s file was read', async (_name, before) => {
+    const merged = {
+      _rev: 1, keyboardLayout: 'german', autoAdvance: false, layerNames: ['Base', 'Nav'],
+      typingTestResults: [{ ...RESULT, date: '2026-01-01T00:00:00.000Z' }],
+      // Not readable, and kept as it is.
+      layerHoverPreviewDelayMs: 'soon',
+      viewMatrix: { '0,0': { row: 3, col: 3 } },
+      analyze: { fingerAssignments: { '0,0': 'left-pinky' } },
+      _updatedAt: '2026-10-01T00:00:00.000Z',
+    }
+    let content = before
+    let reads = 0
+    mockIPC((cmd, payload) => {
+      const a = payload as Args
+      if (cmd === 'app_config_get_all') return DEFAULT_APP_CONFIG
+      if (cmd === 'pipette_settings_read') {
+        const read = { content, etag: content }
+        if (++reads === 1) content = JSON.stringify(merged)
+        return read
+      }
+      if (cmd === 'pipette_settings_write') {
+        if (a.etag !== content) return 'conflict'
+        content = a.content as string
+        return 'written'
+      }
+      throw new Error(`unexpected command ${cmd}`)
+    })
+    const added = { ...RESULT, date: '2026-02-02T00:00:00.000Z' }
+    await expect(settingsApi.pipetteSettingsPatch('0xA', {
+      _rev: 1,
+      layerNames: ['', 'Sym'],
+      typingTestResults: [added],
+      viewMatrix: null,
+      analyze: { fingerAssignments: { '0,1': 'left-ring' } },
+    })).resolves.toEqual({ success: true })
+
+    const stored = JSON.parse(content) as typeof merged
+    expect(stored.layerNames).toEqual(['Base', 'Sym'])
+    expect(stored.typingTestResults.map((r) => r.date)).toEqual([added.date, merged.typingTestResults[0].date])
+    expect(stored.viewMatrix).toEqual(merged.viewMatrix)
+    expect(stored.analyze.fingerAssignments).toEqual({ '0,0': 'left-pinky', '0,1': 'left-ring' })
+  })
+
+  it('takes a stored list with an entry that cannot be read', async () => {
+    let content = '{"_rev":1,'
+    const good = { ...RESULT, date: '2026-01-01T00:00:00.000Z' }
+    let reads = 0
+    mockIPC((cmd, payload) => {
+      const a = payload as Args
+      if (cmd === 'app_config_get_all') return DEFAULT_APP_CONFIG
+      if (cmd === 'pipette_settings_read') {
+        const read = { content, etag: content }
+        if (++reads === 1) {
+          content = JSON.stringify({
+            _rev: 1, keyboardLayout: 'german', autoAdvance: false, layerNames: [],
+            typingTestResults: [null, good, { date: 5 }], _updatedAt: '2026-10-01T00:00:00.000Z',
+          })
+        }
+        return read
+      }
+      if (a.etag !== content) return 'conflict'
+      content = a.content as string
+      return 'written'
+    })
+    const added = { ...RESULT, date: '2026-02-02T00:00:00.000Z' }
+    await expect(settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, typingTestResults: [added] }))
+      .resolves.toEqual({ success: true })
+
+    const { typingTestResults } = JSON.parse(content) as { typingTestResults: unknown[] }
+    expect(typingTestResults.filter((r) => (r as { date?: unknown } | null)?.date === 5)).toHaveLength(1)
+    expect(typingTestResults).toContainEqual(added)
+    expect(typingTestResults).toContainEqual(good)
+  })
+
+  it('keeps the time of an import in the marker', async () => {
+    const base = '2026-03-01T00:00:00.000Z'
+    const { files } = storeBackend({
+      '0xA': `{"_rev":1,"keyboardLayout":"german","autoAdvance":true,"_afterDamage":{"fields":["layerNames"],"at":"x","base":"${base}"}}`,
+    })
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.5 })
+    expect(JSON.parse(files['0xA'])).toMatchObject({ _afterDamage: { fields: ['layerNames', 'keymapScale'], base } })
+  })
+
+  it('marks no new file and no healthy one', async () => {
+    atFixedTime()
+    const { files } = storeBackend({ '0xB': '{"_rev":1,"keyboardLayout":"german","autoAdvance":true}' })
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.5 })
+    await settingsApi.pipetteSettingsPatch('0xB', { _rev: 1, keymapScale: 1.5 })
+    for (const uid of ['0xA', '0xB']) {
+      const stored = JSON.parse(files[uid]) as Record<string, unknown>
+      expect(stored).not.toHaveProperty('_afterDamage')
+      expect(stored._updatedAt).toBe(T)
+    }
+  })
+})
+
 describe('pipetteSettingsGet', () => {
   it('reads the settings through the content rules', async () => {
     const { log } = storeBackend(
@@ -474,7 +608,8 @@ describe('a settings file with values a read cannot use', () => {
     for (const uid of ['0xA', '0xB', '0xC']) await settingsApi.pipetteSettingsPatch(uid, { quickSelect: true })
     expect(files['0xA']).toBe(`{"_rev":1,"keyboardLayout":"colemak","autoAdvance":false,"quickSelect":true,"layerNames":[],"_updatedAt":"${T}"}`)
     expect(files['0xB']).toBe(`{"_rev":1,"keyboardLayout":5,"autoAdvance":false,"quickSelect":true,"layerNames":[],"_updatedAt":"${T}"}`)
-    expect(files['0xC']).toBe(`{"_rev":1,"keyboardLayout":"colemak","autoAdvance":false,"layerNames":[],"quickSelect":true,"_updatedAt":"${T}"}`)
+    // Holds no settings, so the file written in its place waits for Drive's.
+    expect(files['0xC']).toBe('{"_rev":1,"keyboardLayout":"colemak","autoAdvance":false,"layerNames":[],"quickSelect":true,"_afterDamage":{"fields":["quickSelect"],"at":"' + T + '"}}')
   })
 
   it.each<[string, Parameters<typeof settingsApi.pipetteSettingsPatch>[1]]>([

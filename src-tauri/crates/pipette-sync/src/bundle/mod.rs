@@ -26,6 +26,8 @@ use crate::units::{
     parse_deleted_ranges_unit, parse_device_day_unit, parse_pack_body_unit, store_lock_key,
 };
 
+use crate::merge::for_others;
+
 /// Why a unit could not be bundled.
 #[derive(Debug, thiserror::Error)]
 pub enum BundleError {
@@ -48,8 +50,9 @@ fn read_text(path: &std::path::Path) -> Option<String> {
 
 /// The text of a settings file that holds a JSON object; `None` without
 /// one, which is never sent. A file that cannot be read fails, so the
-/// change is sent later.
-fn settings_text(path: &std::path::Path) -> io::Result<Option<String>> {
+/// change is sent later. A marker of a file written in place of a damaged one
+/// is left out (merge/after_damage.rs).
+fn settings_text(path: &std::path::Path, now_ms: i64) -> io::Result<Option<String>> {
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -57,6 +60,9 @@ fn settings_text(path: &std::path::Path) -> io::Result<Option<String>> {
     };
     let text = String::from_utf8_lossy(&bytes).into_owned();
     Ok(match pipette_js_json::parse(&text) {
+        Ok(Value::Object(settings)) if settings.contains_key("_afterDamage") => {
+            Some(pipette_js_json::stringify(&Value::Object(for_others(settings, now_ms))))
+        }
         Ok(Value::Object(_)) => Some(text),
         // `JSON.parse` reads any depth, so this one is sent as it is.
         Err(err) if err.is_nesting_too_deep() => Some(text),
@@ -130,7 +136,9 @@ pub fn bundle_sync_unit(ctx: &StoreContext, unit: &str) -> Result<Option<Object>
     }
     if let ["keyboards", uid, "settings"] = parts.as_slice() {
         let Some(dir) = unit_dir(ctx, &["keyboards", uid]) else { return Ok(None) };
-        let Some(content) = settings_text(&dir.join("pipette_settings.json"))? else { return Ok(None) };
+        let Some(content) = settings_text(&dir.join("pipette_settings.json"), ctx.now_ms())? else {
+            return Ok(None);
+        };
         let files = object([("pipette_settings.json", content.into())]);
         return Ok(Some(bundle("settings", uid, uid_index(uid), files)));
     }
