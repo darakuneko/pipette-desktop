@@ -43,8 +43,11 @@ impl Server {
                 && !std::path::Path::new(&format!("/tmp/.X{n}-lock")).exists()
         })?;
         let display = format!(":{number}");
+        // Without -noreset the server starts over when its last connection
+        // closes, as the one below does that looks whether it is up, and
+        // refuses a connection made meanwhile.
         let child = Command::new("Xvfb")
-            .args([&display, "-screen", "0", "1280x800x24", "-nolisten", "tcp"])
+            .args([&display, "-screen", "0", "1280x800x24", "-nolisten", "tcp", "-noreset"])
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("DISPLAY")
             .stdout(Stdio::null())
