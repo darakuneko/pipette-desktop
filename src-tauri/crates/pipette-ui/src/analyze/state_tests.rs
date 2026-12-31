@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use pipette_analyze::filters::{AnalysisTab, DeviceScope, WpmViewMode};
+use pipette_analyze::filters::{
+    ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, DeviceScope, DistributionSection, HeatmapMode,
+    IntervalViewMode, WpmViewMode,
+};
+use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_stats::{LocalZone, RangeMs};
 
 use super::*;
@@ -32,6 +36,13 @@ fn names(queries: &[Query]) -> Vec<&'static str> {
             Query::Backspaces { .. } => "backspaces",
             Query::Peaks { .. } => "peaks",
             Query::Bigrams { .. } => "bigrams",
+            Query::Rollover { .. } => "rollover",
+            Query::DurationCells { .. } => "durations",
+            Query::MatrixCells { .. } => "cells",
+            Query::LayerHeat { .. } => "heat",
+            Query::Sessions { .. } => "sessions",
+            Query::AppUsage { .. } => "usage",
+            Query::WpmByApp { .. } => "wpmByApp",
         })
         .collect()
 }
@@ -97,4 +108,62 @@ fn another_keyboard_starts_over() {
     assert_eq!((state.filters.is_some(), state.snapshot_saved_at), (false, None));
     state.take_snapshots(&[NOW - DAY], NOW);
     assert_eq!(state.snapshot_saved_at, Some(NOW - DAY));
+}
+
+#[test]
+fn the_other_tabs_read_what_their_choices_need() {
+    let zone = LocalZone::utc();
+    let mut state = ready();
+    let shown = |state: &PaneState| names(&state.queries(&zone, "2027-01-15"))[5..].join(" ");
+    let mut read = |tab, choose: fn(&mut AnalyzeFilters)| {
+        state.tab = tab;
+        let mut filters = AnalyzeFilters::defaults("2027-01");
+        choose(&mut filters);
+        state.filters = Some(filters);
+        shown(&state)
+    };
+    assert_eq!(read(AnalysisTab::Interval, |_| {}), "minutes rollover peaks");
+    let distribution = |f: &mut AnalyzeFilters| f.interval.view_mode = IntervalViewMode::Distribution;
+    assert_eq!(read(AnalysisTab::Interval, distribution), "minutes peaks");
+    assert_eq!(
+        read(AnalysisTab::Interval, |f| {
+            f.interval.view_mode = IntervalViewMode::Distribution;
+            f.interval.distribution_section = DistributionSection::Duration;
+        }),
+        "durations"
+    );
+    assert_eq!(read(AnalysisTab::Activity, |_| {}), "minutes");
+    let sessions = |f: &mut AnalyzeFilters| f.activity.metric = ActivityMetric::Sessions;
+    assert_eq!(read(AnalysisTab::Activity, sessions), "sessions");
+    assert_eq!(read(AnalysisTab::Activity, |f| f.activity.view = ActivityView::Calendar), "daily");
+    assert_eq!(
+        read(AnalysisTab::Activity, |f| {
+            f.activity.view = ActivityView::Calendar;
+            f.activity.metric = ActivityMetric::Sessions;
+        }),
+        "daily sessions"
+    );
+    assert_eq!(read(AnalysisTab::ByApp, |_| {}), "usage wpmByApp");
+    assert_eq!(read(AnalysisTab::KeyHeatmap, |f| f.heatmap.selected_layers = vec![0, 2]), "heat heat");
+    assert_eq!(read(AnalysisTab::KeyHeatmap, |f| f.heatmap.mode = HeatmapMode::Speed), "bigrams");
+    assert_eq!(read(AnalysisTab::KeyHeatmap, |f| f.heatmap.mode = HeatmapMode::Duration), "durations");
+    assert_eq!(read(AnalysisTab::KeyHeatmap, |f| f.device_scopes = vec![DeviceScope::Hash("x".into())]), "");
+}
+
+#[test]
+fn the_advisor_is_offered_with_tap_hold_keys_and_reads_once_connected() {
+    let zone = LocalZone::utc();
+    let mut state = ready();
+    state.tab = AnalysisTab::Interval;
+    if let Some(filters) = &mut state.filters {
+        filters.interval.view_mode = IntervalViewMode::Distribution;
+        filters.interval.distribution_section = DistributionSection::TappingTerm;
+    }
+    assert_eq!(state.section(), DistributionSection::Interval);
+    state.tap_hold_keys = true;
+    assert_eq!(state.section(), DistributionSection::TappingTerm);
+    let shown = |state: &PaneState| names(&state.queries(&zone, "2027-01-15"))[5..].join(" ");
+    assert_eq!(shown(&state), "");
+    state.connected_term = Some(ConnectedTappingTerm { term_ms: 200., reported: true });
+    assert_eq!(shown(&state), "durations cells");
 }

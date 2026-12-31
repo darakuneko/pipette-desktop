@@ -8,16 +8,20 @@
 //! so that a chart is not drawn again for it.
 
 mod data;
+mod hbar;
 mod heat;
 mod paint;
+mod pie;
 mod tip;
 mod view;
 
 pub use data::{
-    Bar, ChartData, MARGIN_BOTTOM, MARGIN_LEFT, MARGIN_RIGHT, MARGIN_TOP, Plot, RIGHT_AXIS, Reference,
-    Series, SeriesKind, Side, TooltipFor, XAxis, YAxis,
+    Bar, Category, ChartData, Ground, MARGIN_BOTTOM, MARGIN_LEFT, MARGIN_RIGHT, MARGIN_TOP, Plot, RIGHT_AXIS,
+    Reference, Series, SeriesKind, Side, TooltipFor, XAxis, YAxis,
 };
-pub use heat::{HeatCell, HeatGridData, heat_grid};
+pub use hbar::{HBarData, hbar};
+pub use heat::{HeatCell, HeatGridData, HeatHeight, HeatShape, heat_grid};
+pub use pie::{PieData, PieSlice, pie};
 pub use tip::{ChartTip, Hover};
 pub use view::{LegendToggle, chart};
 

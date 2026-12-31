@@ -17,8 +17,8 @@ use pipette_analyze::wpm::{
 use pipette_stats::format::format_bucket_axis_label;
 use pipette_stats::js;
 
-use super::chart::{ChartData, Reference, Series, SeriesKind, Side, XAxis, YAxis};
-use super::model::{Format, Input};
+use super::chart::{Category, ChartData, Ground, Reference, Series, SeriesKind, Side, YAxis};
+use super::model::{Format, Input, time_axis};
 use super::text::t;
 
 /// The keys of the two series, as the legend names them.
@@ -64,9 +64,6 @@ fn time_series(input: &Input, format: &Format) -> WpmModel {
 
     let shown = |key: &str| !input.hidden.contains(key);
     let benchmark = shows_benchmark(input);
-    let axis = Axis::fixed(range.from_ms, range.to_ms);
-    let ticks =
-        axis.ticks.iter().map(|&at| (at, format_bucket_axis_label(zone, at, bucket).into())).collect();
     let empty_axis = || Axis::fixed(0., 1.);
     let left = wpm_axis(&points, shown(WPM), benchmark).unwrap_or_else(empty_axis);
     let right = bks_axis(&points).unwrap_or_else(empty_axis);
@@ -106,7 +103,8 @@ fn time_series(input: &Input, format: &Format) -> WpmModel {
         .into_iter()
         .collect();
     let chart = ChartData {
-        x: XAxis::Values { axis, ticks },
+        ground: Ground::default(),
+        x: time_axis(zone, range, bucket),
         xs: points.iter().map(|p| p.bucket_start_ms).collect(),
         left: YAxis::new(left, js::number),
         right: Some(YAxis::new(right, |v| format!("{}%", js::number(v)))),
@@ -145,25 +143,10 @@ fn time_of_day(input: &Input, format: &Format) -> WpmModel {
     }
     let bars: Vec<HourBar> = hour_of_day_bars(catalog, *locale, &hours.bins);
     let top = Axis::from_zero(bars.iter().map(|b| b.wpm), true).unwrap_or_else(|| Axis::fixed(0., 1.));
-    let series = Series {
-        key: WPM.into(),
-        name: t(catalog, "analyze.wpm.legend"),
-        description: None,
-        color: Color::Token(Token::Accent),
-        side: Side::Left,
-        kind: SeriesKind::Bars { fills: bars.iter().map(|b| b.color).collect(), stacked: false },
-        values: bars.iter().map(|b| Some(b.wpm)).collect(),
-        hidden: false,
-    };
-    let chart = ChartData {
-        x: XAxis::Bands { names: bars.iter().map(|b| b.label.clone().into()).collect(), every: 2 },
-        xs: (0..bars.len()).map(|i| i as f64).collect(),
-        left: YAxis::new(top, js::number),
-        right: None,
-        series: vec![series],
-        references: Vec::new(),
-        legend: false,
-        tooltip: Arc::new(move |row| bars.get(row).map(|b| b.tooltip.clone()).unwrap_or_default()),
-    };
+    let categories = bars
+        .into_iter()
+        .map(|b| Category { name: b.label.into(), value: b.wpm, color: b.color, tooltip: b.tooltip })
+        .collect();
+    let chart = ChartData::categories(categories, YAxis::new(top, js::number), 2);
     WpmModel { chart: Some(Arc::new(chart)), items }
 }

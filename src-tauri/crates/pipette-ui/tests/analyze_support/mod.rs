@@ -12,7 +12,9 @@ use gpui_kit::{
     App, AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, Window, WindowHandle, px,
     size,
 };
+use pipette_analyze::ergonomics::HeatCell;
 use pipette_analyze::labels::DeviceInfos;
+use pipette_analyze::snapshot::KeymapSnapshot;
 use pipette_js_json::Value;
 use pipette_session::{
     AnalyzeUpdate, KeyboardFiles, ManualClock, NewFileDefaults, SettingsChange, SettingsText, WriteOutcome,
@@ -20,8 +22,10 @@ use pipette_session::{
 };
 use pipette_stats::LocalZone;
 use pipette_stats::locale::Locale;
+use pipette_typing_analytics::bigram_aggregate::DurationTotal;
 use pipette_typing_analytics_db::{
-    BksMinuteRow, DailySummary, KeyboardSummary, MinuteStatsRow, PeakRecords, RemoteDeviceInfo,
+    BksMinuteRow, DailySummary, KeyboardSummary, MatrixCellRow, MinuteStatsRow, NamedTotals, PeakRecords,
+    RemoteDeviceInfo, RolloverMinuteRow, SessionRow,
 };
 use pipette_ui::analyze::{
     AnalyzePorts, AnalyzeScreen, AnalyzeServices, AnalyzeSettings, Answer, Data, Query, StoredSettings,
@@ -64,6 +68,11 @@ fn minute(ago_ms: f64, keystrokes: f64) -> MinuteStatsRow {
     }
 }
 
+/// Two layers of one row: a mod-tap key and a letter.
+const KEYMAP: &str = r#"{"uid":"kb1","productName":"Board One","savedAt":1,"layers":2,"matrix":{"rows":1,"cols":2},
+"keymap":[[["LSFT_T(KC_A)","KC_B"]],[["KC_C","KC_D"]]],
+"layout":{"keys":[{"x":0,"y":0,"row":0,"col":0},{"x":1,"y":0,"row":0,"col":1}]}}"#;
+
 /// The rows of the keyboard `uid`: the second one types half as much.
 fn answer(query: &Query, analyze: Option<Value>, empty: bool) -> Data {
     let factor = |uid: &str| if uid == "kb2" { 0.5 } else { 1. };
@@ -83,7 +92,7 @@ fn answer(query: &Query, analyze: Option<Value>, empty: bool) -> Data {
             }],
         }),
         Query::Snapshots { .. } => Data::Snapshots(Vec::new()),
-        Query::Snapshot { .. } => Data::Snapshot(None),
+        Query::Snapshot { .. } => Data::Snapshot(KeymapSnapshot::from_value(&json(KEYMAP)).map(Box::new)),
         Query::Apps { .. } => Data::Names(vec!["Code".into(), "Slack".into()]),
         Query::TypingTests { .. } => Data::Names(Vec::new()),
         Query::Runs { .. } => Data::Runs(Vec::new()),
@@ -109,7 +118,42 @@ fn answer(query: &Query, analyze: Option<Value>, empty: bool) -> Data {
             peak_keystrokes_per_day: None,
             longest_session: None,
         }),
-        Query::Bigrams { .. } => Data::Bigrams(Vec::new()),
+        Query::Bigrams { .. } => Data::Bigrams { entries: Vec::new(), truncated: false },
+        Query::Rollover { .. } => {
+            Data::Rollover(vec![RolloverMinuteRow { minute_ts: minute(DAY, 1.).minute_ms, oc: 3., on: 10. }])
+        }
+        Query::DurationCells { .. } => Data::DurationCells(vec![DurationTotal {
+            row: 0.,
+            col: 0.,
+            layer: 0.,
+            hist: [0., 0., 0., 400., 0., 0., 0., 0.],
+            count: 400.,
+            sum: 48_000.,
+            sum_sq: 5_800_000.,
+        }]),
+        Query::MatrixCells { .. } => Data::MatrixCells(vec![MatrixCellRow {
+            layer: 0.,
+            row: 0.,
+            col: 0.,
+            count: 400.,
+            tap: 380.,
+            hold: 20.,
+        }]),
+        Query::LayerHeat { layer, .. } => {
+            let count = f64::from(10 * (layer + 1));
+            let cell = HeatCell { total: count, tap: 0., hold: 0. };
+            Data::LayerHeat([("0,1".to_owned(), cell)].into_iter().collect())
+        }
+        Query::Sessions { .. } => Data::Sessions(vec![SessionRow {
+            id: "s".into(),
+            start_ms: NOW as f64 - DAY,
+            end_ms: NOW as f64 - DAY + 600_000.,
+        }]),
+        Query::AppUsage { .. } | Query::WpmByApp { .. } if !empty => Data::Totals(vec![
+            NamedTotals { name: "Code".into(), keystrokes: 750., active_ms: 120_000. },
+            NamedTotals { name: "Slack".into(), keystrokes: 250., active_ms: 60_000. },
+        ]),
+        Query::AppUsage { .. } | Query::WpmByApp { .. } => Data::Totals(Vec::new()),
     }
 }
 

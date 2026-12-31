@@ -5,15 +5,28 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use pipette_analyze::filters::{AnalysisTab, WpmFilters};
+use pipette_analyze::chart::Axis;
+use pipette_analyze::color::Theme;
+use pipette_analyze::filters::{
+    ActivityFilters, AnalysisTab, DistributionSection, HeatmapFilters, IntervalFilters, WpmFilters,
+};
+use pipette_analyze::snapshot::KeymapSnapshot;
+use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_i18n::Catalog;
+use pipette_js_json::Value;
 use pipette_keycodes::KeycodeTable;
+use pipette_stats::format::format_bucket_axis_label;
 use pipette_stats::locale::Locale;
 use pipette_stats::{LocalZone, RangeMs};
-use pipette_typing_analytics_db::{BksMinuteRow, DailySummary, MinuteStatsRow, PeakRecords};
+use pipette_typing_analytics::bigram_aggregate::DurationTotal;
+use pipette_typing_analytics_db::{
+    BksMinuteRow, DailySummary, MatrixCellRow, MinuteStatsRow, NamedTotals, PeakRecords, RolloverMinuteRow,
+    SessionRow,
+};
 
+use super::chart::XAxis;
 use super::ports::{Data, StoredSettings};
-use super::{summary, wpm};
+use super::{activity, by_app, heatmap, interval, summary, wpm};
 
 /// The answers a view is built from, each as far as the view asks for it.
 #[derive(Clone, Default)]
@@ -25,13 +38,21 @@ pub struct Rows {
     pub backspaces: Option<Arc<Data>>,
     pub peaks: Option<Arc<Data>>,
     pub bigrams: Option<Arc<Data>>,
+    pub rollover: Option<Arc<Data>>,
+    pub durations: Option<Arc<Data>>,
+    pub matrix: Option<Arc<Data>>,
+    pub sessions: Option<Arc<Data>>,
+    pub usage: Option<Arc<Data>>,
+    pub wpm_by_app: Option<Arc<Data>>,
+    /// The counts of each selected layer.
+    pub layers: Vec<(u32, Arc<Data>)>,
 }
 
 /// The rows of an answer, empty without one.
 macro_rules! rows_of {
-    ($name:ident, $variant:ident, $row:ty) => {
+    ($name:ident, $field:ident, $variant:ident, $row:ty) => {
         pub fn $name(&self) -> &[$row] {
-            match self.$name.as_deref() {
+            match self.$field.as_deref() {
                 Some(Data::$variant(rows)) => rows,
                 _ => &[],
             }
@@ -40,10 +61,26 @@ macro_rules! rows_of {
 }
 
 impl Rows {
-    rows_of!(daily, Daily, DailySummary);
-    rows_of!(minutes, Minutes, MinuteStatsRow);
-    rows_of!(backspaces, Backspaces, BksMinuteRow);
-    rows_of!(bigrams, Bigrams, pipette_analyze::bigram::BigramEntry);
+    rows_of!(daily, daily, Daily, DailySummary);
+    rows_of!(minutes, minutes, Minutes, MinuteStatsRow);
+    rows_of!(backspaces, backspaces, Backspaces, BksMinuteRow);
+    rows_of!(rollover, rollover, Rollover, RolloverMinuteRow);
+    rows_of!(durations, durations, DurationCells, DurationTotal);
+    rows_of!(matrix, matrix, MatrixCells, MatrixCellRow);
+    rows_of!(sessions, sessions, Sessions, SessionRow);
+    rows_of!(usage, usage, Totals, NamedTotals);
+    rows_of!(wpm_by_app, wpm_by_app, Totals, NamedTotals);
+
+    pub fn bigrams(&self) -> &[pipette_analyze::bigram::BigramEntry] {
+        match self.bigrams.as_deref() {
+            Some(Data::Bigrams { entries, .. }) => entries,
+            _ => &[],
+        }
+    }
+
+    pub fn bigrams_truncated(&self) -> bool {
+        matches!(self.bigrams.as_deref(), Some(Data::Bigrams { truncated: true, .. }))
+    }
 
     pub fn peak_records(&self) -> Option<&PeakRecords> {
         match self.peaks.as_deref() {
@@ -59,13 +96,35 @@ impl Rows {
         }
     }
 
+    pub fn keymap(&self) -> Option<&KeymapSnapshot> {
+        match self.snapshot.as_deref() {
+            Some(Data::Snapshot(snapshot)) => snapshot.as_deref(),
+            _ => None,
+        }
+    }
+
     /// Whether both hold the same answers.
     pub fn same(&self, other: &Self) -> bool {
         let all = |r: &Self| {
-            [&r.settings, &r.snapshot, &r.daily, &r.minutes, &r.backspaces, &r.peaks, &r.bigrams]
-                .map(|data| data.as_ref().map(Arc::as_ptr))
+            [
+                &r.settings,
+                &r.snapshot,
+                &r.daily,
+                &r.minutes,
+                &r.backspaces,
+                &r.peaks,
+                &r.bigrams,
+                &r.rollover,
+                &r.durations,
+                &r.matrix,
+                &r.sessions,
+                &r.usage,
+                &r.wpm_by_app,
+            ]
+            .map(|data| data.as_ref().map(Arc::as_ptr))
         };
-        all(self) == all(other)
+        let layers = |r: &Self| r.layers.iter().map(|(l, d)| (*l, Arc::as_ptr(d))).collect::<Vec<_>>();
+        all(self) == all(other) && layers(self) == layers(other)
     }
 }
 
@@ -78,6 +137,12 @@ pub struct Input {
     /// The local date.
     pub today: String,
     pub wpm: WpmFilters,
+    pub interval: IntervalFilters,
+    pub activity: ActivityFilters,
+    pub heatmap: HeatmapFilters,
+    /// The shown section of the interval distribution.
+    pub section: DistributionSection,
+    pub connected_term: Option<ConnectedTappingTerm>,
     /// Whether the filters name apps.
     pub app_filtered: bool,
     pub typing_test_scopes: Vec<String>,
@@ -86,6 +151,8 @@ pub struct Input {
     pub snapshot_applies: bool,
     /// The series switched off in a legend.
     pub hidden: BTreeSet<String>,
+    /// Which theme the ramps are for.
+    pub theme: Theme,
 }
 
 impl Input {
@@ -96,11 +163,27 @@ impl Input {
             && self.range == other.range
             && self.today == other.today
             && self.wpm == other.wpm
+            && self.interval == other.interval
+            && self.activity == other.activity
+            && self.heatmap == other.heatmap
+            && self.section == other.section
+            && self.connected_term == other.connected_term
             && self.app_filtered == other.app_filtered
             && self.typing_test_scopes == other.typing_test_scopes
             && self.run_id_scopes == other.run_id_scopes
             && self.snapshot_applies == other.snapshot_applies
             && self.hidden == other.hidden
+            && self.theme == other.theme
+    }
+
+    /// The `analyze` settings.
+    pub fn analyze(&self) -> Option<&Value> {
+        self.rows.stored().and_then(|s| s.analyze.as_ref())
+    }
+
+    /// The keymap the view reads keys from.
+    pub fn keymap(&self) -> Option<&KeymapSnapshot> {
+        self.rows.keymap().filter(|_| self.snapshot_applies)
     }
 }
 
@@ -113,9 +196,21 @@ pub struct Format {
     pub table: Arc<KeycodeTable>,
 }
 
+/// The x axis of a trend over `range` in buckets of `bucket_ms`.
+pub fn time_axis(zone: &LocalZone, range: RangeMs, bucket_ms: f64) -> XAxis {
+    let axis = Axis::fixed(range.from_ms, range.to_ms);
+    let ticks =
+        axis.ticks.iter().map(|&at| (at, format_bucket_axis_label(zone, at, bucket_ms).into())).collect();
+    XAxis::Values { axis, ticks }
+}
+
 pub enum Model {
     Summary(Box<summary::SummaryModel>),
     Wpm(Box<wpm::WpmModel>),
+    Interval(Box<interval::IntervalModel>),
+    Activity(Box<activity::ActivityModel>),
+    ByApp(Box<by_app::ByAppModel>),
+    Heatmap(Box<heatmap::HeatmapModel>),
     /// A tab without a view here.
     Pending,
 }
@@ -124,6 +219,10 @@ pub fn build(input: &Input, format: &Format) -> Model {
     match input.tab {
         AnalysisTab::Summary => Model::Summary(Box::new(summary::build(input, format))),
         AnalysisTab::Wpm => Model::Wpm(Box::new(wpm::build(input, format))),
+        AnalysisTab::Interval => Model::Interval(Box::new(interval::build(input, format))),
+        AnalysisTab::Activity => Model::Activity(Box::new(activity::build(input, format))),
+        AnalysisTab::ByApp => Model::ByApp(Box::new(by_app::build(input, format))),
+        AnalysisTab::KeyHeatmap => Model::Heatmap(Box::new(heatmap::build(input, format))),
         _ => Model::Pending,
     }
 }

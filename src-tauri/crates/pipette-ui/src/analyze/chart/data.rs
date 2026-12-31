@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui_kit::SharedString;
 use pipette_analyze::chart::{Axis, Tooltip, nearest_point};
-use pipette_analyze::color::Color;
+use pipette_analyze::color::{Color, Token};
 
 /// The room around the plot, in design pixels: the y axis labels on the left,
 /// the x axis labels below.
@@ -15,6 +15,10 @@ pub const MARGIN_LEFT: f32 = 70.;
 pub const MARGIN_RIGHT: f32 = 20.;
 pub const MARGIN_TOP: f32 = 10.;
 pub const MARGIN_BOTTOM: f32 = 30.;
+/// The room over the plot for the name of the y axis.
+const TITLE: f32 = 12.;
+/// The least distance between two ticks of a y axis: a label and a gap.
+const TICK_ROOM: f32 = 16.;
 /// The room of a second y axis on the right.
 pub const RIGHT_AXIS: f32 = 40.;
 /// The share of a category's width left free on each side of its bars.
@@ -33,13 +37,15 @@ pub enum XAxis {
 pub struct YAxis {
     pub axis: Axis,
     pub labels: Vec<SharedString>,
+    /// The unit, written over the axis.
+    pub title: Option<SharedString>,
 }
 
 impl YAxis {
     /// `axis` with its ticks named by `format`.
     pub fn new(axis: Axis, format: impl Fn(f64) -> String) -> Self {
         let labels = axis.ticks.iter().map(|&v| format(v).into()).collect();
-        Self { axis, labels }
+        Self { axis, labels, title: None }
     }
 }
 
@@ -92,7 +98,24 @@ pub struct Reference {
 /// The tooltip of a row.
 pub type TooltipFor = Arc<dyn Fn(usize) -> Tooltip + Send + Sync>;
 
+/// One bar of a category chart.
+pub struct Category {
+    pub name: SharedString,
+    pub value: f64,
+    pub color: Color,
+    pub tooltip: Tooltip,
+}
+
+/// The surface a chart lies on, which fills the rings of its points.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Ground {
+    #[default]
+    Surface,
+    SurfaceAlt,
+}
+
 pub struct ChartData {
+    pub ground: Ground,
     pub x: XAxis,
     /// The x of each row, ascending; the row's index for [`XAxis::Bands`].
     pub xs: Vec<f64>,
@@ -141,13 +164,43 @@ pub struct Bar {
 }
 
 impl ChartData {
+    /// One bar for each category over the axis `left`, every `every`th of
+    /// them named.
+    pub fn categories(categories: Vec<Category>, left: YAxis, every: usize) -> Self {
+        let series = Series {
+            key: SharedString::default(),
+            name: SharedString::default(),
+            description: None,
+            color: categories.first().map_or(Color::Token(Token::Accent), |c| c.color),
+            side: Side::Left,
+            kind: SeriesKind::Bars { fills: categories.iter().map(|c| c.color).collect(), stacked: false },
+            values: categories.iter().map(|c| Some(c.value)).collect(),
+            hidden: false,
+        };
+        let names = categories.iter().map(|c| c.name.clone()).collect();
+        let xs = (0..categories.len()).map(|i| i as f64).collect();
+        let tooltips: Vec<Tooltip> = categories.into_iter().map(|c| c.tooltip).collect();
+        Self {
+            ground: Ground::default(),
+            x: XAxis::Bands { names, every },
+            xs,
+            left,
+            right: None,
+            series: vec![series],
+            references: Vec::new(),
+            legend: false,
+            tooltip: Arc::new(move |row| tooltips.get(row).cloned().unwrap_or_default()),
+        }
+    }
+
     pub fn plot(&self, width: f32, height: f32) -> Plot {
         let right = MARGIN_RIGHT + if self.right.is_some() { RIGHT_AXIS } else { 0. };
+        let top = if self.left.title.is_some() { MARGIN_TOP + TITLE } else { MARGIN_TOP };
         Plot {
             left: MARGIN_LEFT,
-            top: MARGIN_TOP,
+            top,
             width: (width - MARGIN_LEFT - right).max(1.),
-            height: (height - MARGIN_TOP - MARGIN_BOTTOM).max(1.),
+            height: (height - top - MARGIN_BOTTOM).max(1.),
         }
     }
 
@@ -156,6 +209,23 @@ impl ChartData {
             (Side::Right, Some(right)) => right,
             _ => &self.left,
         }
+    }
+
+    /// The ticks of `side` to draw in `plot`: from the highest down, each
+    /// that has room under the one drawn before it (the web app's chart
+    /// library drops overlapping labels the same way).
+    pub fn shown_ticks(&self, plot: &Plot, side: Side) -> Vec<usize> {
+        let axis = &self.y_axis(side).axis;
+        let mut shown: Vec<usize> = Vec::new();
+        let mut above = f32::NEG_INFINITY;
+        for index in (0..axis.ticks.len()).rev() {
+            let y = plot.y(axis, axis.ticks[index]);
+            if y - above >= TICK_ROOM {
+                shown.push(index);
+                above = y;
+            }
+        }
+        shown
     }
 
     /// The x of the row `row` in `plot`: a band's middle.

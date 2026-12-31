@@ -6,7 +6,9 @@ mod analyze_support;
 
 use analyze_support::{Stub, lock, open, open_with};
 use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt as _;
 use pipette_analyze::filters::{DeviceScope, WpmViewMode};
+use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_js_json::Value;
 use pipette_ui::analyze::Query;
 
@@ -188,4 +190,87 @@ fn the_trend_does_not_wait_for_the_backspaces(cx: &mut TestAppContext) {
     fixture.stub.release(slow);
     fixture.frame(cx);
     assert_eq!(fixture.label(cx, bksp), "Total Bksp: 7");
+}
+
+#[gpui_kit::test]
+fn the_interval_tab_draws_the_trend_the_rollover_and_the_distributions(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-interval");
+    assert!(fixture.exists(cx, "analyze-interval-chart"));
+    assert!(fixture.exists(cx, "analyze-rollover-chart"));
+    assert_eq!(fixture.label(cx, stat("analyze.rollover.stat.title")), "Observed rollover rate: 30.0%");
+    fixture.choose(cx, "analyze-filter-interval-view-mode", &["down", "enter"]);
+    assert!(!fixture.exists(cx, "analyze-rollover-chart"));
+    // Every minute of the stub lacks its quartiles.
+    assert_eq!(fixture.label(cx, "analyze-interval-empty"), "No data for the selected period.");
+    fixture.choose(cx, "analyze-filter-interval-distribution-section", &["down", "enter"]);
+    assert!(fixture.exists(cx, "analyze-duration-chart"));
+    assert_eq!(fixture.label(cx, stat("analyze.duration.stat.samples")), "Samples: 400");
+}
+
+#[gpui_kit::test]
+fn the_advisor_waits_for_the_keyboard_to_connect(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-interval");
+    fixture.choose(cx, "analyze-filter-interval-view-mode", &["down", "enter"]);
+    fixture.choose(cx, "analyze-filter-interval-distribution-section", &["end", "enter"]);
+    assert!(fixture.exists(cx, "analyze-tapping-term-guidance"));
+    assert_eq!(fixture.stub.asked(|q| matches!(q, Query::MatrixCells { .. })), 0);
+    let screen = fixture.screen.clone();
+    fixture.with(cx, |window, cx| {
+        let term = ConnectedTappingTerm { term_ms: 200., reported: true };
+        screen.update(cx, |screen, cx| screen.set_connected_term(Some(("kb1".into(), term)), window, cx));
+    });
+    fixture.frame(cx);
+    assert_eq!(fixture.label(cx, stat("analyze.tappingTerm.stat.samples")), "Samples: 400");
+}
+
+#[gpui_kit::test]
+fn the_activity_tab_draws_the_grid_the_sessions_and_the_calendar(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-activity");
+    assert!(fixture.exists(cx, "analyze-activity-grid"));
+    assert_eq!(
+        fixture.label(cx, stat("analyze.activity.keystrokes.summary.activeCells")),
+        "Active cells: 3 / 168"
+    );
+    fixture.choose(cx, "analyze-filter-activity-metric", &["end", "enter"]);
+    assert!(fixture.exists(cx, "analyze-activity-sessions"));
+    fixture.choose(cx, "analyze-filter-activity-view", &["down", "enter"]);
+    assert!(fixture.exists(cx, "analyze-activity-calendar"));
+    let prev = fixture.with(cx, |window, _| window.find("analyze-activity-calendar-prev").disabled());
+    assert_eq!(prev, Some(true));
+}
+
+#[gpui_kit::test]
+fn the_by_app_tab_draws_both_charts(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-byApp");
+    assert!(fixture.exists(cx, "analyze-app-usage"));
+    fixture.hover(cx, "analyze-wpm-by-app");
+    let tip = fixture.label(cx, "analyze-chart-tip");
+    assert!(tip.starts_with("Code\n") || tip.starts_with("Slack\n"), "{tip}");
+}
+
+#[gpui_kit::test]
+fn the_heatmap_tab_shows_a_keyboard_for_each_picked_layer(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-keyHeatmap");
+    assert!(fixture.exists(cx, "analyze-keyheatmap-layer-panel-0"));
+    assert!(fixture.label(cx, "analyze-keyheatmap-rank-0-0").starts_with("B "));
+    fixture.click(cx, "analyze-keyheatmap-layer-1");
+    assert!(fixture.exists(cx, "analyze-keyheatmap-layer-panel-1"));
+    assert_eq!(fixture.stub.asked(|q| matches!(q, Query::LayerHeat { .. })), 2);
+    // Two picks bond the layers into one ranking.
+    fixture.click(cx, "analyze-keyheatmap-layer-panel-0");
+    fixture.click(cx, "analyze-keyheatmap-layer-panel-1");
+    let written = fixture.stub.last_written();
+    let groups = written.as_object().and_then(|a| a.get("filters")?.as_object()?.get("heatmap")?.as_object());
+    assert_eq!(
+        groups.and_then(|h| h.get("groups")).map(pipette_js_json::stringify).as_deref(),
+        Some("[[0,1]]")
+    );
+    fixture.click(cx, "analyze-keyheatmap-mode-duration");
+    assert!(fixture.label(cx, "analyze-keyheatmap-notes").contains('5'));
+    assert!(fixture.label(cx, "analyze-keyheatmap-rank-0-0").contains("400"));
 }

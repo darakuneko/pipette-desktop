@@ -30,6 +30,7 @@ fn bars(stacked: bool) -> SeriesKind {
 
 fn chart(x: XAxis, xs: &[f64], series: Vec<Series>) -> ChartData {
     ChartData {
+        ground: Ground::default(),
         x,
         xs: xs.to_vec(),
         left: YAxis::new(Axis::fixed(0., 100.), |v| format!("{v}")),
@@ -110,6 +111,17 @@ fn a_line_breaks_at_a_gap_unless_it_bridges_it() {
     assert_eq!(broken.runs(&PLOT, &broken.series[0]), [vec![(70., 110.)], vec![(270., 10.)]]);
     let bridged = values(&[0., 1., 2.], vec![series(&points, line(true))]);
     assert_eq!(bridged.runs(&PLOT, &bridged.series[0]), [vec![(70., 110.), (270., 10.)]]);
+}
+
+#[test]
+fn ticks_too_close_to_the_one_above_are_dropped() {
+    let mut data = bands(1, Vec::new());
+    data.left = YAxis::new(Axis::fixed(0., 100.), |v| format!("{v}"));
+    let all = data.shown_ticks(&Plot { height: 400., ..PLOT }, Side::Left);
+    assert_eq!(all.len(), data.left.axis.ticks.len());
+    // 25 of 100 pixels apart is room enough, 10 are not.
+    let some = data.shown_ticks(&Plot { height: 40., ..PLOT }, Side::Left);
+    assert_eq!(some, [4, 2, 0]);
 }
 
 #[test]

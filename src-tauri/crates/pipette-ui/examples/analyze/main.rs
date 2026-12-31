@@ -4,8 +4,10 @@
 //! `cargo run --release -p pipette-ui --example analyze -- <mode> <dir>`:
 //! `seed` writes three years of typing data into `dir` and builds the cache;
 //! `bench` times opening, changing the tab and a filter, and moving the
-//! pointer over a chart; `summary`, `wpm`, `hours` and `dialog` show the
-//! screen, `dark-` before one of them in the dark theme.
+//! pointer over a chart; `summary`, `wpm`, `hours`, `interval`, `histogram`,
+//! `duration`, `tapping`, `activity`, `sessions`, `calendar`, `byapp`,
+//! `heatmap`, `bonded`, `speed` and `dialog` show the screen, `dark-` before
+//! one of them in the dark theme.
 
 mod seed;
 
@@ -20,6 +22,7 @@ use gpui_kit::{
     QuitMode, Window as Frame, WindowBounds, WindowOptions, point, px, size,
 };
 use pipette_analyze::filters::{AnalysisTab, DeviceScope};
+use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_entry_store::{RandomUuid, SystemClock as FileClock, WriteLocks};
 use pipette_keyboard_stores::StoreContext;
 use pipette_session::{AnalyzeUpdate, SystemClock};
@@ -191,13 +194,22 @@ async fn reads(ports: &AnalyzePorts) {
     let end = pipette_time::now_ms();
     let window = Window { from_ms: end - 3 * 366 * 86_400_000, to_ms: end };
     let scope = Scope { uid: seed::UID.to_owned(), device: DeviceScope::Own, filters: Filters::default() };
+    let uid = || seed::UID.to_owned();
     let month = Window { from_ms: end - 30 * 86_400_000, to_ms: end };
     let queries = [
         ("read: minutes", Query::Minutes { scope: scope.clone(), window }),
         ("read: backspaces", Query::Backspaces { scope: scope.clone(), window }),
         ("read: peaks", Query::Peaks { scope: scope.clone(), window }),
         ("read: daily totals", Query::Daily { scope: scope.clone() }),
-        ("read: bigrams of 30 days", Query::Bigrams { scope, window: month, limit: 5000 }),
+        ("read: bigrams of 30 days", Query::Bigrams { scope: scope.clone(), window: month, limit: 5000 }),
+        ("read: bigrams", Query::Bigrams { scope: scope.clone(), window, limit: 5000 }),
+        ("read: rollover", Query::Rollover { scope: scope.clone(), window }),
+        ("read: durations", Query::DurationCells { scope: scope.clone(), window }),
+        ("read: matrix cells", Query::MatrixCells { scope: scope.clone(), window }),
+        ("read: heat of a layer", Query::LayerHeat { scope, window, layer: 0 }),
+        ("read: sessions", Query::Sessions { uid: uid(), device: DeviceScope::Own, window }),
+        ("read: app usage", Query::AppUsage { uid: uid(), device: DeviceScope::Own, window }),
+        ("read: WPM by app", Query::WpmByApp { uid: uid(), device: DeviceScope::Own, window }),
     ];
     // Twice, for what the first read of a page costs.
     for (name, query) in queries.iter().cloned().chain(queries.iter().cloned()) {
@@ -205,6 +217,48 @@ async fn reads(ports: &AnalyzePorts) {
         let answer = ports.services.query(query).await;
         let failed = answer.err().unwrap_or_default();
         println!("{name:<34} {:>8.1} ms {failed}", millis(started.elapsed()));
+    }
+}
+
+type Step = Box<dyn FnOnce(&mut Frame, &mut App, &Entity<AnalyzeScreen>)>;
+
+fn tab(tab: AnalysisTab) -> Step {
+    Box::new(move |window, cx, screen| screen.update(cx, |s, cx| s.show_tab(tab, window, cx)))
+}
+
+fn act(act: impl FnOnce(&mut Frame, &mut App) + 'static) -> Step {
+    Box::new(move |window, cx, _| act(window, cx))
+}
+
+/// The connected keyboard's TAPPING_TERM, for the advisor.
+fn connect() -> Step {
+    Box::new(|window, cx, screen| {
+        let term = ConnectedTappingTerm { term_ms: 200., reported: true };
+        screen.update(cx, |s, cx| s.set_connected_term(Some((seed::UID.to_owned(), term)), window, cx));
+    })
+}
+
+/// What leads from the Summary to the view `shown`.
+fn steps(shown: &str) -> Vec<Step> {
+    let view = |id, steps| act(choose(id, "down", steps));
+    let distribution = || view("analyze-filter-interval-view-mode", 1);
+    let section = |steps| view("analyze-filter-interval-distribution-section", steps);
+    match shown {
+        "wpm" => vec![tab(AnalysisTab::Wpm)],
+        "hours" => vec![tab(AnalysisTab::Wpm), view("analyze-filter-wpm-view-mode", 1)],
+        "dialog" => vec![act(click("analyze-filter-chip"))],
+        "interval" => vec![tab(AnalysisTab::Interval)],
+        "histogram" => vec![tab(AnalysisTab::Interval), distribution()],
+        "duration" => vec![tab(AnalysisTab::Interval), distribution(), section(1)],
+        "tapping" => vec![tab(AnalysisTab::Interval), connect(), distribution(), section(2)],
+        "activity" => vec![tab(AnalysisTab::Activity)],
+        "sessions" => vec![tab(AnalysisTab::Activity), view("analyze-filter-activity-metric", 2)],
+        "calendar" => vec![tab(AnalysisTab::Activity), view("analyze-filter-activity-view", 1)],
+        "byapp" => vec![tab(AnalysisTab::ByApp)],
+        "heatmap" => vec![tab(AnalysisTab::KeyHeatmap)],
+        "bonded" => vec![tab(AnalysisTab::KeyHeatmap), act(click("analyze-keyheatmap-layer-1"))],
+        "speed" => vec![tab(AnalysisTab::KeyHeatmap), act(click("analyze-keyheatmap-mode-speed"))],
+        _ => Vec::new(),
     }
 }
 
@@ -239,6 +293,18 @@ async fn bench(ports: AnalyzePorts, cx: &mut AsyncApp) -> gpui_kit::Result<()> {
     println!("{:<34} {:>6.2} ms", "full redraw, 1 min buckets", millis(full));
     timed("filter: auto granularity", &shown, cx, choose("analyze-filter-granularity", "up", 1)).await?;
     timed("tab: Summary", &shown, cx, click("analyze-tab-summary")).await?;
+    timed("tab: Interval", &shown, cx, click("analyze-tab-interval")).await?;
+    sweep("pointer over the quartiles", &shown, cx)?;
+    timed("filter: distribution", &shown, cx, choose("analyze-filter-interval-view-mode", "down", 1)).await?;
+    timed("tab: Activity", &shown, cx, click("analyze-tab-activity")).await?;
+    sweep("pointer over the grid", &shown, cx)?;
+    timed("filter: calendar", &shown, cx, choose("analyze-filter-activity-view", "down", 1)).await?;
+    timed("tab: By App", &shown, cx, click("analyze-tab-byApp")).await?;
+    timed("tab: Heatmap", &shown, cx, click("analyze-tab-keyHeatmap")).await?;
+    sweep("pointer over the keyboard", &shown, cx)?;
+    timed("heatmap: second layer", &shown, cx, click("analyze-keyheatmap-layer-1")).await?;
+    timed("heatmap: speed", &shown, cx, click("analyze-keyheatmap-mode-speed")).await?;
+    timed("heatmap: duration", &shown, cx, click("analyze-keyheatmap-mode-duration")).await?;
     Ok(())
 }
 
@@ -283,19 +349,10 @@ fn main() {
         cx.spawn(async move |cx| {
             let (window, screen) = opened.await?;
             settle(&screen, cx).await?;
-            window.update(cx, |_, window, cx| match shown.as_str() {
-                "wpm" => screen.update(cx, |s, cx| s.show_tab(AnalysisTab::Wpm, window, cx)),
-                "hours" => {
-                    screen.update(cx, |s, cx| s.show_tab(AnalysisTab::Wpm, window, cx));
-                }
-                _ => {}
-            })?;
-            settle(&screen, cx).await?;
-            window.update(cx, |_, window, cx| match shown.as_str() {
-                "hours" => choose("analyze-filter-wpm-view-mode", "down", 1)(window, cx),
-                "dialog" => click("analyze-filter-chip")(window, cx),
-                _ => {}
-            })?;
+            for step in steps(&shown) {
+                window.update(cx, |_, window, cx| step(window, cx, &screen))?;
+                settle(&screen, cx).await?;
+            }
             let done: gpui_kit::Result<()> = Ok(());
             done
         })

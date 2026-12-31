@@ -7,12 +7,17 @@
 //! thread, and writes settings through [`AnalyzeSettings`]. The
 //! calculations are those of `pipette-analyze`.
 
+mod activity;
 mod backend;
+mod by_app;
 mod calendar;
 pub mod chart;
 mod filter_modal;
 mod goal;
 mod header;
+mod heatmap;
+mod heatmap_view;
+mod interval;
 mod model;
 mod pane;
 mod ports;

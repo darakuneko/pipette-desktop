@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use pipette_analyze::bigram::BigramEntry;
+use pipette_analyze::ergonomics::heatmap_by_cell;
 use pipette_analyze::filters::DeviceScope;
 use pipette_analyze::labels::DeviceInfos;
 use pipette_analyze::snapshot::KeymapSnapshot;
@@ -17,7 +18,9 @@ use pipette_services::Services;
 use pipette_session::{AnalyzeUpdate, SessionHandle, SettingsChange};
 use pipette_stats::results::TypingTestResult;
 use pipette_typing_analytics::TypingAnalytics;
-use pipette_typing_analytics::bigram_aggregate::{aggregate_pair_totals, rank_by_count};
+use pipette_typing_analytics::bigram_aggregate::{
+    aggregate_duration_totals, aggregate_pair_totals, rank_by_count,
+};
 use pipette_typing_analytics::identity::{os_platform, os_release};
 use pipette_typing_analytics::keymap_snapshots::{
     get_keymap_snapshot_for_range, list_keymap_snapshot_summaries,
@@ -184,8 +187,49 @@ fn read(
             let (since, until) = (window.from_ms as f64, window.to_ms as f64);
             let rows =
                 db.ngram_minutes_in_range(Gram::Bigram, &scope.uid, hash.as_deref(), since, until, &filters)?;
-            let entries = rank_by_count(&aggregate_pair_totals(&rows), f64::from(*limit));
-            Data::Bigrams(entries.iter().filter_map(BigramEntry::from_value).collect())
+            let totals = aggregate_pair_totals(&rows);
+            let truncated = totals.len() > *limit as usize;
+            let entries = rank_by_count(&totals, f64::from(*limit));
+            let entries = entries.iter().filter_map(BigramEntry::from_value).collect();
+            Data::Bigrams { entries, truncated }
+        }
+        Query::Rollover { scope, window } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = (window.from_ms as f64, window.to_ms as f64);
+            Data::Rollover(db.rollover_minutes(&scope.uid, hash.as_deref(), since, until, &filters)?)
+        }
+        Query::DurationCells { scope, window } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = (window.from_ms as f64, window.to_ms as f64);
+            let rows = db.matrix_duration_cells(&scope.uid, hash.as_deref(), since, until, &filters)?;
+            Data::DurationCells(aggregate_duration_totals(&rows))
+        }
+        Query::MatrixCells { scope, window } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = bounds(window.from_ms, window.to_ms);
+            Data::MatrixCells(db.matrix_cells(&scope.uid, hash.as_deref(), since, until, &filters)?)
+        }
+        Query::LayerHeat { scope, window, layer } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = minutes(window.from_ms, window.to_ms);
+            let layer = f64::from(*layer);
+            let rows =
+                db.matrix_counts_in_range(&scope.uid, hash.as_deref(), layer, since, until, &filters)?;
+            Data::LayerHeat(heatmap_by_cell(&rows))
+        }
+        Query::Sessions { uid, device, window } => {
+            let (since, until) = bounds(window.from_ms, window.to_ms);
+            let hash = device_hash(device, own);
+            Data::Sessions(db.sessions_in_range(uid, hash.as_deref(), since, until)?)
+        }
+        Query::AppUsage { uid, device, window } | Query::WpmByApp { uid, device, window } => {
+            let kind = match query {
+                Query::AppUsage { .. } => AppAggregate::AppUsage,
+                _ => AppAggregate::WpmByApp,
+            };
+            let (since, until) = minutes(window.from_ms, window.to_ms);
+            let hash = device_hash(device, own);
+            Data::Totals(db.app_aggregate(kind, uid, hash.as_deref(), since, until)?)
         }
         // Read from files, not from the database.
         Query::Settings { .. } | Query::Snapshots { .. } | Query::Snapshot { .. } => Data::Snapshot(None),

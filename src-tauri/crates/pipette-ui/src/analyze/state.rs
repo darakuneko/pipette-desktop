@@ -2,16 +2,20 @@
 //! What the screen shows: the keyboard, the tab, its filters and period, and
 //! the queries the shown view needs.
 
+use pipette_analyze::bigram::ALL_PAIRS_LIMIT;
+use pipette_analyze::calendar::{CalendarWindow, calendar_window};
 use pipette_analyze::filters::{
-    ActivityView, AnalysisTab, AnalyzeFilters, WpmViewMode, default_range, primary_device_scope,
-    prune_stale_scopes,
+    ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, DeviceScope, DistributionSection, HeatmapMode,
+    IntervalViewMode, WpmViewMode, available_distribution_sections, default_range,
+    effective_distribution_section, primary_device_scope, prune_stale_scopes, snapshot_applies,
 };
 use pipette_analyze::profile::profile_window;
 use pipette_analyze::range::{clamp_range_to_boundaries, snapshot_boundaries};
+use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_js_json::Value;
 use pipette_stats::{LocalZone, RangeMs};
 
-use super::ports::{Filters, Query, Scope};
+use super::ports::{Filters, Query, Scope, Window};
 
 /// The most key pairs the typing profile reads.
 pub const PROFILE_BIGRAM_LIMIT: u32 = 5_000;
@@ -26,6 +30,11 @@ pub struct PaneState {
     pub range: RangeMs,
     /// The picked keymap snapshot, which limits the period.
     pub snapshot_saved_at: Option<f64>,
+    /// Whether the keymap in use has tap-hold keys, which the tapping term
+    /// advisor needs.
+    pub tap_hold_keys: bool,
+    /// The TAPPING_TERM of the shown keyboard while it is connected.
+    pub connected_term: Option<ConnectedTappingTerm>,
     /// Whether the period was set to the keyboard's latest keymap.
     auto_ranged: bool,
 }
@@ -43,6 +52,8 @@ impl PaneState {
             filters: None,
             range: whole(default_range(now_ms)),
             snapshot_saved_at: None,
+            tap_hold_keys: false,
+            connected_term: None,
             auto_ranged: false,
         }
     }
@@ -55,6 +66,7 @@ impl PaneState {
         self.uid = uid;
         self.filters = None;
         self.snapshot_saved_at = None;
+        self.tap_hold_keys = false;
         self.auto_ranged = false;
     }
 
@@ -114,6 +126,48 @@ impl PaneState {
         })
     }
 
+    /// The sections the interval distribution offers.
+    pub fn sections(&self) -> Vec<DistributionSection> {
+        available_distribution_sections(false, self.tap_hold_keys)
+    }
+
+    /// The shown section of the interval distribution.
+    pub fn section(&self) -> DistributionSection {
+        let picked = self.filters.as_ref().map(|f| f.interval.distribution_section).unwrap_or_default();
+        effective_distribution_section(picked, &self.sections())
+    }
+
+    /// The months the activity calendar shows.
+    pub fn calendar_window(&self, zone: &LocalZone, today: &str) -> Option<CalendarWindow> {
+        let calendar = &self.filters.as_ref()?.activity.calendar;
+        let now = zone.date_parse(&format!("{today}T00:00:00"));
+        Some(calendar_window(zone, calendar.months_to_show, &calendar.end_month_iso, now))
+    }
+
+    fn interval_queries(&self, filters: &AnalyzeFilters, scope: Scope, window: Window, out: &mut Vec<Query>) {
+        if filters.interval.view_mode == IntervalViewMode::TimeSeries {
+            out.push(Query::Minutes { scope: scope.clone(), window });
+            out.push(Query::Rollover { scope: scope.clone(), window });
+            out.push(Query::Peaks { scope, window });
+            return;
+        }
+        // The distributions are of this device, whose keymap they are read
+        // against.
+        let own = Scope { device: DeviceScope::Own, ..scope };
+        match self.section() {
+            DistributionSection::Interval => {
+                out.push(Query::Minutes { scope: own.clone(), window });
+                out.push(Query::Peaks { scope: own, window });
+            }
+            DistributionSection::Duration => out.push(Query::DurationCells { scope: own, window }),
+            DistributionSection::TappingTerm if self.connected_term.is_some() => {
+                out.push(Query::DurationCells { scope: own.clone(), window });
+                out.push(Query::MatrixCells { scope: own, window });
+            }
+            DistributionSection::TappingTerm => {}
+        }
+    }
+
     /// Every query the screen needs as it is, `today` being the local date.
     pub fn queries(&self, zone: &LocalZone, today: &str) -> Vec<Query> {
         let mut out = vec![Query::Keyboards];
@@ -141,6 +195,45 @@ impl PaneState {
                 if filters.wpm.view_mode == WpmViewMode::TimeSeries {
                     out.push(Query::Backspaces { scope: scope.clone(), window });
                     out.push(Query::Peaks { scope, window });
+                }
+            }
+            AnalysisTab::Interval => self.interval_queries(filters, scope, window, &mut out),
+            AnalysisTab::Activity => {
+                let sessions = filters.activity.metric == ActivityMetric::Sessions;
+                let (uid, device) = (scope.uid.clone(), scope.device.clone());
+                if filters.activity.view == ActivityView::Calendar {
+                    out.push(Query::Daily { scope });
+                    if sessions {
+                        let window = self
+                            .calendar_window(zone, today)
+                            .map(|w| Window { from_ms: w.from_ms as i64, to_ms: w.to_ms as i64 });
+                        out.extend(window.map(|window| Query::Sessions { uid, device, window }));
+                    }
+                } else if sessions {
+                    out.push(Query::Sessions { uid, device, window });
+                } else {
+                    out.push(Query::Minutes { scope, window });
+                }
+            }
+            AnalysisTab::ByApp => {
+                let (uid, device) = (scope.uid, scope.device);
+                out.push(Query::AppUsage { uid: uid.clone(), device: device.clone(), window });
+                out.push(Query::WpmByApp { uid, device, window });
+            }
+            AnalysisTab::KeyHeatmap if snapshot_applies(&filters.device_scopes) => {
+                match filters.heatmap.mode {
+                    HeatmapMode::Count => {
+                        let layers = filters.heatmap.selected_layers.iter();
+                        out.extend(layers.map(|&layer| Query::LayerHeat {
+                            scope: scope.clone(),
+                            window,
+                            layer,
+                        }));
+                    }
+                    HeatmapMode::Speed => {
+                        out.push(Query::Bigrams { scope, window, limit: ALL_PAIRS_LIMIT as u32 });
+                    }
+                    HeatmapMode::Duration => out.push(Query::DurationCells { scope, window }),
                 }
             }
             _ => {}

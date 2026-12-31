@@ -5,7 +5,7 @@
 use gpui_kit::{
     AnyElement, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, Point, Render, Rgba, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Window, anchored, deferred, div, point,
+    TestSupportExt as _, Window, anchored, deferred, div, point, prelude::*,
 };
 use pipette_analyze::chart::Tooltip;
 
@@ -102,7 +102,10 @@ impl Render for ChartTip {
             .text_size(TEXT_XS)
             .line_height(LINE_XS)
             .text_color(palette.content)
-            .children(tooltip.header.clone().map(|header| div().text_color(muted).child(header)))
+            // A header alone is the whole text, not a title over rows.
+            .children(tooltip.header.clone().map(|header| {
+                div().when(!tooltip.rows.is_empty(), |this| this.text_color(muted)).child(header)
+            }))
             .children(tooltip.rows.iter().map(|row| {
                 div()
                     .flex()

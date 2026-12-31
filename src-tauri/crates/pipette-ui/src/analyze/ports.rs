@@ -7,6 +7,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use pipette_analyze::bigram::BigramEntry;
+use pipette_analyze::ergonomics::HeatmapByCell;
 use pipette_analyze::filters::DeviceScope;
 use pipette_analyze::labels::DeviceInfos;
 use pipette_analyze::snapshot::KeymapSnapshot;
@@ -15,8 +16,10 @@ use pipette_session::{AnalyzeUpdate, Clock};
 use pipette_stats::locale::Locale;
 use pipette_stats::results::TypingTestResult;
 use pipette_stats::{LocalZone, RangeMs};
+use pipette_typing_analytics::bigram_aggregate::DurationTotal;
 use pipette_typing_analytics_db::{
-    BksMinuteRow, DailySummary, KeyboardSummary, MinuteStatsRow, PeakRecords, TypingTestRun,
+    BksMinuteRow, DailySummary, KeyboardSummary, MatrixCellRow, MinuteStatsRow, NamedTotals, PeakRecords,
+    RolloverMinuteRow, SessionRow, TypingTestRun,
 };
 
 /// What a service answers later.
@@ -117,6 +120,45 @@ pub enum Query {
         window: Window,
         limit: u32,
     },
+    /// How many key pairs of each minute overlapped.
+    Rollover {
+        scope: Scope,
+        window: Window,
+    },
+    /// How long each cell of each layer was held.
+    DurationCells {
+        scope: Scope,
+        window: Window,
+    },
+    /// The presses of each cell of each layer.
+    MatrixCells {
+        scope: Scope,
+        window: Window,
+    },
+    /// The presses of each cell of one layer.
+    LayerHeat {
+        scope: Scope,
+        window: Window,
+        layer: u32,
+    },
+    /// The typing sessions; the filters do not narrow them.
+    Sessions {
+        uid: String,
+        device: DeviceScope,
+        window: Window,
+    },
+    /// Each app's totals, with those of no single app.
+    AppUsage {
+        uid: String,
+        device: DeviceScope,
+        window: Window,
+    },
+    /// The totals of the minutes of one app each.
+    WpmByApp {
+        uid: String,
+        device: DeviceScope,
+        window: Window,
+    },
 }
 
 /// The part of a keyboard's settings the screen reads, with what cannot be
@@ -141,7 +183,18 @@ pub enum Data {
     Minutes(Vec<MinuteStatsRow>),
     Backspaces(Vec<BksMinuteRow>),
     Peaks(PeakRecords),
-    Bigrams(Vec<BigramEntry>),
+    /// The pairs, and whether there are more than were asked for.
+    Bigrams {
+        entries: Vec<BigramEntry>,
+        truncated: bool,
+    },
+    Rollover(Vec<RolloverMinuteRow>),
+    DurationCells(Vec<DurationTotal>),
+    MatrixCells(Vec<MatrixCellRow>),
+    LayerHeat(HeatmapByCell),
+    Sessions(Vec<SessionRow>),
+    /// Totals by app.
+    Totals(Vec<NamedTotals>),
 }
 
 /// The reads and the sync, which run off the window's thread.

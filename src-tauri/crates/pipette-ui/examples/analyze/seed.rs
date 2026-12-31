@@ -32,6 +32,12 @@ fn day_rows(hash: &str, day: i64, scope: &str, now: i64) -> String {
     row(&mut out, "scope", scope, day * DAY, &head);
     for session in 0..3 {
         let start = day * DAY + (1 + session * 4) * 3_600_000 + noise(day + session, 30) * 60_000;
+        if start < now {
+            let end = (start + MINUTES / 3 * 60_000).min(now);
+            let payload =
+                format!(r#"{{"id":"{day}-{session}","scopeId":"{scope}","startMs":{start},"endMs":{end}}}"#);
+            row(&mut out, "session", &format!("{day}-{session}"), end, &payload);
+        }
         for index in 0..MINUTES / 3 {
             let at = start + index * 60_000;
             if at >= now {
@@ -51,8 +57,13 @@ fn day_rows(hash: &str, day: i64, scope: &str, now: i64) -> String {
                 // One of the cells is Backspace.
                 let (r, c, code) = if cell == 0 { (0, 11, 42) } else { (n / 12, n % 12, 4 + n % 26) };
                 let count = if cell == 0 { 1 + noise(seed, 6) } else { keys / 6 };
+                // Held around 100 ms, a few presses longer.
+                let held = format!("[0,{},{},{},1,0,0,0]", count / 4, count / 2, count / 4);
+                let presses = count / 4 + count / 2 + count / 4 + 1;
                 let matrix = format!(
-                    r#"{{"scopeId":"{scope}","minuteTs":{at},"row":{r},"col":{c},"layer":0,"keycode":{code},"count":{count},"tapCount":0,"holdCount":0,"appName":"{app}"}}"#
+                    r#"{{"scopeId":"{scope}","minuteTs":{at},"row":{r},"col":{c},"layer":0,"keycode":{code},"count":{count},"tapCount":{count},"holdCount":0,"dh":{held},"ds":{},"dq":{},"appName":"{app}"}}"#,
+                    presses * 100,
+                    presses * 10_400
                 );
                 row(&mut out, "matrix-minute", &format!("{scope}|{at}|{r}|{c}|{cell}"), at, &matrix);
             }
@@ -62,7 +73,7 @@ fn day_rows(hash: &str, day: i64, scope: &str, now: i64) -> String {
                     let mut hist = [0; 8];
                     hist[noise(seed + pair, 8) as usize] = 3;
                     let hist = hist.map(|n| n.to_string()).join(",");
-                    format!(r#""{a}_{b}":{{"c":3,"h":[{hist}]}}"#)
+                    format!(r#""{a}_{b}":{{"c":3,"h":[{hist}],"oc":{},"on":3}}"#, noise(seed + pair, 2))
                 })
                 .collect();
             let bigrams = format!(
@@ -77,14 +88,17 @@ fn day_rows(hash: &str, day: i64, scope: &str, now: i64) -> String {
 
 /// A keymap of four rows of twelve letters, saved `saved_at`.
 fn snapshot(hash: &str, saved_at: i64) -> String {
-    let letters: Vec<String> = (0..48u8).map(|i| format!("\"KC_{}\"", char::from(b'A' + i % 26))).collect();
+    let mut letters: Vec<String> =
+        (0..48u8).map(|i| format!("\"KC_{}\"", char::from(b'A' + i % 26))).collect();
+    // A tap-hold key, for the tapping term advisor.
+    letters[1] = "\"LSFT_T(KC_B)\"".to_owned();
     let rows: Vec<String> = letters.chunks(12).map(|row| format!("[{}]", row.join(","))).collect();
+    let keymap = rows.join(",");
     let keys: Vec<String> = (0..48)
         .map(|i| format!(r#"{{"x":{},"y":{},"row":{},"col":{}}}"#, i % 12, i / 12, i / 12, i % 12))
         .collect();
     format!(
-        r#"{{"uid":"{UID}","machineHash":"{hash}","productName":"Bench 48","savedAt":{saved_at},"layers":1,"matrix":{{"rows":4,"cols":12}},"keymap":[[{}]],"layout":{{"keys":[{}]}}}}"#,
-        rows.join(","),
+        r#"{{"uid":"{UID}","machineHash":"{hash}","productName":"Bench 48","savedAt":{saved_at},"layers":2,"matrix":{{"rows":4,"cols":12}},"keymap":[[{keymap}],[{keymap}]],"layout":{{"keys":[{}]}}}}"#,
         keys.join(",")
     )
 }

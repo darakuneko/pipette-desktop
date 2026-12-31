@@ -6,6 +6,7 @@
 //! its rows, builds it off the window's thread.
 
 use std::collections::{BTreeSet, HashMap};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,17 +14,19 @@ use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, SharedString, StyleRefinement, Styled as _, Subscription, Task, TestSupportExt as _, Window, div,
 };
+use pipette_analyze::color::Theme;
 use pipette_analyze::filters::{AnalysisTab, AnalyzeFilters, pane_prefs, snapshot_applies};
 use pipette_analyze::labels::{
     DeviceInfos, FilterConditionInput, filter_condition_labels, run_label, run_label_map,
 };
 use pipette_analyze::streak::{GoalPair, GoalSettings, to_local_date, to_local_month};
+use pipette_analyze::tapping_term::{ConnectedTappingTerm, tap_hold_position_keys};
 use pipette_js_json::{Object, Value};
 use pipette_keycodes::KeycodeTable;
 use pipette_session::AnalyzeUpdate;
 use pipette_typing_analytics_db::KeyboardSummary;
 
-use super::chart::ChartTip;
+use super::chart::{ChartTip, color_theme};
 use super::filter_modal::{Draft, FilterModal, ModalEvent};
 use super::header::{HeaderEvent, HeaderState, HeaderView};
 use super::model::{self, Format, Input, Model, Rows};
@@ -70,6 +73,10 @@ pub struct AnalyzeScreen {
     /// When each keyboard last synced.
     synced: HashMap<String, u64>,
     today: String,
+    /// The theme the shown ramps were computed for.
+    theme: Theme,
+    /// The connected keyboard and its TAPPING_TERM.
+    connected: Option<(String, ConnectedTappingTerm)>,
     _clock: Task<()>,
     _events: [Subscription; 2],
 }
@@ -109,7 +116,7 @@ impl AnalyzeScreen {
     ) -> Self {
         let tip = cx.new(|_| ChartTip::default());
         let header = cx.new(|_| HeaderView::new());
-        let pane = cx.new(|_| PaneView::new(tip.clone()));
+        let pane = cx.new(|cx| PaneView::new(tip.clone(), ports.zone.clone(), cx));
         let events = [
             cx.subscribe_in(&header, window, Self::on_header),
             cx.subscribe_in(&pane, window, Self::on_pane),
@@ -152,6 +159,8 @@ impl AnalyzeScreen {
             syncing: None,
             synced: HashMap::new(),
             today: to_local_date(&ports.zone, now),
+            theme: color_theme(cx),
+            connected: None,
             _clock: clock,
             _events: events,
             ports,
@@ -187,6 +196,20 @@ impl AnalyzeScreen {
         self.wanted_uid = Some(uid.clone());
         self.select(Some(uid), window, cx);
         self.refresh(window, cx);
+    }
+
+    /// The TAPPING_TERM of the connected keyboard `uid`, which the tapping
+    /// term advisor diagnoses; `None` when no keyboard is connected.
+    pub fn set_connected_term(
+        &mut self,
+        connected: Option<(String, ConnectedTappingTerm)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.connected != connected {
+            self.connected = connected;
+            self.refresh(window, cx);
+        }
     }
 
     pub fn show_tab(&mut self, tab: AnalysisTab, window: &mut Window, cx: &mut Context<Self>) {
@@ -332,6 +355,15 @@ impl AnalyzeScreen {
             self.state.take_snapshots(saved_ats, now);
             self.snapshots_taken = Some(data);
         }
+        let window = self.state.range.into();
+        let snapshot = self.queries.get(&Query::Snapshot { uid: uid.clone(), window }).map(Arc::as_ref);
+        if let Some(Data::Snapshot(snapshot)) = snapshot {
+            self.state.tap_hold_keys = snapshot
+                .as_deref()
+                .is_some_and(|k| !tap_hold_position_keys(&self.format.table, k).is_empty());
+        }
+        self.state.connected_term =
+            self.connected.as_ref().filter(|(connected, _)| *connected == uid).map(|(_, term)| *term);
         let devices = self.queries.get(&Query::Devices { uid }).cloned();
         if let Some(Data::Devices(devices)) = devices.as_deref() {
             let remotes: Vec<&str> = devices.remotes.iter().map(|r| r.machine_hash.as_str()).collect();
@@ -381,12 +413,14 @@ impl AnalyzeScreen {
         change: impl FnOnce(&mut AnalyzeFilters),
     ) {
         self.change_filters(cx, change);
+        self.clamp();
         self.refresh(window, cx);
     }
 
     /// Takes the answers, sends what is missing and shows what there is.
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.today = self.local_date();
+        self.theme = color_theme(cx);
         // Answers held from before may change what is asked for.
         let mut wanted = Vec::new();
         for _ in 0..3 {
@@ -413,6 +447,7 @@ impl AnalyzeScreen {
     fn rows(&self, wanted: &[Query]) -> Option<Rows> {
         let mut rows = Rows::default();
         for query in wanted {
+            let answer = self.queries.get(query).cloned();
             let slot = match query {
                 Query::Settings { .. } => &mut rows.settings,
                 Query::Snapshot { .. } => &mut rows.snapshot,
@@ -421,17 +456,28 @@ impl AnalyzeScreen {
                 Query::Backspaces { .. } => &mut rows.backspaces,
                 Query::Peaks { .. } => &mut rows.peaks,
                 Query::Bigrams { .. } => &mut rows.bigrams,
+                Query::Rollover { .. } => &mut rows.rollover,
+                Query::DurationCells { .. } => &mut rows.durations,
+                Query::MatrixCells { .. } => &mut rows.matrix,
+                Query::Sessions { .. } => &mut rows.sessions,
+                Query::AppUsage { .. } => &mut rows.usage,
+                Query::WpmByApp { .. } => &mut rows.wpm_by_app,
+                Query::LayerHeat { layer, .. } => {
+                    rows.layers.push((*layer, answer?));
+                    continue;
+                }
                 // They name things; the view does not wait for them.
                 Query::Keyboards | Query::Devices { .. } | Query::Runs { .. } => continue,
                 Query::Snapshots { .. } | Query::Apps { .. } | Query::TypingTests { .. } => continue,
             };
-            *slot = match self.queries.get(query) {
-                Some(data) => Some(Arc::clone(data)),
-                // The trend is drawn without its Backspace share and records,
-                // which take longer to read, and again once they are in.
-                None if matches!(query, Query::Backspaces { .. } | Query::Peaks { .. }) => None,
-                None => return None,
-            };
+            // A trend is drawn without what takes longer to read, and again
+            // once that is in.
+            let later =
+                matches!(query, Query::Backspaces { .. } | Query::Peaks { .. } | Query::Rollover { .. });
+            if answer.is_none() && !later {
+                return None;
+            }
+            *slot = answer;
         }
         Some(rows)
     }
@@ -445,11 +491,17 @@ impl AnalyzeScreen {
             range: self.state.range,
             today: self.today.clone(),
             wpm: effective.wpm.clone(),
+            interval: effective.interval.clone(),
+            activity: effective.activity.clone(),
+            heatmap: effective.heatmap.clone(),
+            section: self.state.section(),
+            connected_term: self.state.connected_term,
             app_filtered: !effective.app_scopes.is_empty(),
             typing_test_scopes: effective.typing_test_scopes,
             run_id_scopes: effective.run_id_scopes,
             snapshot_applies: snapshot_applies(&effective.device_scopes),
             hidden: self.hidden.clone(),
+            theme: self.theme,
         })
     }
 
@@ -469,7 +521,21 @@ impl AnalyzeScreen {
         }
         let ready = self.restored.is_some() && self.snapshots_taken.is_some();
         let Some(input) = ready.then(|| self.rows(wanted)).flatten().and_then(|rows| self.input(rows)) else {
-            return Content::Loading(if ready { "common.loading" } else { "analyze.loading.preparing" });
+            if !ready {
+                return Content::Loading("analyze.loading.preparing");
+            }
+            // The keyboards stay while the counts of another layer or mode
+            // are read.
+            return match &self.built {
+                Some((built, model))
+                    if built.tab == AnalysisTab::KeyHeatmap
+                        && self.state.tab == built.tab
+                        && self.state.range == built.range =>
+                {
+                    Content::Model(Arc::clone(model))
+                }
+                _ => Content::Loading("common.loading"),
+            };
         };
         if let Some((built, model)) = &self.built
             && built.same(&input)
@@ -550,8 +616,10 @@ impl AnalyzeScreen {
             tab: state.tab,
             chip: Some(labels),
             busy: state.uid.is_some() && (state.filters.is_none() || self.syncing.is_some()),
-            wpm: effective.filter(|_| state.tab == AnalysisTab::Wpm).map(|f| f.wpm),
+            filters: state.filters.clone(),
             show_benchmark: pane_prefs(analyze).show_benchmark,
+            section: state.section(),
+            sections: state.sections(),
         }
     }
 
@@ -565,9 +633,10 @@ impl AnalyzeScreen {
         match *event {
             HeaderEvent::Tab(tab) => self.show_tab(tab, window, cx),
             HeaderEvent::OpenFilters => self.open_filters(window, cx),
-            HeaderEvent::WpmViewMode(mode) => self.edit_filters(window, cx, |f| f.wpm.view_mode = mode),
-            HeaderEvent::MinSample(ms) => self.edit_filters(window, cx, |f| f.wpm.min_active_ms = ms),
-            HeaderEvent::Granularity(width) => self.edit_filters(window, cx, |f| f.wpm.granularity = width),
+            HeaderEvent::Edit(ref edit) => {
+                let edit = Rc::clone(edit);
+                self.edit_filters(window, cx, move |filters| edit(filters));
+            }
             HeaderEvent::ShowBenchmark(on) => {
                 self.save_analyze(move |_| {
                     let mut patch = Object::new();
@@ -594,6 +663,10 @@ impl AnalyzeScreen {
                 self.refresh(window, cx);
             }
             PaneEvent::SaveGoal(goal) => self.save_goal(*goal, window, cx),
+            PaneEvent::Edit(edit) => {
+                let edit = Rc::clone(edit);
+                self.edit_filters(window, cx, move |filters| edit(filters));
+            }
         }
     }
 
@@ -645,7 +718,11 @@ impl AnalyzeScreen {
 }
 
 impl Render for AnalyzeScreen {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The ramps of the charts are computed for one theme.
+        if color_theme(cx) != self.theme {
+            cx.defer_in(window, Self::refresh);
+        }
         let pane = cached_view(&self.pane, StyleRefinement::default().flex_1().min_h_0().w_full(), window);
         div()
             .id("analyze-view")

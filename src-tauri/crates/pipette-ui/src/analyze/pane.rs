@@ -2,6 +2,7 @@
 //! The area under the filters: the view of the tab, or why there is none.
 //! It is a view of its own, drawn again only when what it shows changes.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::{
@@ -10,11 +11,15 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _, Window, div, prelude::*,
 };
 use pipette_analyze::SummaryItem;
+use pipette_analyze::filters::AnalyzeFilters;
 use pipette_analyze::profile::PROFILE_WINDOW_DAYS;
 use pipette_analyze::streak::{AchievementRow, GoalPair};
+use pipette_stats::LocalZone;
 
 use super::chart::{ChartData, ChartTip, chart};
 use super::goal::{GoalConfirmed, GoalEditor};
+use super::heatmap::HeatmapModel;
+use super::heatmap_view::{FilterEdit, HeatmapView};
 use super::model::Model;
 use super::stat;
 use super::summary::{Streak, SummaryModel};
@@ -42,19 +47,30 @@ pub enum PaneEvent {
     /// A click on a series of a legend.
     ToggleSeries(SharedString),
     SaveGoal(GoalPair),
+    /// A change of the filters from inside a view.
+    Edit(Rc<dyn Fn(&mut AnalyzeFilters)>),
+}
+
+impl PaneEvent {
+    pub fn edit(change: impl Fn(&mut AnalyzeFilters) + 'static) -> Self {
+        Self::Edit(Rc::new(change))
+    }
 }
 
 pub struct PaneView {
     content: Content,
-    tip: Entity<ChartTip>,
+    pub(super) tip: Entity<ChartTip>,
+    pub(super) zone: LocalZone,
     goal: Option<(Entity<GoalEditor>, Subscription)>,
+    heatmap: Entity<HeatmapView>,
     history_open: bool,
     scroll: ScrollHandle,
+    _events: Subscription,
 }
 
 impl EventEmitter<PaneEvent> for PaneView {}
 
-fn message(id: &'static str, text: SharedString, cx: &Context<PaneView>) -> AnyElement {
+pub(super) fn message<V>(id: &'static str, text: SharedString, cx: &Context<V>) -> AnyElement {
     div()
         .id(id)
         .test_support()
@@ -87,8 +103,21 @@ fn block(
 }
 
 impl PaneView {
-    pub fn new(tip: Entity<ChartTip>) -> Self {
-        Self { content: Content::Empty, tip, goal: None, history_open: false, scroll: ScrollHandle::new() }
+    pub fn new(tip: Entity<ChartTip>, zone: LocalZone, cx: &mut Context<Self>) -> Self {
+        let heatmap = cx.new(|_| HeatmapView::new());
+        let events = cx.subscribe(&heatmap, |_, _, event: &FilterEdit, cx| {
+            cx.emit(PaneEvent::Edit(Rc::clone(&event.0)));
+        });
+        Self {
+            content: Content::Empty,
+            tip,
+            zone,
+            goal: None,
+            heatmap,
+            history_open: false,
+            scroll: ScrollHandle::new(),
+            _events: events,
+        }
     }
 
     pub fn show(&mut self, content: Content, window: &mut Window, cx: &mut Context<Self>) {
@@ -109,6 +138,12 @@ impl PaneView {
             && let Some(streak) = &summary.streak
         {
             self.follow_goal(streak.goal, window, cx);
+        }
+        if let Content::Model(model) = &content
+            && matches!(model.as_ref(), Model::Heatmap(_))
+        {
+            let model = Arc::clone(model);
+            self.heatmap.update(cx, |heatmap, cx| heatmap.show(model, window, cx));
         }
         self.content = content;
         cx.notify();
@@ -246,20 +281,37 @@ impl PaneView {
             .flex_col()
             .gap(space(2.))
             .size_full()
-            .child(self.chart("analyze-wpm-chart", data, cx))
+            .child(div().flex_1().min_h(rem(CHART_HEIGHT)).child(self.chart("analyze-wpm-chart", data, cx)))
             .child(cards)
             .into_any_element()
     }
 
-    /// A chart that takes the room the view has left.
-    fn chart(&self, id: &'static str, data: &Arc<ChartData>, cx: &mut Context<Self>) -> gpui_kit::Div {
+    fn heatmap(&self, model: &HeatmapModel, cx: &mut Context<Self>) -> AnyElement {
+        match model {
+            HeatmapModel::NoSnapshot => {
+                message("analyze-keyheatmap-empty", cx.t("analyze.keyHeatmap.noSnapshot"), cx)
+            }
+            HeatmapModel::NoLayout => {
+                message("analyze-keyheatmap-nolayout", cx.t("analyze.keyHeatmap.noLayout"), cx)
+            }
+            HeatmapModel::Shown(_) => self.heatmap.clone().into_any_element(),
+        }
+    }
+
+    /// A chart as large as its parent, with a legend that switches series.
+    pub(super) fn chart(
+        &self,
+        id: &'static str,
+        data: &Arc<ChartData>,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::Div {
         let view = cx.weak_entity();
-        let toggle = std::rc::Rc::new(move |key: &SharedString, _: &mut Window, cx: &mut gpui_kit::App| {
+        let toggle = Rc::new(move |key: &SharedString, _: &mut Window, cx: &mut gpui_kit::App| {
             if let Some(view) = view.upgrade() {
                 view.update(cx, |_, cx| cx.emit(PaneEvent::ToggleSeries(key.clone())));
             }
         });
-        div().flex_1().min_h(rem(CHART_HEIGHT)).child(chart(id.into(), data, &self.tip, Some(toggle), cx))
+        div().size_full().child(chart(id.into(), data, &self.tip, Some(toggle), cx))
     }
 }
 
@@ -274,6 +326,10 @@ impl Render for PaneView {
             Content::Model(model) => match model.as_ref() {
                 Model::Summary(summary) => self.summary(summary, cx),
                 Model::Wpm(wpm) => self.wpm(wpm, cx),
+                Model::Interval(interval) => self.interval(interval, cx),
+                Model::Activity(activity) => self.activity(activity, cx),
+                Model::ByApp(by_app) => self.by_app(by_app, cx),
+                Model::Heatmap(heatmap) => self.heatmap(heatmap, cx),
                 Model::Pending => div().id("analyze-view-pending").test_support().into_any_element(),
             },
         };

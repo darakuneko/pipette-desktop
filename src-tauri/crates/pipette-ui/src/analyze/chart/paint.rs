@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 use pipette_analyze::color::CHART_TICK_FONT_SIZE;
 
-use super::data::{ChartData, Plot, SeriesKind, XAxis};
+use super::data::{ChartData, Ground, Plot, SeriesKind, Side, XAxis};
 use super::resolve;
 use crate::theme::ActivePalette as _;
 
@@ -173,15 +173,17 @@ fn grid(data: &ChartData, plot: &Plot, width: f32, frame: Frame, window: &mut Wi
     let mut label = |content: &SharedString, at, align, window: &mut Window| {
         text(content, at, align, CHART_TICK_FONT_SIZE, palette.content_muted, width, frame, window, cx);
     };
-    for (value, name) in data.left.axis.ticks.iter().zip(&data.left.labels) {
-        let y = plot.y(&data.left.axis, *value);
+    for index in data.shown_ticks(plot, Side::Left) {
+        let (value, name) = (data.left.axis.ticks[index], &data.left.labels[index]);
+        let y = plot.y(&data.left.axis, value);
         line(&[frame.at(plot.left, y), frame.at(plot.right(), y)], thin, palette.edge, dash, window);
         line(&[frame.at(plot.left - TICK, y), frame.at(plot.left, y)], thin, palette.edge, None, window);
         label(name, (plot.left - TICK - TICK_GAP, y), 1., window);
     }
     if let Some(right) = &data.right {
-        for (value, name) in right.axis.ticks.iter().zip(&right.labels) {
-            let y = plot.y(&right.axis, *value);
+        for index in data.shown_ticks(plot, Side::Right) {
+            let (value, name) = (right.axis.ticks[index], &right.labels[index]);
+            let y = plot.y(&right.axis, value);
             line(
                 &[frame.at(plot.right(), y), frame.at(plot.right() + TICK, y)],
                 thin,
@@ -204,6 +206,9 @@ fn grid(data: &ChartData, plot: &Plot, width: f32, frame: Frame, window: &mut Wi
             window,
         );
         label(name, (*x, plot.bottom() + TICK + TICK_GAP + CHART_TICK_FONT_SIZE / 2.), 0.5, window);
+    }
+    if let Some(title) = &data.left.title {
+        label(title, (0., plot.top - CHART_TICK_FONT_SIZE), 0., window);
     }
     let corner = frame.at(plot.left, plot.bottom());
     line(&[frame.at(plot.left, plot.top), corner], thin, palette.edge, None, window);
@@ -241,7 +246,10 @@ pub(super) fn paint(
         let at = (plot.right() - 5., y + 4. + CHART_TICK_FONT_SIZE / 2.);
         text(&reference.name, at, 1., CHART_TICK_FONT_SIZE, color, width, frame, window, cx);
     }
-    let fill = cx.palette().surface;
+    let fill = match data.ground {
+        Ground::Surface => cx.palette().surface,
+        Ground::SurfaceAlt => cx.palette().surface_alt,
+    };
     for series in data.series.iter().filter(|s| !s.hidden) {
         let SeriesKind::Line { width, dashed, dots, .. } = series.kind else { continue };
         let color = resolve(series.color, cx);

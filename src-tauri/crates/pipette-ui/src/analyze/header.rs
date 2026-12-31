@@ -3,6 +3,8 @@
 //! filters of the shown tab. Drawing it reads only what
 //! [`HeaderView::show`] was last given.
 
+use std::rc::Rc;
+
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::{
     App, Context, EventEmitter, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Render,
@@ -10,7 +12,10 @@ use gpui_kit::{
     prelude::*,
 };
 use pipette_analyze::export::{GRANULARITY_OPTIONS, WPM_MIN_SAMPLE_OPTIONS};
-use pipette_analyze::filters::{AnalysisTab, Granularity, WpmFilters, WpmViewMode};
+use pipette_analyze::filters::{
+    ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, CalendarNormalization, DistributionSection,
+    IntervalUnit, IntervalViewMode, WpmViewMode,
+};
 use pipette_analyze::labels::FilterConditionLabels;
 
 use crate::assets::IconName;
@@ -47,17 +52,28 @@ pub struct HeaderState {
     pub chip: Option<FilterConditionLabels>,
     /// While the filters are not read yet or the data syncs.
     pub busy: bool,
-    pub wpm: Option<WpmFilters>,
+    /// The saved choices the tab's selects show.
+    pub filters: Option<AnalyzeFilters>,
     pub show_benchmark: bool,
+    /// The shown section of the interval distribution, and the offered ones.
+    pub section: DistributionSection,
+    pub sections: Vec<DistributionSection>,
 }
 
 pub enum HeaderEvent {
     Tab(AnalysisTab),
     OpenFilters,
-    WpmViewMode(WpmViewMode),
-    MinSample(f64),
     ShowBenchmark(bool),
-    Granularity(Granularity),
+    /// A change of the filters.
+    Edit(Rc<dyn Fn(&mut AnalyzeFilters)>),
+}
+
+/// The values of a select, each with the last part of its text's key.
+type Choices<T> = Vec<(T, &'static str)>;
+
+/// Every value of a filter choice, named as it is stored.
+fn named<T: Copy>(all: &[T], name: fn(T) -> &'static str) -> Choices<T> {
+    all.iter().map(|&value| (value, name(value))).collect()
 }
 
 pub struct HeaderView {
@@ -184,85 +200,194 @@ impl HeaderView {
             .child(control)
     }
 
-    /// A select over `options` of values named by their keys.
-    fn select<T: Copy + PartialEq + 'static>(
+    /// A select over `options`, whose texts are `{prefix}.{key}`, or the key
+    /// itself without a prefix.
+    fn select<T: Clone + PartialEq + 'static>(
         &self,
         (id, label): (&'static str, &str),
-        options: &[(T, &'static str)],
+        options: Choices<T>,
         prefix: &str,
         value: T,
-        event: fn(T) -> HeaderEvent,
+        set: fn(&mut AnalyzeFilters, T),
         cx: &mut Context<Self>,
     ) -> gpui_kit::Div {
         let label = cx.t(label);
         let named: Vec<SelectOption> = options
             .iter()
-            .map(|(_, key)| SelectOption::new(*key, cx.t(&format!("{prefix}.{key}"))))
+            .map(|(_, key)| {
+                let text = if prefix.is_empty() { cx.t(key) } else { cx.t(&format!("{prefix}.{key}")) };
+                SelectOption::new(*key, text)
+            })
             .collect();
         let current = options.iter().find(|(v, _)| *v == value).map_or("", |(_, key)| key);
-        let values = options.to_vec();
         let view = cx.entity();
         let select = Select::new(id, label.clone(), SelectOptions::new(named), current).on_change(
             move |picked: &SharedString, _, cx| {
-                if let Some((value, _)) = values.iter().find(|(_, key)| *key == picked.as_ref()) {
-                    let value = *value;
-                    view.update(cx, |_, cx| cx.emit(event(value)));
+                if let Some((value, _)) = options.iter().find(|(_, key)| *key == picked.as_ref()) {
+                    let value = value.clone();
+                    let edit: Rc<dyn Fn(&mut AnalyzeFilters)> =
+                        Rc::new(move |filters| set(filters, value.clone()));
+                    view.update(cx, |_, cx| cx.emit(HeaderEvent::Edit(edit)));
                 }
             },
         );
         Self::labelled(label, select, cx)
     }
 
-    fn wpm_filters(&self, wpm: &WpmFilters, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let modes: Vec<(WpmViewMode, &'static str)> =
-            WpmViewMode::ALL.iter().map(|&mode| (mode, mode.as_str())).collect();
-        let time_series = wpm.view_mode == WpmViewMode::TimeSeries;
-        let mode = self.select(
-            ("analyze-filter-wpm-view-mode", "analyze.filters.wpmViewMode"),
-            &modes,
-            "analyze.filters.wpmViewModeOption",
-            wpm.view_mode,
-            HeaderEvent::WpmViewMode,
-            cx,
-        );
-        let sample = self.select(
-            ("analyze-filter-wpm-min-sample", "analyze.filters.wpmMinSample"),
-            &WPM_MIN_SAMPLE_OPTIONS,
+    fn benchmark(&self, cx: &mut Context<Self>) -> gpui_kit::Div {
+        let label = cx.t("analyze.benchmark.referenceLineLabel");
+        let view = cx.entity();
+        let toggle = Checkbox::new(
+            "analyze-filter-benchmark-toggle",
+            cx.t("analyze.benchmark.toggleAria"),
+            self.state.show_benchmark,
+        )
+        .hide_label()
+        .on_change(move |on, _, cx| view.update(cx, |_, cx| cx.emit(HeaderEvent::ShowBenchmark(on))));
+        Self::labelled(label, toggle, cx)
+    }
+
+    fn min_sample(
+        &self,
+        id: &'static str,
+        filters: &AnalyzeFilters,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::Div {
+        self.select(
+            (id, "analyze.filters.wpmMinSample"),
+            WPM_MIN_SAMPLE_OPTIONS.to_vec(),
             "analyze.filters.wpmMinSampleOption",
-            wpm.min_active_ms,
-            HeaderEvent::MinSample,
+            filters.wpm.min_active_ms,
+            |f, ms| f.wpm.min_active_ms = ms,
             cx,
-        );
-        let benchmark = time_series.then(|| {
-            let label = cx.t("analyze.benchmark.referenceLineLabel");
-            let view = cx.entity();
-            let toggle = Checkbox::new(
-                "analyze-filter-benchmark-toggle",
-                cx.t("analyze.benchmark.toggleAria"),
-                self.state.show_benchmark,
-            )
-            .hide_label()
-            .on_change(move |on, _, cx| view.update(cx, |_, cx| cx.emit(HeaderEvent::ShowBenchmark(on))));
-            Self::labelled(label, toggle, cx)
-        });
-        let granularity = time_series.then(|| {
+        )
+    }
+
+    fn granularity(&self, filters: &AnalyzeFilters, cx: &mut Context<Self>) -> gpui_kit::Div {
+        self.select(
+            ("analyze-filter-granularity", "analyze.filters.granularity"),
+            GRANULARITY_OPTIONS.to_vec(),
+            "analyze.filters.granularityOption",
+            filters.wpm.granularity,
+            |f, width| f.wpm.granularity = width,
+            cx,
+        )
+    }
+
+    fn wpm_filters(&self, filters: &AnalyzeFilters, cx: &mut Context<Self>) -> Vec<gpui_kit::Div> {
+        let time_series = filters.wpm.view_mode == WpmViewMode::TimeSeries;
+        let mut row = vec![
             self.select(
-                ("analyze-filter-granularity", "analyze.filters.granularity"),
-                &GRANULARITY_OPTIONS,
-                "analyze.filters.granularityOption",
-                wpm.granularity,
-                HeaderEvent::Granularity,
+                ("analyze-filter-wpm-view-mode", "analyze.filters.wpmViewMode"),
+                named(WpmViewMode::ALL, WpmViewMode::as_str),
+                "analyze.filters.wpmViewModeOption",
+                filters.wpm.view_mode,
+                |f, mode| f.wpm.view_mode = mode,
                 cx,
-            )
-        });
-        div()
-            .flex()
-            .items_center()
-            .gap(space(3.))
-            .child(mode)
-            .child(sample)
-            .children(benchmark)
-            .children(granularity)
+            ),
+            self.min_sample("analyze-filter-wpm-min-sample", filters, cx),
+        ];
+        if time_series {
+            row.push(self.benchmark(cx));
+            row.push(self.granularity(filters, cx));
+        }
+        row
+    }
+
+    fn activity_filters(&self, filters: &AnalyzeFilters, cx: &mut Context<Self>) -> Vec<gpui_kit::Div> {
+        let calendar = filters.activity.view == ActivityView::Calendar;
+        let mut row = vec![self.select(
+            ("analyze-filter-activity-view", "analyze.filters.activityView"),
+            named(ActivityView::ALL, ActivityView::as_str),
+            "analyze.filters.activityViewOption",
+            filters.activity.view,
+            |f, view| f.activity.view = view,
+            cx,
+        )];
+        if calendar {
+            let months = [(1, "1"), (3, "3"), (6, "6"), (12, "12")].to_vec();
+            row.push(self.select(
+                ("analyze-filter-calendar-range", "analyze.filters.calendarRange"),
+                months,
+                "analyze.filters.calendarRangeOption",
+                filters.activity.calendar.months_to_show,
+                |f, months| f.activity.calendar.months_to_show = months,
+                cx,
+            ));
+        }
+        row.push(self.select(
+            ("analyze-filter-activity-metric", "analyze.filters.activityMetric"),
+            named(ActivityMetric::ALL, ActivityMetric::as_str),
+            "analyze.filters.activityMetricOption",
+            filters.activity.metric,
+            |f, metric| f.activity.metric = metric,
+            cx,
+        ));
+        if !calendar && filters.activity.metric == ActivityMetric::Wpm {
+            row.push(self.min_sample("analyze-filter-activity-min-sample", filters, cx));
+        }
+        if calendar {
+            row.push(self.select(
+                ("analyze-filter-calendar-normalization", "analyze.filters.calendarNormalization"),
+                named(CalendarNormalization::ALL, CalendarNormalization::as_str),
+                "analyze.filters.calendarNormalizationOption",
+                filters.activity.calendar.normalization,
+                |f, normalization| f.activity.calendar.normalization = normalization,
+                cx,
+            ));
+        }
+        row
+    }
+
+    fn interval_filters(&self, filters: &AnalyzeFilters, cx: &mut Context<Self>) -> Vec<gpui_kit::Div> {
+        let time_series = filters.interval.view_mode == IntervalViewMode::TimeSeries;
+        let mut row = vec![self.select(
+            ("analyze-filter-interval-view-mode", "analyze.filters.intervalViewMode"),
+            named(IntervalViewMode::ALL, IntervalViewMode::as_str),
+            "analyze.filters.intervalViewModeOption",
+            filters.interval.view_mode,
+            |f, mode| f.interval.view_mode = mode,
+            cx,
+        )];
+        if !time_series {
+            let sections = self
+                .state
+                .sections
+                .iter()
+                .map(|&section| {
+                    let key = match section {
+                        DistributionSection::Interval => "analyze.interval.distribution.sectionTitle",
+                        DistributionSection::Duration => "analyze.duration.sectionTitle",
+                        DistributionSection::TappingTerm => "analyze.tappingTerm.sectionTitle",
+                    };
+                    (section, key)
+                })
+                .collect();
+            row.push(self.select(
+                (
+                    "analyze-filter-interval-distribution-section",
+                    "analyze.filters.intervalDistributionSection",
+                ),
+                sections,
+                "",
+                self.state.section,
+                |f, section| f.interval.distribution_section = section,
+                cx,
+            ));
+        }
+        row.push(self.select(
+            ("analyze-filter-unit", "analyze.filters.unit"),
+            named(IntervalUnit::ALL, IntervalUnit::as_str),
+            "analyze.filters.unitOption",
+            filters.interval.unit,
+            |f, unit| f.interval.unit = unit,
+            cx,
+        ));
+        if time_series {
+            row.push(self.benchmark(cx));
+            row.push(self.granularity(filters, cx));
+        }
+        row
     }
 }
 
@@ -271,7 +396,16 @@ impl Render for HeaderView {
         let palette = cx.palette();
         let tabs = self.state.selected.then(|| self.tabs(window, cx));
         let chip = self.state.chip.clone().map(|labels| self.chip(&labels, cx));
-        let row = self.state.wpm.clone().map(|wpm| self.wpm_filters(&wpm, cx));
+        let filters = self.state.filters.clone().filter(|_| self.state.selected);
+        let controls = filters.map(|filters| match self.state.tab {
+            AnalysisTab::Wpm => self.wpm_filters(&filters, cx),
+            AnalysisTab::Activity => self.activity_filters(&filters, cx),
+            AnalysisTab::Interval => self.interval_filters(&filters, cx),
+            _ => Vec::new(),
+        });
+        let row = controls
+            .filter(|controls| !controls.is_empty())
+            .map(|controls| div().flex().items_center().gap(space(3.)).children(controls));
         div().flex().flex_col().flex_shrink_0().gap(space(3.)).children(tabs).child(
             div()
                 .id("analyze-filters")
