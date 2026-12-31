@@ -9,8 +9,8 @@ mod common;
 use std::sync::Arc;
 use std::thread;
 
-use common::{Harness, T0, id, ms};
-use pipette_entry_store::Entry;
+use common::{DAY_MS, Harness, T0, id, ms};
+use pipette_entry_store::{BodyPolicy, Entry, EntryStore, MergeOptions, MergeSide, merge_entries};
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::{
     KEYBOARD_META_SYNC_UNIT, SnapshotError, delete_snapshot, extract_device_name_from_filename,
@@ -462,4 +462,106 @@ fn a_replace_carries_the_hub_post_and_takes_a_gone_entry_as_a_new_save() {
     // The old one is a tombstone now: nothing else is deleted for it.
     replace_snapshot(&h.ctx, UID, &old_id, "{}", "TestKB", "again", None, None).unwrap();
     assert_eq!(labels(&list_snapshots(&h.ctx, UID).unwrap()), ["again", "new"]);
+}
+
+/// A private link as the renderer stores it after a private upload.
+const PRIVATE_LINK: &str = r#"{"id":"p1","url":"/api/private/files/p1?token=t","expiresAt":null}"#;
+
+fn id_of(entry: &Entry) -> String {
+    entry.id().unwrap().as_str().unwrap().to_owned()
+}
+
+fn set_private(h: &Harness, id: &str) {
+    let link = pipette_js_json::parse(PRIVATE_LINK).unwrap();
+    set_snapshot_hub_private(&h.ctx, UID, id, Some(link)).unwrap();
+}
+
+#[test]
+fn a_replace_keeps_the_public_post_of_the_entry_over_a_handed_in_one() {
+    let h = Harness::new();
+    let old = id_of(&save(&h, "{}", "TestKB", "old"));
+    set_snapshot_hub_post_id(&h.ctx, UID, &old, Some("own")).unwrap();
+
+    let new = replace_snapshot(&h.ctx, UID, &old, "{}", "TestKB", "new", None, None).unwrap();
+    assert_eq!(text(&new, "hubPostId"), "own");
+
+    let old = id_of(&new);
+    let newer = replace_snapshot(&h.ctx, UID, &old, "{}", "TestKB", "newer", None, Some("other")).unwrap();
+    assert_eq!(text(&newer, "hubPostId"), "own");
+}
+
+#[test]
+fn a_replace_keeps_the_private_link_of_the_entry_as_it_is() {
+    let h = Harness::new();
+    let old = id_of(&save(&h, "{}", "TestKB", "old"));
+    set_private(&h, &old);
+    h.clock.set(ms(T0) + 5_000);
+
+    let new =
+        replace_snapshot(&h.ctx, UID, &old, "{}", "TestKB", "new", None, Some("same-title-post")).unwrap();
+
+    let written = index_entries(&h, UID);
+    let (first, tombstone) = (&written[0], &written[1]);
+    assert_eq!(pipette_js_json::stringify(first.get("hubPrivate").unwrap()), PRIVATE_LINK);
+    assert!(first.get("hubPostId").is_none());
+    assert_eq!(new.get("hubPrivate"), first.get("hubPrivate"));
+    // Written as a link change of the new entry writes it.
+    assert_eq!(clock(first, "created"), "2026-10-16T12:00:05.000Z");
+    assert_eq!(clock(first, "hub"), "2026-10-16T12:00:05.001Z");
+    assert_eq!(first.get("updatedAt").and_then(Value::as_str), Some("2026-10-16T12:00:05.001Z"));
+    assert_eq!(tombstone.get("deletedAt").and_then(Value::as_str), Some("2026-10-16T12:00:05.000Z"));
+}
+
+/// `local` merged with `remote` as a sync pass does with every body present.
+fn merged(local: &[Object], remote: &[Object]) -> Vec<Entry> {
+    let entries = |objects: &[Object]| objects.iter().cloned().map(Entry::from_object).collect::<Vec<_>>();
+    let has_body = |_: MergeSide, _: &Entry| true;
+    let options = MergeOptions::new(BodyPolicy::Clock { has_body: &has_body }, ms(T0) + DAY_MS);
+    merge_entries(EntryStore::Snapshots, &entries(local), &entries(remote), &options).entries
+}
+
+#[test]
+fn a_sync_merge_keeps_the_replacement_live_and_the_replaced_entry_deleted() {
+    let h = Harness::new();
+    let old = id_of(&save(&h, "{}", "TestKB", "old"));
+    set_private(&h, &old);
+    let before = index_entries(&h, UID);
+    h.clock.set(ms(T0) + 5_000);
+    let new = id_of(&replace_snapshot(&h.ctx, UID, &old, "{}", "TestKB", "new", None, None).unwrap());
+    let after = index_entries(&h, UID);
+
+    // A device that has not seen the replace, on either side of the merge.
+    for entries in [merged(&after, &before), merged(&before, &after)] {
+        assert_eq!(entries.len(), 2);
+        assert_eq!((id_of(&entries[0]), entries[0].is_deleted()), (new.clone(), false));
+        assert_eq!(pipette_js_json::stringify(entries[0].get("hubPrivate").unwrap()), PRIVATE_LINK);
+        assert_eq!((id_of(&entries[1]), entries[1].is_deleted()), (old.clone(), true));
+    }
+
+    // A later link change of the replaced entry made elsewhere does not
+    // revive it, and does not reach the new one.
+    let mut relinked = before.clone();
+    let mut clocks = relinked[0].get("clocks").unwrap().as_object().unwrap().clone();
+    clocks.insert("hub", "2026-10-16T12:00:09.000Z".into());
+    relinked[0].insert("clocks", Value::Object(clocks));
+    relinked[0].insert("hubPrivate", pipette_js_json::parse(r#"{"id":"p2"}"#).unwrap());
+    let entries = merged(&after, &relinked);
+    assert!(entries[1].is_deleted());
+    assert_eq!(pipette_js_json::stringify(entries[0].get("hubPrivate").unwrap()), PRIVATE_LINK);
+}
+
+#[test]
+fn a_keyboard_name_that_cannot_be_recorded_hands_the_stored_entry_over() {
+    let h = Harness::new();
+    // A directory where the keyboard names would go.
+    std::fs::create_dir_all(h.meta_path()).unwrap();
+
+    let saved = save_snapshot(&h.ctx, UID, "{}", "TestKB", "old", None);
+    let Err(SnapshotError::Meta(saved)) = saved else { panic!("{saved:?}") };
+    assert_eq!(list_snapshots(&h.ctx, UID).unwrap(), std::slice::from_ref(&saved.entry));
+
+    let replaced = replace(&h, &saved.entry, "{}");
+    let Err(SnapshotError::Meta(replaced)) = replaced else { panic!("{replaced:?}") };
+    assert_eq!(list_snapshots(&h.ctx, UID).unwrap(), std::slice::from_ref(&replaced.entry));
+    assert_eq!(text(&replaced.entry, "label"), "new");
 }

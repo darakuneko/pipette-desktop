@@ -49,6 +49,31 @@ pub async fn analyze_filter_store_save(
     .await
 }
 
+/// Saves as [`analyze_filter_store_save`] does, with `entry_id` taken out in
+/// the same write of the index; the new entry keeps its Hub link.
+#[tauri::command]
+pub async fn analyze_filter_store_replace(
+    stores: State<'_, StoreContext>,
+    uid: String,
+    entry_id: String,
+    json: String,
+    label: String,
+    summary: Option<String>,
+) -> Result<Response, CommandError> {
+    answer(&stores, move |stores| -> Answer {
+        let entry = pipette_keyboard_stores::replace_analyze_filter(
+            stores,
+            &uid,
+            &entry_id,
+            &json,
+            &label,
+            summary.as_deref(),
+        )?;
+        Ok(field("entry", entry))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn analyze_filter_store_load(
     stores: State<'_, StoreContext>,

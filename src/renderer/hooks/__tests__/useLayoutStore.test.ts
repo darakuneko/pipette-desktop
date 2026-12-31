@@ -323,19 +323,19 @@ describe.each(backends)('useLayoutStore ($name)', (backend) => {
   })
 
   describe('useLayoutStore – replaceLayout', () => {
-    it('replaces the entry in one call, refreshes and answers the new id', async () => {
+    it('replaces the entry in one call, refreshes and answers the new entry', async () => {
       const replaced = { ...MOCK_ENTRY, id: 'entry-2' }
       mockSnapshotStoreReplace.mockResolvedValueOnce({ success: true, entry: replaced })
       mockSnapshotStoreList.mockResolvedValueOnce({ success: true, entries: [replaced] })
       const opts = createHookOptions()
       const { result } = renderHook(() => useLayoutStore(opts))
 
-      let id: string | null | undefined
+      let entry: SnapshotMeta | null | undefined
       await act(async () => {
-        id = await result.current.replaceLayout('entry-1', 'My Label', 'post-1')
+        entry = await result.current.replaceLayout('entry-1', 'My Label', 'post-1')
       })
 
-      expect(id).toBe('entry-2')
+      expect(entry).toEqual(replaced)
       expect(mockSnapshotStoreReplace).toHaveBeenCalledWith(
         VALID_VIL.uid, 'entry-1', JSON.stringify(VALID_VIL, null, 2), 'Test Keyboard', 'My Label',
         VALID_VIL.version, 'post-1',
@@ -353,12 +353,12 @@ describe.each(backends)('useLayoutStore ($name)', (backend) => {
       const opts = createHookOptions()
       const { result } = renderHook(() => useLayoutStore(opts))
 
-      let id: string | null | undefined
+      let entry: SnapshotMeta | null | undefined
       await act(async () => {
-        id = await result.current.replaceLayout('entry-1', 'My Label')
+        entry = await result.current.replaceLayout('entry-1', 'My Label')
       })
 
-      expect(id).toBeNull()
+      expect(entry).toBeNull()
       expect(result.current.error).toBe(key)
     })
   })

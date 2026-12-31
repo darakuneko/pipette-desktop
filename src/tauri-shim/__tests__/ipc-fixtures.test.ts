@@ -458,6 +458,12 @@ const CALLERS: Record<string, Caller> = {
     run: ({ analyzeFilters }, [uid, json, label, summary]) =>
       analyzeFilters.analyzeFiltersApi.analyzeFilterStoreSave(uid as string, json as string, label as string, summary as string),
   },
+  analyzeFilterStoreReplace: {
+    run: ({ analyzeFilters }, [uid, entryId, json, label, summary]) =>
+      analyzeFilters.analyzeFiltersApi.analyzeFilterStoreReplace(
+        uid as string, entryId as string, json as string, label as string, summary as string,
+      ),
+  },
   analyzeFilterStoreLoad: {
     run: ({ analyzeFilters }, [uid, entryId]) =>
       analyzeFilters.analyzeFiltersApi.analyzeFilterStoreLoad(uid as string, entryId as string),

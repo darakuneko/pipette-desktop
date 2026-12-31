@@ -51,10 +51,10 @@ export function useLayoutStore({
   )
 
   /** Serializes the keymap, hands it to `store` and re-reads the list.
-   *  Answers the new entry's id, or null with `error` set. */
+   *  Answers the new entry, or null with `error` set. */
   const storeKeymap = useCallback(async (
     store: (json: string, vilVersion?: number) => ReturnType<typeof window.vialAPI.snapshotStoreSave>,
-  ): Promise<string | null> => {
+  ): Promise<SnapshotMeta | null> => {
     setError(null)
     setSaving(true)
     try {
@@ -66,7 +66,7 @@ export function useLayoutStore({
         return null
       }
       await refreshEntries()
-      return result.entry?.id ?? null
+      return result.entry ?? null
     } catch {
       setError(t('layoutStore.saveFailed'))
       return null
@@ -75,15 +75,15 @@ export function useLayoutStore({
     }
   }, [serialize, refreshEntries, t])
 
-  const saveLayout = useCallback(
-    (label: string) =>
-      storeKeymap((json, vilVersion) =>
-        window.vialAPI.snapshotStoreSave(deviceUid, json, deviceName, label, vilVersion)),
-    [deviceUid, deviceName, storeKeymap],
-  )
+  const saveLayout = useCallback(async (label: string): Promise<string | null> => {
+    const entry = await storeKeymap((json, vilVersion) =>
+      window.vialAPI.snapshotStoreSave(deviceUid, json, deviceName, label, vilVersion))
+    return entry?.id ?? null
+  }, [deviceUid, deviceName, storeKeymap])
 
   /** Saves the keymap in place of `entryId` in one store write, so a failed
-   *  save keeps that entry. The new entry is linked to `hubPostId`. */
+   *  save keeps that entry. The new entry keeps the Hub link of the old one;
+   *  `hubPostId` is linked only when that one has none. */
   const replaceLayout = useCallback(
     (entryId: string, label: string, hubPostId?: string) =>
       storeKeymap((json, vilVersion) =>

@@ -29,6 +29,16 @@ export const analyzeFiltersApi = {
         summary,
       }),
     ),
+  analyzeFilterStoreReplace: (uid, entryId, json, label, summary) =>
+    enqueue(uid, () =>
+      call<{ success: boolean; entry?: AnalyzeFilterSnapshotMeta; error?: string }>('analyze_filter_store_replace', {
+        uid,
+        entryId,
+        json,
+        label,
+        summary,
+      }),
+    ),
   analyzeFilterStoreLoad: (uid, entryId) =>
     call<{ success: boolean; data?: string; error?: string }>('analyze_filter_store_load', { uid, entryId }),
   analyzeFilterStoreUpdate: (uid, entryId, json) =>
