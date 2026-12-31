@@ -482,9 +482,9 @@ export class RunLogRecorder {
    *  unlike `discard()`, this survives across further `noteRegistration`/
    *  `noteCharContext`/`record` calls carrying the SAME runId, because
    *  that's exactly what a pause/resume does (the run keeps its id across
-   *  the pause). Call on pause: resuming rebases
-   *  `TypingTestState.startTime` to `Date.now() - elapsedMs`, so this
-   *  run's raw timeline is already broken by the pause gap even once
+   *  the pause). Call when a gap is taken out of the run's time, and on
+   *  pause: resuming rebases the run's start to now less the time typed, so
+   *  this run's raw timeline is already broken by the pause gap even once
    *  typing resumes — the summary result still saves normally, just not
    *  this run's raw log, for either its pre- or post-pause portion. A
    *  later, genuinely NEW runId (restart) is unaffected — it will never
