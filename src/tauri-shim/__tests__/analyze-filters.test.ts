@@ -34,6 +34,7 @@ describe('analyzeFiltersApi', () => {
     const writes = [
       snapshotsApi.snapshotStoreDelete('0xA', 'snap'),
       analyzeFiltersApi.analyzeFilterStoreSave('0xA', '{}', 'L', 'S'),
+      analyzeFiltersApi.analyzeFilterStoreReplace('0xA', 'id', '{}', 'L', 'S'),
       analyzeFiltersApi.analyzeFilterStoreUpdate('0xA', 'id', '{}'),
       analyzeFiltersApi.analyzeFilterStoreRename('0xA', 'id', 'N'),
       analyzeFiltersApi.analyzeFilterStoreDelete('0xA', 'id'),
@@ -53,6 +54,7 @@ describe('analyzeFiltersApi', () => {
     await Promise.all([...writes, ...reads])
     expect(log.filter((line) => line.startsWith('start')).slice(3)).toEqual([
       'start analyze_filter_store_save',
+      'start analyze_filter_store_replace',
       'start analyze_filter_store_update',
       'start analyze_filter_store_rename',
       'start analyze_filter_store_delete',

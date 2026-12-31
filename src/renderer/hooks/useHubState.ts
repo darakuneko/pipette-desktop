@@ -22,7 +22,7 @@ interface Options {
   layoutStoreEntries: SnapshotMeta[]
   layoutStoreRefreshEntries: () => Promise<void>
   layoutStoreDeleteEntry: (id: string) => Promise<boolean>
-  layoutStoreReplaceLayout: (id: string, label: string, hubPostId?: string) => Promise<string | null>
+  layoutStoreReplaceLayout: (id: string, label: string, hubPostId?: string) => Promise<SnapshotMeta | null>
   layoutStoreRenameEntry: (id: string, label: string) => Promise<boolean>
   deviceName: string
   effectiveIsDummy: boolean
@@ -189,7 +189,10 @@ export function useHubState(options: Options) {
     }
   }, [refreshHubPosts])
 
-  const getHubPostId = useCallback((entry: { hubPostId?: string; label: string }): string | undefined => {
+  /** The public post of `entry`: its own, or else one with its label as the
+   *  title. An entry with a private link has no public post. */
+  const getHubPostId = useCallback((entry: { hubPostId?: string; hubPrivate?: HubPrivateLink; label: string }): string | undefined => {
+    if (entry.hubPrivate) return undefined
     return entry.hubPostId || hubKeyboardPosts.find((p) => p.title === entry.label)?.id
   }, [hubKeyboardPosts])
 
@@ -409,19 +412,23 @@ export function useHubState(options: Options) {
     const overwriteEntry = layoutStoreEntries.find((e) => e.id === overwriteEntryId)
     const existingPostId = overwriteEntry ? getHubPostId(overwriteEntry) : undefined
 
-    const newEntryId = await layoutStoreReplaceLayout(overwriteEntryId, label, existingPostId)
-    if (!newEntryId) return
+    // The store keeps the link the replaced entry holds, and takes this post
+    // (matched by its title) only for an entry without one.
+    const saved = await layoutStoreReplaceLayout(overwriteEntryId, label, existingPostId)
+    if (!saved) return
     pipetteFileSavedActivityRef.current = activityCount
 
-    if (existingPostId && hubReady) {
+    // A private post is not uploaded again here.
+    const postId = saved.hubPostId
+    if (postId && hubReady) {
       await runHubOperation(
-        newEntryId,
-        () => ({ id: newEntryId, label, filename: '', savedAt: '', hubPostId: existingPostId }),
+        saved.id,
+        () => saved,
         async () => {
-          const vilData = await loadEntryVilData(newEntryId)
+          const vilData = await loadEntryVilData(saved.id)
           if (!vilData) return { success: false, error: t('hub.updateFailed') }
           const postParams = await buildHubPostParams({ label }, vilData)
-          const result = await window.vialAPI.hubUpdatePost({ ...postParams, postId: existingPostId })
+          const result = await window.vialAPI.hubUpdatePost({ ...postParams, postId })
           if (result.success) await refreshHubPosts()
           return result
         },

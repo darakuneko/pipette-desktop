@@ -124,17 +124,16 @@ export function useAnalyzeFilterStore({ uid }: UseAnalyzeFilterStoreOptions) {
     () => { void refreshEntries() },
   )
 
-  const saveSnapshot = useCallback(async (
-    label: string,
+  /** Serializes `payload`, hands it to `store` and re-reads the list.
+   *  Answers the new entry's id, or null with `error` set. */
+  const storeSnapshot = useCallback(async (
     payload: AnalyzeFilterSnapshotPayload,
-    summary?: string,
+    store: (json: string) => ReturnType<typeof window.vialAPI.analyzeFilterStoreSave>,
   ): Promise<string | null> => {
-    if (!uid) return null
     setError(null)
     setSaving(true)
     try {
-      const json = JSON.stringify(payload, null, 2)
-      const result = await window.vialAPI.analyzeFilterStoreSave(uid, json, label, summary)
+      const result = await store(JSON.stringify(payload, null, 2))
       if (!result.success) {
         setError(result.error === ANALYZE_FILTER_STORE_ERROR_MAX_ENTRIES
           ? t('analyzeFilterStore.maxEntriesReached', { max: ANALYZE_FILTER_STORE_MAX_ENTRIES_PER_KEYBOARD })
@@ -149,13 +148,20 @@ export function useAnalyzeFilterStore({ uid }: UseAnalyzeFilterStoreOptions) {
     } finally {
       setSaving(false)
     }
-  }, [uid, refreshEntries, t])
+  }, [refreshEntries, t])
 
-  /** Overwrite an existing entry while preserving its `hubPostId` so
-   * the user's Hub link stays valid after the rewrite. Implemented as
-   * delete + re-save — that approach refreshes `summary` + `savedAt`
-   * automatically and lets us re-stamp the postId on the freshly created
-   * entry. */
+  const saveSnapshot = useCallback(async (
+    label: string,
+    payload: AnalyzeFilterSnapshotPayload,
+    summary?: string,
+  ): Promise<string | null> => {
+    if (!uid) return null
+    return storeSnapshot(payload, (json) => window.vialAPI.analyzeFilterStoreSave(uid, json, label, summary))
+  }, [uid, storeSnapshot])
+
+  /** Save in place of `entryId` in one store write: the new entry has its
+   *  own `summary` and `savedAt` and keeps the Hub link, and a failed save
+   *  keeps the old entry. */
   const overwriteSnapshot = useCallback(async (
     entryId: string,
     label: string,
@@ -163,42 +169,9 @@ export function useAnalyzeFilterStore({ uid }: UseAnalyzeFilterStoreOptions) {
     summary?: string,
   ): Promise<string | null> => {
     if (!uid) return null
-    setError(null)
-    const previous = entries.find((e) => e.id === entryId)
-    const previousHubPostId = previous?.hubPostId
-    setSaving(true)
-    try {
-      const deleteResult = await window.vialAPI.analyzeFilterStoreDelete(uid, entryId)
-      if (!deleteResult.success) {
-        setError(t('analyzeFilterStore.saveFailed'))
-        return null
-      }
-      const json = JSON.stringify(payload, null, 2)
-      const saveResult = await window.vialAPI.analyzeFilterStoreSave(uid, json, label, summary)
-      if (!saveResult.success || !saveResult.entry) {
-        setError(saveResult.error === ANALYZE_FILTER_STORE_ERROR_MAX_ENTRIES
-          ? t('analyzeFilterStore.maxEntriesReached', { max: ANALYZE_FILTER_STORE_MAX_ENTRIES_PER_KEYBOARD })
-          : t('analyzeFilterStore.saveFailed'))
-        return null
-      }
-      const newEntryId = saveResult.entry.id
-      // Re-stamp the hubPostId so the Hub row keeps showing the same
-      // post id after the in-place overwrite. Best-effort: a failure
-      // here just downgrades to "row reverts to Upload affordance",
-      // not a save failure.
-      if (previousHubPostId) {
-        await window.vialAPI.analyzeFilterStoreSetHubPostId(uid, newEntryId, previousHubPostId)
-          .catch(() => { /* leave the row without a hub link rather than block the save */ })
-      }
-      await refreshEntries()
-      return newEntryId
-    } catch {
-      setError(t('analyzeFilterStore.saveFailed'))
-      return null
-    } finally {
-      setSaving(false)
-    }
-  }, [uid, entries, refreshEntries, t])
+    return storeSnapshot(payload, (json) =>
+      window.vialAPI.analyzeFilterStoreReplace(uid, entryId, json, label, summary))
+  }, [uid, storeSnapshot])
 
   const loadSnapshot = useCallback(async (
     entryId: string,

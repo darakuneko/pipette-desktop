@@ -27,7 +27,7 @@ use pipette_js_json::{JsString, Object, Value};
 use pipette_time::iso_8601_millis;
 
 use crate::StoreContext;
-use crate::entry_files::{BodyPathError, body_path, body_path_of, entry_error_text, read_text};
+use crate::entry_files::{BodyPathError, body_path, body_path_of, entry_error_text, read_text, swap_in};
 use crate::keyboard_index::{self, IndexError, KeyboardIndex, write_index};
 
 /// Live filters a keyboard may have; a save past it is refused
@@ -135,28 +135,79 @@ pub fn save_analyze_filter(
         }
         fs::create_dir_all(&dir)?;
 
-        let now = ctx.now_ms();
-        let id = JsString::from(ctx.new_id());
-        let filename =
-            id_body_filename(STORE, &id, &JsString::from(format!("{}.json", ts_for_filename(now))));
-        let path =
-            body_path_of(&dir, &filename.to_string_lossy()).ok_or(AnalyzeFilterError::InvalidFilename)?;
-        pipette_fs::write_file_atomic(&path, json.as_bytes())?;
-
-        let mut fields = Object::new();
-        fields.insert("id", Value::String(id));
-        fields.insert("label", label.into());
-        if let Some(summary) = summary.filter(|summary| !summary.is_empty()) {
-            fields.insert("summary", summary.into());
-        }
-        fields.insert("filename", Value::String(filename));
-        fields.insert("savedAt", iso_8601_millis(now).into());
-        let entry = create_entry(STORE, fields, now);
+        let (entry, _) = write_new_filter(ctx, &dir, json, label, summary, ctx.now_ms())?;
         index.entries.insert(0, entry.clone());
         write_index(&dir, index)?;
         ctx.notify(&analyze_filters_sync_unit(uid));
         Ok(entry)
     })
+}
+
+/// Saves `json` as a new filter of `uid` that takes the place of `old`, in
+/// one write of the index (the `analyze_filter_store_replace` command): the
+/// new entry comes first with the Hub link of `old`, and `old` is
+/// tombstoned, with the limit counted on what that leaves. A failure before
+/// that write leaves `old` as it was. An `old` that is gone is not an error:
+/// the save is then a new one.
+pub fn replace_analyze_filter(
+    ctx: &StoreContext,
+    uid: &str,
+    old: &str,
+    json: &str,
+    label: &str,
+    summary: Option<&str>,
+) -> Result<Entry, AnalyzeFilterError> {
+    validate_uid(uid)?;
+    ctx.locks().with_write_lock(uid, || {
+        let dir = filter_dir(ctx, uid);
+        let mut index = read_index_locked(&dir, uid)?;
+        let replaced = find_entry(&index.entries, old).filter(|&at| !index.entries[at].is_deleted());
+        let live = index.entries.iter().filter(|entry| !entry.is_deleted()).count();
+        if live - usize::from(replaced.is_some()) >= MAX_ANALYZE_FILTERS_PER_KEYBOARD {
+            return Err(AnalyzeFilterError::MaxEntries);
+        }
+        fs::create_dir_all(&dir)?;
+
+        let now = ctx.now_ms();
+        let (new, body) = write_new_filter(ctx, &dir, json, label, summary, now)?;
+        let changed = (|| {
+            let entry = swap_in(&mut index.entries, new, replaced, None, now)?;
+            write_index(&dir, index)?;
+            Ok::<_, AnalyzeFilterError>(entry)
+        })();
+        let entry = changed.inspect_err(|_| {
+            // No entry names it.
+            let _ = fs::remove_file(&body);
+        })?;
+        ctx.notify(&analyze_filters_sync_unit(uid));
+        Ok(entry)
+    })
+}
+
+/// Writes `json` as the body of a new filter saved at `now`. Answers its
+/// entry, which no index holds yet, and the path of the body.
+fn write_new_filter(
+    ctx: &StoreContext,
+    dir: &Path,
+    json: &str,
+    label: &str,
+    summary: Option<&str>,
+    now: i64,
+) -> Result<(Entry, PathBuf), AnalyzeFilterError> {
+    let id = JsString::from(ctx.new_id());
+    let filename = id_body_filename(STORE, &id, &JsString::from(format!("{}.json", ts_for_filename(now))));
+    let path = body_path_of(dir, &filename.to_string_lossy()).ok_or(AnalyzeFilterError::InvalidFilename)?;
+    pipette_fs::write_file_atomic(&path, json.as_bytes())?;
+
+    let mut fields = Object::new();
+    fields.insert("id", Value::String(id));
+    fields.insert("label", label.into());
+    if let Some(summary) = summary.filter(|summary| !summary.is_empty()) {
+        fields.insert("summary", summary.into());
+    }
+    fields.insert("filename", Value::String(filename));
+    fields.insert("savedAt", iso_8601_millis(now).into());
+    Ok((create_entry(STORE, fields, now), path))
 }
 
 /// The body of `uid`'s filter `id` (the `analyze_filter_store_load` command).

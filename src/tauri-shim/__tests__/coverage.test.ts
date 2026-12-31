@@ -84,6 +84,7 @@ const RUN_LOG_AND_FILTER_MEMBERS = [
   'typingRunLogGet',
   'analyzeFilterStoreList',
   'analyzeFilterStoreSave',
+  'analyzeFilterStoreReplace',
   'analyzeFilterStoreLoad',
   'analyzeFilterStoreUpdate',
   'analyzeFilterStoreRename',
@@ -389,7 +390,7 @@ describe('shim coverage', () => {
   })
 
   it('backs every run log and Analyze filter member with backend commands', () => {
-    expect(new Set(RUN_LOG_AND_FILTER_MEMBERS).size).toBe(11)
+    expect(new Set(RUN_LOG_AND_FILTER_MEMBERS).size).toBe(12)
     expect(RUN_LOG_AND_FILTER_MEMBERS.filter((name) => !(name in real))).toEqual([])
     expect(RUN_LOG_AND_FILTER_MEMBERS.filter((name) => name in fakes)).toEqual([])
     const stores = Object.keys(implemented).filter((name) => /^(typingRunLog|analyzeFilterStore)/.test(name))
