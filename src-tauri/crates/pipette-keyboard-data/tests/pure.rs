@@ -605,3 +605,30 @@ fn csv_keymap_c_and_names() {
         }
     }
 }
+
+#[test]
+fn a_paused_run_keeps_its_half_typed_romaji() {
+    let defaults = DevicePrefsDefaults {
+        keyboard_layout: "qwerty".into(),
+        auto_advance: true,
+        layer_panel_open: true,
+        basic_view_type: "ansi".to_owned(),
+        split_key_mode: "split".to_owned(),
+        quick_select: false,
+    };
+    for (stored, kept) in [(r#""hon""#, Some("hon")), ("3", None)] {
+        let settings = parse(&format!(
+            r#"{{"typingTestMemory":{{"textId":"a","currentWordIndex":1,"currentInput":"","romajiKeystrokes":{stored},
+            "wordResults":[],"correctChars":3,"incorrectChars":0,"elapsedMs":10,"wpmHistory":[],
+            "savedAt":"2026-01-01T00:00:00.000Z"}}}}"#
+        ));
+        let prefs = validate_ipc_prefs(Some(&settings), &defaults).unwrap();
+        let memory = pipette_js_json::stringify(&prefs.to_value());
+        let expected =
+            kept.map(|keys| format!(r#""currentInput":"","romajiKeystrokes":"{keys}","wordResults""#));
+        match expected {
+            Some(expected) => assert!(memory.contains(&expected), "{memory}"),
+            None => assert!(!memory.contains("romajiKeystrokes"), "{memory}"),
+        }
+    }
+}

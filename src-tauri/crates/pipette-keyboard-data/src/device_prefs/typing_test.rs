@@ -210,6 +210,7 @@ pub(super) fn memory(raw: Option<&Value>) -> Option<Value> {
         ("textId", Some(text_id)),
         ("currentWordIndex", Some(js::num(index))),
         ("currentInput", Some(Value::String(input))),
+        ("romajiKeystrokes", js::string(o.get("romajiKeystrokes")).cloned().map(Value::String)),
         ("wordResults", Some(Value::Array(results.clone()))),
         ("correctChars", Some(js::num(correct))),
         ("incorrectChars", Some(js::num(incorrect))),
