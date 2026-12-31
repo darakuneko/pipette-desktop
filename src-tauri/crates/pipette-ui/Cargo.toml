@@ -20,7 +20,11 @@ pipette-js-json = { path = "../pipette-js-json" }
 # The keyboard widget: key shapes and hit test, keycode labels.
 pipette-keycodes = { path = "../pipette-keycodes" }
 pipette-layout = { path = "../pipette-layout" }
+# The entries the picker's tiles show: macro actions and the dynamic entries.
+pipette-keyboard-data = { path = "../pipette-keyboard-data" }
+pipette-vial = { path = "../pipette-vial" }
 pipette-pack-stores = { path = "../pipette-pack-stores" }
+log = "=0.4.34"
 
 # The position of the pressed key (vendor/gpui_platform_linux).
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -8,6 +8,7 @@
 //! - [`metrics`] and [`zoom`]: sizes in rem and the UI zoom;
 //! - [`components`]: the controls;
 //! - [`keyboard`]: the keyboard widget and keycode tiles;
+//! - [`picker`]: the keycode picker, its popover and dialog parts;
 //! - [`shell`]: the window's frame and status bar;
 //! - [`assets`]: the icons.
 //!
@@ -29,6 +30,7 @@ pub mod data_dir;
 pub mod i18n;
 pub mod keyboard;
 pub mod metrics;
+pub mod picker;
 pub mod shell;
 pub mod theme;
 mod title_bar;

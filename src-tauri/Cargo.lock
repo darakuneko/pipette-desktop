@@ -7462,13 +7462,16 @@ version = "0.0.0"
 dependencies = [
  "gpui-kit",
  "gpui_platform_linux",
+ "log",
  "pipette-hid",
  "pipette-i18n",
  "pipette-js-json",
+ "pipette-keyboard-data",
  "pipette-keycodes",
  "pipette-layout",
  "pipette-pack-stores",
  "pipette-ui",
+ "pipette-vial",
  "serde_json",
 ]
 

@@ -47,6 +47,7 @@ pub use disclosure_row::DisclosureRow;
 pub use hover_bubble::HoverBubble;
 pub use icon::Icon;
 pub use icon_button::{IconButton, IconButtonTone};
+pub(crate) use layers::modal_count;
 pub use layers::modal_open;
 pub use modal::{Modal, ModalHeight};
 pub use modal_header::{ModalHeader, ModalHeaderStyle};
