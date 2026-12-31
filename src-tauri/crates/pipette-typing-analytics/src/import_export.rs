@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pipette_entry_store::is_js_whitespace;
+use pipette_fs::write_user_file;
 use pipette_js_json::Value;
 
 use crate::Error;
@@ -106,7 +107,7 @@ pub fn export_typing_data_for_keyboard(
     for day in list_device_days(user_data, uid, own_hash).into_iter().filter(|day| days.contains(day)) {
         let copied = std::fs::read(device_day_jsonl_path(user_data, uid, own_hash, &day)).and_then(|bytes| {
             let text = String::from_utf8_lossy(&bytes);
-            std::fs::write(destination.join(export_file_name_for(uid, own_hash, &day)), text.as_bytes())
+            write_user_file(&destination.join(export_file_name_for(uid, own_hash, &day)), text.as_bytes())
         });
         match copied {
             Ok(()) => written += 1,
@@ -409,5 +410,25 @@ mod tests {
         assert_eq!(with_local_delete_marks("a", &[]), "a\n");
         assert_eq!(with_local_delete_marks("a\n {\"m\":1}\r\n", &marks), "a\n {\"m\":1}\r\n{\"m\":2}\n");
         assert_eq!(with_local_delete_marks("a\n", &marks), "a\n{\"m\":1}\n{\"m\":2}\n");
+    }
+
+    #[test]
+    fn an_export_replaces_the_file_in_the_chosen_folder_instead_of_writing_into_it() {
+        let user_data = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let day = device_day_jsonl_path(user_data.path(), "kb", "hash", "2026-01-02");
+        std::fs::create_dir_all(day.parent().unwrap()).unwrap();
+        std::fs::write(&day, "new\n").unwrap();
+        let target = out.path().join(export_file_name_for("kb", "hash", "2026-01-02"));
+        let witness = out.path().join("witness");
+        std::fs::write(&target, "old").unwrap();
+        std::fs::hard_link(&target, &witness).unwrap();
+        let days = HashSet::from(["2026-01-02".to_owned()]);
+
+        let written = export_typing_data_for_keyboard(user_data.path(), "kb", "hash", out.path(), &days);
+
+        assert_eq!(written.unwrap(), 1);
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "new\n");
+        assert_eq!(std::fs::read_to_string(&witness).unwrap(), "old");
     }
 }

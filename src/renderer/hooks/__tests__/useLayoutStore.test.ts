@@ -23,6 +23,7 @@ const mockSnapshotStoreList = vi.fn()
 const mockSnapshotStoreSave = vi.fn()
 const mockSnapshotStoreReplace = vi.fn()
 const mockSnapshotStoreLoad = vi.fn()
+const mockSnapshotStoreUpdate = vi.fn()
 const mockSnapshotStoreRename = vi.fn()
 const mockSnapshotStoreDelete = vi.fn()
 
@@ -51,6 +52,7 @@ const backends = [
         snapshotStoreSave: mockSnapshotStoreSave,
         snapshotStoreReplace: mockSnapshotStoreReplace,
         snapshotStoreLoad: mockSnapshotStoreLoad,
+        snapshotStoreUpdate: mockSnapshotStoreUpdate,
         snapshotStoreRename: mockSnapshotStoreRename,
         snapshotStoreDelete: mockSnapshotStoreDelete,
       }),
@@ -66,6 +68,8 @@ const backends = [
           case 'snapshot_store_replace':
             return mockSnapshotStoreReplace(a.uid, a.entryId, a.json, a.deviceName, a.label, a.vilVersion, a.hubPostId)
           case 'snapshot_store_load': return mockSnapshotStoreLoad(a.uid, a.entryId)
+          case 'snapshot_store_update':
+            return mockSnapshotStoreUpdate(a.uid, a.entryId, a.json, a.vilVersion, a.options)
           case 'snapshot_store_rename': return mockSnapshotStoreRename(a.uid, a.entryId, a.newLabel)
           case 'snapshot_store_delete': return mockSnapshotStoreDelete(a.uid, a.entryId)
           default: throw new Error(`unexpected command ${cmd}`)
@@ -210,6 +214,50 @@ describe.each(backends)('useLayoutStore ($name)', (backend) => {
       expect(ok).toBe(true)
       expect(opts.applyVilFile).toHaveBeenCalledOnce()
       expect(opts.applyVilFile).toHaveBeenCalledWith(VALID_VIL)
+    })
+
+    // A stored v1 file, rewritten as v2 only once it is on the keyboard.
+    const v1Json = JSON.stringify({ ...VALID_VIL, version: undefined })
+    const definition = { matrix: { rows: 1, cols: 1 }, layouts: { keymap: [['0,0']] } }
+
+    async function loadV1(applyVilFile: () => Promise<ApplyVilResult>): Promise<boolean | undefined> {
+      mockSnapshotStoreLoad.mockResolvedValueOnce({ success: true, data: v1Json })
+      const opts = createHookOptions({ applyVilFile: vi.fn(applyVilFile), currentDefinition: definition })
+      const { result } = renderHook(() => useLayoutStore(opts))
+      let ok: boolean | undefined
+      await act(async () => {
+        ok = await result.current.loadLayout('entry-1')
+      })
+      return ok
+    }
+
+    it('rewrites a v1 file as v2 after it applied, against the text it read', async () => {
+      const calls: string[] = []
+      mockSnapshotStoreUpdate.mockImplementationOnce(async () => {
+        calls.push('update')
+        return { success: true }
+      })
+
+      expect(await loadV1(async () => {
+        calls.push('apply')
+        return { ok: true }
+      })).toBe(true)
+
+      await vi.waitFor(() => expect(mockSnapshotStoreUpdate).toHaveBeenCalledOnce())
+      const [uid, entryId, json, version, options] = mockSnapshotStoreUpdate.mock.calls[0]
+      expect([uid, entryId, version, options]).toEqual([VALID_VIL.uid, 'entry-1', 2, { migrateFrom: v1Json }])
+      expect(JSON.parse(json as string).definition).toEqual(definition)
+      expect(calls).toEqual(['apply', 'update'])
+    })
+
+    it.each<[string, () => Promise<ApplyVilResult>]>([
+      ['the unlock is cancelled', async () => { throw new Error('Unlock cancelled') }],
+      ['the keyboard was put back', async () => ({ ok: false, rolledBack: true })],
+      ['the macros do not fit', async () => ({ ok: false, reason: 'macrosTooLarge' })],
+    ])('leaves a v1 file as it is when %s', async (_, applyVilFile) => {
+      expect(await loadV1(applyVilFile)).toBe(false)
+
+      expect(mockSnapshotStoreUpdate).not.toHaveBeenCalled()
     })
 
     it('returns false when IPC fails', async () => {

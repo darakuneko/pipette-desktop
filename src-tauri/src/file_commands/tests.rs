@@ -392,3 +392,37 @@ fn base64_decodes_as_node_buffer_does() {
         assert_eq!(decode_base64_as_node(input), expected, "{input:?}");
     }
 }
+
+/// A file in `dir` named `name` holding `old`, and a hard link to it: the
+/// link keeps the old content only when the file is replaced, not written in
+/// place, which a failed write would leave cut off.
+fn witnessed(dir: &Path, name: &str) -> (PathBuf, PathBuf) {
+    let path = dir.join(name);
+    let witness = dir.join(format!("{name}.witness"));
+    std::fs::write(&path, "old").unwrap();
+    std::fs::hard_link(&path, &witness).unwrap();
+    (path, witness)
+}
+
+#[test]
+fn a_save_replaces_the_chosen_file_instead_of_writing_into_it() {
+    let dir = TempDir::new().unwrap();
+    let (path, witness) = witnessed(dir.path(), "keyboard.vil");
+    let dialogs = scripted([Some(path.clone())]);
+
+    assert_eq!(save_with_dialog(&dialogs.dialogs, &LAYOUT_SAVE, None, b"new"), saved(&path));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+    assert_eq!(std::fs::read_to_string(&witness).unwrap(), "old");
+}
+
+#[test]
+fn a_csv_bundle_replaces_files_instead_of_writing_into_them() {
+    let dir = TempDir::new().unwrap();
+    let (path, witness) = witnessed(dir.path(), "wpm.csv");
+    let dialogs = scripted([Some(dir.path().to_path_buf())]);
+    let files = json!([{ "name": "wpm", "content": "new" }]);
+
+    assert!(export_csv_bundle(&dialogs.dialogs, Some(&files)).success);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+    assert_eq!(std::fs::read_to_string(&witness).unwrap(), "old");
+}

@@ -8,12 +8,14 @@
 //! checked here. A dialog the user closes answers `{ success: false, error:
 //! 'cancelled' }`, and a failed read or write answers the error's message.
 //!
-//! Files are written in place, and read as UTF-8 with each invalid sequence
-//! replaced by U+FFFD.
+//! A failed write leaves what the chosen file held (`write_user_file`,
+//! pipette-fs). Files are read as UTF-8 with each invalid sequence replaced
+//! by U+FFFD.
 
 use std::path::Path;
 
 use pipette_entry_store::sanitize_filename;
+use pipette_fs::write_user_file;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::State;
@@ -162,7 +164,7 @@ fn save_with_dialog(
 /// chose.
 fn write_with_dialog(dialogs: &Dialogs, request: DialogRequest, contents: &[u8]) -> FileSaveResult {
     let Some(path) = dialogs.show(request) else { return FileSaveResult::failed(CANCELLED) };
-    match std::fs::write(&path, contents) {
+    match write_user_file(&path, contents) {
         Ok(()) => FileSaveResult { success: true, file_path: Some(path_text(&path)), error: None },
         Err(err) => FileSaveResult::failed(err.to_string()),
     }
@@ -221,7 +223,7 @@ fn export_csv_bundle(dialogs: &Dialogs, files: Option<&Value>) -> CsvBundleResul
     let mut first_error = None;
     for (name, content) in entries {
         let path = dir.join(csv_file_name(name));
-        match std::fs::write(&path, content) {
+        match write_user_file(&path, content.as_bytes()) {
             Ok(()) => written.push(path_text(&path)),
             Err(err) => {
                 first_error.get_or_insert_with(|| err.to_string());
