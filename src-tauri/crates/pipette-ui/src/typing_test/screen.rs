@@ -14,19 +14,18 @@ use gpui_kit::{
     Subscription, Task, Window,
 };
 use pipette_js_json::{Object, Value};
-use pipette_session::{SessionHandle, TypingMode, TypingRun};
-use pipette_typing_test::config::{
-    DEFAULT_DISPLAY_LINES, DEFAULT_FONT_SIZE, MAX_TYPING_TEST_RESULTS, Mode, TypingTestConfig,
-};
+use pipette_session::{SessionHandle, Snapshot, TypingMode, TypingRun};
+use pipette_typing_test::config::{DEFAULT_DISPLAY_LINES, DEFAULT_FONT_SIZE, Mode, TypingTestConfig};
 use pipette_typing_test::host::{Event, HostOptions, HostSetup, Outcome, TypingTestHost};
 use pipette_typing_test::memory::TypingTestMemory;
-use pipette_typing_test::results::{TypingTestResult, trim_results};
+use pipette_typing_test::results::TypingTestResult;
 use pipette_typing_test::run_state::RunStatus;
 use pipette_typing_test::typing_test::{COUNTDOWN_MS, Load, PendingRun, Resource};
 use pipette_typing_test::weak_spot::profile::RunLogs;
 use pipette_typing_test::words::library::TextLibrary;
 use tokio::sync::mpsc::unbounded_channel;
 
+use super::closer::TypingCloser;
 use super::comparison::ComparisonDialog;
 use super::composition::Composition;
 use super::config_ops::Toggles;
@@ -41,6 +40,7 @@ use super::settings::{TypingPrefs, TypingSettings, field};
 use super::stats::Compared;
 use super::timeline::TimelinePanel;
 use super::words::LayoutCache;
+use crate::components::modal_open;
 use crate::keyboard::{KeyboardProps, KeyboardView};
 
 /// The switches of the screen besides the test's config.
@@ -113,7 +113,18 @@ pub struct TypingScreen {
     pub(super) host: SharedHost,
     pub(super) keeper: Arc<Keeper>,
     pub(super) clock: Arc<dyn pipette_session::Clock>,
-    session: Option<SessionHandle>,
+    pub(super) closer: TypingCloser,
+    /// The stored settings as last given, to tell what changed elsewhere.
+    pub(super) stored: TypingPrefs,
+    /// The run logs read for weak spot training.
+    pub(super) run_logs: RunLogs,
+    /// The layer the keyboard is drawn with.
+    pub(super) board_layer: u32,
+    /// Whether the analysis view can be asked for.
+    pub(super) analyze_available: bool,
+    /// The keys are still to be taken: the screen is new, or a modal over it
+    /// has not closed yet.
+    takes_keys: bool,
     settings: Arc<dyn TypingSettings>,
     pub(super) services: Arc<dyn TypingServices>,
     pub(super) focus: FocusHandle,
@@ -163,7 +174,6 @@ pub struct TypingScreen {
     ticker: Option<Task<()>>,
     countdown: Option<Task<()>>,
     blink: Option<Task<()>>,
-    closed: bool,
     _bridge: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -182,13 +192,18 @@ impl TypingScreen {
                 library,
                 entropy,
                 history: Some(prefs.history.clone()),
-                run_logs,
+                run_logs: run_logs.clone(),
             },
             now(clock.as_ref()),
         );
         let host = Arc::new(Mutex::new(host));
         let keeper = Arc::new(Keeper { uid, store, recorder });
-        let bridge = session.as_ref().map(|session| Self::join(session, &host, &keeper, cx));
+        let closer = TypingCloser::new(Arc::clone(&host), Arc::clone(&keeper), Arc::clone(&clock), session);
+        let view_only = options.host.view_only;
+        let bridge = closer
+            .session
+            .as_ref()
+            .and_then(|(session, snapshot)| Self::join(session, snapshot, &host, &keeper, view_only, cx));
         let board = cx.new(|cx| KeyboardView::new("typing-keyboard", KeyboardProps::default(), window, cx));
         let focus = cx.focus_handle();
         let subscriptions = vec![
@@ -218,11 +233,17 @@ impl TypingScreen {
         let model = super::actions::initial_model(&prefs, &options, &layers);
         let weak = cx.weak_entity();
         let panel = cx.new(|_| SettingsPanel::new(weak, model));
+        let stored = prefs.clone();
         let mut this = Self {
             host,
             keeper,
             clock,
-            session,
+            closer,
+            stored,
+            run_logs,
+            board_layer: 0,
+            analyze_available: false,
+            takes_keys: true,
             settings,
             services,
             focus,
@@ -260,7 +281,6 @@ impl TypingScreen {
             ticker: None,
             countdown: None,
             blink: None,
-            closed: false,
             _bridge: bridge,
             _subscriptions: subscriptions,
         };
@@ -269,19 +289,29 @@ impl TypingScreen {
         this.send(Event::Focus(window.is_window_active()), cx);
         this.refresh_panel(cx);
         this.read_pool(cx);
+        this.read_run_logs(cx);
         window.focus(&this.focus, cx);
         this
     }
 
     /// Puts the session into the typing test mode and gives it the host, for
     /// the matrix frames. What the session's calls ask to keep is kept on its
-    /// thread; the rest comes back to the view.
+    /// thread; the rest comes back to the view. The view only mode has no run:
+    /// the session records its frames itself.
     fn join(
         session: &SessionHandle,
+        snapshot: &Snapshot,
         host: &SharedHost,
         keeper: &Arc<Keeper>,
+        view_only: bool,
         cx: &mut Context<Self>,
-    ) -> Task<()> {
+    ) -> Option<Task<()>> {
+        let commands = session.on(snapshot);
+        commands.set_base_layer(0);
+        if view_only {
+            commands.set_typing_mode(Some(TypingMode::View));
+            return None;
+        }
         let (sender, mut receiver) = unbounded_channel::<Followed>();
         let kept = Arc::clone(keeper);
         let on_outcome = Arc::new(move |outcome: Outcome| {
@@ -289,36 +319,26 @@ impl TypingScreen {
             // The view may be gone; what had to be kept has been.
             let _ = sender.send(Followed::of(outcome));
         });
-        let snapshot = session.snapshot();
-        let commands = session.on(&snapshot);
         commands.set_typing_mode(Some(TypingMode::Test));
         commands.set_typing_run(Some(TypingRun { host: Arc::clone(host), on_outcome }));
-        cx.spawn(async move |this, cx| {
+        Some(cx.spawn(async move |this, cx| {
             while let Some(followed) = receiver.recv().await {
                 if this.update(cx, |this, cx| this.after(followed, cx)).is_err() {
                     break;
                 }
             }
-        })
+        }))
     }
 
-    /// Ends the screen's part: a run whose time is up is saved, and the
-    /// session stops feeding the host.
+    /// Ends the screen's part ([`TypingCloser::close`]).
     pub(super) fn close(&mut self) {
-        if std::mem::replace(&mut self.closed, true) {
-            return;
-        }
         self.heat.stop();
-        if let Some(session) = &self.session {
-            let snapshot = session.snapshot();
-            let commands = session.on(&snapshot);
-            commands.set_typing_run(None);
-            commands.set_typing_mode(None);
-        }
-        let now = now(self.clock.as_ref());
-        // Needs nothing from the view: a load asked for is dropped.
-        let _ = self.keeper.run(&self.host, Event::Tick, now);
-        let _ = self.keeper.run(&self.host, Event::Close, now);
+        self.closer.close();
+    }
+
+    /// The same end, for an owner that may outlive the view.
+    pub fn closer(&self) -> TypingCloser {
+        self.closer.clone()
     }
 
     /// Writes fields of the keyboard's settings.
@@ -363,83 +383,6 @@ impl TypingScreen {
         self.follow_timeline(cx);
         self.sync_heat(cx);
         cx.notify();
-    }
-
-    /// The host asks to read back what it saved, as the settings would tell
-    /// it.
-    fn follow_history(
-        &mut self,
-        saved: Option<TypingTestResult>,
-        renamed: Option<(String, String)>,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(result) = saved {
-            self.history.insert(0, result);
-            trim_results(&mut self.history, MAX_TYPING_TEST_RESULTS);
-        }
-        if let Some((date, name)) = renamed
-            && let Some(result) = self.history.iter_mut().find(|r| r.date() == date)
-        {
-            result.set_name(&name.as_str().into());
-        }
-        self.history_changed(cx);
-        self.show_history(cx);
-    }
-
-    /// The host and the comparisons take the changed history.
-    fn history_changed(&mut self, cx: &mut Context<Self>) {
-        self.results_version += 1;
-        self.send(Event::History(Some(self.history.clone())), cx);
-        self.read_pool(cx);
-    }
-
-    /// Gives an open history dialog the results as they are now. Not for a
-    /// change the dialog asked for, which it is in the middle of.
-    fn show_history(&self, cx: &mut Context<Self>) {
-        if let Some(Dialog::History(dialog)) = &self.dialog {
-            let results = self.history.clone();
-            dialog.update(cx, |dialog, cx| dialog.set_results(results, cx));
-        }
-    }
-
-    /// Renames the saved result of `date`, an empty name clearing it, and
-    /// hands that to the store at once. Returns the history.
-    pub(super) fn rename_result(
-        &mut self,
-        date: &str,
-        name: &str,
-        cx: &mut Context<Self>,
-    ) -> Vec<TypingTestResult> {
-        let changed = self
-            .history
-            .iter_mut()
-            .find(|r| r.date() == date && r.name().unwrap_or_default() != name)
-            .map(|result| result.set_name(&name.into()))
-            .is_some();
-        if changed {
-            self.keeper.store.rename_result(&self.keeper.uid, date, name);
-            let finished = {
-                let host = lock(&self.host);
-                host.finished_result().is_some_and(|r| r.date() == date).then(|| host.state().run_id.clone())
-            };
-            if let Some(run_id) = finished {
-                self.name = (run_id, name.to_owned());
-            }
-            self.history_changed(cx);
-        }
-        self.history.clone()
-    }
-
-    /// Removes the saved result of `date`, in the store at once. Returns the
-    /// history.
-    pub(super) fn delete_result(&mut self, date: &str, cx: &mut Context<Self>) -> Vec<TypingTestResult> {
-        let before = self.history.len();
-        self.history.retain(|r| r.date() != date);
-        if self.history.len() != before {
-            self.keeper.store.delete_result(&self.keeper.uid, date);
-            self.history_changed(cx);
-        }
-        self.history.clone()
     }
 
     /// Keeps the timeline of the finished run shown, once its log is there.
@@ -585,30 +528,21 @@ impl TypingScreen {
         self.keeper.store.clear_memory(&self.keeper.uid);
     }
 
-    /// The keyboard's settings changed elsewhere: a sync, or another window.
-    pub fn set_prefs(&mut self, prefs: TypingPrefs, cx: &mut Context<Self>) {
-        self.options = prefs.options(self.options.clone());
-        self.memory = prefs.memory;
-        self.monkeytype_config = prefs.monkeytype_config;
-        self.baselines = prefs.baselines;
-        self.panel_open = prefs.panel_open;
-        self.history = prefs.history;
-        self.results_version += 1;
-        self.show_history(cx);
-        self.send(Event::Options(self.options.host), cx);
-        self.send(Event::History(Some(self.history.clone())), cx);
-        let (config, language) = {
-            let host = lock(&self.host);
-            (host.config().clone(), host.language().to_owned())
-        };
-        if config != prefs.config {
-            self.send(Event::SetConfig(prefs.config), cx);
+    /// Gives the keys to the test once no modal is over it. A modal that
+    /// closes hands the focus back to where it was, which may be a button
+    /// beside the test, such as the one that opened the screen.
+    pub(super) fn take_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if modal_open(window, cx) {
+            self.takes_keys = true;
+        } else if std::mem::take(&mut self.takes_keys) {
+            self.keep_keys(window, cx);
         }
-        if language != prefs.language {
-            self.send(Event::SetLanguage(prefs.language), cx);
-        }
-        self.read_pool(cx);
-        self.refresh_panel(cx);
+    }
+
+    /// Offers the analysis view in the view only menu.
+    pub fn set_analyze_available(&mut self, available: bool, cx: &mut Context<Self>) {
+        self.analyze_available = available;
+        cx.notify();
     }
 
     /// The switches the settings do not hold.
@@ -625,12 +559,15 @@ impl TypingScreen {
     }
 
     pub fn set_run_logs(&mut self, run_logs: RunLogs, cx: &mut Context<Self>) {
+        self.run_logs = run_logs.clone();
         self.send(Event::RunLogs(run_logs), cx);
     }
 
     pub fn set_layers(&mut self, layers: Vec<SharedString>, cx: &mut Context<Self>) {
-        self.layers = layers;
-        self.refresh_panel(cx);
+        if self.layers != layers {
+            self.layers = layers;
+            self.refresh_panel(cx);
+        }
     }
 
     /// The imported texts changed (a sync or an edit): `metas` is the store's
@@ -640,17 +577,18 @@ impl TypingScreen {
         cx.notify();
     }
 
-    /// The keymap drawing under the test and the name of its layer, `None`
-    /// without one.
+    /// The keymap drawing under the test, the name of its layer and the
+    /// layer, `None` without one.
     pub fn set_board(
         &mut self,
-        props: Option<(KeyboardProps, SharedString)>,
+        props: Option<(KeyboardProps, SharedString, u32)>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let mut changed = self.board_props.is_some() != props.is_some();
         match props {
-            Some((props, label)) => {
+            Some((props, label, layer)) => {
+                self.board_layer = layer;
                 changed |= self.layer_label != label;
                 self.layer_label = label;
                 // The drawing draws itself again when it changes.

@@ -23,6 +23,7 @@ mod save_tab;
 mod shows;
 mod toolbar;
 mod view_matrix;
+mod watched;
 mod zoom_field;
 
 use std::collections::{BTreeSet, HashSet};
@@ -34,6 +35,8 @@ use gpui_kit::{
 };
 use pipette_layout::MatrixPos;
 use pipette_session::{MatrixView, Mode, Snapshot};
+
+pub(super) use watched::watched_layer;
 
 use crate::components::{Card, cached_view};
 use crate::i18n::{Args, Translate as _};

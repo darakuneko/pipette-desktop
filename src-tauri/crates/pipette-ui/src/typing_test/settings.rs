@@ -25,7 +25,7 @@ impl TypingSettings for SessionHandle {
 }
 
 /// The typing test's part of a keyboard's settings.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TypingPrefs {
     pub config: TypingTestConfig,
     /// The last words, time or quote config, taken up again on leaving an

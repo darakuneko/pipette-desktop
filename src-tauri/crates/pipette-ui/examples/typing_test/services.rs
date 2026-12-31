@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Word lists, texts and results of the example, held in the program.
 
+use std::path::PathBuf;
+
 use pipette_js_json::Value;
 use pipette_typing_test::heatmap::{HeatmapCell, HeatmapCells};
 use pipette_ui::typing_test::{Answer, TypingServices};
@@ -76,7 +78,7 @@ impl TypingServices for Held {
         ready(true)
     }
 
-    fn import_text(&self) -> Answer<Value> {
+    fn import_text(&self, _: PathBuf) -> Answer<Value> {
         ready(json(r#"{"success":false,"error":"cancelled"}"#))
     }
 
@@ -100,8 +102,8 @@ impl TypingServices for Held {
         ready(Ok(Some(json(RUN_LOG))))
     }
 
-    fn export_csv(&self, name: String, _: String) -> Answer<bool> {
-        println!("EXPORT {name}");
+    fn export_csv(&self, path: PathBuf, _: String) -> Answer<bool> {
+        println!("EXPORT {}", path.display());
         ready(true)
     }
 

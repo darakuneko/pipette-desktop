@@ -12,11 +12,11 @@ use std::sync::Arc;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    AppContext as _, Context, Entity, Global, SharedString, Subscription, UniformListScrollHandle,
-    WeakEntity, Window,
+    AppContext as _, Context, Entity, Global, PathPromptOptions, SharedString, Subscription,
+    UniformListScrollHandle, WeakEntity, Window,
 };
 use pipette_i18n::Args;
-use pipette_js_json::Value;
+use pipette_js_json::{Object, Value};
 use pipette_typing_test::config::{Mode, TypingTestConfig};
 
 use self::entries::{Filter, Pack, Text, Work};
@@ -80,6 +80,14 @@ impl Current {
             _ => Tab::Words,
         }
     }
+}
+
+/// What an import the user gave up answers.
+fn cancelled() -> Value {
+    let mut answer = Object::new();
+    answer.insert("success", Value::Bool(false));
+    answer.insert("error", Value::from("cancelled"));
+    Value::Object(answer)
 }
 
 /// The Aozora catalog, thousands of works, kept for the program's run until
@@ -422,7 +430,21 @@ impl LanguageDialog {
         self.importing = true;
         self.import_error = None;
         self.overwrite = None;
-        let answer = self.services.import_text();
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        let services = Arc::clone(&self.services);
+        let answer: Answer<Value> = Box::pin(async move {
+            // A dialog that could not open counts as one closed.
+            let path = chosen.await.ok().and_then(Result::ok).flatten().and_then(|p| p.into_iter().next());
+            match path {
+                Some(path) => services.import_text(path).await,
+                None => cancelled(),
+            }
+        });
         self.ask(
             answer,
             |this, response, cx| {

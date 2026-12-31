@@ -2,6 +2,7 @@
 //! Word lists, texts and results held in memory.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use pipette_js_json::Value;
@@ -109,8 +110,8 @@ impl TypingServices for Services {
         ready(true)
     }
 
-    fn import_text(&self) -> Answer<Value> {
-        self.note("import".to_owned());
+    fn import_text(&self, path: PathBuf) -> Answer<Value> {
+        self.note(format!("import {}", path.display()));
         let cancelled = || json(r#"{"success":false,"error":"cancelled"}"#);
         ready(lock(&self.import).take().unwrap_or_else(cancelled))
     }
@@ -138,8 +139,8 @@ impl TypingServices for Services {
         ready(Ok(lock(&self.logs).get(&run_id).cloned()))
     }
 
-    fn export_csv(&self, name: String, content: String) -> Answer<bool> {
-        self.note(format!("export {name}"));
+    fn export_csv(&self, path: PathBuf, content: String) -> Answer<bool> {
+        self.note(format!("export {}", path.display()));
         *lock(&self.csv) = content;
         ready(true)
     }

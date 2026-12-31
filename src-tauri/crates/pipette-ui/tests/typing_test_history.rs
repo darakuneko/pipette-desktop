@@ -80,7 +80,9 @@ fn the_history_lists_the_last_month_and_exports_what_it_shows(cx: &mut TestAppCo
     assert!(fixture.exists(cx, button("typing-history-timeline", 0)));
     assert!(!fixture.exists(cx, button("typing-history-timeline", 1)));
     fixture.click(cx, "typing-history-export");
-    assert_eq!(fixture.services.called("export"), ["export Board_typing-test-history_monkeytype"]);
+    cx.simulate_new_path_selection(|_| Some("chosen.csv".into()));
+    fixture.frame(cx);
+    assert_eq!(fixture.services.called("export"), ["export chosen.csv"]);
     let csv = lock(&fixture.services.csv).clone();
     assert_eq!(csv.lines().count(), 3, "{csv}");
     fixture.click(cx, "typing-history-close");
@@ -134,11 +136,12 @@ fn a_column_sorts_the_table(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_analysis_reads_the_logs_of_its_runs(cx: &mut TestAppContext) {
     let fixture = history(cx, started());
-    assert!(fixture.services.called("run log").is_empty());
+    // The screen itself has read them once, for weak spot training.
+    assert_eq!(fixture.services.called("run log"), ["run log run-1"]);
     fixture.click(cx, "typing-history-analysis");
     assert!(fixture.exists(cx, "typing-history-analysis-body"));
     assert!(fixture.exists(cx, "typing-history-missed"));
-    assert_eq!(fixture.services.called("run log"), ["run log run-1"]);
+    assert_eq!(fixture.services.called("run log"), ["run log run-1", "run log run-1"]);
 }
 
 #[gpui_kit::test]
@@ -186,7 +189,8 @@ fn the_view_only_mode_shows_a_menu_on_a_click(cx: &mut TestAppContext) {
             .detach();
     });
     fixture.ime(cx, |screen, window, cx| {
-        screen.set_board(Some((KeyboardProps::default(), "Layer 0".into())), window, cx);
+        screen.set_board(Some((KeyboardProps::default(), "Layer 0".into(), 0)), window, cx);
+        screen.set_analyze_available(true, cx);
     });
     assert!(!fixture.exists(cx, "typing-words"));
     assert!(!fixture.exists(cx, "typing-wpm"));

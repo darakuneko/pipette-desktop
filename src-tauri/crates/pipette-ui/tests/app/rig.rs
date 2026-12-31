@@ -226,6 +226,12 @@ impl Rig {
         self.frame(cx);
     }
 
+    /// The window's view.
+    pub fn root(&self) -> Entity<RootView> {
+        let (_, root) = self.window.as_ref().expect("a window");
+        root.clone().expect("the window was opened by the rig")
+    }
+
     /// The keymap pane and its keyboard.
     pub fn keymap(&self, cx: &mut TestAppContext) -> (Entity<KeymapPane>, Entity<KeyboardView>) {
         let (_, root) = self.window.as_ref().expect("a window");

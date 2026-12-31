@@ -13,6 +13,8 @@ mod root;
 mod spinner;
 mod status_bar;
 mod tracked;
+mod typing;
+mod typing_record;
 mod unlock;
 
 pub use keymap::KeymapPane;

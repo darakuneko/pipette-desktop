@@ -6,6 +6,8 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use std::path::PathBuf;
+
 use pipette_js_json::Value;
 use pipette_typing_test::heatmap::HeatmapCells;
 
@@ -45,9 +47,9 @@ pub trait TypingServices: Send + Sync {
 
     fn delete_text(&self, id: String) -> Answer<bool>;
 
-    /// Asks the user for a file and imports it: the store's `{success,
-    /// errorCode?, error?}` answer.
-    fn import_text(&self) -> Answer<Value>;
+    /// Imports the text file the user chose
+    /// (`typing_test_text_store_import`).
+    fn import_text(&self, path: PathBuf) -> Answer<Value>;
 
     /// Saves the import held for a name that is taken.
     fn confirm_import(&self) -> Answer<Value>;
@@ -66,9 +68,8 @@ pub trait TypingServices: Send + Sync {
     /// A saved run log, `None` when there is none (`typing_run_log_get`).
     fn run_log(&self, uid: String, run_id: String) -> Answer<Result<Option<Value>, ()>>;
 
-    /// Asks the user where to save the CSV `content`, offering `name`
-    /// (`export_csv`).
-    fn export_csv(&self, name: String, content: String) -> Answer<bool>;
+    /// Writes the CSV `content` to the file the user chose.
+    fn export_csv(&self, path: PathBuf, content: String) -> Answer<bool>;
 
     /// The presses of a layer since `since_ms` on the wall clock, by
     /// `"row,col"` (`typing_analytics_get_matrix_heatmap`).

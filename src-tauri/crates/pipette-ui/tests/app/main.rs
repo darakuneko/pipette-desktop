@@ -20,6 +20,7 @@ mod resident;
 mod rig;
 mod states;
 mod tester;
+mod typing;
 mod unlock;
 mod view_matrix;
 mod window;

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The window's content (App.tsx): the device list while nothing is open,
-//! else the connected view with its banners and status bar, the connecting
-//! overlay and the unlock dialog over it.
+//! else the connected view with its banners and status bar, showing the
+//! keymap editor, the typing test or the typing view; the connecting overlay
+//! and the unlock dialog over it.
 
 use std::sync::Arc;
 
@@ -19,12 +20,15 @@ use super::keymap::KeymapPane;
 use super::lock_confirm::lock_confirm;
 use super::quitting::quitting;
 use super::status_bar::Footer;
+use super::typing::TypingPane;
+use super::typing_record::RecordDialog;
 use super::unlock::UnlockDialog;
 use crate::app::APP_TITLE;
 use crate::components::{cached_view, modal_open};
 use crate::metrics::space;
 use crate::shell::WindowShell;
-use crate::state::{Quitting, app_state, is_quitting, remember};
+use crate::state::{Quitting, TypingView, app_state, is_quitting, remember, typing_model};
+use crate::typing_test::TypingScreen;
 
 /// What the window shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +53,8 @@ pub struct RootView {
     selector: Entity<DeviceSelector>,
     keymap: Entity<KeymapPane>,
     footer: Entity<Footer>,
+    typing: Entity<TypingPane>,
+    record: Entity<RecordDialog>,
     unlock: Entity<UnlockDialog>,
     connecting: Option<Entity<Connecting>>,
     _subscriptions: Vec<Subscription>,
@@ -61,7 +67,9 @@ impl RootView {
         let layouts = state.layouts.clone();
         let selector = cx.new(|cx| DeviceSelector::new(window, cx));
         let keymap = cx.new(|cx| KeymapPane::new(window, cx));
-        let footer = cx.new(Footer::new);
+        let typing = cx.new(|cx| TypingPane::new(window, cx));
+        let record = cx.new(RecordDialog::new);
+        let footer = cx.new(|cx| Footer::new(record.clone(), cx));
         let unlock = cx.new(|cx| UnlockDialog::new(window, cx));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -69,12 +77,23 @@ impl RootView {
             cx.observe(&session, |_, _, cx| cx.notify()),
             cx.observe(&editor, |_, _, cx| cx.notify()),
             cx.observe(&layouts, |_, _, cx| cx.notify()),
+            cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
             cx.observe_global::<Quitting>(|_, cx| cx.notify()),
             cx.observe_window_bounds(window, |_, window, cx| remember(window, cx)),
             // A focused field that goes away would leave the keys nowhere.
             cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)),
         ];
-        Self { focus, selector, keymap, footer, unlock, connecting: None, _subscriptions: subscriptions }
+        Self {
+            focus,
+            selector,
+            keymap,
+            footer,
+            typing,
+            record,
+            unlock,
+            connecting: None,
+            _subscriptions: subscriptions,
+        }
     }
 
     /// The keymap editor's shortcuts, unless a text input or a modal has the
@@ -86,7 +105,10 @@ impl RootView {
         }
         let state = app_state(cx);
         let snapshot = state.session.read(cx).snapshot();
-        if screen_of(&snapshot.connection) != Screen::Connected {
+        // The shortcuts are the editor's.
+        if screen_of(&snapshot.connection) != Screen::Connected
+            || typing_model(cx).read(cx).shown(cx) != TypingView::Editor
+        {
             return;
         }
         let editor = state.editor.clone();
@@ -132,12 +154,26 @@ impl RootView {
         self.connecting.clone()
     }
 
-    fn connected(&self, snapshot: &Snapshot, window: &Window, cx: &App) -> Vec<AnyElement> {
-        let keymap =
-            cached_view(&self.keymap, StyleRefinement::default().flex_1().min_h_0().w_full(), window);
-        let editor = div().flex().flex_col().flex_1().min_h_0().p(space(4.)).child(keymap);
+    /// The typing test screen, for tests and tools.
+    pub fn typing_screen(&self, cx: &App) -> Option<Entity<TypingScreen>> {
+        self.typing.read(cx).screen().cloned()
+    }
+
+    fn connected(&self, snapshot: &Snapshot, view: TypingView, window: &Window, cx: &App) -> Vec<AnyElement> {
+        let area = div().flex().flex_col().flex_1().min_h_0();
+        if view == TypingView::ViewOnly {
+            // The keyboard alone, over the whole window.
+            return vec![area.child(self.typing.clone()).into_any_element()];
+        }
+        let shown = if view == TypingView::Test {
+            area.p(space(4.)).child(self.typing.clone())
+        } else {
+            let keymap =
+                cached_view(&self.keymap, StyleRefinement::default().flex_1().min_h_0().w_full(), window);
+            area.p(space(4.)).child(keymap)
+        };
         let mut children = banners(snapshot, cx);
-        children.push(editor.into_any_element());
+        children.push(shown.into_any_element());
         children.extend(error_banners(cx));
         children
     }
@@ -160,9 +196,14 @@ impl Render for RootView {
             Screen::Selector => {
                 WindowShell::new(APP_TITLE).child(self.selector.clone()).children(error_banners(cx))
             }
-            Screen::Connected => WindowShell::new(APP_TITLE)
-                .status_bar(self.footer.clone())
-                .children(self.connected(&snapshot, window, cx)),
+            Screen::Connected => {
+                let view = typing_model(cx).read(cx).shown(cx);
+                let shell = WindowShell::new(APP_TITLE);
+                // The typing view has no status bar.
+                let shell =
+                    if view == TypingView::ViewOnly { shell } else { shell.status_bar(self.footer.clone()) };
+                shell.children(self.connected(&snapshot, view, window, cx))
+            }
         };
         div()
             .size_full()
@@ -171,6 +212,7 @@ impl Render for RootView {
             .on_key_down(cx.listener(Self::key_down))
             .child(shell)
             .children(overlay)
+            .child(self.record.clone())
             .child(self.unlock.clone())
             .children(lock_confirm(cx))
             .children(file_question(cx))

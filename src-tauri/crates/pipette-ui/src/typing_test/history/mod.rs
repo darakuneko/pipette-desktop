@@ -7,6 +7,7 @@ mod analysis;
 mod results;
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -355,9 +356,16 @@ impl HistoryDialog {
             format!("{}_typing-test-history", self.device_name)
         };
         let name = if slug.is_empty() { base } else { format!("{base}_{slug}") };
-        let answer = self.services.export_csv(name, csv);
+        let start = std::env::home_dir().unwrap_or_else(|| PathBuf::from("."));
+        let chosen = cx.prompt_for_new_path(&start, Some(&format!("{name}.csv")));
+        let services = Arc::clone(&self.services);
         cx.spawn(async move |_, _| {
-            answer.await;
+            // Nothing is written when the dialog is closed.
+            if let Ok(Ok(Some(path))) = chosen.await
+                && !services.export_csv(path.clone(), csv).await
+            {
+                log::warn!("[typing-test] the CSV could not be written to {}", path.display());
+            }
         })
         .detach();
     }

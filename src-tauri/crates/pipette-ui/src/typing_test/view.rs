@@ -237,6 +237,7 @@ impl Render for TypingScreen {
         if self.options.host.view_only {
             return self.view_only(window, cx);
         }
+        self.take_keys(window, cx);
         let (reading, guide) = self.reading(window, cx);
         let (figures, has_log) = {
             let now = now(self.clock.as_ref());

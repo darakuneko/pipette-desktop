@@ -15,6 +15,7 @@
 
 mod actions;
 mod chart;
+mod closer;
 mod comparison;
 mod composition;
 mod config_ops;
@@ -37,6 +38,7 @@ mod screen;
 mod services;
 mod settings;
 mod stats;
+mod stored;
 mod timeline;
 mod tip;
 mod view;
@@ -47,6 +49,7 @@ mod zoomed;
 
 use gpui_kit::{App, Global, KeyBinding, NoAction};
 
+pub use closer::TypingCloser;
 pub use entropy::SystemEntropy;
 pub use keys::key_event;
 pub use ports::{TypingPorts, TypingStore};

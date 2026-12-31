@@ -37,6 +37,8 @@ pub struct AppearanceModel {
     languages: Vec<PackChoice>,
     theme: Option<String>,
     language: Option<String>,
+    /// Whether the keymap editor is what shows a keyboard.
+    editor_on_screen: bool,
     _subscriptions: [Subscription; 2],
 }
 
@@ -142,6 +144,7 @@ impl AppearanceModel {
                 session,
                 theme: None,
                 language: None,
+                editor_on_screen: true,
                 _subscriptions: subscriptions,
             };
             this.apply(cx);
@@ -186,6 +189,14 @@ impl AppearanceModel {
         self.apply_zoom(cx);
     }
 
+    /// The zoom follows the view on screen ([`super::TypingModel`] tells).
+    pub(super) fn set_editor_on_screen(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.editor_on_screen != on {
+            self.editor_on_screen = on;
+            self.apply_zoom(cx);
+        }
+    }
+
     /// A connected keyboard in the editor has a zoom of its own when one is
     /// set; everything else has the app's.
     fn apply_zoom(&mut self, cx: &mut Context<Self>) {
@@ -194,9 +205,7 @@ impl AppearanceModel {
         let keyboard = snapshot
             .settings
             .as_ref()
-            // The editor is what is on screen for a keyboard, whatever view
-            // its settings store: the typing views are not built.
-            .filter(|_| snapshot.connection.mode() == Some(Mode::Device))
+            .filter(|_| self.editor_on_screen && snapshot.connection.mode() == Some(Mode::Device))
             .and_then(|s| s.prefs.key_editor_zoom);
         let percent = keyboard.or(app).unwrap_or(f64::from(zoom::ZOOM_FACTOR_DEFAULT));
         // The setter keeps the value in range.

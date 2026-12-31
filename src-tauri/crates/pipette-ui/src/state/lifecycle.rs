@@ -98,6 +98,7 @@ pub fn request_quit(cx: &mut App) {
     match guard.on_exit_requested() {
         ExitDecision::StartSequence => {
             log::info!("[quit] starting the quit sequence");
+            super::typing::before_quit(cx);
             cx.set_global(Quitting);
             let sequence = backend.quit_sequence();
             cx.spawn(async move |cx| {
@@ -143,6 +144,7 @@ pub fn ending(cx: &mut App) {
         ExitDecision::StartSequence => {
             log::info!("[quit] the app is ending without a quit request; running the quit sequence");
             window::save_window_state(cx);
+            super::typing::before_quit(cx);
             backend.block_on(record_interruption(None, QUIT_DEADLINE, backend.user_data()));
             let sequence = backend.quit_sequence();
             if let Some(Err(err)) = backend.block_on(sequence) {

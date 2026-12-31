@@ -127,6 +127,7 @@ impl TypingScreen {
             let screen = screen.clone();
             Button::new("typing-view-analyze", cx.t("app.analyzeTab"))
                 .variant(ButtonVariant::ToggleInactive)
+                .disabled(!self.analyze_available)
                 .justify_center()
                 .on_click(move |_, _, cx| {
                     screen.update(cx, |this, cx| {

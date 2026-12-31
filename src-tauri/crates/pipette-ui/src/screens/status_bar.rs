@@ -1,30 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The bar under the connected view (AppStatusBar.tsx, StatusBar.tsx and
 //! QuickSettingsSelects.tsx): what is open and its state, the language,
-//! theme and keyboard layout, and Disconnect. The pack dialogs, Analyze, the
-//! typing views and Record are not built yet.
+//! theme and keyboard layout, the typing view, the typing test and Record,
+//! and Disconnect. The pack dialogs and Analyze are not built yet.
 
 use std::sync::Arc;
 
 use gpui_kit::{
-    App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
     Styled as _, Subscription, TestSupportExt as _, Window, div,
 };
 use pipette_js_json::Value;
 use pipette_session::{Connection, Keyboard, Mode, Snapshot};
 
+use super::typing_record::RecordDialog;
 use crate::components::{Button, ButtonVariant, ListSide, Select, SelectKind, SelectOption, SelectOptions};
 use crate::i18n::Translate as _;
 use crate::metrics::space;
 use crate::shell::{StatusBar, status_separator};
-use crate::state::{QWERTY_LAYOUT, app_state};
+use crate::state::{QWERTY_LAYOUT, TypingView, app_state, typing_model};
 use crate::theme::ActivePalette as _;
 
 pub(super) struct Footer {
     languages: SelectOptions,
     themes: SelectOptions,
     layouts: SelectOptions,
-    _subscriptions: [Subscription; 6],
+    record: Entity<RecordDialog>,
+    _subscriptions: [Subscription; 7],
 }
 
 /// A short text of the bar, named for the tests.
@@ -48,7 +50,7 @@ fn has_active_override(keyboard: &Keyboard) -> bool {
 }
 
 impl Footer {
-    pub(super) fn new(cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(record: Entity<RecordDialog>, cx: &mut Context<Self>) -> Self {
         let state = app_state(cx);
         let (session, config, appearance, labels, editor) = (
             state.session.clone(),
@@ -65,10 +67,16 @@ impl Footer {
             cx.observe(&labels, |this: &mut Self, _, cx| this.refresh(cx)),
             cx.observe(&editor, |_, _, cx| cx.notify()),
             cx.observe(&layouts, |_, _, cx| cx.notify()),
+            cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
         ];
         let empty = || SelectOptions::new(Vec::new());
-        let mut this =
-            Self { languages: empty(), themes: empty(), layouts: empty(), _subscriptions: subscriptions };
+        let mut this = Self {
+            languages: empty(),
+            themes: empty(),
+            layouts: empty(),
+            record,
+            _subscriptions: subscriptions,
+        };
         this.refresh(cx);
         this
     }
@@ -172,6 +180,39 @@ fn set_config(key: &'static str, value: &SharedString, cx: &mut App) {
     config.update(cx, |config, cx| config.set(key, value, cx));
 }
 
+/// The View, Test and Record buttons of a keyboard with a matrix to watch.
+fn typing_buttons(record: &Entity<RecordDialog>, recording: bool, cx: &App) -> [Button; 3] {
+    let model = typing_model(cx);
+    let shown = model.read(cx).shown(cx);
+    let button = |id: &'static str, label: &str, active: bool| {
+        let variant = if active { ButtonVariant::StatusBarActive } else { ButtonVariant::StatusBarInactive };
+        Button::new(id, cx.t(label)).variant(variant)
+    };
+    let view = {
+        let model = model.clone();
+        let active = model.read(cx).stored_view_only(cx);
+        button("view-only-button", "statusBar.typingViewShort", active)
+            .aria_label(cx.t("editor.typingTest.viewOnly"))
+            .on_click(move |_, _, cx| model.update(cx, |model, cx| model.toggle_view(cx)))
+    };
+    let test = {
+        let on = shown == TypingView::Test;
+        let (label, name) = if on {
+            ("statusBar.typingTestExitShort", "editor.typingTest.exitTypingMode")
+        } else {
+            ("statusBar.typingTestShort", "editor.typingTest.switchToTypingMode")
+        };
+        button("typing-test-button", label, on)
+            .aria_label(cx.t(name))
+            .pressed(on)
+            .on_click(move |_, _, cx| model.update(cx, |model, cx| model.toggle_test(cx)))
+    };
+    let record = record.clone();
+    let record = button("typing-record-button", "statusBar.typingRecordShort", recording)
+        .on_click(move |_, _, cx| record.update(cx, RecordDialog::open));
+    [view, test, record]
+}
+
 /// A footer button whose screen is not built yet.
 fn unbuilt(id: &'static str, label: SharedString) -> Button {
     Button::new(id, label).variant(ButtonVariant::StatusBarInactive).disabled(true)
@@ -201,6 +242,7 @@ impl Render for Footer {
             bar = bar.left(separator(cx)).left(item("loaded-label", label).test_support());
         }
         bar = bar.left(separator(cx));
+        let testing = typing_model(cx).read(cx).shown(cx) == TypingView::Test;
         if app_state(cx).editor.read(cx).auto_advance(cx) {
             let text = cx.t("statusBar.autoAdvance");
             bar = bar.left(item("auto-advance-status", text).test_support()).left(separator(cx));
@@ -227,8 +269,17 @@ impl Render for Footer {
                 }
             }
         }
+        if snapshot.matrix.tester && !testing {
+            let text = cx.t("editor.keyTester.title");
+            bar = bar.left(item("matrix-status", text).test_support()).left(separator(cx));
+        }
+        if testing {
+            let text = cx.t("editor.typingTest.title");
+            bar = bar.left(item("typing-test-status", text).test_support()).left(separator(cx));
+        }
         bar = bar.left(self.lock_status(&snapshot, keyboard, cx));
-        if settings.is_some_and(|s| s.prefs.typing_record_enabled) {
+        let recording = settings.is_some_and(|s| s.prefs.typing_record_enabled);
+        if recording {
             let text = cx.t("editor.typingTest.recordingIndicator");
             let color = cx.palette().accent;
             bar =
@@ -251,12 +302,17 @@ impl Render for Footer {
         if tester {
             let palette = cx.palette();
             let group = item("typing-group", cx.t("statusBar.typingGroup")).text_color(palette.content_muted);
-            bar = bar
-                .right(separator(cx))
-                .right(group)
-                .right(unbuilt("view-only-button", cx.t("statusBar.typingViewShort")))
-                .right(unbuilt("typing-test-button", cx.t("statusBar.typingTestShort")))
-                .right(unbuilt("typing-record-button", cx.t("statusBar.typingRecordShort")));
+            let [view, test, record] = typing_buttons(&self.record, recording, cx);
+            bar = bar.right(separator(cx)).right(group);
+            // The typing view is entered from the editor only.
+            if !testing {
+                bar = bar.right(view);
+            }
+            bar = bar.right(test).right(record);
+        }
+        // Leaving the test comes before disconnecting.
+        if testing {
+            return bar;
         }
         let disconnect = Button::new("disconnect-button", cx.t("common.disconnect"))
             .variant(ButtonVariant::StatusBarDanger)

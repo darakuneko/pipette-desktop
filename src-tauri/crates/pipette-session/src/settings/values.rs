@@ -33,6 +33,10 @@ pub enum SettingsChange {
     LayerName { layer: usize, name: JsString, layers: usize },
     /// The `analyze` object, made from the stored one.
     Analyze(AnalyzeUpdate),
+    /// The field `key`, made from the stored one as `Analyze` makes its
+    /// object. The typing test's results are changed so, one at a time, also
+    /// for a keyboard that is no longer open.
+    Field { key: &'static str, update: AnalyzeUpdate },
 }
 
 type MakeAnalyze = dyn Fn(Option<&Value>) -> Option<Value> + Send + Sync;
@@ -63,6 +67,15 @@ impl PartialEq for AnalyzeUpdate {
     }
 }
 
+/// The patch of a field that `update` makes from the one `base` holds.
+fn made(base: &PipetteSettings, key: &str, update: &AnalyzeUpdate) -> Object {
+    let mut patch = Object::new();
+    if let Some(value) = (update.0)(base.get(key)) {
+        patch.insert(key, value);
+    }
+    patch
+}
+
 impl SettingsChange {
     /// The patch this change is for settings holding `base`.
     pub(crate) fn patch_for(&self, base: &PipetteSettings) -> Object {
@@ -81,13 +94,8 @@ impl SettingsChange {
                 patch.insert("layerNames", Value::Array(names));
                 patch
             }
-            Self::Analyze(update) => {
-                let mut patch = Object::new();
-                if let Some(analyze) = (update.0)(base.get("analyze")) {
-                    patch.insert("analyze", analyze);
-                }
-                patch
-            }
+            Self::Analyze(update) => made(base, "analyze", update),
+            Self::Field { key, update } => made(base, key, update),
         }
     }
 

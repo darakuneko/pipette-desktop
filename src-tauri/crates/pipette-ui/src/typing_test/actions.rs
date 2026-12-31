@@ -202,6 +202,12 @@ impl TypingScreen {
 
     pub(super) fn set_base_layer(&mut self, layer: u32, cx: &mut Context<Self>) {
         self.send(Event::SetBaseLayer(layer), cx);
+        // The view only mode shows the layer the session follows.
+        if let Some((session, snapshot)) = &self.closer.session
+            && self.options.host.view_only
+        {
+            session.on(snapshot).set_base_layer(layer);
+        }
         self.refresh_panel(cx);
     }
 

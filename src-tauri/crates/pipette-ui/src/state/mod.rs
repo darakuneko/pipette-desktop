@@ -24,6 +24,8 @@ pub mod start;
 #[cfg(target_os = "linux")]
 mod test_bus;
 pub mod tray;
+mod typing;
+mod typing_ports;
 pub mod view_matrix;
 mod window;
 pub mod window_state;
@@ -49,6 +51,9 @@ pub use lifecycle::{
     window_failed,
 };
 pub use session::{FRAME, SessionModel};
+pub(crate) use typing::SyncApplied;
+pub use typing::{TypingModel, TypingView, typing_model};
+pub(crate) use typing_ports::{CONSENT_KEY, ports as typing_ports};
 pub(crate) use window::remember;
 pub use window::{main_window, open_first_window, open_main_window, reveal, save_window_state};
 
@@ -117,6 +122,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
         _inbound: inbound,
     });
     lifecycle::init(cx);
+    typing::init(cx);
 }
 
 fn receive(message: Inbound, cx: &mut App) {
@@ -165,6 +171,8 @@ fn service_event(event: &Event, cx: &mut App) {
     state.backend().forward(event);
     let (appearance, labels) = (state.appearance.clone(), state.labels.clone());
     if let Event::SyncUnitApplied { sync_unit } = event {
+        typing::sync_applied(sync_unit, cx);
+        let state = app_state(cx);
         let layouts = state.layouts.clone();
         layouts.update(cx, |layouts, cx| layouts.sync_applied(sync_unit, cx));
     }

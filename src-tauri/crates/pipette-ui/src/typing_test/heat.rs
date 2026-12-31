@@ -12,7 +12,6 @@ use pipette_typing_test::heatmap::{
     HeatmapCells, HeatmapWindow, TYPING_HEATMAP_DEFAULT_WINDOW_MIN, TYPING_HEATMAP_POLL_MS,
 };
 
-use super::ports::lock;
 use super::screen::TypingScreen;
 use crate::keyboard::{Heatmap, HeatmapCell};
 
@@ -78,8 +77,8 @@ impl TypingScreen {
     /// Reads the presses while the view only mode records, of the layer the
     /// keyboard shows; else stops and drops them.
     pub(super) fn sync_heat(&mut self, cx: &mut Context<Self>) {
-        let wanted = (self.options.host.view_only && self.options.host.recording_active)
-            .then(|| lock(&self.host).effective_layer());
+        let wanted =
+            (self.options.host.view_only && self.options.host.recording_active).then_some(self.board_layer);
         if wanted == self.heat.reading.as_ref().map(|(layer, _)| *layer) {
             return;
         }

@@ -150,7 +150,7 @@ fn open(
     app::open_window(options, cx, move |window, cx| {
         cx.new(|cx| {
             let mut screen = TypingScreen::new(scene_setup, ports, window, cx);
-            screen.set_board(Some((layouts::virtual_keyboard(), "Layer 0".into())), window, cx);
+            screen.set_board(Some((layouts::virtual_keyboard(), "Layer 0".into(), 0)), window, cx);
             screen.begin(countdown, cx);
             screen
         })

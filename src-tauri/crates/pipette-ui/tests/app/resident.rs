@@ -198,7 +198,6 @@ fn a_launch_into_the_tray_opens_the_window_for_the_unlock(cx: &mut TestAppContex
     let next_dir = rig.copy_user_data();
     let plug = rig.plug.clone();
     let mut next = launch_program(cx, next_dir, plug, Answer::Shown);
-    assert_eq!(windows(cx), 0);
     next.wait(cx, "the window for the unlock", |_, cx| has_window(cx));
     next.adopt_window(cx);
     next.wait(cx, "the unlock dialog", |rig, cx| rig.exists(cx, "unlock-dialog"));

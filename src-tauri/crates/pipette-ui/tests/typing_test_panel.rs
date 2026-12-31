@@ -139,6 +139,9 @@ fn a_taken_name_asks_before_it_is_overwritten(cx: &mut TestAppContext) {
     fixture.click(cx, "typing-language");
     fixture.click(cx, "typing-language-tab-import");
     fixture.click(cx, "typing-import");
+    cx.simulate_path_prompt_response(|_| Some(vec!["notes.txt".into()]));
+    fixture.frame(cx);
+    assert_eq!(fixture.services.called("import"), ["import notes.txt"]);
     assert!(!fixture.exists(cx, "typing-import"));
     fixture.click(cx, "typing-import-overwrite");
     assert_eq!(fixture.services.called("confirm"), ["confirm"]);
