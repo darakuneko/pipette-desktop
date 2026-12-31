@@ -9,7 +9,7 @@ use pipette_typing_test::host::Event;
 use pipette_typing_test::run_state::RunStatus;
 
 use super::dead_keys::Waiting;
-use super::keys::{key_event, with_caps_lock};
+use super::keys::{key_event, with_system_characters};
 use super::ports::lock;
 use super::screen::TypingScreen;
 use crate::components::modal_open;
@@ -27,8 +27,12 @@ impl TypingScreen {
         }
         let keycode = keycode();
         // GPUI's macOS characters follow Shift and Option only.
-        let capped =
-            (cfg!(target_os = "macos") && window.capslock().on).then(|| with_caps_lock(&event.keystroke));
+        let capped = window
+            .capslock()
+            .on
+            .then(system_characters)
+            .flatten()
+            .map(|typed| with_system_characters(&event.keystroke, &typed));
         let keystroke = capped.as_ref().unwrap_or(&event.keystroke);
         if self.take_key(keystroke, window.modifiers(), keycode, event.is_held, cx) {
             cx.stop_propagation();
@@ -111,6 +115,15 @@ impl TypingScreen {
             self.send(event, cx);
         }
     }
+}
+
+/// What the system says the key press being handled types, where GPUI's
+/// character can differ from it (macOS).
+fn system_characters() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    return pipette_native::typed_characters();
+    #[cfg(not(target_os = "macos"))]
+    None
 }
 
 /// The key code of the key event being handled, where the platform tells

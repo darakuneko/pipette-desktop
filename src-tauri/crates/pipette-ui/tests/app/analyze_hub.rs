@@ -7,7 +7,9 @@ use std::sync::Arc;
 use gpui_kit::{ElementId, TestAppContext};
 use pipette_hub::fake::{FakeHub, Fault, LoggedRequest};
 use pipette_js_json::Value;
-use pipette_keyboard_stores::{KeyLabelSave, list_analyze_filters, save_key_label};
+use pipette_keyboard_stores::{
+    KeyLabelSave, delete_analyze_filter, list_analyze_filters, save_key_label, set_analyze_filter_hub_post_id,
+};
 use pipette_ui::i18n::Translate as _;
 use pipette_ui::state::app_state;
 
@@ -270,4 +272,59 @@ fn an_upload_compares_the_picked_layouts_and_breaks_down_the_picked_apps(cx: &mu
     let apps = &body[body.find(r#""appData":"#).expect("the breakdowns of the apps")..];
     assert!(apps.contains(r#""Editor":{"#) && apps.contains(r#""Mail":{"#), "{apps}");
     assert!(!apps.contains(r#""Chat":{"#), "{apps}");
+}
+
+/// As for a favorite: the post asked about is the one updated.
+#[gpui_kit::test]
+fn an_update_of_a_condition_whose_link_changed_meanwhile_is_refused(cx: &mut TestAppContext) {
+    let hub = Arc::new(FakeHub::new());
+    hub.set_user(ALICE, Some("Alice"), None);
+    let other = hub.seed_post(ALICE, "other", None, None);
+    let other = other.as_object().and_then(|post| post.get("id")).and_then(Value::as_str).unwrap().to_owned();
+    let rig = start_online(cx, CONFIG, &hub, ALICE);
+    let (uid, id) = saved_condition(&rig, cx, &hub);
+    let part = |part: &str| format!("analyze-filter-store-hub-{part}-{id}");
+    click(&rig, cx, &part("upload"));
+    click(&rig, cx, "analyze-export-confirm");
+    choose(&rig, cx, "public");
+    rig.wait(cx, "the post", |rig, cx| {
+        !conditions(cx, &uid)[0].1.is_empty() && !rig.exists(cx, "analyze-export-modal")
+    });
+
+    click(&rig, cx, "analyze-filter-store-toggle");
+    click(&rig, cx, &part("update"));
+    click(&rig, cx, "analyze-export-confirm");
+    wait_for_dialog(&rig, cx);
+    let stores = cx.update(|cx| app_state(cx).backend().services.stores.clone());
+    set_analyze_filter_hub_post_id(&stores, &uid, &id, Some(&other)).unwrap();
+    choose(&rig, cx, "public");
+    rig.wait(cx, "the refusal", |rig, cx| rig.exists(cx, "analyze-export-upload-result"));
+    assert!(asked(&hub, "files.update").is_empty());
+    assert_eq!(conditions(cx, &uid)[0].1, other);
+}
+
+fn wait_for_dialog(rig: &Rig, cx: &mut TestAppContext) {
+    rig.wait(cx, "the question", |rig, cx| rig.exists(cx, "upload-confirm-submit"));
+}
+
+/// As for a layout: an upload that waits out a 429 while its condition goes
+/// leaves no post behind.
+#[gpui_kit::test]
+fn a_post_of_a_condition_deleted_during_its_upload_is_deleted_again(cx: &mut TestAppContext) {
+    let hub = Arc::new(FakeHub::new());
+    hub.set_user(ALICE, Some("Alice"), None);
+    let rig = start_online(cx, CONFIG, &hub, ALICE);
+    let (uid, id) = saved_condition(&rig, cx, &hub);
+    click(&rig, cx, &format!("analyze-filter-store-hub-upload-{id}"));
+    click(&rig, cx, "analyze-export-confirm");
+    wait_for_dialog(&rig, cx);
+    let wait = Fault { retry_after: Some("2".to_owned()), ..Fault::new(429, 1).only("files.create") };
+    hub.inject(wait);
+    choose(&rig, cx, "public");
+    rig.wait(cx, "the upload", |_, _| !asked(&hub, "files.create").is_empty());
+    let stores = cx.update(|cx| app_state(cx).backend().services.stores.clone());
+    delete_analyze_filter(&stores, &uid, &id).unwrap();
+    // The 429's wait is in real time.
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    rig.wait(cx, "the post to be deleted", |_, _| !asked(&hub, "files.delete").is_empty());
 }

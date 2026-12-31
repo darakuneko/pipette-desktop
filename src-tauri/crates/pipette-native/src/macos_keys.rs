@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Whether a key is a dead key, which a toolkit that reads the typed
-//! character without dead keys does not say. The layout is asked with a dead
-//! key state of this module's own, so nothing the system composes is touched.
-//! Carbon's text input sources are read on the main thread only.
+//! What a toolkit that works the typed character out itself does not say:
+//! whether a key is a dead key, and what the system says it types. The layout
+//! is asked with a dead key state of this module's own, so nothing the system
+//! composes is touched. Carbon's text input sources are read on the main
+//! thread only.
 
 use std::ffi::c_void;
 
@@ -54,7 +55,9 @@ struct Owned(CFRef);
 
 impl Owned {
     fn new(object: CFRef) -> Option<Self> {
-        (!object.is_null()).then_some(Self(object))
+        // Not `then_some`: it would build the value first and drop it for a
+        // null, which `CFRelease` crashes on.
+        if object.is_null() { None } else { Some(Self(object)) }
     }
 }
 
@@ -134,6 +137,16 @@ fn dead_key_event() -> Option<bool> {
     dead_on(&source, event.keyCode(), shift, option)
 }
 
+/// The characters the key press being handled types by the system's own
+/// account, every modifier and lock key counted, Caps Lock included.
+pub fn typed_characters() -> Option<String> {
+    let event = NSApplication::sharedApplication(MainThreadMarker::new()?).currentEvent()?;
+    if event.r#type() != NSEventType::KeyDown {
+        return None;
+    }
+    event.characters().map(|characters| characters.to_string())
+}
+
 /// [`is_dead_key`]'s question of the installed layout `id` (for example
 /// `com.apple.keylayout.US`), enabled or not, for tests: `None` without such
 /// a layout, and off the main thread.
@@ -161,4 +174,14 @@ pub fn layout_has_dead_key(id: &str, keycode: u16, shift: bool, option: bool) ->
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Owned;
+
+    #[test]
+    fn a_null_object_is_not_owned_and_not_released() {
+        assert!(Owned::new(std::ptr::null()).is_none());
+    }
 }

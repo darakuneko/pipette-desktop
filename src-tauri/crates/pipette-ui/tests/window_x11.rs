@@ -308,10 +308,19 @@ fn a_window_taken_off_the_screen_comes_back_where_and_as_it_was() {
     let withdrawn = port.withdraw().unwrap();
     wait("off the screen", MapState::UNMAPPED, mapped);
     wait("forgotten", false, kept);
-    port.restore(&withdrawn).unwrap();
+    let display = Some(server.display.as_str());
+    X11Window::show_again(display, window, Some(&withdrawn)).unwrap();
     wait("on the screen", MapState::VIEWABLE, mapped);
     wait("back in its place", at, || port.place().unwrap());
     assert!(kept(), "still above");
+
+    // A server that cannot be reached leaves what is known for another try.
+    port.withdraw().unwrap();
+    wait("off again", MapState::UNMAPPED, mapped);
+    assert!(X11Window::show_again(Some(":no-such"), window, Some(&withdrawn)).is_err());
+    X11Window::show_again(display, window, None).unwrap();
+    wait("shown without its place", MapState::VIEWABLE, mapped);
+    assert!(X11Window::show_again(display, window + 999, Some(&withdrawn)).is_err(), "no such window");
 
     stop.store(true, Ordering::SeqCst);
     managing.join().unwrap();

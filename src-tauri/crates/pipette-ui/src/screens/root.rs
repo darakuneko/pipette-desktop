@@ -168,9 +168,12 @@ impl RootView {
     fn connecting_view(&mut self, snapshot: &Snapshot, cx: &mut Context<Self>) -> Option<Entity<Connecting>> {
         let overlay = match &snapshot.connection {
             Connection::Connecting { stage, .. } => *stage != ConnectStage::Opening,
-            // A cloud download for the keyboard just opened.
+            // A cloud download for the keyboard just opened, or the keyboard
+            // being read anew.
             Connection::Connected { mode: Mode::Device, .. } => {
-                snapshot.syncing || app_state(cx).layouts.read(cx).upgrading().is_some()
+                snapshot.syncing
+                    || snapshot.reading.is_some()
+                    || app_state(cx).layouts.read(cx).upgrading().is_some()
             }
             _ => false,
         };

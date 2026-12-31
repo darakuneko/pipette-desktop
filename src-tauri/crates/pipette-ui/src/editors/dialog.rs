@@ -19,8 +19,8 @@
 //!   column reads [`EntryDialog::draft`].
 //!
 //! When the keyboard goes away, or has no entry `index` any more, the owner
-//! drops the dialog. An entry changed from outside is given as it is: the
-//! dialog follows it only while nothing unsaved was typed.
+//! drops the dialog. An entry changed from outside is given as it is, and the
+//! dialog shows it in place of what was typed.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{

@@ -55,12 +55,16 @@ impl Search {
 #[derive(Default)]
 pub(super) struct Preview {
     post: Option<String>,
+    /// The post whose colours are being fetched. It is not an act on an
+    /// installed pack, so it holds none of those up.
+    loading: Option<String>,
     seen: HashMap<String, Arc<ThemePack>>,
     asked: u64,
 }
 
 pub(super) fn end_preview(preview: &mut Preview, cx: &mut App) {
     preview.asked += 1;
+    preview.loading = None;
     if preview.post.take().is_some() {
         let appearance = app_state(cx).appearance.clone();
         appearance.update(cx, |appearance, cx| appearance.end_preview(cx));
@@ -97,6 +101,11 @@ impl PacksModel {
     /// The theme post previewed.
     pub fn previewing(&self) -> Option<&str> {
         self.preview.post.as_deref()
+    }
+
+    /// The theme post whose preview is on its way.
+    pub fn loading_preview(&self) -> Option<&str> {
+        self.preview.loading.as_deref()
     }
 
     pub(super) fn target(&self, cx: &App) -> Target {
@@ -408,7 +417,7 @@ impl PacksModel {
         }
         self.preview.asked += 1;
         let asked = self.preview.asked;
-        self.pending = Some(post.to_owned());
+        self.preview.loading = Some(post.to_owned());
         let (target, post) = (self.target(cx), post.to_owned());
         let running = app_state(cx).backend().services.spawn(async move {
             let pack = target.theme(&post).await;
@@ -420,7 +429,7 @@ impl PacksModel {
                 if this.preview.asked != asked {
                     return;
                 }
-                this.pending = None;
+                this.preview.loading = None;
                 if let Some(pack) = pack {
                     let pack = Arc::new(pack);
                     this.preview.seen.insert(post.clone(), Arc::clone(&pack));

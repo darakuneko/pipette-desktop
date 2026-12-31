@@ -12,6 +12,7 @@ use pipette_keyboard_stores::{StoreContext, list_key_labels};
 use pipette_pack_stores::Field;
 use pipette_pack_stores::{i18n as language_packs, theme as theme_packs};
 use pipette_ui::i18n::Translate as _;
+use pipette_ui::state::packs::{PackKind as Packs, PacksModel};
 use pipette_ui::state::{self, app_state};
 use pipette_ui::theme::{self, ThemeSelection};
 
@@ -636,4 +637,20 @@ fn a_label_never_installed_is_named_by_the_hub(cx: &mut TestAppContext) {
     rig.connect(cx);
     wait_for(&rig, cx, "missing-key-label-dialog");
     assert_eq!(asked(&hub, "keyLabels.get").len(), 1);
+}
+
+/// A preview left before its answer came holds no other act up.
+#[gpui_kit::test]
+fn a_theme_preview_left_before_its_answer_holds_nothing_up(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let rig = start_online(cx, ON, &hub, ALICE);
+    rig.connect(cx);
+    let model = cx.update(|cx| PacksModel::new(Packs::Theme, cx));
+    rig.wait(cx, "the list", |_, cx| cx.update(|cx| model.read(cx).loaded()));
+    model.update(cx, |model, cx| {
+        model.preview("some-post", cx);
+        model.stop_preview(cx);
+    });
+    rig.settled(cx);
+    assert_eq!(model.update(cx, |model, _| model.pending().map(str::to_owned)), None);
 }

@@ -261,7 +261,7 @@ describe('the tables', () => {
     const platforms = [...build.matchAll(/platform: (\w+)/g)].map((match) => match[1])
     expect(platforms.sort()).toEqual(Object.keys(RELEASE.targets).sort())
     // The released build turns no feature on.
-    expect(build).toMatch(/run: cargo build --release -p pipette-ui\n/)
+    expect(build).toMatch(/^ *(run: )?cargo build --release -p pipette-ui$/m)
     expect(RELEASE.packages).toEqual(['pipette-ui', 'pipette-mcp'])
   })
 })

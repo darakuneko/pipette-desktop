@@ -9,7 +9,9 @@ use gpui_kit::{ElementId, TestAppContext};
 use pipette_hub::fake::{FakeHub, Fault, LoggedRequest};
 use pipette_js_json::Value;
 use pipette_keyboard_data::favorite_transfer::favorite_body;
-use pipette_keyboard_stores::{FavoriteType, StoreContext, list_favorites, save_favorite};
+use pipette_keyboard_stores::{
+    FavoriteType, StoreContext, delete_favorite, list_favorites, save_favorite, set_favorite_hub_post_id,
+};
 use pipette_ui::i18n::Translate as _;
 use pipette_ui::state::app_state;
 
@@ -241,4 +243,48 @@ fn the_accounts_posts_are_renamed_and_deleted(cx: &mut TestAppContext) {
     click(&rig, cx, &format!("hub-confirm-delete-{second}"));
     wait_gone(&rig, cx, &format!("hub-post-{second}"));
     wait_for(&rig, cx, &format!("hub-post-{first}"));
+}
+
+/// The post whose update was asked about is the one updated: a link that
+/// changed while the question was open stops it.
+#[gpui_kit::test]
+fn an_update_of_a_favorite_whose_link_changed_meanwhile_is_refused(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let other = hub.seed_post(ALICE, "other", None, None);
+    let other = other.as_object().and_then(|post| post.get("id")).and_then(Value::as_str).unwrap().to_owned();
+    let rig = start_online(cx, ON, &hub, ALICE);
+    let id = saved(cx, "home row");
+    open_column(&rig, cx);
+    let part = |name: &str| format!("fav-hub-{name}-{id}");
+    click(&rig, cx, &part("upload-btn"));
+    click(&rig, cx, "upload-confirm-submit");
+    says(&rig, cx, &part("result"), "hub.uploadSuccess");
+
+    click(&rig, cx, &part("update-btn"));
+    wait_for(&rig, cx, "upload-confirm-submit");
+    set_favorite_hub_post_id(&stores(cx), FavoriteType::TapDance, &id, Some(&other)).unwrap();
+    click(&rig, cx, "upload-confirm-submit");
+    says(&rig, cx, &part("result"), "hub.updateFailed");
+    assert!(asked(&hub, "files.update").is_empty());
+    assert_eq!(linked(cx).1, other);
+}
+
+/// As for a layout: an upload that waits out a 429 while its favorite goes
+/// leaves no post behind.
+#[gpui_kit::test]
+fn a_post_of_a_favorite_deleted_during_its_upload_is_deleted_again(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let rig = start_online(cx, ON, &hub, ALICE);
+    let id = saved(cx, "home row");
+    open_column(&rig, cx);
+    click(&rig, cx, &format!("fav-hub-upload-btn-{id}"));
+    wait_for(&rig, cx, "upload-confirm-submit");
+    let wait = Fault { retry_after: Some("2".to_owned()), ..Fault::new(429, 1).only("files.create") };
+    hub.inject(wait);
+    click(&rig, cx, "upload-confirm-submit");
+    rig.wait(cx, "the upload", |_, _| !asked(&hub, "files.create").is_empty());
+    delete_favorite(&stores(cx), FavoriteType::TapDance, &id).unwrap();
+    // The 429's wait is in real time.
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    rig.wait(cx, "the post to be deleted", |_, _| !asked(&hub, "files.delete").is_empty());
 }

@@ -29,7 +29,7 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use crate::{Error, FrameSize, OuterFrame, frame_between};
 
-pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool)>, Error> {
+pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool) -> bool>, Error> {
     // The closure holds the window, and stays on this thread.
     let window = ns_window(window, main_thread()?)?;
     Ok(Box::new(move |visible| {
@@ -38,6 +38,8 @@ pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn
         } else {
             window.orderOut(None);
         }
+        // AppKit reports no failure, and the window is held here.
+        true
     }))
 }
 

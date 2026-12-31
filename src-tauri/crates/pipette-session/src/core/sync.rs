@@ -16,6 +16,8 @@ const EMPTY_UID: &str = "0x0";
 /// each further one, and the longest it grows to.
 const RETRY_FIRST_MS: u64 = 5_000;
 const RETRY_LONGEST_MS: u64 = 300_000;
+/// How often a download that stays partial is asked for.
+const PARTIAL_TRIES: u32 = 3;
 
 /// Whether cloud sync can run.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,6 +51,8 @@ pub(crate) struct SyncState {
     /// When they are asked for again, and how often they did not complete.
     retry_at: Option<u64>,
     failed: u32,
+    /// How often they came only in part.
+    partial: u32,
     connect: Option<(u64, Step)>,
     background: Option<u64>,
     last_id: u64,
@@ -68,6 +72,7 @@ impl SyncState {
         self.requested_uid = None;
         self.retry_at = None;
         self.failed = 0;
+        self.partial = 0;
         self.connect = None;
         self.background = None;
     }
@@ -122,11 +127,20 @@ impl Core {
     }
 
     /// Until the keyboard's files have been downloaded whole, what is changed
-    /// is made on top of old files, so they are asked for again.
+    /// is made on top of old files, so they are asked for again. A file that
+    /// cannot be taken keeps a pass partial for good: after a few the polling
+    /// sees to the rest.
     fn keyboard_download_ended(&mut self, outcome: SyncOutcome) {
         if outcome == SyncOutcome::Completed {
             self.sync.failed = 0;
+            self.sync.partial = 0;
             return;
+        }
+        if outcome == SyncOutcome::Partial {
+            self.sync.partial += 1;
+            if self.sync.partial >= PARTIAL_TRIES {
+                return;
+            }
         }
         self.sync.requested_uid = None;
         let wait = (RETRY_FIRST_MS << self.sync.failed.min(6)).min(RETRY_LONGEST_MS);

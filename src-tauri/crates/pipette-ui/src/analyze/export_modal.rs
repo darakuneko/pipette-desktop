@@ -145,7 +145,7 @@ impl ExportModal {
                 return;
             };
             // A failed write does not stop the others; the first is told.
-            let written = cx.background_executor().spawn(writes.track(async move {
+            let written = writes.spawn(cx.background_executor(), async move {
                 let mut first = None;
                 for file in files {
                     if let Err(err) = write_user_file(&directory.join(&file.name), file.content.as_bytes()) {
@@ -153,7 +153,7 @@ impl ExportModal {
                     }
                 }
                 first
-            }));
+            });
             let failed = written.await;
             let _ = this.update(cx, |this, cx| match failed {
                 Some(error) => this.failed(error, cx),

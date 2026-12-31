@@ -113,8 +113,8 @@ async fn save_as(cx: &mut AsyncApp, name: String, content: Vec<u8>) -> Result<()
     let chosen = cx.update(|cx| cx.prompt_for_new_path(&start_dir(), Some(&name)));
     match chosen.await {
         // The dialog has asked before a file that exists is taken.
-        Ok(Ok(Some(path))) => cx
-            .background_spawn(writes.track(async move { write_user_file(&path, &content) }))
+        Ok(Ok(Some(path))) => writes
+            .spawn(cx.background_executor(), async move { write_user_file(&path, &content) })
             .await
             .map_err(|err| err.to_string()),
         Ok(Ok(None)) => Ok(()),
@@ -259,8 +259,9 @@ fn import_favorites_file(model: &mut DataModel, origin: u64, number: u64, cx: &m
     cx.spawn(async move |this, cx| {
         let result = match choose(cx).await {
             Ok(Some(path)) => {
-                let import = writes.track(async move { import_from(&stores, &path) });
-                cx.background_spawn(import).await.map(Some).map_err(Failed::File)
+                let import =
+                    writes.spawn(cx.background_executor(), async move { import_from(&stores, &path) });
+                import.await.map(Some).map_err(Failed::File)
             }
             Ok(None) => Ok(None),
             Err(err) => Err(Failed::Dialog(err)),
@@ -297,8 +298,9 @@ fn import_data(model: &mut DataModel, origin: u64, number: u64, cx: &mut Context
     cx.spawn(async move |this, cx| {
         let result = match choose(cx).await {
             Ok(Some(path)) => {
-                let import = writes.track(async move { import_app_data(&stores, &path) });
-                Some(cx.background_spawn(import).await)
+                let import =
+                    writes.spawn(cx.background_executor(), async move { import_app_data(&stores, &path) });
+                Some(import.await)
             }
             Ok(None) => None,
             Err(err) => Some(Err(err)),
@@ -355,12 +357,14 @@ fn store_change_then(
     cx: &mut Context<DataModel>,
 ) {
     let stores = model.stores.clone();
-    let work = pending_writes(cx).track(async move {
-        match tokio::task::spawn_blocking(move || change(&stores)).await {
+    let changed = pending_writes(cx)
+        .spawn_on(&model.services, async move { tokio::task::spawn_blocking(move || change(&stores)).await });
+    let work = async move {
+        match changed.await.and_then(|changed| changed) {
             Ok(result) => result,
             Err(err) => Err(err.to_string()),
         }
-    });
+    };
     model.run(cx, work, move |this, result, cx| {
         match &result {
             Ok(()) => after(cx),

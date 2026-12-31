@@ -460,7 +460,7 @@ impl McpModel {
                         Ok(()) => Exported::Saved(Some(path.to_string_lossy().into_owned())),
                         Err(err) => Exported::Failed(err.to_string()),
                     };
-                    cx.background_spawn(writes.track(async move { write() })).await
+                    writes.spawn(cx.background_executor(), async move { write() }).await
                 }
                 Ok(Ok(None)) => Exported::Cancelled,
                 Ok(Err(err)) => Exported::Failed(err.to_string()),

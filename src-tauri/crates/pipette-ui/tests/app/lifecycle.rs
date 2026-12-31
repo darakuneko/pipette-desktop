@@ -4,11 +4,12 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use gpui_kit::{ElementId, Keystroke, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, ElementId, Keystroke, TestAppContext, VisualTestContext};
 use pipette_session::Connection;
 use pipette_ui::state::os::TrayEvent;
 use pipette_ui::state::{
-    FailureNotice, Inbound, app_state, has_failed, is_quitting, quit_finished, request_quit, window_failed,
+    FailureNotice, Inbound, app_state, failure_told, has_failed, is_quitting, quit_finished, request_quit,
+    window_failed,
 };
 
 use crate::os::Answer;
@@ -332,4 +333,67 @@ fn a_hidden_window_does_not_read_the_keys_for_the_key_tester(cx: &mut TestAppCon
 
     rig.inbound.send(Inbound::Tray(TrayEvent::Show)).unwrap();
     rig.wait(cx, "the key down", |rig, cx| rig.snapshot(cx).matrix.pressed.contains(&(2, 2)));
+}
+
+#[gpui_kit::test]
+fn a_hidden_window_that_cannot_be_shown_gives_way_to_a_new_one(cx: &mut TestAppContext) {
+    let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
+    rig.close_app_window(cx);
+    rig.open_window(cx);
+    let old = cx.update(|cx| pipette_ui::state::main_window(cx)).expect("a window");
+    ask_to_close(&rig, cx);
+    rig.os.refused.set(Some(true));
+    rig.inbound.send(Inbound::Tray(TrayEvent::Show)).unwrap();
+    idle(cx, |cx| cx.update(|cx| cx.windows().len() == 1 && pipette_ui::state::main_window(cx) != Some(old)));
+    assert!(!cx.update(|cx| pipette_ui::state::is_hidden(cx)));
+    assert!(!cx.update(|cx| is_quitting(cx)));
+}
+
+#[gpui_kit::test]
+fn a_window_that_cannot_be_hidden_stays_on_the_screen(cx: &mut TestAppContext) {
+    let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
+    rig.close_app_window(cx);
+    rig.open_window(cx);
+    rig.os.refused.set(Some(false));
+    ask_to_close(&rig, cx);
+    idle(cx, |cx| cx.update(|cx| !pipette_ui::state::is_hidden(cx)));
+    assert_eq!(*rig.os.visible.borrow(), [false, true]);
+    assert_eq!(cx.update(|cx| cx.windows().len()), 1);
+}
+
+#[gpui_kit::test]
+fn a_window_opened_by_a_later_start_keeps_the_app_after_the_first_failed(cx: &mut TestAppContext) {
+    let mut rig = start_without_window(cx);
+    // What closing the dialog about the first window runs.
+    rig.open_window(cx);
+    cx.update(failure_told);
+    assert!(!cx.update(|cx| is_quitting(cx)));
+    assert!(!cx.update(|cx| has_failed(cx)));
+
+    rig.close_app_window(cx);
+    cx.update(failure_told);
+    assert!(cx.update(|cx| is_quitting(cx)));
+}
+
+#[gpui_kit::test]
+fn a_window_in_full_screen_leaves_it_before_it_is_hidden(cx: &mut TestAppContext) {
+    let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
+    rig.close_app_window(cx);
+    rig.open_window(cx);
+    let window = cx.update(|cx| pipette_ui::state::main_window(cx)).expect("a window");
+    let full_screen =
+        |cx: &mut TestAppContext| cx.update_window(window, |_, window, _| window.is_fullscreen()).unwrap();
+    cx.update_window(window, |_, window, _| window.toggle_fullscreen()).unwrap();
+    assert!(full_screen(cx));
+
+    ask_to_close(&rig, cx);
+    assert!(!full_screen(cx));
+    assert!(rig.os.visible.borrow().is_empty(), "the animation is waited for");
+    cx.executor().advance_clock(std::time::Duration::from_secs(2));
+    cx.run_until_parked();
+    assert_eq!(*rig.os.visible.borrow(), [false]);
+
+    rig.inbound.send(Inbound::Tray(TrayEvent::Show)).unwrap();
+    idle(cx, |cx| full_screen(cx));
+    assert_eq!(*rig.os.visible.borrow(), [false, true]);
 }

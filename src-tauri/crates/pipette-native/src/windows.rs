@@ -77,7 +77,7 @@ pub(crate) fn set_always_on_top(window: &impl HasWindowHandle, on: bool) -> Resu
     Ok(())
 }
 
-pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool)>, Error> {
+pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool) -> bool>, Error> {
     let hwnd = hwnd(window)?;
     // The closure holds a raw pointer, so it stays on this thread.
     Ok(Box::new(move |visible| {
@@ -85,15 +85,18 @@ pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn
         // on a window that exists, on the thread that owns it (checked above).
         unsafe {
             if IsWindow(hwnd) == 0 {
-                return;
+                return false;
             }
             let command = match (visible, IsIconic(hwnd) != 0) {
                 (false, _) => SW_HIDE,
                 (true, true) => SW_RESTORE,
                 (true, false) => SW_SHOW,
             };
+            // Its result is the visibility before, not an error: a window
+            // that exists is shown and hidden.
             ShowWindow(hwnd, command);
         }
+        true
     }))
 }
 

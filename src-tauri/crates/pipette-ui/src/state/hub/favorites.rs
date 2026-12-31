@@ -25,12 +25,15 @@ use crate::state::packs::Message;
 pub const FALLBACK_VIAL_PROTOCOL: u32 = 6;
 
 /// What can be done with a saved favorite's post.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FavoriteAction {
     Upload(Upload),
     /// Writes the post again, or replaces it when its visibility asks for a
-    /// new one.
-    Update(Upload),
+    /// new one. `shown` is the link that was asked about.
+    Update {
+        upload: Upload,
+        shown: HubLink,
+    },
     Remove,
 }
 
@@ -217,12 +220,14 @@ impl Post {
         })))
     }
 
+    /// Uploads a post for the favorite; one that the favorite does not come to
+    /// link, having gone meanwhile, is deleted again.
     async fn upload(&self, upload: Upload) -> Done {
-        let fail = |error| Failure { error, fallback: "hub.uploadFailed" };
-        if let Some(link) = self.create(upload).await.map_err(fail)? {
-            self.store.link(&self.id, &link);
-        }
-        Ok("hub.uploadSuccess")
+        let fallback = "hub.uploadFailed";
+        let fail = |error| Failure { error, fallback };
+        let Some(link) = self.create(upload).await.map_err(fail)? else { return Ok("hub.uploadSuccess") };
+        let replaced = replace_link(self.hub.token(), &self.store, &self.id, None, &link).await;
+        replacement(replaced, "hub.uploadSuccess", fallback)
     }
 
     async fn update(&self, current: &HubLink, upload: Upload) -> Done {
@@ -251,9 +256,17 @@ impl Post {
     async fn run(mut self, action: FavoriteAction) -> Option<Done> {
         let (label, current) = self.store.find(&self.id)?;
         self.label = label;
+        // Nothing is sent when what was asked about has changed meanwhile.
+        let changed = |fallback| Some(Err(Failure { error: String::new(), fallback }));
         match action {
-            FavoriteAction::Upload(upload) => Some(self.upload(upload).await),
-            FavoriteAction::Update(upload) => Some(self.update(&current?, upload).await),
+            FavoriteAction::Upload(upload) => match current {
+                Some(_) => changed("hub.uploadFailed"),
+                None => Some(self.upload(upload).await),
+            },
+            FavoriteAction::Update { upload, shown } if current.as_ref() == Some(&shown) => {
+                Some(self.update(&shown, upload).await)
+            }
+            FavoriteAction::Update { .. } => changed("hub.updateFailed"),
             FavoriteAction::Remove => Some(self.remove(&current?).await),
         }
     }
@@ -269,13 +282,14 @@ pub fn ask_upload(
     current: Option<&HubLink>,
     cx: &mut App,
 ) {
+    let shown = current.cloned();
     let current = current.map(|link| match link {
         HubLink::Public(_) => Visibility::Public,
         HubLink::Private(_) => Visibility::Private,
     });
     let reply = move |upload, cx: &mut App| {
-        let action = match current {
-            Some(_) => FavoriteAction::Update(upload),
+        let action = match shown {
+            Some(shown) => FavoriteAction::Update { upload, shown },
             None => FavoriteAction::Upload(upload),
         };
         hub.update(cx, |hub, cx| hub.run_favorite(ty, &id, protocol, action, cx));

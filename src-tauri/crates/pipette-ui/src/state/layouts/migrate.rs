@@ -108,8 +108,9 @@ impl LayoutsModel {
                 }
                 let (to, of, id, keyboard_of) =
                     (stores.clone(), uid.clone(), layout.id.clone(), Arc::clone(&keyboard));
-                let upgraded = writes.track(async move { upgrade(&to, &of, &id, &keyboard_of) });
-                if !cx.background_spawn(upgraded).await {
+                let upgraded = writes
+                    .spawn(cx.background_executor(), async move { upgrade(&to, &of, &id, &keyboard_of) });
+                if !upgraded.await {
                     continue;
                 }
                 done += 1;

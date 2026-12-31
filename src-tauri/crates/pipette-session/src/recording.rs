@@ -194,6 +194,20 @@ impl Recording {
         self.frame(&pressed, keyboard, Taking::Note, recorder, now_ms);
     }
 
+    /// Takes `pressed` as the keys down now without recording any change
+    /// from the frame before: what happened in between was not seen. Presses
+    /// seen before are emitted.
+    pub(crate) fn rebase(
+        &mut self,
+        pressed: &BTreeSet<MatrixKey>,
+        keyboard: &FrameKeyboard<'_>,
+        recorder: &dyn TypingRecorder,
+        now_ms: u64,
+    ) {
+        self.reset(recorder, now_ms);
+        self.frame(pressed, keyboard, Taking::Note, recorder, now_ms);
+    }
+
     /// One polled frame.
     pub(crate) fn frame(
         &mut self,

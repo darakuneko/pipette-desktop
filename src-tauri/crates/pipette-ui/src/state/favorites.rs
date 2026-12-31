@@ -280,7 +280,7 @@ impl FavoritesModel {
         done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     ) {
         let stores = self.stores.clone();
-        let task = cx.background_spawn(pending_writes(cx).track(async move { op(&stores) }));
+        let task = pending_writes(cx).spawn(cx.background_executor(), async move { op(&stores) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| done(this, result, cx));
@@ -467,7 +467,7 @@ impl FavoritesModel {
                                     .map(|()| true)
                                     .map_err(|e| e.to_string())
                             };
-                            cx.background_spawn(writes.track(async move { write() })).await
+                            writes.spawn(cx.background_executor(), async move { write() }).await
                         }
                         Ok(Ok(None)) => Ok(false),
                         Ok(Err(err)) => Err(err.to_string()),
@@ -521,7 +521,7 @@ impl FavoritesModel {
                         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
                         work(&stores, &String::from_utf8_lossy(&bytes)).map(Some)
                     };
-                    cx.background_spawn(writes.track(async move { read() })).await
+                    writes.spawn(cx.background_executor(), async move { read() }).await
                 }
                 Ok(None) => Ok(None),
                 Err(err) => Err(err),

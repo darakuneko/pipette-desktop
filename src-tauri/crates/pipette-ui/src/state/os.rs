@@ -18,6 +18,9 @@ pub struct OsHooks {
     pub autostart: Box<dyn Fn(bool)>,
     /// How to hide a window and show it again; `None` when it cannot be.
     pub visibility: Hider,
+    /// A window in full screen is taken out of it before it is hidden, and
+    /// put back when shown: macOS leaves an empty space behind otherwise.
+    pub leaves_full_screen_to_hide: bool,
 }
 
 /// The tray icon. What becomes of it arrives as [`TrayEvent`]s on the inbound
@@ -50,6 +53,7 @@ impl OsHooks {
             tray: system_tray(backend.inbound(), backend.runtime()),
             autostart: Box::new(move |enabled| super::autostart::apply(enabled, &user_data)),
             visibility: Rc::new(window_visibility::of),
+            leaves_full_screen_to_hide: cfg!(target_os = "macos"),
         }
     }
 }

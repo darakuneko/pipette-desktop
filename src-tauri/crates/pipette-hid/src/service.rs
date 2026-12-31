@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Device enumeration, connection and serialized 32-byte packet I/O.
 
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use pipette_protocol::{MSG_LEN, Report, pad_report};
+use pipette_protocol::{CMD_VIA_GET_PROTOCOL_VERSION, MSG_LEN, Report, pad_report};
 use pipette_virtual_device::{VirtualDevice, VirtualDeviceController, VirtualDeviceMode};
 
 use crate::backend::{HidBackend, HidHandle, RawDeviceInfo};
@@ -16,6 +17,7 @@ use crate::constants::{
 use crate::device_info::DeviceInfo;
 use crate::error::HidError;
 use crate::hidapi_backend::HidapiBackend;
+use crate::owed::Owed;
 use crate::packet_log::{Direction, log_packet, packet_logging_from_env};
 use crate::probe::ProbeSlot;
 use crate::timing::Timing;
@@ -23,6 +25,15 @@ use crate::virtual_backend::{DeviceBackends, VirtualBackend};
 use pipette_fifo::FifoLock;
 
 const READ_BUFFER_LEN: usize = 256;
+
+/// A write that failed after this long timed out: the keyboard is not taking
+/// reports (hidraw waits 5 s, hidapi on Windows 1 s). One to a handle that
+/// has gone fails at once.
+const WRITE_TIMED_OUT_MS: u64 = 500;
+
+/// The most reports read away at once, so a device that keeps sending cannot
+/// hold a request up for ever.
+const DRAIN_LIMIT: usize = 64;
 
 type Packet = [u8; MSG_LEN + 1];
 
@@ -64,6 +75,22 @@ pub struct HidService {
     log_packets: bool,
     /// The temporary handle of a probe, next to the main connection.
     probe: ProbeSlot,
+    /// The answers each keyboard still owes. A request to one that owes any
+    /// is not sent until it has caught up. Kept across a close and open, as
+    /// the keyboard's queue is, and dropped when the keyboard goes.
+    owed: Owed,
+    /// Numbers the questions whether the keyboard has caught up.
+    catch_ups: AtomicU64,
+}
+
+/// How asking a keyboard to catch up ended.
+enum CatchUp {
+    /// Everything sent before has been answered.
+    Done,
+    /// Nothing has come for the time of one answer.
+    Quiet,
+    /// The keyboard takes no more reports.
+    Full,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -86,19 +113,21 @@ fn log_open_failure(vendor_id: u16, product_id: u16, err: &HidError) {
     log::error!("Failed to open HID device 0x{vendor_id:04x}:0x{product_id:04x}: {err}");
 }
 
-/// Writes `packet` and reads the response once, waiting HID_TIMEOUT_MS.
-/// `None` is an empty read (the timeout passed), kept apart from every error
-/// the handle returns: only an empty read is ever retried. Every exchange,
-/// the main connection's and the probe's, goes through here.
-fn write_and_read_once(handle: &dyn HidHandle, packet: &Packet) -> Result<Option<Report>, HidError> {
-    handle.write(packet)?;
+/// Reads one report, waiting `timeout_ms`; `None` when none has come.
+fn read_once(handle: &dyn HidHandle, timeout_ms: i32) -> Result<Option<Report>, HidError> {
     // Larger than any report, so the length read is the report's own length
     // and normalize_response sees what the device sent.
     let mut buf = [0u8; READ_BUFFER_LEN];
-    match handle.read_timeout(&mut buf, HID_TIMEOUT_MS)? {
+    match handle.read_timeout(&mut buf, timeout_ms)? {
         0 => Ok(None),
         read => Ok(Some(normalize_response(&buf[..read]))),
     }
+}
+
+/// Whether `report` holds the start of `question` at a later packet of 8
+/// bytes: the keyboard took the question after bytes it had kept.
+fn moved_along(report: &Report, question: &Report) -> bool {
+    [8, 16, 24].iter().any(|&at| report[at..] == question[..MSG_LEN - at])
 }
 
 /// Report ID 0 followed by the zero-padded 32-byte report.
@@ -135,6 +164,8 @@ impl HidService {
             io_queue: FifoLock::default(),
             log_packets: packet_logging_from_env(),
             probe: ProbeSlot::default(),
+            owed: Owed::default(),
+            catch_ups: AtomicU64::new(0),
         }
     }
 
@@ -155,7 +186,13 @@ impl HidService {
     /// the virtual device, without enumerating hardware; in `Append` mode the
     /// virtual device is appended after the real ones.
     pub fn list_devices(&self) -> Result<Vec<DeviceInfo>, HidError> {
-        Ok(self.backend.enumerate()?.into_iter().map(DeviceInfo::from).collect())
+        Ok(self.enumerate()?.into_iter().map(DeviceInfo::from).collect())
+    }
+
+    fn enumerate(&self) -> Result<Vec<RawDeviceInfo>, HidError> {
+        let listed = self.backend.enumerate()?;
+        self.owed.keep(&listed.iter().map(|d| d.path.as_c_str()).collect::<Vec<_>>());
+        Ok(listed)
     }
 
     /// Close whatever is open, then open the first Vial interface matching
@@ -177,7 +214,7 @@ impl HidService {
 
     /// The interfaces of [`HidService::list_devices`] with their paths.
     pub fn list_interfaces(&self) -> Result<Vec<Interface>, HidError> {
-        let listed = self.backend.enumerate()?;
+        let listed = self.enumerate()?;
         Ok(listed
             .into_iter()
             .map(|raw| Interface { path: raw.path.clone(), info: DeviceInfo::from(raw) })
@@ -194,6 +231,7 @@ impl HidService {
             log_open_failure(vendor_id, product_id, err);
         })?;
         if !listed.iter().any(|raw| interface.is(raw)) {
+            self.owed.settled(&interface.path);
             return Ok(false);
         }
         self.open_found(interface.path.clone(), vendor_id, product_id)
@@ -232,8 +270,14 @@ impl HidService {
 
     /// Send one report (zero-padded to 32 bytes) and wait for the response.
     /// Requests are served one at a time in arrival order. A read that times
-    /// out is retried (write included) up to HID_RETRY_COUNT times; any other
-    /// error fails at once.
+    /// out is retried (write included) up to HID_RETRY_COUNT times. A write
+    /// that times out ends the request with [`HidError::ReadTimeout`]: the
+    /// keyboard is busy, not gone. Any other error fails at once.
+    ///
+    /// The response is that of this report: what lay in the input is read
+    /// away first, and after a report went unanswered the keyboard is first
+    /// asked a question only this call can know the answer to, everything
+    /// before which is read away. The report is not written until then.
     pub fn send_receive(&self, data: &[u8]) -> Result<Report, HidError> {
         self.send_receive_while(data, &mut |_| true)
     }
@@ -246,11 +290,28 @@ impl HidService {
         data: &[u8],
         again: &mut dyn FnMut(u32) -> bool,
     ) -> Result<Report, HidError> {
-        self.exchange(data, |handle, packet| {
+        self.exchange(data, |handle, path, packet| {
+            let mut behind = self.owed.behind(path) || self.owed.distrusted(path);
+            self.drain(handle, path)?;
             for attempt in 0..HID_RETRY_COUNT {
-                if let Some(report) = write_and_read_once(handle, packet)? {
-                    log_packet(self.log_packets, Direction::Rx, &report);
-                    return Ok(report);
+                if behind {
+                    match self.catch_up(handle, path)? {
+                        CatchUp::Done => behind = false,
+                        CatchUp::Quiet => {}
+                        CatchUp::Full => break,
+                    }
+                }
+                if !behind {
+                    if !self.write(handle, path, packet)? {
+                        break;
+                    }
+                    self.owed.wrote(path);
+                    // A report written twice is answered twice, and the
+                    // second answer stays owed.
+                    if let Some(report) = self.read(handle, path, HID_TIMEOUT_MS)? {
+                        log_packet(self.log_packets, Direction::Rx, &report);
+                        return Ok(report);
+                    }
                 }
                 if attempt + 1 == HID_RETRY_COUNT || !again(attempt + 1) {
                     break;
@@ -261,10 +322,143 @@ impl HidService {
         })
     }
 
+    /// Reads one report and takes it off what the keyboard owes.
+    fn read(&self, handle: &dyn HidHandle, path: &CStr, timeout_ms: i32) -> Result<Option<Report>, HidError> {
+        let report = read_once(handle, timeout_ms)?;
+        if let Some(report) = &report {
+            self.owed.read(path, report);
+        }
+        Ok(report)
+    }
+
+    /// Reads away, without waiting, what lies in the input: none of it can
+    /// answer a report not yet written.
+    fn drain(&self, handle: &dyn HidHandle, path: &CStr) -> Result<(), HidError> {
+        for _ in 0..DRAIN_LIMIT {
+            if self.read(handle, path, 0)?.is_none() {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes `packet`; `false` when the write timed out.
+    fn write(&self, handle: &dyn HidHandle, path: &CStr, packet: &Packet) -> Result<bool, HidError> {
+        let started = (self.timing.now_ms)();
+        match handle.write(packet) {
+            Ok(_) => Ok(true),
+            Err(err) if (self.timing.now_ms)().saturating_sub(started) >= WRITE_TIMED_OUT_MS => {
+                log::warn!("The keyboard did not take a report: {err}");
+                self.owed.unsure(path);
+                Ok(false)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    /// Asks for the protocol version with a number of its own behind it, and
+    /// reads away everything up to that answer: the keyboard answers in the
+    /// order asked, so nothing written before is still to come then. The
+    /// question changes nothing on the keyboard.
+    ///
+    /// A firmware that does not send the number back has caught up once as
+    /// many answers have come as were owed, or after three questions in a row
+    /// each answered, and then nothing for the time of two. The last answer
+    /// must be that of the version. Where the count is reached without one,
+    /// or an answer holds the question moved along (a keyboard that kept part
+    /// of an earlier report, as V-USB does of a write that timed out),
+    /// nothing more is written to the keyboard: what it would take it for is
+    /// unknown.
+    fn catch_up(&self, handle: &dyn HidHandle, path: &CStr) -> Result<CatchUp, HidError> {
+        if self.owed.distrusted(path) {
+            // As a keyboard that says nothing.
+            (self.timing.sleep)(Duration::from_millis(u64::from(HID_TIMEOUT_MS.unsigned_abs())));
+            return Ok(CatchUp::Quiet);
+        }
+        let mut question = [0u8; MSG_LEN];
+        question[0] = CMD_VIA_GET_PROTOCOL_VERSION;
+        // Bytes 1 and 2 take the version; the rest tells this question from
+        // every other, one of an earlier run included.
+        question[3..11].copy_from_slice(&(self.timing.now_ms)().to_le_bytes());
+        question[11..19].copy_from_slice(&self.catch_ups.fetch_add(1, Ordering::SeqCst).to_le_bytes());
+        question[19..23].copy_from_slice(b"sync");
+        if !self.write(handle, path, &packet(&question))? {
+            return Ok(CatchUp::Full);
+        }
+        self.owed.asked(path, question);
+        let (mut quiet, mut last) = (0, None::<Report>);
+        for _ in 0..DRAIN_LIMIT {
+            if let Some(report) = read_once(handle, HID_TIMEOUT_MS)? {
+                if self.owed.read(path, &report) {
+                    return Ok(CatchUp::Done);
+                }
+                if moved_along(&report, &question) {
+                    log::warn!("The keyboard is out of step with what it is sent");
+                    self.owed.distrust(path);
+                    return Ok(CatchUp::Quiet);
+                }
+                (quiet, last) = (0, Some(report));
+                continue;
+            }
+            let count = self.owed.count(path);
+            let version = last.is_some_and(|r| r[0] == CMD_VIA_GET_PROTOCOL_VERSION && r[1..3] != [0, 0]);
+            if count != 0 && !version {
+                break;
+            }
+            quiet += 1;
+            if quiet < 2 {
+                continue;
+            }
+            if !version {
+                log::warn!("The keyboard answers, but not what it was asked last");
+                self.owed.distrust(path);
+            } else if count == 0 || self.owed.quiet_answer(path) >= 3 {
+                self.owed.settled(path);
+                return Ok(CatchUp::Done);
+            }
+            return Ok(CatchUp::Quiet);
+        }
+        self.owed.unanswered(path);
+        if last.is_some() {
+            log::warn!("The keyboard answers, but not what it was asked last");
+        }
+        Ok(CatchUp::Quiet)
+    }
+
+    /// Looks into the input, without sending or waiting, for the answer to
+    /// the question whether the open keyboard has caught up; `true` when it
+    /// was found just now.
+    pub fn caught_up(&self) -> bool {
+        let _turn = self.io_queue.acquire();
+        let Some((handle, path)) = self.open_handle() else { return false };
+        if !self.owed.open_question(&path) {
+            return false;
+        }
+        for _ in 0..DRAIN_LIMIT {
+            match read_once(handle.as_ref(), 0) {
+                Ok(Some(report)) if self.owed.read(&path, &report) => return true,
+                Ok(Some(_)) => {}
+                Ok(None) | Err(_) => break,
+            }
+        }
+        false
+    }
+
+    fn open_handle(&self) -> Option<(Arc<dyn HidHandle>, CString)> {
+        lock(&self.open_device).as_ref().map(|d| (Arc::clone(&d.handle), d.path.clone()))
+    }
+
     /// Send one report without waiting for a response, in the same queue as
     /// [`HidService::send_receive`].
     pub fn send(&self, data: &[u8]) -> Result<(), HidError> {
-        self.exchange(data, |handle, packet| handle.write(packet).map(drop))
+        self.exchange(data, |handle, path, packet| {
+            if self.owed.distrusted(path) {
+                return Err(HidError::ReadTimeout);
+            }
+            handle.write(packet)?;
+            self.owed.wrote(path);
+            Ok(())
+        })
     }
 
     /// True while a device is open and still enumerated. A device that has
@@ -276,6 +470,7 @@ impl HidService {
         let present = self.backend.is_present(&path)?;
         if !present {
             self.close_device();
+            self.owed.settled(&path);
         }
         Ok(present)
     }
@@ -334,15 +529,26 @@ impl HidService {
 
     /// Sends one report (zero-padded to 32 bytes) over the probe handle `id`
     /// and reads the response once, waiting HID_TIMEOUT_MS; an empty read is
-    /// [`HidError::ProbeReadTimeout`].
+    /// [`HidError::ProbeReadTimeout`]. The response is that of this report, as
+    /// with [`HidService::send_receive`].
     /// No retries and no packet logs; probe requests do not queue behind the
     /// main connection's.
     pub fn probe_send_receive(&self, id: u32, data: &[u8]) -> Result<Report, HidError> {
         if data.len() > MSG_LEN {
             return Err(HidError::DataTooLong { max: MSG_LEN });
         }
-        let handle = self.probe.handle(id).ok_or(HidError::ProbeNotOpen)?;
-        write_and_read_once(handle.as_ref(), &packet(data))?.ok_or(HidError::ProbeReadTimeout)
+        let (handle, path) = self.probe.handle(id).ok_or(HidError::ProbeNotOpen)?;
+        let handle = handle.as_ref();
+        let behind = self.owed.behind(&path) || self.owed.distrusted(&path);
+        self.drain(handle, &path)?;
+        if behind && !matches!(self.catch_up(handle, &path)?, CatchUp::Done) {
+            return Err(HidError::ProbeReadTimeout);
+        }
+        if !self.write(handle, &path, &packet(data))? {
+            return Err(HidError::ProbeReadTimeout);
+        }
+        self.owed.wrote(&path);
+        self.read(handle, &path, HID_TIMEOUT_MS)?.ok_or(HidError::ProbeReadTimeout)
     }
 
     /// Closes the probe handle `id`; nothing when it is no longer the open one.
@@ -363,17 +569,16 @@ impl HidService {
     fn exchange<R>(
         &self,
         data: &[u8],
-        io: impl FnOnce(&dyn HidHandle, &Packet) -> Result<R, HidError>,
+        io: impl FnOnce(&dyn HidHandle, &CStr, &Packet) -> Result<R, HidError>,
     ) -> Result<R, HidError> {
         if data.len() > MSG_LEN {
             return Err(HidError::DataTooLong { max: MSG_LEN });
         }
         let _turn = self.io_queue.acquire();
-        let handle =
-            lock(&self.open_device).as_ref().map(|d| Arc::clone(&d.handle)).ok_or(HidError::NotOpen)?;
+        let (handle, path) = self.open_handle().ok_or(HidError::NotOpen)?;
         let packet = packet(data);
         // Once per request, retries included, without the report ID.
         log_packet(self.log_packets, Direction::Tx, &packet[1..]);
-        io(handle.as_ref(), &packet)
+        io(handle.as_ref(), &path, &packet)
     }
 }

@@ -15,7 +15,7 @@ use pipette_hub::private::upload_private_post;
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_data::vil_file::VilFile;
 use pipette_keyboard_stores::{
-    StoreContext, list_snapshots, set_snapshot_hub_post_id, set_snapshot_hub_private,
+    StoreContext, linked_hub_posts, list_snapshots, set_snapshot_hub_post_id, set_snapshot_hub_private,
 };
 use pipette_services::hub::Hub;
 
@@ -93,8 +93,11 @@ pub struct LayoutTarget {
 pub enum LayoutAction {
     Upload(Upload),
     /// Writes the post again, or replaces it when its visibility asks for a
-    /// new one.
-    Update(Upload),
+    /// new one. `shown` is the link that was asked about.
+    Update {
+        upload: Upload,
+        shown: HubLink,
+    },
     Remove,
     /// Deletes the post of the layout's title and uploads a new one.
     Reupload(String),
@@ -135,62 +138,36 @@ pub struct LayoutRows {
 
 impl LayoutRows {
     /// The link a saved layout shows: its own, or else the public post of its
-    /// label that no saved layout links (`linked`, [`linked_posts`]).
+    /// label that no saved entry links (`linked`).
     pub fn shown(&self, label: &str, own: Option<&HubLink>, linked: Taken) -> Option<HubLink> {
         shown_link(&self.keyboard_posts, label, own, linked)
     }
 
-    /// The post of the label and keyboard, linked by no saved layout, of a
+    /// The post of the label and keyboard, linked by no saved entry, of a
     /// layout that shows none.
     pub fn orphan(&self, label: &str, device: &str, linked: Taken) -> Option<&MyPost> {
         let linked = linked?;
         self.my_posts
             .iter()
+            .filter(|post| of_a_layout(post))
             .find(|post| post.title == label && post.keyboard == device && !linked.contains(&post.id))
     }
 }
 
-/// The public posts that saved layouts link; `None` while it is not known,
-/// when no post is taken for a layout by its title.
-pub type Taken<'a> = Option<&'a HashSet<String>>;
-
-/// The public posts the saved layouts of every stored keyboard link, each
-/// with its keyboard's uid; `None` when a list cannot be read. A keyboard of
-/// the same model lists its posts under the same name, so a post found by its
-/// title may be another keyboard's.
-pub(in crate::state) fn linked_posts(stores: &StoreContext) -> Option<Vec<(String, String)>> {
-    let dirs = match std::fs::read_dir(stores.sync_dir().join("keyboards")) {
-        Ok(dirs) => dirs,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
-        Err(err) => {
-            log::warn!("[hub] the stored keyboards could not be listed: {err}");
-            return None;
-        }
-    };
-    let mut linked = Vec::new();
-    for dir in dirs {
-        let dir =
-            dir.inspect_err(|err| log::warn!("[hub] a stored keyboard could not be read: {err}")).ok()?;
-        if !dir.path().is_dir() {
-            continue;
-        }
-        let uid = dir.file_name().to_string_lossy().into_owned();
-        let entries = list_snapshots(stores, &uid)
-            .inspect_err(|err| log::warn!("[hub] the saved layouts could not be listed: {err}"))
-            .ok()?;
-        for entry in &entries {
-            if let Some(HubLink::Public(post)) = link_of(entry) {
-                linked.push((uid.clone(), post));
-            }
-        }
-    }
-    Some(linked)
+/// Whether `post` may be a saved layout's: the posts of favorites and of
+/// Analyze conditions are of other kinds.
+fn of_a_layout(post: &MyPost) -> bool {
+    post.kind.is_empty() || post.kind == "keyboard"
 }
+
+/// The public posts that saved entries link ([`linked_hub_posts`]); `None`
+/// while it is not known, when no post is taken for a layout by its title.
+pub type Taken<'a> = Option<&'a HashSet<String>>;
 
 fn shown_link(posts: &[MyPost], label: &str, own: Option<&HubLink>, linked: Taken) -> Option<HubLink> {
     own.cloned().or_else(|| {
         let linked = linked?;
-        let mut titled = posts.iter().filter(|post| post.title == label);
+        let mut titled = posts.iter().filter(|post| post.title == label && of_a_layout(post));
         titled.find(|post| !linked.contains(&post.id)).map(|post| HubLink::Public(post.id.clone()))
     })
 }
@@ -242,17 +219,18 @@ impl Layouts {
 }
 
 impl Entries for Layouts {
-    /// The layouts of the keyboard, and one entry for each public post a
-    /// layout of another keyboard links, so that no such post is deleted.
+    /// The layouts of the keyboard, and one entry for each public post that a
+    /// layout of another keyboard, a condition or a favorite links, so that no
+    /// such post is deleted.
     fn list(&self) -> Option<Vec<Linked>> {
-        let linked = linked_posts(&self.stores)?;
+        let linked = linked_hub_posts(&self.stores)?;
         let taken: HashSet<String> = linked.iter().map(|(_, post)| post.clone()).collect();
         let layout = |(id, label, own): (String, String, Option<HubLink>)| {
             let shown = shown_link(&self.posts, &label, own.as_ref(), Some(&taken));
             Linked { id, own, shown }
         };
         let mut entries: Vec<Linked> = self.read()?.into_iter().map(layout).collect();
-        let others = linked.into_iter().filter(|(uid, _)| *uid != self.uid);
+        let others = linked.into_iter().filter(|(uid, _)| uid.as_ref() != Some(&self.uid));
         entries.extend(others.map(|(_, post)| {
             let link = HubLink::Public(post);
             Linked { id: String::new(), own: Some(link.clone()), shown: Some(link) }
@@ -312,11 +290,13 @@ impl Job {
         })))
     }
 
+    /// Uploads a post for the layout; one that the layout does not come to
+    /// link, having gone meanwhile, is deleted again.
     async fn upload(&self, upload: Upload) -> Done {
-        if let Some(link) = self.create(upload, "hub.uploadFailed").await? {
-            self.layouts.link(&self.id, &link);
-        }
-        Ok("hub.uploadSuccess")
+        let fallback = "hub.uploadFailed";
+        let Some(link) = self.create(upload, fallback).await? else { return Ok("hub.uploadSuccess") };
+        let replaced = replace_link(self.hub.token(), &self.layouts, &self.id, None, &link).await;
+        replacement(replaced, "hub.uploadSuccess", fallback)
     }
 
     /// Writes the post `post` again.
@@ -368,32 +348,78 @@ impl Job {
         replacement(replaced, "hub.uploadSuccess", fallback)
     }
 
+    /// Whether no saved entry links `post`; `false` when that cannot be
+    /// known.
+    fn free(&self, post: &str) -> bool {
+        linked_hub_posts(&self.layouts.stores)
+            .is_some_and(|linked| linked.iter().all(|(_, other)| other != post))
+    }
+
+    /// Whether the layout, which links `own`, may still write `post`.
+    fn may_write(&self, post: &str, own: Option<&HubLink>) -> bool {
+        match own {
+            Some(own) => matches!(own, HubLink::Public(linked) if linked == post),
+            None => self.free(post),
+        }
+    }
+
+    /// Does `action`, unless what it was asked about has changed meanwhile:
+    /// then nothing is sent, and `true` asks for the lists to be read again.
     /// `None` when the layout is gone, or has no post to work on.
-    async fn run(self, action: LayoutAction) -> Option<Done> {
+    async fn run(self, action: LayoutAction) -> Option<(Done, bool)> {
         let entries = self.layouts.read()?;
-        let (_, _, own) = entries.into_iter().find(|(id, ..)| *id == self.id)?;
-        let shown = self.layouts.list()?.into_iter().find(|entry| entry.id == self.id);
-        let current = shown.and_then(|entry| entry.shown);
-        Some(match action {
-            LayoutAction::Upload(upload) => self.upload(upload).await,
-            LayoutAction::Update(upload) => self.update(&current?, own.is_some(), upload).await,
+        let (_, label, own) = entries.into_iter().find(|(id, ..)| *id == self.id)?;
+        let changed = |fallback| Some((Err(Failure { error: String::new(), fallback }), true));
+        let done = match action {
+            LayoutAction::Upload(upload) => {
+                if own.is_some() {
+                    return changed("hub.uploadFailed");
+                }
+                self.upload(upload).await
+            }
+            LayoutAction::Update { upload, shown } => {
+                let linked = linked_hub_posts(&self.layouts.stores)
+                    .map(|linked| linked.into_iter().map(|(_, post)| post).collect::<HashSet<_>>());
+                let current = shown_link(&self.layouts.posts, &label, own.as_ref(), linked.as_ref());
+                if current.as_ref() != Some(&shown) {
+                    return changed("hub.updateFailed");
+                }
+                self.update(&shown, own.is_some(), upload).await
+            }
             // Only the layout's own post goes.
             LayoutAction::Remove => self.remove(&own?).await,
-            LayoutAction::Reupload(orphan) => self.reupload(HubLink::Public(orphan)).await,
+            LayoutAction::Reupload(orphan) => {
+                if own.is_some() || !self.free(&orphan) {
+                    return changed("hub.uploadFailed");
+                }
+                self.reupload(HubLink::Public(orphan)).await
+            }
             LayoutAction::DeleteOrphan(orphan) => {
+                if !self.free(&orphan) {
+                    return changed("hub.removeFailed");
+                }
                 if self.hub.token().delete(&HubLink::Public(orphan)).await {
                     Ok("hub.removeSuccess")
                 } else {
                     Err(Failure { error: String::new(), fallback: "hub.removeFailed" })
                 }
             }
-            LayoutAction::Push(post) => self.push(&post).await,
+            LayoutAction::Push(post) => {
+                if !self.may_write(&post, own.as_ref()) {
+                    return changed("hub.updateFailed");
+                }
+                self.push(&post).await
+            }
             LayoutAction::Rename { post, label } => {
+                if !self.may_write(&post, own.as_ref()) {
+                    return changed("hub.renameFailed");
+                }
                 let answer = patch_post(self.hub.token(), Some(&post), Some(&label)).await;
                 let fail = |error| Failure { error, fallback: "hub.renameFailed" };
                 outcome(answer).map(|_| "hub.hubSynced").map_err(fail)
             }
-        })
+        };
+        Some((done, false))
     }
 }
 
@@ -408,13 +434,14 @@ pub fn ask_layout_upload(
     cx: &mut App,
 ) {
     let public_only = current.is_some() && !own;
+    let shown = current.cloned();
     let current = current.map(|link| match link {
         HubLink::Public(_) => Visibility::Public,
         HubLink::Private(_) => Visibility::Private,
     });
     let reply = move |upload, cx: &mut App| {
-        let action = match current {
-            Some(_) => LayoutAction::Update(upload),
+        let action = match shown {
+            Some(shown) => LayoutAction::Update { upload, shown },
             None => LayoutAction::Upload(upload),
         };
         hub.update(cx, |hub, cx| hub.run_layout(target, action, cx));
@@ -465,10 +492,12 @@ impl HubModel {
                 log::error!("[hub] a layout's action ended without an outcome: {err}");
                 None
             });
+            let changed = done.as_ref().is_some_and(|(_, changed)| *changed);
+            let done = done.map(|(done, _)| done);
             let _ = this.update(cx, |this, cx| {
                 this.layouts.busy = None;
                 this.layouts.ended += 1;
-                if refreshes_anyway || matches!(done, Some(Ok(_))) {
+                if refreshes_anyway || changed || matches!(done, Some(Ok(_))) {
                     this.refresh_posts(cx);
                 }
                 this.layouts.result = done.map(|done| match done {
@@ -511,5 +540,28 @@ impl HubModel {
                 this.refresh_posts(cx);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_layouts_post_is_taken_for_a_layout() {
+        let post = |id: &str, kind: &str| MyPost {
+            id: id.into(),
+            title: "one".into(),
+            keyboard: "Board".into(),
+            created_at: String::new(),
+            kind: kind.into(),
+        };
+        let posts = vec![post("a", "analytics"), post("m", "macro"), post("k", "keyboard")];
+        let rows = LayoutRows { keyboard_posts: posts.clone(), my_posts: posts, ..LayoutRows::default() };
+        let linked = HashSet::new();
+        assert_eq!(rows.shown("one", None, Some(&linked)), Some(HubLink::Public("k".into())));
+        assert_eq!(rows.orphan("one", "Board", Some(&linked)).map(|post| post.id.as_str()), Some("k"));
+        // An answer without the kind says nothing against a post.
+        assert!(of_a_layout(&post("n", "")));
     }
 }

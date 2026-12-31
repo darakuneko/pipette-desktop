@@ -70,8 +70,9 @@ pub use layouts::{
     ErrorSource, Errors, ExportAs, FileWatcher, LayoutsModel, Question, SavedEntry, keeps_layouts,
 };
 pub use lifecycle::{
-    FailureNotice, Quitting, close_requested, close_window, ending, has_failed, hold_until_relaunch,
-    is_quitting, keeps_running_without_windows, quit_finished, request_quit, window_failed,
+    FailureNotice, Quitting, close_requested, close_window, ending, failure_told, has_failed,
+    hold_until_relaunch, is_quitting, keeps_running_without_windows, quit_finished, request_quit,
+    window_failed,
 };
 pub use pending_writes::{PendingWrites, pending_writes};
 pub use session::{Counted, FRAME, SessionModel};
@@ -93,6 +94,7 @@ pub struct AppState {
     pub tray: Entity<tray::TrayModel>,
     autostart: Rc<dyn Fn(bool)>,
     visibility: window_visibility::Hider,
+    leaves_full_screen_to_hide: bool,
     _inbound: Task<()>,
 }
 
@@ -124,7 +126,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
     let layouts = LayoutsModel::new(session.clone(), stores_of_layouts, cx);
     let tray = tray::TrayModel::new(os.tray, session.clone(), config.clone(), cx);
     let autostart: Rc<dyn Fn(bool)> = os.autostart.into();
-    let visibility = os.visibility;
+    let (visibility, leaves_full_screen_to_hide) = (os.visibility, os.leaves_full_screen_to_hide);
     match backend.config.get("autoLaunch") {
         Ok(stored) => autostart(stored.is_some_and(|value| value.is_truthy())),
         // Not taken as off: that would remove the entry over a read error.
@@ -146,6 +148,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
         tray,
         autostart,
         visibility,
+        leaves_full_screen_to_hide,
         _inbound: inbound,
     });
     lifecycle::init(cx);

@@ -292,8 +292,7 @@ impl Render for DeviceSelector {
                 .id("device-warning")
                 .test_support()
                 .mt(space(3.))
-                .flex()
-                .justify_center()
+                .text_center()
                 .text_color(palette.warning)
         });
         let udev = (self.tab == Tab::Keyboard && snapshot.devices.is_empty())

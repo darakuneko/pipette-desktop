@@ -451,12 +451,13 @@ impl TypingServices for AppServices {
     }
 
     fn export_csv(&self, path: PathBuf, content: String) -> Answer<bool> {
-        let writing = self.writes.begin();
-        let write = move |_: &Services| {
-            let _writing = writing;
-            pipette_fs::write_file_atomic(&path, content.as_bytes()).is_ok()
-        };
-        self.blocking(write, || false)
+        let task = self.writes.spawn_on(&self.services, async move {
+            tokio::task::spawn_blocking(move || {
+                pipette_fs::write_file_atomic(&path, content.as_bytes()).is_ok()
+            })
+            .await
+        });
+        Box::pin(async move { matches!(task.await, Ok(Ok(true))) })
     }
 
     fn matrix_heatmap(&self, uid: String, layer: u32, since_ms: f64) -> Answer<Result<HeatmapCells, ()>> {

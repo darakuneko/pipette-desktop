@@ -87,6 +87,8 @@ pub struct Keyboard {
     pub connection_warning: Option<ConnectionWarning>,
     /// The (row, col) positions to hold to unlock.
     pub unlock_keys: Vec<(u8, u8)>,
+    /// The definition loaded by hand, shown in place of the keyboard's own.
+    pub sideloaded: Option<Value>,
 }
 
 pub(crate) fn layout_of(definition: &Value) -> Result<KeyboardLayout, KleError> {
@@ -180,6 +182,7 @@ impl Keyboard {
             dynamic_counts: loaded.dynamic_counts,
             connection_warning: loaded.connection_warning,
             unlock_keys: status.map(|s| s.keys.clone()).unwrap_or_default(),
+            sideloaded: None,
             data,
         })
     }
@@ -203,6 +206,7 @@ impl Keyboard {
             dynamic_counts,
             connection_warning: None,
             unlock_keys: Vec::new(),
+            sideloaded: None,
         })
     }
 
@@ -211,6 +215,7 @@ impl Keyboard {
         let layout = layout_of(definition)?;
         self.data.apply_definition(definition)?;
         self.layout = Arc::new(layout);
+        self.sideloaded = Some(definition.clone());
         Ok(())
     }
 

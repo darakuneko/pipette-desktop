@@ -72,7 +72,13 @@ impl Transport for Link {
             }
             Err(err) => {
                 match err {
-                    HidError::ReadTimeout => drop(shared.silent.fetch_add(1, Ordering::SeqCst)),
+                    HidError::ReadTimeout => {
+                        shared.silent.fetch_add(1, Ordering::SeqCst);
+                        shared.silences.fetch_add(1, Ordering::SeqCst);
+                        if self.policy == Policy::Edit {
+                            shared.unconfirmed.store(true, Ordering::SeqCst);
+                        }
+                    }
                     HidError::NotOpen => {}
                     _ => drop(shared.broken.fetch_add(1, Ordering::SeqCst)),
                 }

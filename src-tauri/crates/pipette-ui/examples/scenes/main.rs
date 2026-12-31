@@ -216,6 +216,7 @@ fn main() {
         tray: Box::new(NoTray),
         autostart: Box::new(|_| {}),
         visibility: std::rc::Rc::new(|_| None),
+        leaves_full_screen_to_hide: false,
     };
     gpui_kit::application().with_assets(Assets).run(move |cx| {
         pipette_ui::app::init(cx);

@@ -297,9 +297,24 @@ impl Core {
         Ok(())
     }
 
-    fn fetch_qmk(&mut self, qsid: u16) -> EditResult<Vec<u8>> {
+    fn get_qmk(&self, qsid: u16) -> EditResult<Vec<u8>> {
         let data = self.protocol.qmk_settings_get(qsid).map_err(EditError::device)?;
-        let data = normalize_qmk_setting_data(qsid, &data);
+        Ok(normalize_qmk_setting_data(qsid, &data))
+    }
+
+    fn fetch_qmk(&mut self, qsid: u16) -> EditResult<Vec<u8>> {
+        let data = self.get_qmk(qsid)?;
+        self.store_qmk(qsid, &data)?;
+        Ok(data)
+    }
+
+    /// The value to merge a change into: read twice, as a wrong one would be
+    /// written back with the change.
+    fn fetch_qmk_to_merge(&mut self, qsid: u16) -> EditResult<Vec<u8>> {
+        let data = self.get_qmk(qsid)?;
+        if self.get_qmk(qsid)? != data {
+            return Err(EditError::Device("The setting was read differently twice".to_owned()));
+        }
         self.store_qmk(qsid, &data)?;
         Ok(data)
     }
@@ -341,7 +356,7 @@ impl Core {
         self.submit_write(move |core, gate| {
             let result = gate.and_then(|()| {
                 let present = if core.live() {
-                    core.fetch_qmk(qsid)?
+                    core.fetch_qmk_to_merge(qsid)?
                 } else {
                     let keyboard = core.keyboard.as_ref().ok_or(EditError::NotConnected)?;
                     keyboard.data.file_qmk_setting(qsid)

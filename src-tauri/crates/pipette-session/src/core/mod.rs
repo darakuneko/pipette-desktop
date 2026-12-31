@@ -10,6 +10,7 @@ mod lighting;
 pub(crate) mod link;
 mod matrix;
 mod open;
+mod reload;
 mod settings;
 mod sync;
 mod unlock;
@@ -25,7 +26,7 @@ use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use pipette_js_json::{Object, Value};
-use pipette_vial::Protocol;
+use pipette_vial::{LoadPhase, Protocol};
 
 use crate::auto_lock::AutoLock;
 use crate::clock::Clock;
@@ -129,6 +130,14 @@ pub(crate) struct Core {
     /// The open keyboard's handle is closed until its path can be opened
     /// again, and how often that was tried and when it is next.
     handle_closed: bool,
+    /// The path was opened again in an unlock sequence: what is held has yet
+    /// to be compared with the keyboard there, before anything is written.
+    reopened: bool,
+    /// The part of the open keyboard being read anew.
+    reading: Option<LoadPhase>,
+    /// When a reading that failed is tried again, and how often it failed.
+    reload_at: u64,
+    reload_tries: u32,
     reopen_tries: u32,
     reopen_at: u64,
     /// When a keyboard that says nothing is next asked for its status.
@@ -191,6 +200,10 @@ impl Core {
             disconnecting: false,
             error: None,
             handle_closed: false,
+            reopened: false,
+            reading: None,
+            reload_at: 0,
+            reload_tries: 0,
             reopen_tries: 0,
             reopen_at: 0,
             ask_again_at: 0,
@@ -395,6 +408,7 @@ impl Core {
             connection,
             error: self.error,
             syncing: self.sync.background_running(),
+            reading: self.reading,
             keyboard: self.keyboard.clone(),
             unlock: self.unlock.view(),
             matrix: self.matrix.view(),

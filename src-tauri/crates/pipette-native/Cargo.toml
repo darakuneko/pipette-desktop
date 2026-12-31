@@ -21,8 +21,8 @@ libc = "0.2"
 # Win32: the layered window's alpha, and the subclass procedure that keeps
 # the window layered and fits the size the user drags to the aspect ratio;
 # the foreground window, its process, its executable's version resource and
-# the packages of a UWP frame's processes; the keyboard hook that notes scan
-# codes.
+# the packages of a UWP frame's processes; the message hook that notes the keys'
+# scan codes.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",

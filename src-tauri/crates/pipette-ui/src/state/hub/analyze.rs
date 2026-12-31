@@ -65,8 +65,13 @@ pub struct AnalyzePost {
 /// What can be done with a condition's post.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AnalyzeAction {
-    /// A new post, or the update of the one the condition links.
-    Publish(Box<AnalyzePost>, Upload),
+    /// A new post, or with `shown`, the link that was asked about, the update
+    /// of the one the condition links.
+    Publish {
+        post: Box<AnalyzePost>,
+        upload: Upload,
+        shown: Option<HubLink>,
+    },
     Remove,
 }
 
@@ -302,23 +307,24 @@ impl Job {
         let answer = self.send(&params, visibility, None).await.map_err(fail)?;
         let next = Self::linked(&answer, visibility);
         let Some(next) = next else { return Err(fail(String::new())) };
-        let Some(current) = current else {
-            // A public post is linked by the handler itself.
-            if matches!(next, HubLink::Private(_)) {
-                self.conditions.link(&self.id, &next);
-            }
-            return Ok("hub.uploadSuccess");
-        };
+        let done = if current.is_some() { "hub.updateSuccess" } else { "hub.uploadSuccess" };
+        // A new public post is linked by the handler, which does not tell when
+        // it could not: a post the condition does not come to link is deleted.
         let replaced =
-            replace_link(self.hub.token(), &self.conditions, &self.id, Some(&current), &next).await;
-        replacement(replaced, "hub.updateSuccess", fallback)
+            replace_link(self.hub.token(), &self.conditions, &self.id, current.as_ref(), &next).await;
+        replacement(replaced, done, fallback)
     }
 
     /// `None` when the condition is gone, or has nothing to remove.
     async fn run(self, action: AnalyzeAction) -> Option<Done> {
         let current = self.conditions.link_of(&self.id)?;
         match action {
-            AnalyzeAction::Publish(post, visibility) => Some(self.publish(*post, visibility, current).await),
+            // Nothing is sent when what was asked about has changed meanwhile.
+            AnalyzeAction::Publish { shown, .. } if shown != current => {
+                let fallback = if shown.is_some() { "hub.updateFailed" } else { "hub.uploadFailed" };
+                Some(Err(Failure { error: String::new(), fallback }))
+            }
+            AnalyzeAction::Publish { post, upload, .. } => Some(self.publish(*post, upload, current).await),
             AnalyzeAction::Remove => {
                 let current = current?;
                 if !self.hub.token().delete(&current).await {
@@ -342,12 +348,13 @@ pub fn ask_analyze_upload(
     current: Option<&HubLink>,
     cx: &mut App,
 ) {
+    let shown = current.cloned();
     let current = current.map(|link| match link {
         HubLink::Public(_) => Visibility::Public,
         HubLink::Private(_) => Visibility::Private,
     });
     let reply = move |upload, cx: &mut App| {
-        let action = AnalyzeAction::Publish(post, upload);
+        let action = AnalyzeAction::Publish { post, upload, shown };
         hub.update(cx, |hub, cx| hub.run_analyze(uid, id, action, cx));
     };
     confirm::model(cx).update(cx, |confirm, cx| confirm.ask(current, reply, cx));

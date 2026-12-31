@@ -164,6 +164,14 @@ export class App {
     })
   }
 
+  /** Ends the app as a system does (a logout, the Dock's Quit), with no quit
+   *  request before it: the quit sequence holds the window's thread. */
+  async endBySystem(): Promise<void> {
+    await this.send('quit').catch((err: unknown) => {
+      if (!String(err).includes('the socket closed')) throw err
+    })
+  }
+
   async clickAt(x: number, y: number, count = 1): Promise<void> {
     await this.command(`click ${x} ${y}${count > 1 ? ` count=${count}` : ''}`)
   }

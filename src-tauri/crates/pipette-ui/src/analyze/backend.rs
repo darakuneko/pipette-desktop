@@ -376,9 +376,7 @@ impl Backend {
         work: impl FnOnce(&StoreContext) -> Result<T, AnalyzeFilterError> + Send + 'static,
     ) -> Answer<Result<T, ConditionError>> {
         let stores = self.stores.clone();
-        let writing = self.writes.begin();
-        let task = self.runtime.spawn_blocking(move || {
-            let _writing = writing;
+        let task = self.writes.spawn_blocking(&self.runtime, move || {
             work(&stores).map_err(|err| {
                 log::warn!("[analyze] a saved condition could not be read or written: {err}");
                 match err {

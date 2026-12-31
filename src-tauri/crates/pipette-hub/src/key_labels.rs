@@ -9,7 +9,8 @@
 //! bad argument is `NOT_FOUND`, a failed Hub request `IO_ERROR` with the
 //! request's message; the store's own failures keep their codes. A 404 of
 //! these endpoints is a plain failure (`<label>: 404 <body>`), not the
-//! typed one of the posts.
+//! typed one of the posts, except for a delete: a post that is gone already
+//! counts as deleted.
 //!
 //! The Hub requests run without the store's write lock; the store takes it
 //! for its own read and write after them, on the blocking pool.
@@ -469,13 +470,7 @@ pub async fn delete(token: &HubToken, stores: &StoreContext, local_id: Option<&V
         let record = record(stores, &id).await?;
         let post_id = linked_post_id(&record)?;
         token
-            .with_token_retry(|jwt| {
-                let post_id = post_id.as_str();
-                async move {
-                    let endpoint = Endpoint::KeyLabelDelete { post_id };
-                    token.http().send(&endpoint, Some(jwt.as_str()), RequestBody::None).await
-                }
-            })
+            .delete_record(&Endpoint::KeyLabelDelete { post_id: &post_id })
             .await
             .map_err(|err| io_error(err.message))?;
         link(stores, id, None, None, None).await?;

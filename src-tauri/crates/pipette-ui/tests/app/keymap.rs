@@ -322,3 +322,32 @@ fn the_layer_list_slides_when_folded(cx: &mut TestAppContext) {
     let folded = width(cx);
     assert!(folded < halfway && halfway < open, "{folded:?} {halfway:?} {open:?}");
 }
+
+#[gpui_kit::test]
+fn a_narrow_status_bar_cuts_the_selects_short(cx: &mut TestAppContext) {
+    let rig = start(cx, r#"{"zoomFactor": 130}"#);
+    rig.connect(cx);
+    rig.resize(cx, 1440., 900.);
+
+    let bounds = |cx: &mut TestAppContext, id: &'static str| rig.find(cx, id).bounds();
+    // `min-w-16` at the zoom: the selects give way down to it.
+    let language = bounds(cx, "language-select");
+    assert!(language.size.width < px(90.), "{language:?}");
+    // No control is over another, and none leaves the window.
+    let controls = [
+        "language-select",
+        "theme-select",
+        "layout-select",
+        "quick-edit-button",
+        "status-analyze-button",
+        "view-only-button",
+        "typing-test-button",
+        "typing-record-button",
+        "disconnect-button",
+    ]
+    .map(|id| bounds(cx, id));
+    for pair in controls.windows(2) {
+        assert!(pair[0].right() <= pair[1].left(), "{pair:?}");
+    }
+    assert!(controls[8].right() <= bounds(cx, "status-bar").right(), "{:?}", controls[8]);
+}

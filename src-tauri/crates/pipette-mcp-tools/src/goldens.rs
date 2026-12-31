@@ -128,6 +128,7 @@ fn keyboard(state: &Value) -> Keyboard {
         dynamic_counts: counts,
         connection_warning: None,
         unlock_keys: Vec::new(),
+        sideloaded: None,
     }
 }
 

@@ -368,6 +368,27 @@ fn a_dropped_download_counts_as_failed_and_packs_already_pulled_are_not_asked() 
     assert_eq!(h.cloud.asked().len(), 1);
 }
 
+/// A file on Drive that cannot be taken stays so: the files are asked for a
+/// few times, and then left to the polling.
+#[test]
+fn a_download_that_stays_partial_is_not_asked_for_without_end() {
+    let mut h = syncing_harness();
+    h.app.put("packsPulledOnce", Value::Bool(true));
+    let device = h.rig.virtual_keyboard();
+    let _ticket = h.session.connect(device);
+    h.run();
+    let mut finished = 0;
+    for _ in 0..1_000 {
+        if h.cloud.asked().len() > finished {
+            finished += 1;
+            h.cloud.finish(SyncOutcome::Partial);
+        }
+        h.run();
+        h.advance(60_000);
+    }
+    assert_eq!(h.cloud.asked().len(), 3);
+}
+
 /// Until one download of the keyboard's files has ended whole, another is
 /// asked for, less and less often.
 #[test]

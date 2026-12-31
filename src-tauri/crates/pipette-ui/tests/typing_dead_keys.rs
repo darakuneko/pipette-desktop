@@ -220,6 +220,19 @@ fn a_key_that_types_no_character_drops_the_accent_and_does_its_own(cx: &mut Test
 }
 
 #[gpui_kit::test]
+fn after_a_change_of_layout_the_next_key_is_a_dead_key_of_its_own(cx: &mut TestAppContext) {
+    let (fixture, platform) = start(cx, r#""abcdefgh""#);
+    platform.holds("^", None);
+    press(cx, &fixture, stroke("^", Some("^"), Modifiers::default()));
+    // The accent of the layout before goes; this key is asked about.
+    platform.holds("´", Some("é"));
+    assert!(press(cx, &fixture, stroke("´", Some("´"), Modifiers::default())));
+    assert_eq!((input(cx, &fixture), composing(cx, &fixture)), (String::new(), "´".to_owned()));
+    typed(cx, &fixture, "e");
+    assert_eq!(input(cx, &fixture), "é");
+}
+
+#[gpui_kit::test]
 fn a_window_without_focus_and_a_new_test_forget_the_accent(cx: &mut TestAppContext) {
     let (fixture, platform) = start(cx, r#""abcdefgh""#);
     let wait = |cx: &mut TestAppContext| {

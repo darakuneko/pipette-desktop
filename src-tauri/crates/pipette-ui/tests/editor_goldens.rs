@@ -158,23 +158,18 @@ fn every_step_shows_and_saves_what_react_does() {
 }
 
 #[test]
-fn unsaved_input_is_not_replaced_from_outside() {
+fn a_change_from_outside_replaces_the_input() {
     let combo = |key1| Entry::Combo(pipette_vial::ComboEntry { key1, ..Default::default() });
     let mut draft = Draft::new(combo(4));
-    // Nothing was typed: the dialog follows.
-    assert!(draft.follow(combo(5)));
-    assert_eq!(draft.entry(), combo(5));
-    assert!(!draft.has_changes());
-    // With input, it stays, and Revert now goes to the keyboard's entry.
     draft.set_code(0, 9);
-    assert!(!draft.follow(combo(6)));
-    assert_eq!(draft.entry(), combo(9));
-    assert!(draft.has_changes());
-    draft.press_revert();
-    draft.press_revert();
+    assert!(draft.follow(combo(6)));
     assert_eq!(draft.entry(), combo(6));
-    // The entry the dialog's own Save wrote changes nothing on screen.
-    draft.set_code(0, 7);
-    assert!(!draft.follow(combo(7)));
     assert!(!draft.has_changes());
+    // The entry the dialog's own Save wrote leaves what was typed after it.
+    draft.set_code(0, 7);
+    draft.save(|_| false, true);
+    draft.set_code(0, 8);
+    assert!(!draft.follow(combo(7)));
+    assert_eq!(draft.entry(), combo(8));
+    assert!(draft.has_changes());
 }

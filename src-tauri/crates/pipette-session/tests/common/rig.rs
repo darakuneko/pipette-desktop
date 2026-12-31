@@ -191,6 +191,14 @@ impl DevicePort for Rig {
         Ok(devices)
     }
 
+    fn send(&self, data: &[u8]) -> Result<(), HidError> {
+        self.hid.send(data)
+    }
+
+    fn caught_up(&self) -> bool {
+        self.hid.caught_up()
+    }
+
     fn open_device(&self, device: &Interface) -> Result<bool, HidError> {
         if self.is_unplugged() {
             return Ok(false);

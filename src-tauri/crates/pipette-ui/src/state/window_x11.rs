@@ -120,7 +120,7 @@ impl X11Window {
     /// (ICCCM), so the window manager forgets it until it is shown again.
     pub fn withdraw(&self) -> Result<Withdrawn, String> {
         let withdrawn = Withdrawn { place: self.place()?, states: self.states()? };
-        self.connection.unmap_window(self.window).map_err(text)?;
+        self.connection.unmap_window(self.window).map_err(text)?.check().map_err(text)?;
         let event = UnmapNotifyEvent {
             response_type: UNMAP_NOTIFY_EVENT,
             sequence: 0,
@@ -142,7 +142,7 @@ impl X11Window {
         self.connection
             .change_property32(PropMode::REPLACE, self.window, self.state, AtomEnum::ATOM, states)
             .map_err(text)?;
-        self.connection.map_window(self.window).map_err(text)?;
+        self.map()?;
         let mut sized_by_the_manager = false;
         for name in [
             &b"_NET_WM_STATE_MAXIMIZED_VERT"[..],
@@ -152,6 +152,32 @@ impl X11Window {
             sized_by_the_manager |= states.contains(&atom(&self.connection, name).map_err(text)?);
         }
         if sized_by_the_manager { self.sync() } else { self.set_place(*place) }
+    }
+
+    /// Shows the window, wherever the window manager puts it.
+    fn map(&self) -> Result<(), String> {
+        self.connection.map_window(self.window).map_err(text)?.check().map_err(text)
+    }
+
+    /// Shows the window `window` of the server `display` (or of `DISPLAY`)
+    /// again: as it was `withdrawn`, or, when that fails or nothing is known,
+    /// just shown. Each try has a connection of its own, as one that broke
+    /// stays broken.
+    pub fn show_again(
+        display: Option<&str>,
+        window: XWindow,
+        withdrawn: Option<&Withdrawn>,
+    ) -> Result<(), String> {
+        let restored = withdrawn.map(|withdrawn| Self::open(display, window)?.restore(withdrawn));
+        match restored {
+            Some(Ok(())) => Ok(()),
+            failed => {
+                if let Some(Err(err)) = failed {
+                    log::warn!("The window is shown without its old place: {err}");
+                }
+                Self::open(display, window)?.map()
+            }
+        }
     }
 
     /// Moves the frame to `place` and gives the content its size.

@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 
 use pipette_js_json::Value;
 use pipette_layout::KeyboardLayout;
-use pipette_protocol::{CMD_VIA_VIAL_PREFIX, CMD_VIAL_GET_UNLOCK_STATUS};
+use pipette_protocol::{CMD_VIA_VIAL_PREFIX, CMD_VIAL_GET_UNLOCK_STATUS, CMD_VIAL_LOCK, pad_report};
 use pipette_vial::{
     Definition, LoadEvent, LoadFailure, MAX_COMPRESSED_SIZE, ProbeResult, Protocol, Transport,
     decompress_definition, load_keyboard, run_probe_sequence,
@@ -232,7 +232,15 @@ impl Core {
     }
 
     fn lock_device(&mut self) {
-        if let Err(err) = self.once.lock() {
+        // A keyboard that says nothing is not waited for, and takes the lock
+        // once it is free.
+        let locked = if self.shared.silent.load(Ordering::SeqCst) > 0 {
+            let lock = pad_report(&[CMD_VIA_VIAL_PREFIX, CMD_VIAL_LOCK]);
+            self.deps.device.send(&lock).map_err(|err| err.to_string())
+        } else {
+            self.once.lock().map_err(|err| err.to_string())
+        };
+        if let Err(err) = locked {
             log::info!("The keyboard could not be locked: {err}");
         }
     }
@@ -318,6 +326,11 @@ impl Core {
         self.shared.silent.store(0, Ordering::SeqCst);
         self.shared.broken.store(0, Ordering::SeqCst);
         self.handle_closed = false;
+        self.reopened = false;
+        self.reading = None;
+        self.reload_at = 0;
+        self.reload_tries = 0;
+        self.shared.unconfirmed.store(false, Ordering::SeqCst);
         self.reopen_tries = 0;
         self.reopen_at = 0;
         self.ask_again_at = 0;
@@ -346,8 +359,8 @@ impl Core {
         }
     }
 
-    /// Opens the keyboard's path again and keeps everything, when the keyboard
-    /// there gives the same uid.
+    /// Opens the keyboard's path again. It is the open keyboard when it gives
+    /// the same uid; everything is kept when it also holds the same.
     fn reopen(&mut self) {
         let Some(device) = self.connected_device().cloned() else { return };
         let Some(uid) = self.keyboard.as_ref().map(|k| k.uid()) else { return };
@@ -360,23 +373,46 @@ impl Core {
             Err(_) => false,
         };
         match opened.then(|| self.once.get_keyboard_id().ok()).flatten() {
-            Some(id) if id.uid == uid => {
-                log::info!("The keyboard's path was opened again");
-                self.forget_failures();
-                self.read_lock_state();
-            }
-            Some(_) => {
-                log::warn!("Another keyboard is at the path of the open one");
-                self.teardown(ConnectionError::Cancelled);
-            }
-            None => {
-                // Nothing more goes to a handle that has not said which
-                // keyboard it is on.
-                self.deps.device.close_device();
-                self.reopen_tries += 1;
-                self.reopen_at = self.mono() + quiet_wait(self.reopen_tries);
-            }
+            Some(id) if id.uid == uid => self.reopened(),
+            // Another keyboard is there only when it says so twice.
+            Some(other) => match self.once.get_keyboard_id().ok() {
+                Some(again) if again.uid == other.uid => {
+                    log::warn!("Another keyboard is at the path of the open one");
+                    self.teardown(ConnectionError::Cancelled);
+                }
+                Some(again) if again.uid == uid => self.reopened(),
+                _ => self.reopen_later(),
+            },
+            None => self.reopen_later(),
         }
+    }
+
+    /// The open keyboard answers at the path again.
+    fn reopened(&mut self) {
+        // What it holds is read only out of an unlock sequence.
+        if !self.read_lock_state() {
+            return self.reopen_later();
+        }
+        let in_sequence = self.unlock.prompting() || self.in_sequence();
+        if !in_sequence && !self.compare_reopened() {
+            return self.reopen_later();
+        }
+        log::info!("The keyboard's path was opened again");
+        self.forget_failures();
+        self.reopened = in_sequence;
+    }
+
+    /// Nothing more goes to a handle that has not shown which keyboard it is
+    /// on.
+    pub(super) fn reopen_later(&mut self) {
+        // A disconnect or quit under way locks over this handle.
+        if self.shared.aborting() {
+            return;
+        }
+        self.handle_closed = true;
+        self.deps.device.close_device();
+        self.reopen_tries += 1;
+        self.reopen_at = self.mono() + quiet_wait(self.reopen_tries);
     }
 
     /// Whether the open keyboard is still where it was. With the handle closed
@@ -443,6 +479,7 @@ impl Core {
                 if self.still_there() {
                     self.check_handle(REOPEN_AFTER);
                     self.check_answering();
+                    self.settle_contents();
                 } else {
                     self.teardown(ConnectionError::Cancelled);
                 }

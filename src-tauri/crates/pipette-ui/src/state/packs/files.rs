@@ -332,11 +332,11 @@ impl PacksModel {
             };
             let count = paths.len();
             let was = before.clone();
-            let import = writes.track(async move {
+            let import = writes.spawn(cx.background_executor(), async move {
                 files("import");
                 import_all(&stores, kind, &paths, &was, sort)
             });
-            let imported = cx.background_spawn(import).await;
+            let imported = import.await;
             cx.update(|cx| {
                 super::store_changed(kind, cx);
                 // The one pack imported is the one to use.
@@ -410,7 +410,7 @@ impl PacksModel {
                                 write_user_file(&path, file.content.as_bytes())
                                     .map_err(|err| Message::Text(err.to_string()))
                             };
-                            cx.background_spawn(writes.track(async move { write() })).await
+                            writes.spawn(cx.background_executor(), async move { write() }).await
                         }
                         Ok(Ok(None)) => Ok(()),
                         Ok(Err(err)) => Err(Message::Text(err.to_string())),

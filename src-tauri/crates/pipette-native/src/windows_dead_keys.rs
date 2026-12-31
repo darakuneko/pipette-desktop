@@ -245,10 +245,13 @@ mod tests {
         assert_eq!(next(&german), "e", "after composing");
     }
 
-    /// The whole path on real messages: a window of the thread, a layout of
-    /// the thread's own, and the keys taken off its queue.
+    /// Key messages through a real window and the thread's queue, with a
+    /// layout of the thread's own: the hook notes them as they are taken off,
+    /// and the system translates them. The messages are posted, so this says
+    /// nothing of the path from the keyboard to the queue, or of the app's own
+    /// message loop.
     #[test]
-    fn real_key_messages_give_a_dead_key_and_its_letter() {
+    fn posted_key_messages_give_a_dead_key_and_its_letter() {
         let french = Layout::load(FRENCH);
         // SAFETY: activates the layout for this thread.
         unsafe { ActivateKeyboardLayout(french.handle, 0) };

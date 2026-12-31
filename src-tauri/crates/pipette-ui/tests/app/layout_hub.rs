@@ -3,6 +3,7 @@
 //! a Hub in memory.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::{ElementId, TestAppContext};
 use pipette_hub::fake::{FakeHub, Fault, LoggedRequest};
@@ -10,6 +11,7 @@ use pipette_js_json::Value;
 use pipette_keyboard_stores::{list_snapshots, save_snapshot, set_snapshot_hub_post_id};
 use pipette_ui::i18n::Translate as _;
 use pipette_ui::state::app_state;
+use pipette_ui::state::hub::replace::HubLink;
 
 use crate::rig::{Rig, start_online};
 
@@ -344,4 +346,145 @@ fn the_data_window_posts_a_save_without_recording_it(cx: &mut TestAppContext) {
     // As the shipped app does.
     assert_eq!(saves_of(cx, &uid)[0].2, "");
     wait_for(&rig, cx, &part("upload", &id));
+}
+
+/// The id of the post `seeded`.
+fn id_of(seeded: &Value) -> String {
+    seeded.as_object().and_then(|post| post.get("id")).and_then(Value::as_str).unwrap().to_owned()
+}
+
+/// Has a layout of another keyboard link `post`, as a sync brings it in.
+fn link_on_twin(cx: &mut TestAppContext, post: &str) {
+    let stores = cx.update(|cx| app_state(cx).backend().services.stores.clone());
+    let twin = save_snapshot(&stores, "0xTWIN", "{}", "Virtual Keyboard", "twin", Some(2.)).unwrap();
+    let twin = twin.id().unwrap().to_string_lossy().into_owned();
+    set_snapshot_hub_post_id(&stores, "0xTWIN", &twin, Some(post)).unwrap();
+}
+
+/// What writes to a post.
+const WRITES: [&str; 4] = ["files.create", "files.update", "files.patch", "files.delete"];
+
+fn written(hub: &FakeHub) -> Vec<&'static str> {
+    hub.requests().iter().filter_map(|r| r.op).filter(|op| WRITES.contains(op)).collect()
+}
+
+#[gpui_kit::test]
+fn an_orphaned_post_linked_meanwhile_is_not_deleted_or_replaced(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let posts =
+        ["one", "two"].map(|title| id_of(&hub.seed_post(ALICE, title, Some("Virtual Keyboard"), None)));
+    hub.inject(Fault::new(500, 100).only("files.meKeyboard"));
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_save_tab(&rig, cx);
+    let (one, two) = (save(&rig, cx, "one"), save(&rig, cx, "two"));
+    wait_for(&rig, cx, &part("delete-orphan", &one));
+    wait_for(&rig, cx, &part("reupload", &two));
+    for post in &posts {
+        link_on_twin(cx, post);
+    }
+
+    click(&rig, cx, &part("delete-orphan", &one));
+    says(&rig, cx, &part("result", &one), "hub.removeFailed");
+    // The lists are read again: the post is no longer offered.
+    wait_for(&rig, cx, &part("upload", &one));
+    assert!(written(&hub).is_empty(), "{:?}", written(&hub));
+
+    // The other row may still offer it; asking changes nothing.
+    if rig.exists(cx, name(&part("reupload", &two))) {
+        click(&rig, cx, &part("reupload", &two));
+        says(&rig, cx, &part("result", &two), "hub.uploadFailed");
+    }
+    wait_for(&rig, cx, &part("upload", &two));
+    assert!(written(&hub).is_empty(), "{:?}", written(&hub));
+}
+
+/// The post shown when the question was asked is the one acted on: not
+/// another of its title, once it is linked elsewhere.
+#[gpui_kit::test]
+fn an_update_of_a_post_found_by_title_acts_on_the_post_that_was_shown(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    for _ in 0..2 {
+        hub.seed_post(ALICE, "work", Some("Virtual Keyboard"), None);
+    }
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_save_tab(&rig, cx);
+    let id = save(&rig, cx, "work");
+    wait_for(&rig, cx, &part("update", &id));
+    let shown = cx.update(|cx| {
+        let linked = app_state(cx).layouts.clone();
+        let hub = pipette_ui::state::hub::model(cx);
+        match hub.read(cx).layout_link("work", None, linked.read(cx).linked()) {
+            Some(HubLink::Public(post)) => post,
+            other => panic!("no post is shown: {other:?}"),
+        }
+    });
+    click(&rig, cx, &part("update", &id));
+    wait_for(&rig, cx, "upload-confirm-submit");
+    link_on_twin(cx, &shown);
+    click(&rig, cx, "upload-confirm-submit");
+    says(&rig, cx, &part("result", &id), "hub.updateFailed");
+    assert!(written(&hub).is_empty(), "{:?}", written(&hub));
+    assert!(saves(&rig, cx)[0].2.is_empty());
+}
+
+/// A layout that was linked while the question about its first upload was
+/// open is not uploaded a second time.
+#[gpui_kit::test]
+fn an_upload_of_a_layout_linked_meanwhile_is_refused(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let post = id_of(&hub.seed_post(ALICE, "elsewhere", Some("Virtual Keyboard"), None));
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_save_tab(&rig, cx);
+    let id = save(&rig, cx, "one");
+    click(&rig, cx, &part("upload", &id));
+    wait_for(&rig, cx, "upload-confirm-submit");
+    let uid = rig.snapshot(cx).keyboard.as_ref().unwrap().uid();
+    let stores = cx.update(|cx| app_state(cx).backend().services.stores.clone());
+    set_snapshot_hub_post_id(&stores, &uid, &id, Some(&post)).unwrap();
+    click(&rig, cx, "upload-confirm-submit");
+    says(&rig, cx, &part("result", &id), "hub.uploadFailed");
+    assert!(written(&hub).is_empty(), "{:?}", written(&hub));
+    assert_eq!(saves(&rig, cx)[0].2, post);
+}
+
+/// An upload waits out a 429, and the layout goes meanwhile: the post that
+/// nothing links is deleted again.
+#[gpui_kit::test]
+fn a_post_of_a_layout_deleted_during_its_upload_is_deleted_again(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let rig = start_online(cx, ON, &hub, ALICE);
+    open_save_tab(&rig, cx);
+    let id = save(&rig, cx, "one");
+    click(&rig, cx, &part("upload", &id));
+    wait_for(&rig, cx, "upload-confirm-submit");
+    let wait = Fault { retry_after: Some("2".to_owned()), ..Fault::new(429, 1).only("files.create") };
+    hub.inject(wait);
+    click(&rig, cx, "upload-confirm-submit");
+    rig.wait(cx, "the upload", |_, _| !asked(&hub, "files.create").is_empty());
+    click(&rig, cx, &format!("layout-entry-delete-{id}"));
+    click(&rig, cx, &format!("layout-entry-delete-confirm-{id}"));
+    rig.wait(cx, "the save to go", |rig, cx| saves(rig, cx).is_empty());
+    // The 429's wait is in real time.
+    std::thread::sleep(Duration::from_secs(3));
+    rig.wait(cx, "the post to be deleted", |_, _| !asked(&hub, "files.delete").is_empty());
+}
+
+/// The list of the keyboard whose layout links a post is damaged: nothing is
+/// known of it, so no post is taken by its title.
+#[gpui_kit::test]
+fn a_damaged_list_of_another_keyboard_leaves_posts_alone(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    let post = id_of(&hub.seed_post(ALICE, "Default", Some("Virtual Keyboard"), None));
+    let rig = start_online(cx, ON, &hub, ALICE);
+    link_on_twin(cx, &post);
+    std::fs::write(rig.user_data().join("sync/keyboards/0xTWIN/snapshots/index.json"), "").unwrap();
+    open_save_tab(&rig, cx);
+    let id = save(&rig, cx, "Default");
+    wait_for(&rig, cx, &part("upload", &id));
+    let id = save(&rig, cx, "Default");
+    click(&rig, cx, &format!("layout-entry-delete-{id}"));
+    click(&rig, cx, &format!("layout-entry-delete-confirm-{id}"));
+    rig.wait(cx, "the save to go", |rig, cx| saves(rig, cx).is_empty());
+    rig.settled(cx);
+    assert!(written(&hub).is_empty(), "{:?}", written(&hub));
 }

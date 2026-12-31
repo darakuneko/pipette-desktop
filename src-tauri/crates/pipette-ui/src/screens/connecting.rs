@@ -98,6 +98,9 @@ impl Render for Connecting {
             Connection::Connecting { stage: ConnectStage::Loading(phase), .. } => {
                 (None, Some(cx.t(phase.key())))
             }
+            Connection::Connected { .. } if let Some(phase) = snapshot.reading => {
+                (None, Some(cx.t(phase.key())))
+            }
             Connection::Connecting { stage: ConnectStage::Unlocking, .. } => (None, None),
             // The files and packs come from the cloud.
             stage => {

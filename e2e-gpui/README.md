@@ -2,7 +2,8 @@
 
 Whole ways through the built program (`pipette-ui`) that unit tests cannot
 show: restarts on the same data folder, the file dialog, the tray and a second
-start, updates, Cloud Sync, the Hub and MCP. Linux only.
+start, an end the system asks for, updates, Cloud Sync, the Hub and MCP.
+Linux only.
 
 ## Run
 

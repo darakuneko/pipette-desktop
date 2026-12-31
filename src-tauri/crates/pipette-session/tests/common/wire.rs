@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Virtual keyboards behind the real HidService, so that its retries and its
 // choice of interface are the ones in play: several keyboards of one model,
-// a silent one, a dead handle and a log of what each was sent.
+// a silent one, a busy one that answers late, a dead handle and a log of what
+// each was sent.
 
+use std::collections::VecDeque;
 use std::ffi::CString;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use pipette_hid::{HidBackend, HidError, HidHandle, HidService, RawDeviceInfo, Timing, VirtualDeviceMode};
@@ -14,11 +16,17 @@ use pipette_virtual_device::VirtualDevice;
 
 use super::{FakeApp, FakeCloud, FakeFiles, FakeRecorder, START_MS};
 
+/// Reports the endpoint of vial-qmk holds while the keyboard does not read
+/// them (RAW_OUT_CAPACITY); then a write times out.
+const CAPACITY: usize = 4;
+/// How long hidraw waits for a write to be taken.
+const WRITE_WAIT_MS: u64 = 5_000;
+
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-type Hook = Box<dyn FnMut() + Send>;
+pub type Hook = Box<dyn FnMut() + Send>;
 
 /// One keyboard. All are of one model with one serial number, as keyboards
 /// are: only the path differs.
@@ -30,6 +38,24 @@ pub struct Plug {
     pub listed: AtomicBool,
     /// Takes requests and never answers.
     pub silent: AtomicBool,
+    /// Keeps up to CAPACITY requests and answers them all, in order, once it
+    /// is free again, as while it runs a macro.
+    pub busy: AtomicBool,
+    pub kept: Mutex<Vec<Report>>,
+    /// V-USB: reports arrive in packets of 8 bytes, one of which is taken while busy.
+    pub vusb: AtomicBool,
+    pub packets: Mutex<Vec<u8>>,
+    pub on_request: Mutex<Option<(Vec<u8>, Hook)>>,
+    /// Becomes busy as a request starting with this arrives.
+    pub busy_on: Mutex<Vec<u8>>,
+    /// Gives the version with nothing behind it.
+    pub no_echo: AtomicBool,
+    /// How long each request takes, ms.
+    pub latency: AtomicU64,
+    /// Requests it starts with these bytes get no answer.
+    ignored: Mutex<Vec<u8>>,
+    /// The next answer to a request starting with these bytes comes wrong.
+    garbled: Mutex<Option<Vec<u8>>>,
     /// The open handle fails, though the path stays listed.
     pub dead: AtomicBool,
     /// The path cannot be opened.
@@ -42,6 +68,18 @@ pub struct Plug {
 }
 
 impl Plug {
+    /// The requests starting with `prefix` get no answer from now on; none
+    /// with an empty prefix.
+    pub fn ignore(&self, prefix: &[u8]) {
+        *lock(&self.ignored) = prefix.to_vec();
+    }
+
+    /// The next answer to a request starting with `prefix` has other bytes in
+    /// place of the value it should carry.
+    pub fn garble_once(&self, prefix: &[u8]) {
+        *lock(&self.garbled) = Some(prefix.to_vec());
+    }
+
     pub fn set_place(&self, place: &str) {
         *lock(&self.place) = Some(place.to_owned());
     }
@@ -100,7 +138,40 @@ struct Wire {
 struct Handle {
     clock: Arc<ManualClock>,
     plug: Arc<Plug>,
-    answer: Mutex<Option<Report>>,
+    /// The answers that have arrived on this handle.
+    answers: Mutex<VecDeque<Report>>,
+}
+
+impl Handle {
+    fn answer(&self, request: Report) -> Option<Report> {
+        let ignored = lock(&self.plug.ignored);
+        if !ignored.is_empty() && request.starts_with(&ignored) {
+            return None;
+        }
+        let mut answer = lock(&self.plug.device).handle_report(&request, self.clock.now_ms()).ok()?;
+        // CMD_VIAL_GET_KEYBOARD_ID: the uid follows the protocol version.
+        if self.plug.replaced.load(Ordering::SeqCst) && request.starts_with(&[0xfe, 0x00]) {
+            answer[4..12].copy_from_slice(&0x1111_1111_1111_1111_u64.to_le_bytes());
+        }
+        if lock(&self.plug.garbled).take_if(|prefix| request.starts_with(prefix)).is_some() {
+            answer[1..12].iter_mut().for_each(|byte| *byte ^= 0x5a);
+        }
+        if request[0] == 1 && self.plug.no_echo.load(Ordering::SeqCst) {
+            answer[3..].fill(0);
+        }
+        Some(answer)
+    }
+
+    /// Once free, the keyboard answers what it kept, in order.
+    fn catch_up(&self) {
+        if self.plug.busy.load(Ordering::SeqCst) {
+            return;
+        }
+        for request in std::mem::take(&mut *lock(&self.plug.kept)) {
+            let answer = self.answer(request);
+            lock(&self.answers).extend(answer);
+        }
+    }
 }
 
 impl HidHandle for Handle {
@@ -111,24 +182,69 @@ impl HidHandle for Handle {
         // The report id precedes the message.
         let mut request = Report::default();
         request.copy_from_slice(&data[1..]);
+        {
+            let on = lock(&self.plug.busy_on);
+            if !on.is_empty() && request.starts_with(&on) {
+                self.plug.busy.store(true, Ordering::SeqCst);
+            }
+        }
+        self.clock.advance(self.plug.latency.load(Ordering::SeqCst));
+        let hook = lock(&self.plug.on_request).take_if(|(prefix, _)| request.starts_with(prefix));
+        if let Some((_, mut hook)) = hook {
+            hook();
+        }
+        if self.plug.vusb.load(Ordering::SeqCst) {
+            let busy = self.plug.busy.load(Ordering::SeqCst);
+            if busy {
+                let mut packets = lock(&self.plug.packets);
+                if packets.len().is_multiple_of(32) {
+                    packets.extend_from_slice(&request[..8]);
+                }
+                self.clock.advance(WRITE_WAIT_MS);
+                return Err(HidError::Backend("Connection timed out".into()));
+            }
+            for packet in request.chunks(8) {
+                let whole = {
+                    let mut packets = lock(&self.plug.packets);
+                    packets.extend_from_slice(packet);
+                    (packets.len() == 32).then(|| std::mem::take(&mut *packets))
+                };
+                if let Some(whole) = whole {
+                    let mut r = Report::default();
+                    r.copy_from_slice(&whole);
+                    lock(&self.plug.log).push(r);
+                    let answer = self.answer(r);
+                    lock(&self.answers).extend(answer);
+                }
+            }
+            return Ok(data.len());
+        }
+        if self.plug.busy.load(Ordering::SeqCst) {
+            let mut kept = lock(&self.plug.kept);
+            if kept.len() >= CAPACITY {
+                self.clock.advance(WRITE_WAIT_MS);
+                return Err(HidError::Backend("Connection timed out".into()));
+            }
+            lock(&self.plug.log).push(request);
+            kept.push(request);
+            return Ok(data.len());
+        }
+        self.catch_up();
         lock(&self.plug.log).push(request);
         if !self.plug.silent.load(Ordering::SeqCst) {
-            let answer = lock(&self.plug.device).handle_report(&request, self.clock.now_ms());
-            let mut answer = answer.ok();
-            // CMD_VIAL_GET_KEYBOARD_ID: the uid follows the protocol version.
-            if let Some(answer) = &mut answer
-                && self.plug.replaced.load(Ordering::SeqCst)
-                && request.starts_with(&[0xfe, 0x00])
-            {
-                answer[4..12].copy_from_slice(&0x1111_1111_1111_1111_u64.to_le_bytes());
-            }
-            *lock(&self.answer) = answer;
+            let answer = self.answer(request);
+            lock(&self.answers).extend(answer);
         }
         Ok(data.len())
     }
 
     fn read_timeout(&self, buf: &mut [u8], timeout_ms: i32) -> Result<usize, HidError> {
-        let Some(answer) = lock(&self.answer).take() else {
+        self.catch_up();
+        let Some(answer) = lock(&self.answers).pop_front() else {
+            // A read that does not wait finds only what has arrived.
+            if timeout_ms == 0 {
+                return Ok(0);
+            }
             self.clock.advance(u64::try_from(timeout_ms).unwrap_or_default());
             if let Some(hook) = lock(&self.plug.on_timeout).as_mut() {
                 hook();
@@ -163,7 +279,7 @@ impl HidBackend for Wire {
         }
         lock(&plug.device).open();
         plug.dead.store(false, Ordering::SeqCst);
-        Ok(Arc::new(Handle { clock: self.clock.clone(), plug: plug.clone(), answer: Mutex::new(None) }))
+        Ok(Arc::new(Handle { clock: self.clock.clone(), plug: plug.clone(), answers: Mutex::default() }))
     }
 }
 
@@ -193,6 +309,14 @@ impl DevicePort for Ports {
 
     fn send_receive(&self, data: &[u8], again: &mut dyn FnMut(u32) -> bool) -> Result<Report, HidError> {
         DevicePort::send_receive(&self.hid, data, again)
+    }
+
+    fn send(&self, data: &[u8]) -> Result<(), HidError> {
+        DevicePort::send(&self.hid, data)
+    }
+
+    fn caught_up(&self) -> bool {
+        DevicePort::caught_up(&self.hid)
     }
 
     fn probe_open(&self, device: &Device) -> Result<u32, HidError> {
@@ -237,6 +361,16 @@ impl Wired {
                     device: Mutex::new(VirtualDevice::new()),
                     listed: AtomicBool::new(true),
                     silent: AtomicBool::new(false),
+                    busy: AtomicBool::new(false),
+                    kept: Mutex::default(),
+                    vusb: Default::default(),
+                    packets: Default::default(),
+                    on_request: Default::default(),
+                    busy_on: Mutex::default(),
+                    latency: Default::default(),
+                    no_echo: Default::default(),
+                    ignored: Mutex::default(),
+                    garbled: Mutex::default(),
                     dead: AtomicBool::new(false),
                     refuses: AtomicBool::new(false),
                     replaced: AtomicBool::new(false),

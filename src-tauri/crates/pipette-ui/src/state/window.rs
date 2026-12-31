@@ -4,10 +4,11 @@
 //! when it goes and when the app quits.
 
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, Task, TaskExt as _, Window, WindowBounds,
-    point, px, size,
+    AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, Entity, Global, Task, TaskExt as _, Window,
+    WindowBounds, point, px, size,
 };
 
 use super::app_state;
@@ -27,9 +28,23 @@ struct MainWindow(AnyWindowHandle);
 
 impl Global for MainWindow {}
 
-/// How to show the window again while it is hidden.
+/// How often, and how long, a window is waited for to leave full screen, and
+/// what its animation gets after that.
+const FULL_SCREEN_POLL: Duration = Duration::from_millis(100);
+const FULL_SCREEN_POLLS: u32 = 50;
+const FULL_SCREEN_SETTLE: Duration = Duration::from_secs(1);
+
+/// The window while it is hidden, or about to be.
+#[derive(Clone)]
+struct Away {
+    /// Shows it (`true`) or hides it.
+    visibility: Rc<dyn Fn(bool) -> bool>,
+    /// It was taken out of full screen, to go back to it.
+    full_screen: bool,
+}
+
 #[derive(Default)]
-struct Hidden(Option<Rc<dyn Fn(bool)>>);
+struct Hidden(Option<Away>);
 
 impl Global for Hidden {}
 
@@ -88,12 +103,68 @@ pub(super) fn hide(window: &Window, cx: &mut App) -> bool {
     let Some(visibility) = (app_state(cx).visibility)(window) else { return false };
     remember(window, cx);
     save_window_state(cx);
-    let visibility: Rc<dyn Fn(bool)> = visibility.into();
-    cx.set_global(Hidden(Some(Rc::clone(&visibility))));
+    let full_screen = app_state(cx).leaves_full_screen_to_hide && window.is_fullscreen();
+    if full_screen {
+        window.toggle_fullscreen();
+    }
+    let away = Away { visibility: visibility.into(), full_screen };
+    cx.set_global(Hidden(Some(away.clone())));
     tell_session(true, cx);
+    let handle = window.window_handle();
     // After this update: the system tells the window at once.
-    cx.spawn(async move |_| visibility(false)).detach();
+    cx.spawn(async move |cx| {
+        let left = !away.full_screen || left_full_screen(handle, cx).await;
+        // The window may have been asked for again while it was waited for.
+        let wanted = cx.update(|cx| {
+            cx.try_global::<Hidden>().is_some_and(|hidden| {
+                hidden.0.as_ref().is_some_and(|now| Rc::ptr_eq(&now.visibility, &away.visibility))
+            })
+        });
+        if !wanted || (left && (away.visibility)(false)) {
+            return;
+        }
+        // It stays on the screen; it may have gone half way.
+        (away.visibility)(true);
+        cx.update(|cx| {
+            cx.set_global(Hidden::default());
+            tell_session(false, cx);
+        });
+    })
+    .detach();
     true
+}
+
+/// Whether `window` has left full screen, with its animation over.
+async fn left_full_screen(window: AnyWindowHandle, cx: &mut AsyncApp) -> bool {
+    for _ in 0..FULL_SCREEN_POLLS {
+        let full_screen = cx.update(|cx| window.update(cx, |_, window, _| window.is_fullscreen()));
+        if !matches!(full_screen, Ok(true)) {
+            cx.background_executor().timer(FULL_SCREEN_SETTLE).await;
+            return true;
+        }
+        cx.background_executor().timer(FULL_SCREEN_POLL).await;
+    }
+    false
+}
+
+/// Opens a new window in the place of one the system cannot show again: what
+/// was open in it is lost, but the app can be used.
+fn replace(old: AnyWindowHandle, away: Away, cx: &mut App) {
+    log::error!("[app] the hidden window cannot be shown again; opening another");
+    let opened = open_main_window(cx);
+    cx.spawn(async move |cx| {
+        let opened = opened.await;
+        cx.update(|cx| match opened {
+            Ok(_) => {
+                if let Err(err) = old.update(cx, |_, window, _| window.remove_window()) {
+                    log::warn!("The hidden window could not be closed: {err}");
+                }
+            }
+            // The next request tries to show it again.
+            Err(_) => cx.set_global(Hidden(Some(away))),
+        });
+    })
+    .detach();
 }
 
 /// A window off the screen watches nothing of the keyboard.
@@ -122,10 +193,22 @@ pub fn reveal(cx: &mut App) {
         }
         match hidden {
             None => activate(window, false, cx),
-            Some(visibility) => cx
+            Some(away) => cx
                 .spawn(async move |cx| {
-                    visibility(true);
-                    cx.update(|cx| activate(window, true, cx));
+                    let shown = (away.visibility)(true);
+                    cx.update(|cx| {
+                        if !shown {
+                            return replace(window, away, cx);
+                        }
+                        activate(window, true, cx);
+                        if away.full_screen {
+                            let _ = window.update(cx, |_, window, _| {
+                                if !window.is_fullscreen() {
+                                    window.toggle_fullscreen();
+                                }
+                            });
+                        }
+                    });
                 })
                 .detach(),
         }
@@ -134,6 +217,11 @@ pub fn reveal(cx: &mut App) {
     if !super::lifecycle::is_quitting(cx) && !cx.default_global::<Opening>().0 {
         open_main_window(cx).detach_and_log_err(cx);
     }
+}
+
+/// Whether a window is on its way.
+pub(super) fn is_opening(cx: &App) -> bool {
+    cx.try_global::<Opening>().is_some_and(|opening| opening.0)
 }
 
 /// Opens the window of a launch, or none yet with `startInTray` and

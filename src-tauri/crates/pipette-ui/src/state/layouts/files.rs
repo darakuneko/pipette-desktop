@@ -252,7 +252,7 @@ impl LayoutsModel {
                         steps("write");
                         write_user_file(&path, &bytes).map(|()| true).map_err(|e| e.to_string())
                     };
-                    cx.background_spawn(writes.track(async move { write() })).await
+                    writes.spawn(cx.background_executor(), async move { write() }).await
                 }
                 Ok(Ok(None)) => Ok(false),
                 Ok(Err(err)) => Err(err.to_string()),

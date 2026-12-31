@@ -289,7 +289,7 @@ fn an_export_is_written_where_the_save_dialog_says(cx: &mut TestAppContext) {
 // The dialog holds a view drawn from its last frame, and is replayed while the
 // approval is up: drawing the view from an older frame brought the app down.
 #[gpui_kit::test]
-fn a_change_approved_over_an_edited_entry_keeps_the_window_and_the_input(cx: &mut TestAppContext) {
+fn a_change_approved_over_an_edited_entry_replaces_the_input(cx: &mut TestAppContext) {
     let rig = start(cx, ENABLED);
     rig.connect(cx);
     rig.click(cx, "picker-tab-tapDance");
@@ -307,5 +307,5 @@ fn a_change_approved_over_an_edited_entry_keeps_the_window_and_the_input(cx: &mu
     let reply = client.reply(&rig, cx);
     assert_eq!(reply["ok"], true, "{reply}");
     gone(&rig, cx);
-    assert_eq!(rig.find(cx, "td-tapping-term").value(), Some("250"));
+    assert_eq!(rig.find(cx, "td-tapping-term").value(), Some("200"));
 }

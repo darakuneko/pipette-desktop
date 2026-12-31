@@ -381,7 +381,8 @@ impl PacksModel {
         done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     ) {
         let (stores, kind, files) = (self.stores.clone(), self.kind, Arc::clone(&self.files));
-        let stored = pending_writes(cx).track(async move {
+        // Handed over at once: see pending_writes.rs.
+        let stored = pending_writes(cx).spawn(cx.background_executor(), async move {
             files("store");
             work(&stores)
         });
@@ -389,7 +390,7 @@ impl PacksModel {
         // closed too.
         let model = cx.entity();
         cx.spawn(async move |_, cx| {
-            let outcome = cx.background_spawn(stored).await;
+            let outcome = stored.await;
             cx.update(|cx| {
                 store_changed(kind, cx);
                 then(&outcome, cx);

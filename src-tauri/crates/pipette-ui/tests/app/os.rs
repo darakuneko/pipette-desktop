@@ -31,6 +31,9 @@ pub struct Asked {
     pub autostart: RefCell<Vec<bool>>,
     /// The window shown (`true`) and hidden, in turn.
     pub visible: RefCell<Vec<bool>>,
+    /// What the system is to refuse of the window: showing it (`true`) or
+    /// hiding it.
+    pub refused: Cell<Option<bool>>,
 }
 
 impl Asked {
@@ -77,7 +80,12 @@ pub fn hooks(asked: &Rc<Asked>, inbound: UnboundedSender<Inbound>) -> OsHooks {
         autostart: Box::new(move |enabled| autostart.autostart.borrow_mut().push(enabled)),
         visibility: Rc::new(move |_| {
             let asked = Rc::clone(&visibility);
-            Some(Box::new(move |shown| asked.visible.borrow_mut().push(shown)))
+            Some(Box::new(move |shown| {
+                asked.visible.borrow_mut().push(shown);
+                asked.refused.get() != Some(shown)
+            }))
         }),
+        // As on macOS, so that the tests go through it.
+        leaves_full_screen_to_hide: true,
     }
 }

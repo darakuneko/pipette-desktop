@@ -283,3 +283,15 @@ async fn a_stale_jwt_is_replaced_and_a_deactivated_account_is_reported() {
     assert_eq!(refused, r#"{"success":false,"errorCode":"IO_ERROR","error":"ACCOUNT_DEACTIVATED"}"#);
     assert!(meta(&s.stores, "local-1").get("hubPostId").is_some());
 }
+
+#[tokio::test]
+async fn a_label_whose_post_is_gone_is_unlinked_as_by_a_delete() {
+    let s = setup();
+    local_label(&s.stores, "local-1", "Mine", "{}");
+    let up = answer(&upload(&s.token, &s.stores, Some(&Value::from("local-1"))).await);
+    assert_eq!(get(&up, &["success"]), &Value::Bool(true), "{up:?}");
+    s.hub.inject(Fault::new(404, 1).only("keyLabels.delete"));
+    let deleted = delete(&s.token, &s.stores, Some(&Value::from("local-1"))).await;
+    assert_eq!(deleted, r#"{"success":true}"#);
+    assert!(meta(&s.stores, "local-1").get("hubPostId").is_none());
+}

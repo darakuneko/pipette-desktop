@@ -52,6 +52,11 @@ pub(crate) struct Shared {
     /// Requests in a row the handle refused at once, as one does that a replug
     /// or a suspend has left behind.
     pub(crate) broken: AtomicU32,
+    /// How many requests went unanswered, ever.
+    pub(crate) silences: AtomicU32,
+    /// A request of the user's writes went unanswered: the keyboard may still
+    /// make it later, so what is held has to be read again.
+    pub(crate) unconfirmed: AtomicBool,
     /// When the device last answered, on the monotonic clock.
     pub(crate) last_answer: AtomicU64,
     not_responding: AtomicBool,
@@ -83,6 +88,8 @@ impl Shared {
             cut: AtomicBool::new(false),
             silent: AtomicU32::new(0),
             broken: AtomicU32::new(0),
+            silences: AtomicU32::new(0),
+            unconfirmed: AtomicBool::new(false),
             last_answer: AtomicU64::new(0),
             not_responding: AtomicBool::new(false),
             rewriting: Arc::default(),

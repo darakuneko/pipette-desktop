@@ -283,6 +283,18 @@ impl HubToken {
         }
     }
 
+    /// Sends the delete of a record. One that is gone already (404) counts as
+    /// deleted, so that its local link can be dropped.
+    pub async fn delete_record(&self, endpoint: &Endpoint<'_>) -> Result<(), HubFailure> {
+        self.with_token_retry(|jwt| async move {
+            match self.http().send(endpoint, Some(jwt.as_str()), RequestBody::None).await {
+                Err(HubError::Status { status: 404, .. }) => Ok(()),
+                sent => sent.map(drop),
+            }
+        })
+        .await
+    }
+
     /// What the cache holds, without the token.
     pub fn snapshot(&self) -> TokenSnapshot {
         let state = self.lock();

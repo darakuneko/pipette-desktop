@@ -62,6 +62,8 @@ pub struct MyPost {
     pub title: String,
     pub keyboard: String,
     pub created_at: String,
+    /// What was posted (`post_type`); empty when the Hub does not say.
+    pub kind: String,
 }
 
 /// The posts of an answer of [`my_posts`].
@@ -75,6 +77,7 @@ fn posts_of(answer: &Object) -> Vec<MyPost> {
             title: text("title"),
             keyboard: text("keyboard_name"),
             created_at: text("created_at"),
+            kind: text("post_type"),
         })
     };
     let Some(Value::Array(listed)) = answer.get("posts") else { return Vec::new() };

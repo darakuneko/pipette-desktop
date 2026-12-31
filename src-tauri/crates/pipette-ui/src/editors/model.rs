@@ -176,6 +176,8 @@ pub struct Draft {
     pub revert: ConfirmAction,
     /// The entry a Save waits to write.
     pending: Option<Entry>,
+    /// The entry a Save asked the owner to write.
+    written: Option<Entry>,
 }
 
 impl Draft {
@@ -186,6 +188,7 @@ impl Draft {
             clear: ConfirmAction::default(),
             revert: ConfirmAction::default(),
             pending: None,
+            written: None,
         }
     }
 
@@ -202,19 +205,24 @@ impl Draft {
         self.edited.is_configured()
     }
 
-    /// The keyboard now holds `saved`. Input that was not saved stays; without
-    /// any, the edited entry follows. Answers whether it was replaced.
+    /// The keyboard now holds `saved`. It replaces the edited entry, unsaved
+    /// input and a waiting Save included, as in the React editors: a later
+    /// Save would undo the change otherwise. The entry this dialog saved
+    /// itself does not, so what was typed while it was written stays. Answers
+    /// whether the edited entry was replaced.
     pub fn follow(&mut self, saved: Entry) -> bool {
         if saved == self.saved {
             return false;
         }
-        let replaced = !self.has_changes() && self.edited != saved;
         self.saved = saved;
         self.clear.reset();
         self.revert.reset();
-        if replaced {
-            self.edited = saved;
+        if self.written.take() == Some(saved) {
+            return false;
         }
+        self.pending = None;
+        let replaced = self.edited != saved;
+        self.edited = saved;
         replaced
     }
 
@@ -310,6 +318,7 @@ impl Draft {
             return Some(SaveStep::Unlock);
         }
         self.pending = None;
+        self.written = Some(self.edited);
         Some(SaveStep::Write(self.edited))
     }
 
@@ -320,6 +329,8 @@ impl Draft {
 
     /// The keyboard was unlocked: the entry a Save waited to write.
     pub fn unlocked(&mut self) -> Option<Entry> {
-        self.pending.take()
+        let entry = self.pending.take();
+        self.written = entry.or(self.written);
+        entry
     }
 }

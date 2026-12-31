@@ -24,7 +24,9 @@
 //! windows_keys.rs, macOS: macos.rs).
 //!
 //! And the dead keys, which GPUI reports as typed characters (Windows:
-//! `dead_key`, windows_dead_keys.rs; macOS: `is_dead_key`, macos_keys.rs).
+//! `dead_key`, windows_dead_keys.rs; macOS: `is_dead_key`, macos_keys.rs),
+//! and on macOS what a key press types with Caps Lock counted
+//! (`typed_characters`).
 //!
 //! And, on Linux, `close_others_on_exec`: a program started afterwards takes
 //! along no descriptor but the standard ones (linux_descriptors.rs).
@@ -60,7 +62,7 @@ mod macos_active_window;
 #[allow(unsafe_code)]
 mod macos_keys;
 #[cfg(target_os = "macos")]
-pub use macos_keys::{is_dead_key, layout_has_dead_key};
+pub use macos_keys::{is_dead_key, layout_has_dead_key, typed_characters};
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows;
@@ -111,11 +113,12 @@ pub fn set_always_on_top(window: &impl HasWindowHandle, on: bool) -> Result<(), 
 }
 
 /// Shows a window again (`true`), or takes it off the screen without closing
-/// it, through the closure returned. The system tells the window about it at
+/// it, through the closure returned, which says whether the window is still
+/// there to be shown or hidden. The system tells the window about it at
 /// once, so the closure is for a time when nothing else reads the window,
 /// after this borrow of it has ended. Call both on the window's thread.
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
-pub fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool)>, Error> {
+pub fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool) -> bool>, Error> {
     #[cfg(windows)]
     return windows::window_visibility(window);
     #[cfg(target_os = "macos")]
@@ -259,6 +262,14 @@ pub fn last_key_code() -> Option<u32> {
     None
 }
 
+/// The virtual key and scan code of a retrieved message, if it is a key
+/// message.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn key_of_message(message: u32, wparam: usize, lparam: isize) -> Option<(u16, u32)> {
+    // WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN and WM_SYSKEYUP.
+    matches!(message, 0x100 | 0x101 | 0x104 | 0x105).then(|| (wparam as u16, scan_code(lparam)))
+}
+
 /// The scan code in a key message's `lParam`: bits 16 to 23, with `0xE000`
 /// for an extended key (bit 24).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -304,6 +315,18 @@ mod tests {
             (0xc073_0001_u32 as i32 as isize, 0x0073),
         ] {
             assert_eq!(scan_code(lparam), scan, "{lparam:#x}");
+        }
+    }
+
+    #[test]
+    fn only_a_key_message_carries_a_key() {
+        // WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN and WM_SYSKEYUP.
+        for message in [0x100, 0x101, 0x104, 0x105] {
+            assert_eq!(key_of_message(message, 0x45, 0x0012_0001), Some((0x45, 0x0012)), "{message:#x}");
+        }
+        // WM_CHAR, WM_DEADCHAR and WM_MOUSEMOVE.
+        for message in [0x102, 0x103, 0x200] {
+            assert_eq!(key_of_message(message, 0x45, 0x0012_0001), None, "{message:#x}");
         }
     }
 

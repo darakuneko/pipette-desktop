@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, TestSupportExt as _, Window, div,
+    Animation, AnimationExt as _, AnyElement, App, Context, Entity, Font, InteractiveElement as _,
+    IntoElement, ParentElement as _, Pixels, Render, Role, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, TestSupportExt as _, TextRun, Window, black, div,
 };
 use pipette_js_json::Value;
 use pipette_session::{Connection, Keyboard, Mode, Snapshot};
@@ -21,7 +21,7 @@ use super::pack_windows::{open_key_labels, open_language_packs, open_theme_packs
 use super::typing_record::RecordDialog;
 use crate::components::{Button, ButtonVariant, ListSide, Select, SelectKind, SelectOption, SelectOptions};
 use crate::i18n::Translate as _;
-use crate::metrics::space;
+use crate::metrics::{TEXT_XS, space};
 use crate::settings::sync::SyncState;
 use crate::shell::{StatusBar, status_separator};
 use crate::state::hub::{self, HubModel};
@@ -83,6 +83,21 @@ fn hub_status(hub: &Entity<HubModel>, cx: &App) -> Option<impl IntoElement + use
     let color = if connected { palette.accent } else { palette.content_muted };
     let item = item("hub-status", text.clone()).role(Role::Status).aria_label(text);
     Some(item.test_support().text_color(color))
+}
+
+/// The width `text` takes in the bar.
+fn text_width(text: SharedString, window: &mut Window, cx: &App) -> Pixels {
+    let family = gpui_kit::component::ActiveTheme::theme(cx).font_family.clone();
+    let run = TextRun {
+        len: text.len(),
+        font: Font { family, ..window.text_style().font() },
+        color: black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let size = TEXT_XS.to_pixels(window.rem_size());
+    window.text_system().shape_line(text, size, &[run], None).width.ceil()
 }
 
 /// A short text of the bar, named for the tests.
@@ -274,7 +289,7 @@ impl Footer {
     }
 
     /// The selects, or the buttons of their windows, and the Edit button.
-    fn quick_settings(&self, snapshot: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn quick_settings(&self, snapshot: &Snapshot, cx: &mut Context<Self>) -> [AnyElement; 2] {
         let choices = if self.editing {
             let window = |id: &'static str, key: &str, open: fn(&mut Window, &mut App), cx: &App| {
                 Button::new(id, cx.t(key))
@@ -301,8 +316,14 @@ impl Footer {
                 cx.notify();
             },
         ));
-        // A narrower gap than the rest of the bar keeps.
-        div().flex().min_w_0().items_center().gap(space(2.)).children(choices).child(edit)
+        // The selects are what may be cut short: down to `min-w-16` each,
+        // with two gaps between them.
+        let mut group = div().flex().items_center().gap(space(2.)).children(choices);
+        if !self.editing {
+            group = group.min_w(space(52.));
+        }
+        // A narrower gap before Edit than the rest of the bar keeps.
+        [group.into_any_element(), div().ml(space(-1.)).child(edit).into_any_element()]
     }
 }
 
@@ -361,7 +382,7 @@ fn analyze_button(testing: bool, cx: &App) -> Button {
 }
 
 impl Render for Footer {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let snapshot = Arc::clone(app_state(cx).session.read(cx).snapshot());
         let keyboard = snapshot.keyboard.clone();
         let keyboard = keyboard.as_deref();
@@ -372,8 +393,15 @@ impl Render for Footer {
             other => other.device().map(|d| d.info.product_name.clone()).unwrap_or_default(),
         };
         let name = if name.is_empty() { "Unknown".to_owned() } else { name };
-        let device_name =
-            div().id("status-device-name").test_support().min_w(space(10.)).truncate().child(name);
+        // The name gives way first, from its own width down to `min-w-10`.
+        let device_name = div()
+            .id("status-device-name")
+            .test_support()
+            .w(space(10.))
+            .flex_grow(1.)
+            .max_w(text_width(name.clone().into(), window, cx))
+            .truncate()
+            .child(name);
         let separator = |cx: &App| status_separator(cx);
         let mut bar = StatusBar::new("status-bar").left(device_name);
         let loaded = app_state(cx).layouts.read(cx).loaded_label().to_owned();
@@ -434,10 +462,8 @@ impl Render for Footer {
                 bar.left(separator(cx)).left(item("recording-status", text).test_support().text_color(color));
         }
 
-        bar = bar
-            .right(self.quick_settings(&snapshot, cx))
-            .right(separator(cx))
-            .right(analyze_button(testing, cx));
+        let [choices, edit] = self.quick_settings(&snapshot, cx);
+        bar = bar.right(choices).right(edit).right(separator(cx)).right(analyze_button(testing, cx));
         let tester = keyboard.zip(mode).is_some_and(|(k, m)| k.capabilities(m).matrix_tester);
         if tester {
             let palette = cx.palette();

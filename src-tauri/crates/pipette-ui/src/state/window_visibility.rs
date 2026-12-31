@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use gpui_kit::Window;
 
-/// Shows the window again (`true`) or hides it. The system tells the window
-/// about it at once, so it is called outside of any update of the app.
-pub type Visibility = Box<dyn Fn(bool)>;
+/// Shows the window again (`true`) or hides it, and says whether that worked.
+/// The system tells the window about it at once, so it is called outside of
+/// any update of the app.
+pub type Visibility = Box<dyn Fn(bool) -> bool>;
 
 /// How the app hides its window: [`of`], or what a test gives instead.
 pub type Hider = Rc<dyn Fn(&Window) -> Option<Visibility>>;
@@ -25,28 +26,30 @@ pub(super) fn of(window: &Window) -> Option<Visibility> {
     let handle = HasWindowHandle::window_handle(window).ok()?;
     match handle.as_raw() {
         RawWindowHandle::Xcb(handle) => {
-            let x11 = X11Window::open(None, handle.window.get())
+            let id = handle.window.get();
+            // Hidden only where it can be reached to be shown again.
+            X11Window::open(None, id)
                 .inspect_err(|err| log::warn!("The X11 window is not reached: {err}"))
                 .ok()?;
             let withdrawn = RefCell::new(None);
             Some(Box::new(move |visible| {
                 let done = if visible {
-                    withdrawn.borrow_mut().take().map_or(Ok(()), |withdrawn| x11.restore(&withdrawn))
+                    // Kept until it is shown, for another try.
+                    let shown = X11Window::show_again(None, id, withdrawn.borrow().as_ref());
+                    shown.map(|()| drop(withdrawn.borrow_mut().take()))
                 } else {
-                    x11.withdraw().map(|found| *withdrawn.borrow_mut() = Some(found))
+                    X11Window::open(None, id)
+                        .and_then(|x11| x11.withdraw())
+                        .map(|found| *withdrawn.borrow_mut() = Some(found))
                 };
-                if let Err(err) = done {
-                    log::warn!("The window could not be shown or hidden: {err}");
-                }
+                done.inspect_err(|err| log::warn!("The window could not be shown or hidden: {err}")).is_ok()
             }))
         }
         RawWindowHandle::Wayland(handle) => {
             let surface = handle.surface.as_ptr();
-            Some(Box::new(move |visible| {
-                if !gpui_platform_linux::set_wayland_window_hidden(surface, !visible) {
-                    log::warn!("The window to show or hide is gone");
-                }
-            }))
+            // Fails only for a window that is gone: the compositor answers
+            // every commit of one that is there.
+            Some(Box::new(move |visible| gpui_platform_linux::set_wayland_window_hidden(surface, !visible)))
         }
         _ => None,
     }

@@ -150,14 +150,23 @@ pub fn window_failed(reason: &str, cx: &mut App) {
     };
     cx.spawn(async move |cx| {
         told.await;
-        cx.update(|cx| {
-            // A second request would cut the quit sequence short.
-            if !is_quitting(cx) {
-                request_quit(cx);
-            }
-        });
+        cx.update(failure_told);
     })
     .detach();
+}
+
+/// The user has read why a window could not be opened: the app quits, unless a
+/// later start of it has opened one since.
+pub fn failure_told(cx: &mut App) {
+    // A second request would cut the quit sequence short.
+    if is_quitting(cx) {
+        return;
+    }
+    if window::main_window(cx).is_some() || window::is_opening(cx) {
+        cx.set_global(Failed(false));
+        return;
+    }
+    request_quit(cx);
 }
 
 /// Shows the message it is given where the user sees it without a window,

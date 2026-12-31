@@ -16,6 +16,7 @@ const TAURI: &str = include_str!("../../../tauri.conf.json");
 const BUNDLE: &str = include_str!("../../../tauri.gpui.conf.json");
 const APPIMAGE: &str = include_str!("../../../../scripts/package-appimage.sh");
 const RELEASE: &str = include_str!("../../../../.github/workflows/release.yml");
+const CI: &str = include_str!("../../../../.github/workflows/ci.yml");
 const LICENCE_TABLES: &str = include_str!("../../../../scripts/third-party-licenses/tables.ts");
 /// The list of the third-party software, written into dist/.
 const NOTICES: &str = "THIRD-PARTY-LICENSES.txt";
@@ -59,11 +60,31 @@ fn every_package_carries_the_licences() {
     }
 }
 
+/// The job `name` of `workflow`, which the job `next` follows.
+fn job<'a>(workflow: &'a str, name: &str, next: &str) -> &'a str {
+    let start = workflow.find(&format!("\n  {name}:\n")).unwrap();
+    let end = workflow.find(&format!("\n  {next}:\n")).unwrap();
+    &workflow[start..end]
+}
+
+/// Without this a Windows program needs the Visual C++ runtime, which a PC
+/// may lack; the runners that build it have it.
+#[test]
+fn the_windows_programs_link_the_c_runtime_and_are_checked_for_it() {
+    for build in [job(RELEASE, "build", "build-tauri"), job(CI, "gpui", "check")] {
+        assert!(
+            build.contains("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static")
+        );
+        let checked = build.find("npx tsx scripts/pe-imports/cli.ts").unwrap();
+        for program in ["release/pipette.exe", "release/pipette-mcp.exe"] {
+            assert!(build[checked..].contains(program), "{program}");
+        }
+    }
+}
+
 #[test]
 fn the_release_writes_the_list_before_it_packs() {
-    let start = RELEASE.find("\n  build:\n").unwrap();
-    let end = RELEASE.find("\n  build-tauri:\n").unwrap();
-    let build = &RELEASE[start..end];
+    let build = job(RELEASE, "build", "build-tauri");
     let listed = build.find("npx tsx scripts/third-party-licenses/cli.ts").unwrap();
     for packs in ["pnpm exec tauri bundle --ci", "run: bash scripts/package-appimage.sh"] {
         assert!(listed < build.find(packs).unwrap(), "{packs}");

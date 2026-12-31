@@ -16,14 +16,14 @@ use pipette_keyboard_data::apply::Skipped;
 use pipette_keyboard_data::vil_file::{MigrationContext, VilFile, is_vil_file};
 use pipette_keyboard_data::{LayoutFile, VILFILE_CURRENT_VERSION};
 use pipette_keyboard_stores::{
-    KEYBOARD_META_SYNC_UNIT, SnapshotError, StoreContext, delete_snapshot, list_snapshots, load_snapshot,
-    rename_snapshot, replace_snapshot, save_snapshot, update_snapshot,
+    KEYBOARD_META_SYNC_UNIT, SnapshotError, StoreContext, delete_snapshot, linked_hub_posts, list_snapshots,
+    load_snapshot, rename_snapshot, replace_snapshot, save_snapshot, update_snapshot,
 };
 use pipette_session::{Applied, ApplyError, Keyboard, Mode, Snapshot};
 
 use super::hub;
 use super::hub::favorites::link_of;
-use super::hub::layouts::{LayoutAction, Taken, linked_posts};
+use super::hub::layouts::{LayoutAction, Taken};
 use super::hub::replace::HubLink;
 use super::session::SessionModel;
 
@@ -362,6 +362,8 @@ impl LayoutsModel {
     /// A sync brought changes of `unit`.
     pub fn sync_applied(&mut self, unit: &str, cx: &mut Context<Self>) {
         if unit.starts_with("favorites/") {
+            // A favorite may link another post now.
+            self.refresh(cx);
             self.favorites_synced += 1;
             cx.notify();
         }
@@ -391,7 +393,7 @@ impl LayoutsModel {
         done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     ) {
         let stores = self.stores.clone();
-        let task = cx.background_spawn(pending_writes(cx).track(async move { op(&stores) }));
+        let task = pending_writes(cx).spawn(cx.background_executor(), async move { op(&stores) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             let _ = this.update(cx, |this, cx| done(this, result, cx));
@@ -406,7 +408,7 @@ impl LayoutsModel {
         self.loading = self.entries.is_empty();
         self.store(
             cx,
-            move |stores| (list_snapshots(stores, &uid), linked_posts(stores)),
+            move |stores| (list_snapshots(stores, &uid), linked_hub_posts(stores)),
             move |this, (listed, linked), cx| {
                 if this.listing != request {
                     return;

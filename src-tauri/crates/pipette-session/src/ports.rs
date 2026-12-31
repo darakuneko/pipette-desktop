@@ -24,6 +24,11 @@ pub trait DevicePort: Send + Sync {
     /// One exchange. After each timeout `again` is asked, with the attempts
     /// made, whether to send once more.
     fn send_receive(&self, data: &[u8], again: &mut dyn FnMut(u32) -> bool) -> Result<Report, HidError>;
+    /// Sends without waiting for the answer.
+    fn send(&self, data: &[u8]) -> Result<(), HidError>;
+    /// Looks, without sending or waiting, whether a keyboard that was asked to
+    /// catch up has answered; `true` when the answer was found just now.
+    fn caught_up(&self) -> bool;
     fn probe_open(&self, device: &Device) -> Result<u32, HidError>;
     fn probe_send_receive(&self, id: u32, data: &[u8]) -> Result<Report, HidError>;
     fn probe_close(&self, id: u32);
@@ -51,6 +56,14 @@ impl DevicePort for HidService {
 
     fn send_receive(&self, data: &[u8], again: &mut dyn FnMut(u32) -> bool) -> Result<Report, HidError> {
         self.send_receive_while(data, again)
+    }
+
+    fn send(&self, data: &[u8]) -> Result<(), HidError> {
+        HidService::send(self, data)
+    }
+
+    fn caught_up(&self) -> bool {
+        HidService::caught_up(self)
     }
 
     fn probe_open(&self, device: &Device) -> Result<u32, HidError> {

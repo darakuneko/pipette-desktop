@@ -233,22 +233,57 @@ fn a_save_that_resets_the_keyboard_waits_for_the_unlock(cx: &mut TestAppContext)
     assert_eq!(asked(cx, &ui), []);
 }
 
+// Input kept over the change would be saved over it later.
 #[gpui_kit::test]
-fn an_entry_changed_outside_never_replaces_unsaved_input(cx: &mut TestAppContext) {
+fn an_entry_changed_outside_replaces_the_input(cx: &mut TestAppContext) {
     let ui = open!(cx, props(combo()));
     let outside = |key| Entry::Combo(ComboEntry { key1: code(key), ..Default::default() });
     give(cx, &ui, |props| props.entry = outside("KC_X"));
     assert_eq!(draft(cx, &ui), outside("KC_X"));
     pick(cx, &ui, 1, "KC_B");
-    let typed = draft(cx, &ui);
     give(cx, &ui, |props| props.entry = outside("KC_Y"));
-    assert_eq!(draft(cx, &ui), typed);
+    assert_eq!(draft(cx, &ui), outside("KC_Y"));
+    asked(cx, &ui);
+    ui.press_id(cx, "combo-modal-save");
+    assert_eq!(asked(cx, &ui), []);
     // Another entry starts afresh.
+    pick(cx, &ui, 1, "KC_B");
     give(cx, &ui, |props| {
         props.index = 4;
         props.entry = outside("KC_Z");
     });
     assert_eq!(draft(cx, &ui), outside("KC_Z"));
+}
+
+#[gpui_kit::test]
+fn what_is_typed_while_the_save_is_written_stays(cx: &mut TestAppContext) {
+    let ui = open!(cx, props(combo()));
+    pick(cx, &ui, 1, "KC_B");
+    let written = draft(cx, &ui);
+    asked(cx, &ui);
+    ui.press_id(cx, "combo-modal-save");
+    assert_eq!(asked(cx, &ui), [EntryDialogEvent::Save { index: 3, entry: written }]);
+    pick(cx, &ui, 0, "KC_C");
+    let typed = draft(cx, &ui);
+    give(cx, &ui, |props| props.entry = written);
+    assert_eq!(draft(cx, &ui), typed);
+}
+
+#[gpui_kit::test]
+fn a_change_from_outside_gives_up_a_save_waiting_for_the_unlock(cx: &mut TestAppContext) {
+    let ui = open!(cx, EntryDialogProps { unlocked: false, ..props(combo()) });
+    ui.change(cx, |dialog, window, cx| {
+        let mut entry = dialog.draft().entry();
+        entry.set_code(1, code("QK_BOOT"));
+        dialog.load(entry, window, cx);
+    });
+    asked(cx, &ui);
+    ui.press_id(cx, "combo-modal-save");
+    assert_eq!(asked(cx, &ui), [EntryDialogEvent::UnlockRequired]);
+    give(cx, &ui, |props| props.entry = Entry::Combo(ComboEntry::default()));
+    asked(cx, &ui);
+    give(cx, &ui, |props| props.unlocked = true);
+    assert_eq!(asked(cx, &ui), []);
 }
 
 #[gpui_kit::test]

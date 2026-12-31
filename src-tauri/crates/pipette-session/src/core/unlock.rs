@@ -85,6 +85,9 @@ pub(crate) struct UnlockState {
     draining: bool,
     /// The keyboard the recording gate last asked for.
     gate_uid: Option<String>,
+    /// When a prompt was closed because the keyboard said nothing: the gate
+    /// asks again once it answers.
+    closed_unanswered: Option<u64>,
 }
 
 impl UnlockState {
@@ -163,11 +166,18 @@ impl Core {
                 return Opened::Failed(EditError::UnlockStatusUnknown);
             }
         };
+        if status.unlocked && !status.in_progress {
+            self.unlock.in_sequence = false;
+            // Nothing that waited goes to a keyboard not compared.
+            if self.reopened && !self.compare_reopened() {
+                self.reopen_later();
+                return Opened::Failed(EditError::ConnectionChanged);
+            }
+        }
         let Some(keyboard) = self.keyboard_mut() else { return Opened::Failed(EditError::NotConnected) };
         keyboard.unlock_keys = status.keys.clone();
         if status.unlocked && !status.in_progress {
             keyboard.data.unlocked = Some(true);
-            self.unlock.in_sequence = false;
             return Opened::Unlocked;
         }
         keyboard.data.unlocked = Some(status.unlocked);
@@ -238,9 +248,11 @@ impl Core {
         }
         self.unlock.draining = true;
         while !self.unlock.prompting() {
-            // A write does not go to a handle already found to refuse.
+            // A write does not go to a handle already found to refuse, nor to a
+            // keyboard whose contents are still to be read.
             if !self.unlock.waiting.is_empty() {
                 self.check_handle(1);
+                self.settle_contents();
             }
             let Some(front) = self.unlock.waiting.front() else { break };
             let macro_warning = front.macro_warning;
@@ -276,16 +288,27 @@ impl Core {
     }
 
     /// Reads whether the keyboard is locked: one that started again since it
-    /// was read is.
-    pub(super) fn read_lock_state(&mut self) {
+    /// was read is. `false` when it does not tell; it then counts as locked.
+    /// An open prompt tells by its polls.
+    pub(super) fn read_lock_state(&mut self) -> bool {
         if self.unlock.prompting() {
-            return;
+            return true;
         }
-        let Ok(status) = self.once.get_unlock_status() else { return };
-        self.unlock.in_sequence = status.in_progress;
+        let status = self.once.get_unlock_status().ok();
+        if let Some(status) = &status {
+            self.unlock.in_sequence = status.in_progress;
+        }
         if let Some(keyboard) = self.keyboard_mut() {
-            keyboard.data.unlocked = Some(status.unlocked);
+            keyboard.data.unlocked = status.as_ref().map(|s| s.unlocked);
+            self.dirty = true;
         }
+        status.is_some()
+    }
+
+    /// Whether the keyboard was told to start a sequence and has not
+    /// unlocked.
+    pub(super) fn in_sequence(&self) -> bool {
+        self.unlock.in_sequence
     }
 
     fn close_prompt(&mut self) {
@@ -298,12 +321,13 @@ impl Core {
     pub(crate) fn drop_unlock(&mut self) {
         self.close_prompt();
         self.unlock.gate_uid = None;
+        self.unlock.closed_unanswered = None;
         self.unlock.in_sequence = false;
         self.abandon(&EditError::UnlockCancelled);
     }
 
     /// Fails everything that waited, without sending any of it.
-    fn abandon(&mut self, error: &EditError) {
+    pub(super) fn abandon(&mut self, error: &EditError) {
         for pending in std::mem::take(&mut self.unlock.waiting) {
             let error = error.clone();
             self.step(move |core| (pending.job)(core, Err(error)));
@@ -343,6 +367,11 @@ impl Core {
                 if connecting {
                     self.load_connected();
                 } else {
+                    // Nothing that waited goes to a keyboard not compared.
+                    if self.reopened && !self.compare_reopened() {
+                        self.abandon(&EditError::ConnectionChanged);
+                        self.reopen_later();
+                    }
                     self.run_waiting();
                 }
             }
@@ -353,7 +382,10 @@ impl Core {
                 self.close_prompt();
                 self.connect_failed(ConnectionError::DeviceLoadFailed);
             }
-            UnlockStep::Disconnected => self.cancel_unlock(),
+            UnlockStep::Disconnected => {
+                self.cancel_unlock();
+                self.unlock.closed_unanswered = Some(self.mono());
+            }
         }
     }
 
@@ -426,6 +458,12 @@ impl Core {
     /// for: once each time recording and the lock come to hold together for a
     /// keyboard, and not while its unlock state is unknown.
     pub(crate) fn check_record_gate(&mut self) {
+        // A prompt nobody gave up is asked for again.
+        let answered = self.shared.last_answer.load(Ordering::SeqCst);
+        if self.unlock.closed_unanswered.is_some_and(|closed| answered >= closed) {
+            self.unlock.closed_unanswered = None;
+            self.unlock.gate_uid = None;
+        }
         let locked =
             self.keyboard.as_ref().filter(|k| k.unlock_status_known() && !k.unlocked()).map(|k| k.uid());
         let Some(uid) = locked.filter(|_| self.recording.target().is_some()) else {

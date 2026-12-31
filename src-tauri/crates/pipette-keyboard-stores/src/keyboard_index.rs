@@ -82,6 +82,18 @@ fn read_index_strict(store: EntryStore, dir: &Path, uid: &str) -> Result<Keyboar
     Ok(KeyboardIndex { root, entries })
 }
 
+/// The entries of the index of `uid` in `dir` for a reader that must know
+/// all of them: `None` when the file cannot be read or is no index of `uid`.
+/// A missing one has none.
+pub(crate) fn known_entries(store: EntryStore, dir: &Path, uid: &str) -> Option<Vec<Entry>> {
+    let named = Value::from(uid);
+    match read_index_file(&dir.join(INDEX_FILE_NAME), |root| is_index(root, Some(&named))) {
+        Ok(IndexFile::Missing) => Some(Vec::new()),
+        Ok(IndexFile::Index(root)) => Some(normalize_entries(store, root.get("entries"))),
+        Ok(IndexFile::Invalid) | Err(_) => None,
+    }
+}
+
 /// The index of `uid` in `dir` for a reader: empty also when the file cannot
 /// be read. Never write what this answers.
 pub(crate) fn read_index(store: EntryStore, dir: &Path, uid: &str) -> Result<KeyboardIndex, IndexError> {

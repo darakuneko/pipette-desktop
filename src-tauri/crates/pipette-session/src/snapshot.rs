@@ -188,6 +188,8 @@ pub struct Snapshot {
     pub error: Option<ConnectionError>,
     /// A cloud download for the connected keyboard is running.
     pub syncing: bool,
+    /// The open keyboard is being read anew: the part being read.
+    pub reading: Option<LoadPhase>,
     pub keyboard: Option<Arc<Keyboard>>,
     pub settings: Option<Arc<KeyboardSettings>>,
     pub unlock: Option<Arc<UnlockPrompt>>,

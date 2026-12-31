@@ -78,9 +78,15 @@ impl TypingScreen {
                     self.send(event, cx);
                 }
                 // A key that types nothing drops the accent and does its own.
-                let text = types_a_character(keystroke).then(compose).flatten()?;
-                self.type_text_as_keys(&text, keystroke, modifiers, keycode, repeat, cx);
-                return Some(true);
+                if !types_a_character(keystroke) {
+                    return None;
+                }
+                if let Some(text) = compose() {
+                    self.type_text_as_keys(&text, keystroke, modifiers, keycode, repeat, cx);
+                    return Some(true);
+                }
+                // The accent no longer counts (another layout): the key is a
+                // new one, which can be a dead key of its own.
             }
             Some(Waiting::System) | None => {}
         }

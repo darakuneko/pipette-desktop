@@ -75,19 +75,17 @@ fn physical(keycode: Option<u32>) -> Option<PhysicalKey> {
     })
 }
 
-/// `keystroke` with the upper case Caps Lock gives its letter, for a platform
-/// that leaves Caps Lock out of the typed character (macOS).
-pub fn with_caps_lock(keystroke: &Keystroke) -> Keystroke {
-    let mut shifted = keystroke.clone();
-    let upper = keystroke.key_char.as_deref().and_then(|typed| {
-        let mut upper = typed.chars().flat_map(char::to_uppercase);
-        let first = upper.next()?;
-        (typed.chars().count() == 1 && upper.next().is_none()).then(|| first.to_string())
-    });
-    if let Some(upper) = upper {
-        shifted.key_char = Some(upper);
+/// `keystroke` typing the characters `typed`, the system's own account of the
+/// press, for a platform whose typed character leaves Caps Lock out (macOS).
+/// What Caps Lock does is the layout's to say: a letter in upper case, or on
+/// some layouts another character. A key that types no character stays one,
+/// and a control character is not taken.
+pub fn with_system_characters(keystroke: &Keystroke, typed: &str) -> Keystroke {
+    let mut keystroke = keystroke.clone();
+    if keystroke.key_char.is_some() && !typed.is_empty() && !typed.chars().any(char::is_control) {
+        keystroke.key_char = Some(typed.to_owned());
     }
-    shifted
+    keystroke
 }
 
 /// The key event of a keystroke. `shift` is read from the window: GPUI leaves
@@ -190,18 +188,17 @@ mod tests {
     }
 
     #[test]
-    fn caps_lock_gives_a_letter_its_upper_case() {
-        let typed = |key: &str, key_char: Option<&str>| {
-            with_caps_lock(&stroke(key, key_char)).key_char.map(|c| c.to_string())
+    fn the_system_says_what_caps_lock_types() {
+        let typed = |key: &str, key_char: Option<&str>, system: &str| {
+            with_system_characters(&stroke(key, key_char), system).key_char.map(|c| c.to_string())
         };
-        assert_eq!(typed("a", Some("a")).as_deref(), Some("A"));
-        assert_eq!(typed("a", Some("A")).as_deref(), Some("A"));
-        assert_eq!(typed("é", Some("é")).as_deref(), Some("É"));
-        assert_eq!(typed("2", Some("2")).as_deref(), Some("2"));
-        // One whose upper case is two characters is left as it is.
-        assert_eq!(typed("ß", Some("ß")).as_deref(), Some("ß"));
-        assert_eq!(typed("enter", Some("\n")).as_deref(), Some("\n"));
-        assert_eq!(typed("a", None), None);
+        assert_eq!(typed("a", Some("a"), "A").as_deref(), Some("A"));
+        // French Numerical: Caps Lock gives the digit of the é key.
+        assert_eq!(typed("é", Some("é"), "2").as_deref(), Some("2"));
+        assert_eq!(typed("enter", Some("\n"), "\r").as_deref(), Some("\n"));
+        assert_eq!(typed("a", Some("a"), "").as_deref(), Some("a"));
+        // A named key has characters of the system's private range.
+        assert_eq!(typed("up", None, "\u{f700}"), None);
     }
 
     #[test]

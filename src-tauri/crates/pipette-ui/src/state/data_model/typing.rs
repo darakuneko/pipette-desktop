@@ -256,10 +256,10 @@ pub(super) fn export(
             Ok(Ok(paths)) => match paths.and_then(|paths| paths.into_iter().next()) {
                 None => DataAnswer::TypingExported(None),
                 Some(destination) => {
-                    let running = services.spawn(writes.track({
+                    let running = writes.spawn_on(&services, {
                         let services = Arc::clone(&services);
                         async move { export_days(&services, uid, dates, destination).await }
-                    }));
+                    });
                     match running.await.map_err(|err| err.to_string()) {
                         Ok(Ok(written)) => DataAnswer::TypingExported(Some(written)),
                         Ok(Err(err)) | Err(err) => DataAnswer::Done(Err(Some(err))),
@@ -289,8 +289,7 @@ pub(super) fn import(model: &mut DataModel, (origin, number): (u64, u64), cx: &m
         let result = match paths {
             Ok(paths) if paths.is_empty() => None,
             Ok(paths) => {
-                let import = writes.track(import_files(Arc::clone(&services), paths));
-                let running = services.spawn(import);
+                let running = writes.spawn_on(&services, import_files(Arc::clone(&services), paths));
                 Some(running.await.map_err(|err| err.to_string()).and_then(|done| done))
             }
             Err(err) => Some(Err(err)),

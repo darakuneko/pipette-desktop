@@ -147,7 +147,7 @@ impl StatusBar {
 impl RenderOnce for StatusBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = cx.palette();
-        let group = || div().flex().min_w_0().items_center().gap(space(3.));
+        let group = || div().flex().items_center().gap(space(3.));
         div()
             .id(self.id)
             .test_support()
@@ -166,10 +166,12 @@ impl RenderOnce for StatusBar {
             .line_height(LINE_XS)
             .text_color(palette.content_secondary)
             .whitespace_nowrap()
-            .child(group().children(self.left))
-            // The controls keep their width and the texts give way: a control
-            // drawn over another would take its clicks.
-            .child(group().flex_shrink_0().children(self.right))
+            // In a narrow window the left gives way first, down to the least
+            // width of its items, then what may be cut short on the right. What
+            // still does not fit covers texts, never a control: a control drawn
+            // over another would take its clicks.
+            .child(group().flex_1().children(self.left))
+            .child(group().min_w_0().justify_end().children(self.right))
     }
 }
 

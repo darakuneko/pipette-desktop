@@ -136,8 +136,6 @@ pub struct WaylandWindowState {
     visibility: WindowVisibility,
     /// Unmapped by [`set_window_hidden`]: nothing is drawn or presented.
     unmapped: bool,
-    /// A configure arrived and was acknowledged while unmapped.
-    configured_unmapped: bool,
     /// What was asked of the toplevel, asked again when it is mapped again.
     title: Option<String>,
     /// Maximized, and full screen, as it was unmapped.
@@ -524,6 +522,43 @@ impl WaylandSurfaceState {
         }
     }
 
+    /// Replaces the toplevel of a surface that has no buffer with a new one,
+    /// with its decoration and dialog; the other kinds stay.
+    fn renew_toplevel(
+        &mut self,
+        surface: &wl_surface::WlSurface,
+        globals: &Globals,
+        parent: Option<&WaylandWindowStatePtr>,
+    ) {
+        let WaylandSurfaceState::Xdg(old) = self else {
+            return;
+        };
+        // The objects made for the toplevel go before it, and it before its
+        // xdg_surface.
+        if let Some(decoration) = &old.decoration {
+            decoration.destroy();
+        }
+        if let Some(dialog) = &old.dialog {
+            dialog.destroy();
+        }
+        old.toplevel.destroy();
+        old.xdg_surface.destroy();
+
+        old.xdg_surface = globals.wm_base.get_xdg_surface(surface, &globals.qh, surface.id());
+        old.toplevel = old.xdg_surface.get_toplevel(&globals.qh, surface.id());
+        if let Some(parent) = parent.and_then(|parent| parent.toplevel()) {
+            old.toplevel.set_parent(Some(&parent));
+        }
+        old.dialog = old.dialog.as_ref().and(globals.dialog.as_ref()).map(|dialog| {
+            let xdg_dialog = dialog.get_xdg_dialog(&old.toplevel, &globals.qh, ());
+            xdg_dialog.set_modal();
+            xdg_dialog
+        });
+        old.decoration = globals.decoration_manager.as_ref().map(|manager| {
+            manager.get_toplevel_decoration(&old.toplevel, &globals.qh, surface.id())
+        });
+    }
+
     fn destroy(&mut self) {
         match self {
             WaylandSurfaceState::Xdg(WaylandXdgSurfaceState {
@@ -634,7 +669,6 @@ impl WaylandWindowState {
             surface,
             app_id: options.app_id,
             unmapped: false,
-            configured_unmapped: false,
             title,
             mapped_as: (false, false),
             min_size: options.window_min_size,
@@ -1107,22 +1141,25 @@ impl WaylandWindowStatePtr {
     /// is asked again, and its configure draws it.
     fn set_unmapped(&self, unmapped: bool) {
         let mut state = self.state.borrow_mut();
-        let Some(toplevel) = state.surface_state.toplevel().cloned() else {
-            return;
-        };
-        if state.unmapped == unmapped {
+        if state.surface_state.toplevel().is_none() || state.unmapped == unmapped {
             return;
         }
         state.unmapped = unmapped;
         state.pending_frame_callback = None;
-        let mut configured = false;
+        state.in_progress_configure = None;
         if unmapped {
             state.mapped_as = (state.maximized, state.fullscreen);
-            state.configured_unmapped = false;
             state.surface.attach(None, 0, 0);
             state.visibility = WindowVisibility::Hidden;
         } else {
-            configured = std::mem::take(&mut state.configured_unmapped);
+            // A toplevel of its own for the new mapping: what the compositor
+            // sent for the old one, however late, is dropped with it, so the
+            // next configure is the one a buffer may be drawn for.
+            let state = &mut *state;
+            state.surface_state.renew_toplevel(&state.surface, &state.globals, state.parent.as_ref());
+            let Some(toplevel) = state.surface_state.toplevel().cloned() else {
+                return;
+            };
             if let Some(title) = &state.title {
                 toplevel.set_title(title.clone());
             }
@@ -1144,20 +1181,14 @@ impl WaylandWindowStatePtr {
                 (false, false) => {}
             }
             state.redraw_requested = true;
-            if configured {
-                state.visibility = WindowVisibility::Visible;
-            }
         }
         state.surface.commit();
         drop(state);
+        // The next configure draws the window, as its first one did: no buffer
+        // is attached before it.
+        self.frame_loop.set(FrameLoop::Unconfigured);
         if unmapped {
-            self.frame_loop.set(FrameLoop::Unconfigured);
             self.report_visibility(WindowVisibility::Hidden);
-        } else if configured {
-            // The compositor will not configure it again.
-            self.frame_loop.set(FrameLoop::Parked);
-            self.report_visibility(WindowVisibility::Visible);
-            self.schedule_frame();
         }
     }
 
@@ -1209,6 +1240,14 @@ impl WaylandWindowStatePtr {
 
     pub fn handle_xdg_surface_event(&self, event: xdg_surface::Event) {
         if let xdg_surface::Event::Configure { serial } = event {
+            {
+                let mut state = self.state.borrow_mut();
+                // Neither acknowledged nor drawn for.
+                if state.unmapped {
+                    state.in_progress_configure = None;
+                    return;
+                }
+            }
             {
                 let mut state = self.state.borrow_mut();
                 if let Some(window_controls) = state.in_progress_window_controls.take() {
@@ -1279,9 +1318,8 @@ impl WaylandWindowStatePtr {
                     }
                 }
             }
-            let mut state = self.state.borrow_mut();
+            let state = self.state.borrow_mut();
             state.surface_state.ack_configure(serial);
-            state.configured_unmapped |= state.unmapped;
 
             let window_geometry = inset_by_tiling(
                 state.bounds.map_origin(|_| px(0.0)),

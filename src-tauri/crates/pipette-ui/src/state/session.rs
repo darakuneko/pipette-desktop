@@ -34,6 +34,7 @@ fn only_counted(old: &Snapshot, new: &Snapshot) -> bool {
         not_responding,
         error,
         syncing,
+        reading,
         keyboard,
         settings,
         unlock,
@@ -58,6 +59,7 @@ fn only_counted(old: &Snapshot, new: &Snapshot) -> bool {
         && *not_responding == old.not_responding
         && *error == old.error
         && *syncing == old.syncing
+        && *reading == old.reading
         && same(keyboard, &old.keyboard)
         && same(settings, &old.settings)
         && same(unlock, &old.unlock)

@@ -22,9 +22,8 @@ thread_local! {
 /// frame instead: a replayed frame adds nothing to the accessibility tree, so
 /// a screen reader would lose everything in the view.
 ///
-/// Inside a [`layered`] it is drawn anew as well.
-///
-/// Use this wherever `AnyView::cached` would be used.
+/// Use this wherever `AnyView::cached` would be used; what is drawn over the
+/// window goes in [`layered`], where this draws the view anew each frame.
 pub fn cached_view<V: Render>(view: &Entity<V>, style: StyleRefinement, window: &Window) -> AnyElement {
     let view = AnyView::from(view.clone());
     if !window.is_a11y_active() && LAYERS.get() == 0 {
@@ -35,8 +34,9 @@ pub fn cached_view<V: Render>(view: &Entity<V>, style: StyleRefinement, window: 
     frame.child(view).into_any_element()
 }
 
-/// `child` drawn above the rest, as `deferred` draws it. Use this instead of
-/// `deferred` for whatever may hold a view.
+/// `child` drawn above the rest, as `deferred` draws it. Draw over the window
+/// with this whatever holds or may come to hold a view; `deferred` is only for
+/// text and shapes.
 ///
 /// GPUI does not keep the place of a cached view up to date inside a deferred
 /// draw: while the view around the layer is replayed from its last frame, so is

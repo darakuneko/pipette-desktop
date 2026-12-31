@@ -37,9 +37,18 @@ pub(crate) struct MatrixState {
     /// The keyboard a keymap snapshot was saved for since recording or a
     /// typing mode came on.
     snapshot_uid: Option<String>,
+    /// The unanswered requests there had been at the last frame.
+    silences_seen: u32,
+    /// When a keyboard that says nothing is next asked for its matrix.
+    ask_at: u64,
 }
 
 impl MatrixState {
+    /// The next record is read against a keymap saved anew.
+    pub(crate) fn forget_snapshot(&mut self) {
+        self.snapshot_uid = None;
+    }
+
     pub(crate) fn next_poll(&self) -> Option<u64> {
         self.next_poll
     }
@@ -361,8 +370,21 @@ impl Core {
         // Set before the request too: a poll that panicked would otherwise
         // stay due and run again at once, for ever.
         self.matrix.next_poll = Some(self.mono() + MATRIX_POLL_INTERVAL_MS);
+        // A keyboard that says nothing is asked only now and then; its answer
+        // is looked for at every frame, and polling goes on as soon as it is
+        // there.
+        if self.shared.silent.load(Ordering::SeqCst) > 0 && !self.handle_closed {
+            if self.deps.device.caught_up() {
+                self.shared.silent.store(0, Ordering::SeqCst);
+            } else if self.mono() < self.matrix.ask_at {
+                return;
+            }
+        }
         let response = self.once.get_matrix_state();
-        self.matrix.next_poll = Some(self.mono() + self.matrix_poll_wait());
+        let wait = self.matrix_poll_wait();
+        let looking = self.shared.silent.load(Ordering::SeqCst) > 0 && !self.handle_closed;
+        self.matrix.ask_at = self.mono() + wait;
+        self.matrix.next_poll = Some(self.mono() + if looking { MATRIX_POLL_INTERVAL_MS } else { wait });
         // A keyboard that has gone is found by the connection check.
         let Ok(data) = response else { return };
         let Some(keyboard) = self.keyboard.clone() else { return };
@@ -384,12 +406,18 @@ impl Core {
                 view.ever_pressed.extend(pressed.iter().copied());
             }
         }
+        let silences = self.shared.silences.load(Ordering::SeqCst);
+        let was_silent = std::mem::replace(&mut self.matrix.silences_seen, silences) != silences;
         // The tester's key presses are not typing.
         if self.matrix.view.tester {
             return;
         }
         let layer = self.active_layer();
         let frame = frame_keyboard(&keyboard);
+        if was_silent {
+            // Keys down now went down while the keyboard said nothing.
+            self.recording.rebase(&pressed, &frame, self.deps.recorder.as_ref(), now);
+        }
         let taking = match self.matrix.view.typing {
             // A test's keys are recorded by its run, if the view has given it.
             Some(TypingMode::Test) => Taking::Note,
