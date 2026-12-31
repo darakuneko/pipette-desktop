@@ -572,7 +572,8 @@ describe('KeymapEditor — View Matrix modal', () => {
     fireEvent.click(modal().getByTestId('view-matrix-reset-button'))
     expect(onViewMatrixChange).not.toHaveBeenCalled()
     fireEvent.click(modal().getByTestId('view-matrix-reset-confirm-button'))
-    expect(onViewMatrixChange).toHaveBeenCalledWith(undefined)
+    // Told apart from an entry taken back, which leaves the same empty map.
+    expect(onViewMatrixChange).toHaveBeenCalledWith(undefined, true)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 

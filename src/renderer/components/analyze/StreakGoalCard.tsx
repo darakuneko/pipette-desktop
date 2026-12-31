@@ -96,13 +96,26 @@ export function StreakGoalCard({ uid, daily, today }: Props) {
   const saveGoal = useCallback(async (next: GoalPair) => {
     // Read the file again so the retired goal is the saved one, not the one
     // shown. A keyboard without a settings file returns null; the goal shown
-    // (the defaults) is the previous goal then.
-    const fetched = await window.vialAPI.pipetteSettingsGet(uid)
+    // (the defaults) is the previous goal then. A file that cannot be read
+    // gives nothing to retire, so nothing is saved.
+    let fetched: Awaited<ReturnType<typeof window.vialAPI.pipetteSettingsGet>>
+    try {
+      fetched = await window.vialAPI.pipetteSettingsGet(uid)
+    } catch {
+      return
+    }
     const prevGoal = fetched ? goalSlice(fetched) : goal
     const prevHistory: GoalHistoryEntry[] = prevGoal.goalHistory ?? []
     const prevKeystrokes = prevGoal.goalKeystrokes ?? DEFAULT_GOAL_KEYSTROKES
     const prevDays = prevGoal.goalDays ?? DEFAULT_GOAL_DAYS
-    if (prevKeystrokes === next.keystrokes && prevDays === next.days) return
+    // A field left as shown keeps the stored value, which the card may never
+    // have read.
+    const days = next.days === goalDays ? prevDays : next.days
+    const keystrokes = next.keystrokes === goalKeystrokes ? prevKeystrokes : next.keystrokes
+    if (prevKeystrokes === keystrokes && prevDays === days) {
+      setGoal(prevGoal)
+      return
+    }
 
     const nowIso = new Date().toISOString()
     const todayLocal = toLocalDate(Date.parse(nowIso))
@@ -121,14 +134,14 @@ export function StreakGoalCard({ uid, daily, today }: Props) {
     // preserves filters / fingerAssignments owned by other writers (and
     // can't clobber typingTestResults etc.). The same sub-fields seed the
     // optimistic local state so the two never drift.
-    const goalPatch = { goalDays: next.days, goalKeystrokes: next.keystrokes, goalHistory: nextHistory }
+    const goalPatch = { goalDays: days, goalKeystrokes: keystrokes, goalHistory: nextHistory }
     setGoal(goalPatch)
     try {
       await window.vialAPI.pipetteSettingsPatch(uid, { analyze: goalPatch })
     } catch {
       setGoal(prevGoal)
     }
-  }, [goal, uid])
+  }, [goal, goalDays, goalKeystrokes, uid])
 
   const persistGoal = useCallback((next: GoalPair) => trackWrite(saveGoal(next)), [saveGoal, trackWrite])
 

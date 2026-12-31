@@ -31,7 +31,8 @@ import { call } from '../ipc'
 import { readAppConfigAfterSets } from './app-config'
 import { enqueue } from '../key-queue'
 
-/** A settings file as read: `content` is null when there is none. */
+/** A settings file as read: `content` is null when there is none. The read
+ *  fails for one that is there but cannot be read. */
 export interface SettingsFile {
   content: string | null
   etag: string
@@ -106,17 +107,15 @@ async function patchSettings(uid: string, partial: PipetteSettingsPatch): Promis
 }
 
 export const settingsApi = {
+  // Null without settings to read. Rejects when the file cannot be read, so
+  // that a caller does not save what it holds over it.
   pipetteSettingsGet: async (uid): Promise<PipetteSettings | null> => {
     if (!isSafePathSegment(uid)) return null
-    try {
-      const { content } = await readSettingsFile(uid)
-      const stored = content === null ? null : parseSettingsObject(content)
-      if (!stored) return null
-      const defaults = needsDefaults(stored) ? newSettingsBase(await readAppConfigAfterSets()) : undefined
-      return normalizePipetteSettings(stored, defaults)
-    } catch {
-      return null
-    }
+    const { content } = await readSettingsFile(uid)
+    const stored = content === null ? null : parseSettingsObject(content)
+    if (!stored) return null
+    const defaults = needsDefaults(stored) ? newSettingsBase(await readAppConfigAfterSets()) : undefined
+    return normalizePipetteSettings(stored, defaults)
   },
   pipetteSettingsPatch: async (uid, partial) => {
     const sent = structuredClone(partial)
