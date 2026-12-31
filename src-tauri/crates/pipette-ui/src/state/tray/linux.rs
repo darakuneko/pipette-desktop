@@ -2,8 +2,8 @@
 //! The tray icon on Linux: a StatusNotifierItem on the session bus, without
 //! GTK. It counts as shown only while a StatusNotifierHost draws the items.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::future::Future;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use image::imageops::FilterType;
 use ksni::TrayMethods as _;
@@ -59,20 +59,50 @@ impl TrayPort for LinuxTray {
     }
 }
 
-struct Item {
-    status: TrayStatus,
-    icons: Vec<ksni::Icon>,
+/// Says whether a host draws one showing of the icon. Each word of it is sent
+/// under its lock, so that a loss reported while the icon starts is never
+/// followed by an older "shown".
+struct Presence {
+    drawn: Mutex<bool>,
     generation: u64,
-    /// Whether a host draws the icon.
-    available: Arc<AtomicBool>,
     inbound: UnboundedSender<Inbound>,
 }
 
-impl Item {
+impl Presence {
+    fn new(generation: u64, inbound: UnboundedSender<Inbound>) -> Self {
+        Self { drawn: Mutex::new(true), generation, inbound }
+    }
+
     fn send(&self, event: TrayEvent) {
         // The receiver is gone only once the app is ending.
         let _ = self.inbound.send(Inbound::Tray(event));
     }
+
+    fn lost(&self, reason: String) {
+        let mut drawn = self.drawn.lock().unwrap_or_else(PoisonError::into_inner);
+        *drawn = false;
+        self.send(TrayEvent::Unavailable { generation: self.generation, reason });
+    }
+
+    fn found(&self) {
+        let mut drawn = self.drawn.lock().unwrap_or_else(PoisonError::into_inner);
+        *drawn = true;
+        self.send(TrayEvent::Shown { generation: self.generation });
+    }
+
+    /// Says the icon is shown once it is up, unless it was lost meanwhile.
+    fn announce(&self) {
+        let drawn = self.drawn.lock().unwrap_or_else(PoisonError::into_inner);
+        if *drawn {
+            self.send(TrayEvent::Shown { generation: self.generation });
+        }
+    }
+}
+
+struct Item {
+    status: TrayStatus,
+    icons: Vec<ksni::Icon>,
+    presence: Arc<Presence>,
 }
 
 /// `label` as a menu takes it, where one underscore marks an access key.
@@ -118,7 +148,7 @@ impl ksni::Tray for Item {
                     enabled: row.enabled,
                     activate: Box::new(move |item: &mut Self, _| {
                         if let Some(event) = &event {
-                            item.send(event.clone());
+                            item.presence.send(event.clone());
                         }
                     }),
                     ..StandardItem::default()
@@ -129,15 +159,13 @@ impl ksni::Tray for Item {
     }
 
     fn tray_unavailable(&self, reason: ksni::Error) -> bool {
-        self.available.store(false, Ordering::SeqCst);
-        self.send(TrayEvent::Unavailable { generation: self.generation, reason: reason.to_string() });
+        self.presence.lost(reason.to_string());
         // Kept: a desktop's shell may come up, or come back.
         true
     }
 
     fn tray_available(&self) {
-        self.available.store(true, Ordering::SeqCst);
-        self.send(TrayEvent::Shown { generation: self.generation });
+        self.presence.found();
     }
 }
 
@@ -164,6 +192,30 @@ fn icons() -> Vec<ksni::Icon> {
         .collect()
 }
 
+/// Gives `update` each new status until `stopped`. Returns why it ended when
+/// the icon's service went first, which leaves no icon.
+async fn follow<F: Future<Output = bool>>(
+    status: &mut watch::Receiver<TrayStatus>,
+    stopped: &mut oneshot::Receiver<()>,
+    mut update: impl FnMut(TrayStatus) -> F,
+) -> Option<&'static str> {
+    loop {
+        tokio::select! {
+            changed = status.changed() => {
+                // The sender goes only together with `stopped`.
+                if changed.is_err() {
+                    return None;
+                }
+                let next = status.borrow_and_update().clone();
+                if !update(next).await {
+                    return Some("the tray service ended");
+                }
+            }
+            _ = &mut *stopped => return None,
+        }
+    }
+}
+
 /// Shows the icon until `stopped`, following `status`.
 async fn run(
     generation: u64,
@@ -171,41 +223,24 @@ async fn run(
     mut stopped: oneshot::Receiver<()>,
     inbound: UnboundedSender<Inbound>,
 ) {
-    let unavailable = |reason: String| {
-        let _ = inbound.send(Inbound::Tray(TrayEvent::Unavailable { generation, reason }));
-    };
+    let presence = Arc::new(Presence::new(generation, inbound));
     let icons = tokio::task::spawn_blocking(icons).await.unwrap_or_default();
-    let available = Arc::new(AtomicBool::new(true));
-    let item = Item {
-        status: status.borrow_and_update().clone(),
-        icons,
-        generation,
-        available: Arc::clone(&available),
-        inbound: inbound.clone(),
-    };
+    let item = Item { status: status.borrow_and_update().clone(), icons, presence: Arc::clone(&presence) };
     // With no host yet the item waits for one, and says it is unavailable.
     let handle = match item.assume_sni_available(true).spawn().await {
         Ok(handle) => handle,
-        Err(err) => return unavailable(err.to_string()),
+        Err(err) => return presence.lost(err.to_string()),
     };
-    if available.load(Ordering::SeqCst) {
-        let _ = inbound.send(Inbound::Tray(TrayEvent::Shown { generation }));
-    }
-    loop {
-        tokio::select! {
-            changed = status.changed() => {
-                if changed.is_err() {
-                    break;
-                }
-                let next = status.borrow_and_update().clone();
-                if handle.update(|item| item.status = next).await.is_none() {
-                    break;
-                }
-            }
-            _ = &mut stopped => break,
-        }
-    }
+    presence.announce();
+    let ended = follow(&mut status, &mut stopped, |next| {
+        let handle = handle.clone();
+        async move { handle.update(|item| item.status = next).await.is_some() }
+    })
+    .await;
     handle.shutdown().await;
+    if let Some(reason) = ended {
+        presence.lost(reason.to_owned());
+    }
 }
 
 #[cfg(test)]

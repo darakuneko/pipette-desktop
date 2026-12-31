@@ -119,6 +119,8 @@ pub struct Backend {
     pub hid: Arc<HidService>,
     inbound: UnboundedSender<Inbound>,
     quit_deadline: Cell<Duration>,
+    /// The next quit sequence panics, for a test.
+    quit_fault: Cell<bool>,
     quit_progress: Arc<QuitProgress>,
 }
 
@@ -183,6 +185,7 @@ impl Backend {
             hid,
             inbound,
             quit_deadline: Cell::new(QUIT_DEADLINE),
+            quit_fault: Cell::new(false),
             quit_progress: Arc::default(),
         };
         backend.refresh_sync_readiness();
@@ -258,6 +261,11 @@ impl Backend {
         self.quit_deadline.set(deadline);
     }
 
+    /// Makes the next quit sequence panic in its first step, for a test.
+    pub fn fail_next_quit(&self) {
+        self.quit_fault.set(true);
+    }
+
     /// The quit sequence: the session's shutdown, the recorder's drained,
     /// then the services' quit, all within one deadline, each getting what
     /// is left of it. A part that does not end in time is left, and named in
@@ -269,6 +277,7 @@ impl Backend {
         let services = Arc::clone(&self.services);
         let progress = Arc::clone(&self.quit_progress);
         let user_data = self.user_data.clone();
+        let fault = self.quit_fault.replace(false);
         // The sync counts as quitting from here on: polling stops and no
         // flush is scheduled. The future is dropped before it runs.
         drop(services.quit(deadline));
@@ -277,6 +286,7 @@ impl Backend {
             let left = || deadline.saturating_sub(started.elapsed());
             let mut unfinished = None;
             progress.enter(Some(SESSION_STEP));
+            assert!(!fault, "the test's failure of the quit sequence");
             if tokio::time::timeout(left(), session.shutdown()).await.is_err() {
                 log::warn!("[quit] the keyboard session did not shut down in time");
                 unfinished = Some(SESSION_STEP);

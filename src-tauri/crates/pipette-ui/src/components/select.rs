@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A select-only combobox: the form select (`SELECT` in the design rules) and
-//! the footer's UpwardSelect.tsx.
+//! A select-only combobox: the form select (`SELECT` in the design rules),
+//! the footer's UpwardSelect.tsx and the taller one of the Menu panel's
+//! layout options.
 //!
 //! Focus stays on the trigger, which shows it by its accent border. Closed,
 //! Down / Up / Enter / Space open the list on the current value, Home / End
@@ -23,7 +24,7 @@ use super::layers::{self, LayerKind};
 use super::select_listbox;
 use super::{Icon, RemStyled as _, SelectOption, SelectOptions, child_id, keyed_focus};
 use crate::assets::IconName;
-use crate::metrics::{ICON_XS, LINE_SM, LINE_XS, RADIUS, TEXT_SM, TEXT_XS, space, to_pixels};
+use crate::metrics::{ICON_XS, LINE_SM, LINE_XS, RADIUS, TEXT_SM, TEXT_XS, rem, space, to_pixels};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
 /// The key context of the form select: like a native `<select>`, a focused
@@ -39,6 +40,9 @@ pub enum SelectKind {
     Form,
     /// `UpwardSelect`: the small one of the footer.
     Footer,
+    /// A form select as the web view draws it with the padding of
+    /// LayoutOptionsPanel.tsx.
+    Panel,
 }
 
 /// Which side of the trigger the list opens on.
@@ -63,6 +67,7 @@ pub struct Select {
     trigger_name: Option<SharedString>,
     disabled: bool,
     description: Option<SharedString>,
+    sizer: Option<SelectOptions>,
     on_change: Option<ChangeHandler>,
 }
 
@@ -84,6 +89,7 @@ impl Select {
             trigger_name: None,
             disabled: false,
             description: None,
+            sizer: None,
             on_change: None,
         }
     }
@@ -103,6 +109,13 @@ impl Select {
     /// The closed trigger's text, when it differs from the option's name.
     pub fn trigger_name(mut self, name: impl Into<SharedString>) -> Self {
         self.trigger_name = Some(name.into());
+        self
+    }
+
+    /// Makes a form or panel select as wide as the widest of `options`, so
+    /// that the selects of a group line up.
+    pub fn sized_by(mut self, options: impl Into<SelectOptions>) -> Self {
+        self.sizer = Some(options.into());
         self
     }
 
@@ -172,6 +185,7 @@ impl RenderOnce for Select {
         }
         let open = state.read(cx).open;
         let footer = self.kind == SelectKind::Footer;
+        let panel = self.kind == SelectKind::Panel;
         let selected = self.options.iter().position(|option| option.id == self.value);
         let current: SharedString = self
             .trigger_name
@@ -185,7 +199,7 @@ impl RenderOnce for Select {
             // As wide as the longest option, as a native select is, and
             // narrower where there is no room.
             let size = to_pixels(14., window);
-            let width = self.options.widths(size, window, cx).name;
+            let width = self.sizer.as_ref().unwrap_or(&self.options).widths(size, window, cx).name;
             div().w(width).min_w_0().truncate().child(current.clone())
         };
         let arrow = Icon::new(if footer { IconName::ChevronUp } else { IconName::ChevronDown })
@@ -245,6 +259,16 @@ impl RenderOnce for Select {
                         .line_height(LINE_XS)
                         .text_color(palette.content_secondary)
                         .when(!disabled, |this| this.hover(|style| style.text_color(palette.content)))
+                } else if panel {
+                    this.h(rem(43.))
+                        .gap(space(3.))
+                        .pl(space(3.75))
+                        .pr(space(2.))
+                        .bg(palette.surface)
+                        .text_size(TEXT_SM)
+                        .line_height(LINE_SM)
+                        .text_color(palette.content)
+                        .key_context(FORM_SELECT_CONTEXT)
                 } else {
                     this.gap(space(2.))
                         .px(space(2.))

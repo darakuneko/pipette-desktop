@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The list of layers with their names (LayerListPanel.tsx): a number
-//! switches to the layer, a click on the name renames it in place.
+//! switches to the layer and previews it under the pointer, a click on the
+//! name renames it in place.
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AppContext as _, Context, ElementId, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    TestSupportExt as _, Window, div,
+    AppContext as _, Context, ElementId, Entity, EventEmitter, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, TestSupportExt as _, Window, div,
 };
 
 use super::shows::Shows;
@@ -22,6 +23,12 @@ use crate::theme::{ActivePalette as _, color::with_alpha};
 const MAX_NAME_LENGTH: usize = 32;
 const WIDTH: f32 = 176.;
 
+/// The pointer on the layer numbers.
+pub(super) enum LayerPanelEvent {
+    Hover(u8),
+    HoverEnd,
+}
+
 struct Rename {
     layer: usize,
     input: Entity<InputState>,
@@ -34,6 +41,8 @@ pub(super) struct LayerPanel {
     rename: Option<Rename>,
     _subscriptions: [Subscription; 2],
 }
+
+impl EventEmitter<LayerPanelEvent> for LayerPanel {}
 
 /// The names shown for the layers: the keyboard's, or "Layer N".
 pub(super) fn layer_label(names: &[String], layer: usize, cx: &gpui_kit::App) -> SharedString {
@@ -70,6 +79,7 @@ impl LayerPanel {
         });
         input.update(cx, |input, cx| input.focus(window, cx));
         self.rename = Some(Rename { layer, input, _events: events });
+        cx.emit(LayerPanelEvent::HoverEnd);
         cx.notify();
     }
 
@@ -148,6 +158,14 @@ impl Render for LayerPanel {
                     let layer = u8::try_from(layer).unwrap_or(u8::MAX);
                     switch.update(cx, |editor, cx| editor.set_layer(layer, cx));
                 })
+                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                    if let Ok(layer) = u8::try_from(layer)
+                        && *hovered
+                        && this.rename.is_none()
+                    {
+                        cx.emit(LayerPanelEvent::Hover(layer));
+                    }
+                }))
                 .child(layer.to_string());
 
             let editing = self.rename.as_ref().filter(|r| r.layer == layer && open);
@@ -196,6 +214,11 @@ impl Render for LayerPanel {
                         cx.listener(move |this, _, window, cx| this.start_rename(layer, &name, window, cx)),
                     )
                 })
+                .on_hover(cx.listener(|_, hovered: &bool, _, cx| {
+                    if *hovered {
+                        cx.emit(LayerPanelEvent::HoverEnd);
+                    }
+                }))
                 .child(content);
             div()
                 .flex()
@@ -235,7 +258,20 @@ impl Render for LayerPanel {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .child(div().flex().flex_col().gap(space(1.)).pb(space(1.)).children(rows)),
+                    .child(
+                        div()
+                            .id("layer-rows")
+                            .flex()
+                            .flex_col()
+                            .gap(space(1.))
+                            .pb(space(1.))
+                            .on_hover(cx.listener(|_, hovered: &bool, _, cx| {
+                                if !*hovered {
+                                    cx.emit(LayerPanelEvent::HoverEnd);
+                                }
+                            }))
+                            .children(rows),
+                    ),
             )
             .child(
                 div()

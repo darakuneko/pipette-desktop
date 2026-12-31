@@ -1,48 +1,53 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The keymap editor (KeymapEditor.tsx): the keymap with undo, redo and the
 //! scale beside it and the Menu button, and below it the layer list and the
-//! picker's slot.
+//! picker's slot. A double click on a key opens the key popover on it.
 
 mod board;
 mod card;
+mod chrome;
 mod layers;
 mod layout_panel;
 mod picker_props;
 mod picker_slot;
+mod popup;
+mod preview;
+mod preview_dialog;
 mod shows;
 mod toolbar;
+mod view_matrix;
 mod zoom_field;
 
 use std::collections::HashSet;
 use std::sync::Arc;
-use std::time::Duration;
 
-use gpui_kit::base::ElementExt as _;
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, AppContext as _, Bounds, Context, Entity,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,
-    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window, div, px,
+    AppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    Pixels, Render, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window, div,
 };
 use pipette_session::{Mode, Snapshot};
 
-use crate::assets::IconName;
-use crate::components::{Popover, PopoverAlign, PopoverSide, RemStyled as _, Side, cached_view};
-use crate::i18n::Translate as _;
-use crate::keyboard::{
-    AuxButton, FLASH_DURATION, Flash, KeyboardEvent, KeyboardProps, KeyboardView, Part, Slot, flash_opacity,
-};
-use crate::metrics::{RADIUS_XL, rem, space};
-use crate::state::{MAX_SCALE, MIN_SCALE, Selected, app_state, drawn_slot, session_slot};
+use crate::components::cached_view;
+use crate::i18n::{Args, Translate as _};
+use crate::keyboard::{AuxButton, Flash, KeyboardEvent, KeyboardProps, KeyboardView, Part, Slot};
+use crate::metrics::{rem, space};
+use crate::picker::KeyPopover;
+use crate::state::view_matrix::effective_cells;
+use crate::state::{Selected, app_state, drawn_slot, session_slot};
 use crate::theme::ActivePalette as _;
 
 use board::layer_props;
 use card::Card;
-use layers::{LayerPanel, layer_label};
-use layout_panel::LayoutPanel;
+use layers::{LayerPanel, LayerPanelEvent, layer_label};
+use layout_panel::{LayoutPanel, LayoutPanelEvent};
 use picker_slot::PickerSlot;
+use popup::Popup;
+use preview::{Preview, Source};
+use preview_dialog::PreviewDialog;
 use shows::Shows;
-use toolbar::{COLUMN_WIDTH, ToolButton};
-use zoom_field::ScaleEdit;
+use toolbar::COLUMN_WIDTH;
+use view_matrix::ViewMatrixDialog;
+use zoom_field::ScaleField;
 
 /// What the pane and its drawing were last made from.
 #[derive(Default, PartialEq)]
@@ -56,6 +61,8 @@ struct Drawn {
     multi: Vec<(u32, u32)>,
     picking: bool,
     flash: Option<Flash>,
+    /// The layer previewed and the key that keeps its legend.
+    preview: Option<(u8, Option<(Slot, u8)>)>,
 }
 
 /// The width of the Menu panel.
@@ -68,7 +75,14 @@ pub struct KeymapPane {
     menu: Entity<LayoutPanel>,
     menu_open: bool,
     menu_button: Bounds<Pixels>,
-    scale_edit: Option<ScaleEdit>,
+    scale: Entity<ScaleField>,
+    preview: Preview,
+    /// The preview's settings and the View Matrix, while one is open.
+    preview_dialog: Option<(Entity<PreviewDialog>, Subscription)>,
+    view_matrix: Option<(Entity<ViewMatrixDialog>, Subscription)>,
+    popup: Option<Popup>,
+    /// Where the double click that opens the popover was made.
+    popup_anchor: Option<(Slot, Bounds<Pixels>)>,
     /// The layer a press that may become a drag was made on.
     press_layer: u8,
     /// The connection and layer last shown, and how often the layer changed.
@@ -84,15 +98,30 @@ impl KeymapPane {
         let layer_panel = cx.new(LayerPanel::new);
         let picker = cx.new(|cx| PickerSlot::new(window, cx));
         let menu = cx.new(|cx| LayoutPanel::new(window, cx));
+        let scale = cx.new(|cx| ScaleField::new("scale-display", "scale-input", cx));
         let state = app_state(cx);
         let (session, editor, labels) = (state.session.clone(), state.editor.clone(), state.labels.clone());
         let shown = (session.read(cx).snapshot().generation, editor.read(cx).layer());
-        let subscriptions = vec![
-            cx.observe_in(&session, window, |this, _, window, cx| this.follow(window, cx)),
-            cx.observe_in(&editor, window, |this, _, window, cx| this.follow(window, cx)),
-            cx.observe_in(&labels, window, |this, _, window, cx| this.follow(window, cx)),
-            cx.subscribe(&board, |this, _, event: &KeyboardEvent, cx| this.event(event, cx)),
-        ];
+        let subscriptions =
+            vec![
+                cx.observe_in(&session, window, |this, _, window, cx| this.follow(window, cx)),
+                cx.observe_in(&editor, window, |this, _, window, cx| this.follow(window, cx)),
+                cx.observe_in(&labels, window, |this, _, window, cx| this.follow(window, cx)),
+                cx.subscribe_in(&board, window, |this, _, event: &KeyboardEvent, window, cx| {
+                    this.event(event, window, cx);
+                }),
+                cx.subscribe_in(&layer_panel, window, |this, _, event: &LayerPanelEvent, window, cx| {
+                    match *event {
+                        LayerPanelEvent::Hover(layer) => this.hover(Source::Panel(layer), window, cx),
+                        LayerPanelEvent::HoverEnd => this.end_preview(window, cx),
+                    }
+                }),
+                cx.subscribe_in(&menu, window, |this, _, event: &LayoutPanelEvent, window, cx| match event {
+                    LayoutPanelEvent::OpenPreviewSettings => this.open_preview_settings(window, cx),
+                    LayoutPanelEvent::OpenViewMatrix => this.open_view_matrix(window, cx),
+                }),
+                Self::deselect_on_escape(window, cx),
+            ];
         let mut this = Self {
             board,
             layer_panel,
@@ -100,7 +129,12 @@ impl KeymapPane {
             menu,
             menu_open: false,
             menu_button: Bounds::default(),
-            scale_edit: None,
+            scale,
+            preview: Preview::default(),
+            preview_dialog: None,
+            view_matrix: None,
+            popup: None,
+            popup_anchor: None,
             press_layer: 0,
             shown,
             layer_changes: 0,
@@ -113,6 +147,57 @@ impl KeymapPane {
 
     fn snapshot(cx: &gpui_kit::App) -> Arc<Snapshot> {
         Arc::clone(app_state(cx).session.read(cx).snapshot())
+    }
+
+    /// Escape closes the popover and also drops the selection, although the
+    /// popover takes the key for itself.
+    fn deselect_on_escape(window: &Window, cx: &mut Context<Self>) -> Subscription {
+        let window_id = window.window_handle().window_id();
+        cx.intercept_keystrokes(move |event, window, cx| {
+            let escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
+            if !escape || window.window_handle().window_id() != window_id {
+                return;
+            }
+            let editor = app_state(cx).editor.clone();
+            if editor.read(cx).popover().is_some() {
+                editor.update(cx, |editor, cx| editor.deselect(cx));
+            }
+        })
+    }
+
+    fn open_preview_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let dialog = cx.new(|cx| PreviewDialog::new(window, cx));
+        let closed = cx.subscribe(&dialog, |this, _, _: &preview_dialog::Closed, cx| {
+            this.preview_dialog = None;
+            cx.notify();
+        });
+        self.preview_dialog = Some((dialog, closed));
+        cx.notify();
+    }
+
+    /// Opens the View Matrix in place of the menu, with no key selected.
+    fn open_view_matrix(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu_open = false;
+        self.end_preview(window, cx);
+        let editor = app_state(cx).editor.clone();
+        editor.update(cx, |editor, cx| editor.deselect(cx));
+        let dialog = cx.new(|cx| ViewMatrixDialog::new(window, cx));
+        let closed = cx.subscribe(&dialog, |this, _, _: &view_matrix::Closed, cx| {
+            this.view_matrix = None;
+            cx.notify();
+        });
+        self.view_matrix = Some((dialog, closed));
+        cx.notify();
+    }
+
+    /// The View Matrix's drawing while it is open, for tests and tools.
+    pub fn view_matrix_board(&self, cx: &gpui_kit::App) -> Option<Entity<KeyboardView>> {
+        self.view_matrix.as_ref().map(|(dialog, _)| dialog.read(cx).board().clone())
+    }
+
+    /// The open key popover, for tests and tools.
+    pub fn popover(&self) -> Option<&Entity<KeyPopover>> {
+        self.popup.as_ref().map(Popup::view)
     }
 
     /// The keymap drawing, for tests and tools.
@@ -130,12 +215,17 @@ impl KeymapPane {
                 self.layer_changes += 1;
             } else {
                 self.menu_open = false;
-                self.scale_edit = None;
+                self.preview_dialog = None;
+                self.view_matrix = None;
+                self.scale.update(cx, |scale, cx| scale.cancel(cx));
             }
             self.shown = (snapshot.generation, layer);
         }
         let Some(keyboard) = &snapshot.keyboard else {
             self.menu_open = false;
+            self.preview_dialog = None;
+            self.view_matrix = None;
+            self.popup = None;
             self.drawn = None;
             cx.notify();
             return;
@@ -145,6 +235,9 @@ impl KeymapPane {
             |s| s.prefs.keyboard_layout.to_string_lossy().into_owned(),
         );
         let pack = labels.update(cx, |labels, _| labels.pack(&layout));
+        self.follow_popup(&snapshot, &layout, pack.as_deref(), window, cx);
+        self.follow_preview(window, cx);
+        let preview = self.preview().map(|target| (target.layer, target.kept()));
         let editor = editor.read(cx);
         let scale = editor.keymap_scale(cx);
         let drawn = Drawn {
@@ -157,12 +250,21 @@ impl KeymapPane {
             multi: editor.multi().map(|key| (key.row, key.col)).collect(),
             picking: editor.has_picked(),
             flash: editor.flash().cloned(),
+            preview,
         };
         if self.drawn.as_ref() == Some(&drawn) {
             return;
         }
         self.drawn = Some(drawn);
-        let mut props = layer_props(keyboard, layer, pack.as_deref(), scale, cx.t("editor.keymap.title"));
+        let (shown, kept) = preview.unwrap_or((layer, None));
+        let title = cx.t("editor.keymap.title");
+        let mut props = layer_props(keyboard, shown, kept, pack.as_deref(), scale, title);
+        // The inner rectangle of a tap/hold key starts no preview.
+        props.options.hover_outer_part_only = true;
+        let prefs = snapshot.settings.as_ref().map(|s| &s.prefs);
+        props.wires = prefs
+            .filter(|p| p.view_matrix_wires)
+            .map(|p| Arc::new(effective_cells(p.view_matrix.as_ref(), &keyboard.layout.keys)));
         if let Some(selected) = editor.selected() {
             props.marks.selected = Some(drawn_slot(selected.slot));
             props.marks.selected_mask_part = selected.mask_part;
@@ -174,8 +276,20 @@ impl KeymapPane {
         cx.notify();
     }
 
-    fn event(&mut self, event: &KeyboardEvent, cx: &mut Context<Self>) {
+    fn event(&mut self, event: &KeyboardEvent, window: &mut Window, cx: &mut Context<Self>) {
         let editor = app_state(cx).editor.clone();
+        match *event {
+            KeyboardEvent::HoverStart { slot, .. } => self.hover(Source::Key(slot), window, cx),
+            KeyboardEvent::HoverEnd => self.end_preview(window, cx),
+            // A press and a click act on the layer itself, so the preview goes
+            // first.
+            KeyboardEvent::Press { .. }
+            | KeyboardEvent::Click { .. }
+            | KeyboardEvent::DoubleClick { .. }
+            | KeyboardEvent::AuxClick { .. }
+            | KeyboardEvent::DragStart { .. } => self.end_preview(window, cx),
+            _ => {}
+        }
         match *event {
             KeyboardEvent::Press { .. } => self.press_layer = editor.read(cx).layer(),
             KeyboardEvent::Click { slot, part, modifiers, .. } => {
@@ -191,10 +305,10 @@ impl KeymapPane {
                     }
                 }
             }
-            // The key popover is not joined to the keymap: a double click selects.
-            KeyboardEvent::DoubleClick { slot, part, .. } => {
-                if let Some(slot) = session_slot(slot) {
-                    editor.update(cx, |editor, cx| editor.select_slot(slot, part == Part::Inner, cx));
+            KeyboardEvent::DoubleClick { slot: drawn, part, bounds, .. } => {
+                if let Some(slot) = session_slot(drawn) {
+                    self.popup_anchor = Some((drawn, bounds));
+                    editor.update(cx, |editor, cx| editor.open_popover(slot, part == Part::Inner, cx));
                 }
             }
             KeyboardEvent::AuxClick { slot, button: AuxButton::Middle, .. } => {
@@ -223,150 +337,6 @@ impl KeymapPane {
             editor.update(cx, |editor, cx| editor.deselect(cx));
         }
     }
-
-    fn toolbar(&self, snapshot: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let editor = app_state(cx).editor.clone();
-        let scale = editor.read(cx).keymap_scale(cx);
-        let history = |id: &'static str, icon: IconName, key: &str, disabled: bool, cx: &gpui_kit::App| {
-            ToolButton { id, icon, label: cx.t(key), active: false, disabled, side: Side::Right }
-        };
-        let undo = history(
-            "undo-button",
-            IconName::Undo2,
-            "editor.keymap.undo",
-            snapshot.history.undo.is_none(),
-            cx,
-        )
-        .render({
-            let editor = editor.clone();
-            move |_, _, cx| editor.update(cx, |editor, cx| editor.undo(None, cx))
-        });
-        let redo = history(
-            "redo-button",
-            IconName::Redo2,
-            "editor.keymap.redo",
-            snapshot.history.redo.is_none(),
-            cx,
-        )
-        .render({
-            let editor = editor.clone();
-            move |_, _, cx| editor.update(cx, |editor, cx| editor.redo(cx))
-        });
-        let zoom =
-            |id: &'static str, icon: IconName, key: &str, by: f64, disabled: bool, cx: &gpui_kit::App| {
-                let editor = editor.clone();
-                history(id, icon, key, disabled, cx).render(move |_, _, cx| {
-                    editor.update(cx, |editor, cx| {
-                        let scale = editor.keymap_scale(cx);
-                        editor.set_keymap_scale(scale + by, cx);
-                    });
-                })
-            };
-        let zoom_in =
-            zoom("zoom-in-button", IconName::ZoomIn, "editor.keymap.zoomIn", 0.1, scale >= MAX_SCALE, cx);
-        let zoom_out =
-            zoom("zoom-out-button", IconName::ZoomOut, "editor.keymap.zoomOut", -0.1, scale <= MIN_SCALE, cx);
-        let display = self.scale_display(scale, cx);
-        div()
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .items_center()
-            .self_stretch()
-            .gap(space(3.))
-            .w(rem(COLUMN_WIDTH))
-            .child(undo)
-            .child(redo)
-            .child(div().flex_1())
-            .child(zoom_in)
-            .child(display)
-            .child(zoom_out)
-            .child(div().flex_1())
-    }
-
-    fn menu_column(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let entity = cx.entity();
-        let button = ToolButton {
-            id: "menu-button",
-            icon: IconName::SlidersHorizontal,
-            label: cx.t("editorSettings.title"),
-            active: self.menu_open,
-            disabled: false,
-            side: Side::Left,
-        }
-        .render(cx.listener(|this, _, _, cx| {
-            // A click in the keymap's row deselects; opening the menu keeps
-            // the selection.
-            cx.stop_propagation();
-            this.menu_open = !this.menu_open;
-            cx.notify();
-        }));
-        div().flex_shrink_0().flex().flex_col().items_center().w(rem(COLUMN_WIDTH)).child(
-            div().child(button).on_prepaint(move |bounds, _, cx| {
-                entity.update(cx, |this, cx| {
-                    if this.menu_button != bounds {
-                        this.menu_button = bounds;
-                        cx.notify();
-                    }
-                });
-            }),
-        )
-    }
-
-    fn menu_popover(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.menu_open {
-            return None;
-        }
-        let palette = cx.palette();
-        let rem_size = window.rem_size();
-        // Below its button, with its right and bottom edges on the palette's:
-        // inside the editor's padding and above the status bar.
-        let below = self.menu_button.bottom() + px(4.);
-        let viewport = window.viewport_size();
-        let height = (viewport.height - below - rem(52.).to_pixels(rem_size)).max(px(200.));
-        let mut anchor = self.menu_button;
-        anchor.size.width = viewport.width - space(4.).to_pixels(rem_size) - anchor.origin.x;
-        let close = cx.listener(|this, _: &(), _, cx| {
-            this.menu_open = false;
-            cx.notify();
-        });
-        let popover = Popover::new("overlay-panel", cx.t("editorSettings.title"), anchor)
-            .side(PopoverSide::Below)
-            .align(PopoverAlign::End)
-            .on_close(move |window, cx| close(&(), window, cx))
-            .w(rem(PANEL_WIDTH))
-            .h(height)
-            .overflow_hidden()
-            .bg(palette.surface_alt)
-            .child(self.menu.clone());
-        Some(popover.into_any_element())
-    }
-
-    /// The accent ring shown once when the layer on screen changes.
-    fn layer_ring(&self, cx: &gpui_kit::App) -> Option<AnyElement> {
-        if self.layer_changes == 0 {
-            return None;
-        }
-        let palette = cx.palette();
-        let ring = div()
-            .absolute()
-            .top(rem(-2.))
-            .right(rem(-2.))
-            .bottom(rem(-2.))
-            .left(rem(-2.))
-            .rounded(RADIUS_XL)
-            .border_rem(2.)
-            .border_color(palette.accent)
-            .with_animation(
-                ("layer-flash", self.layer_changes),
-                Animation::new(FLASH_DURATION),
-                |ring, delta| {
-                    let elapsed = Duration::from_secs_f32(FLASH_DURATION.as_secs_f32() * delta);
-                    ring.opacity(flash_opacity(elapsed).unwrap_or(0.))
-                },
-            );
-        Some(ring.into_any_element())
-    }
 }
 
 impl Render for KeymapPane {
@@ -379,7 +349,13 @@ impl Render for KeymapPane {
         let editor = app_state(cx).editor.clone();
         let layer = editor.read(cx).layer();
         let names = keyboard.layer_names();
-        let label = layer_label(&names, usize::from(layer), cx);
+        let label = match self.preview() {
+            Some(target) => {
+                let name = layer_label(&names, usize::from(target.layer), cx);
+                cx.t_args("editor.keymap.layerPreview", &Args::new().with("label", name.as_ref()))
+            }
+            None => layer_label(&names, usize::from(layer), cx),
+        };
         let selected = editor.read(cx).selected().and_then(|selected| {
             let code = keyboard.keycode_of(layer, selected.slot)?;
             let place = match selected.slot {
@@ -423,6 +399,11 @@ impl Render for KeymapPane {
         });
         let picker =
             cached_view(&self.picker, StyleRefinement::default().flex_1().min_w_0().h_full(), window);
+        // Not over the unlock dialog a write from it asked for.
+        let popup = self.popup.as_ref().filter(|_| snapshot.unlock.is_none()).map(|popup| {
+            // Out of the column's flow, so that it takes no room there.
+            div().absolute().child(popup.view().clone())
+        });
         let bottom = div().flex().flex_1().min_h_0().gap(space(2.)).children(layer_panel).child(picker);
         div()
             .size_full()
@@ -432,5 +413,8 @@ impl Render for KeymapPane {
             .child(top)
             .child(bottom)
             .children(self.menu_popover(window, cx))
+            .children(popup)
+            .children(self.preview_dialog.as_ref().map(|(dialog, _)| dialog.clone()))
+            .children(self.view_matrix.as_ref().map(|(dialog, _)| dialog.clone()))
     }
 }

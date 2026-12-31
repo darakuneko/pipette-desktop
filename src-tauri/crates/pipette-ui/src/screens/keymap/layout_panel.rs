@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Menu panel below its button (KeycodesOverlayPanel.tsx): the layout
-//! options, and of the settings tab the keyboard's zoom, Auto Move and the
-//! lock. Its other rows and the Save tab are not built yet.
+//! options, and of the settings tab the keyboard's zoom, Auto Move, the layer
+//! hover preview, Quick Select, the View Matrix and the lock. Its other rows
+//! and the Save tab are not built yet.
 
 use gpui_kit::{
-    AnyElement, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    TestSupportExt as _, Window, div,
+    AnyElement, Context, Entity, EventEmitter, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, TestSupportExt as _, Window, div,
 };
+use pipette_js_json::Value;
 use pipette_session::{Keyboard, Mode};
 
 use crate::components::{
     Button, ButtonVariant, Checkbox, NumberEvent, NumberInput, NumberState, RemStyled as _, Select,
-    SelectOption, TabBar, TabStyle, ToggleRow, new_number_state,
+    SelectKind, SelectOption, TabBar, TabStyle, ToggleRow, new_number_state,
 };
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS_LG, TEXT_SM, TEXT_XS, space};
@@ -20,12 +22,20 @@ use crate::state::{app_state, layout_options};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 use crate::zoom::{ZOOM_FACTOR_MAX, ZOOM_FACTOR_MIN};
 
+/// What a row of the panel opens.
+pub(super) enum LayoutPanelEvent {
+    OpenPreviewSettings,
+    OpenViewMatrix,
+}
+
 pub(super) struct LayoutPanel {
     tab: SharedString,
     zoom: Entity<NumberState>,
     scroll: ScrollHandle,
     _subscriptions: [Subscription; 4],
 }
+
+impl EventEmitter<LayoutPanelEvent> for LayoutPanel {}
 
 /// The zoom the panel shows: the keyboard's own, else the app's.
 fn shown_zoom(cx: &gpui_kit::App) -> i64 {
@@ -97,7 +107,15 @@ impl LayoutPanel {
 
     fn options_tab(&self, keyboard: &Keyboard, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let values = app_state(cx).editor.read(cx).layout_values(keyboard);
-        layout_options(keyboard)
+        let options = layout_options(keyboard);
+        // Every select is as wide as the widest choice of any of them.
+        let choices_of_all: Vec<SelectOption> = options
+            .iter()
+            .filter(|option| option.labels.len() > 2)
+            .flat_map(|option| option.labels.iter().skip(1))
+            .map(|label| SelectOption::new(label.clone(), label.clone()))
+            .collect();
+        options
             .into_iter()
             .map(|option| {
                 let index = option.index;
@@ -123,6 +141,7 @@ impl LayoutPanel {
                                 .child(
                                     Checkbox::new(("layout-check", index as usize), name, checked)
                                         .hide_label()
+                                        .native()
                                         .on_change(move |on, _, cx| set(u32::from(on), cx)),
                                 ),
                         )
@@ -141,6 +160,8 @@ impl LayoutPanel {
                         choices,
                         value.to_string(),
                     )
+                    .kind(SelectKind::Panel)
+                    .sized_by(choices_of_all.clone())
                     .on_change(move |chosen, _, cx| {
                         if let Ok(value) = chosen.parse() {
                             set(value, cx);
@@ -150,6 +171,24 @@ impl LayoutPanel {
                 }
             })
             .collect()
+    }
+
+    /// A row with an Edit button that shows whether its setting is on
+    /// (OverlaySettingsCard.tsx).
+    fn card(
+        id: &'static str,
+        label: SharedString,
+        on: bool,
+        opens: fn() -> LayoutPanelEvent,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let edit = cx.t("common.edit");
+        let state = cx.t(if on { "common.on" } else { "common.off" });
+        let button = Button::new(id, edit.clone())
+            .aria_label(format!("{edit} ({state})"))
+            .variant(if on { ButtonVariant::AccentOutlineXs } else { ButtonVariant::OutlineXs })
+            .on_click(cx.listener(move |_, _, _, cx| cx.emit(opens())));
+        Self::row(cx).child(Self::label(label, cx)).child(button).into_any_element()
     }
 
     fn tools_tab(&self, keyboard: &Keyboard, mode: Mode, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -196,11 +235,39 @@ impl LayoutPanel {
             })
             .into_any_element();
         let mut rows = vec![zoom, auto];
+        let settings = state.session.read(cx).snapshot().settings.clone();
+        if let Some(settings) = settings {
+            let prefs = &settings.prefs;
+            let (preview, quick_select, wires) =
+                (prefs.layer_hover_preview, prefs.quick_select, prefs.view_matrix_wires);
+            rows.push(Self::card(
+                "overlay-layer-hover-preview-edit",
+                cx.t("editorSettings.layerHoverPreview"),
+                preview,
+                || LayoutPanelEvent::OpenPreviewSettings,
+                cx,
+            ));
+            let save = editor.clone();
+            rows.push(
+                ToggleRow::new("quick-select-row", cx.t("editorSettings.quickSelect"), quick_select)
+                    .on_change(move |on, _, cx| {
+                        save.update(cx, |editor, cx| editor.save_setting("quickSelect", Value::Bool(on), cx));
+                    })
+                    .into_any_element(),
+            );
+            rows.push(Self::card(
+                "overlay-view-matrix-edit",
+                cx.t("editor.viewMatrix.label"),
+                wires,
+                || LayoutPanelEvent::OpenViewMatrix,
+                cx,
+            ));
+        }
         if mode == Mode::Device {
             let lock = editor.clone();
             let text = cx.t(if unlocked { "security.lock" } else { "security.unlock" });
             let button = Button::new("lock-button", text)
-                .variant(ButtonVariant::Secondary)
+                .variant(ButtonVariant::OutlineXs)
                 .disabled(!unlocked && !status_known)
                 .on_click(move |_, _, cx| {
                     lock.update(cx, |editor, cx| {
@@ -232,7 +299,7 @@ impl Render for LayoutPanel {
         let tab = if has_options { self.tab.clone() } else { "tools".into() };
         let tabs = has_options.then(|| {
             TabBar::new("overlay-tabs", tab.clone())
-                .style(TabStyle::Pack)
+                .style(TabStyle::Overlay)
                 .tab("layout", cx.t("editorSettings.tabLayout"))
                 .tab("tools", cx.t("editorSettings.tabTools"))
                 .on_change(cx.listener(|this, tab: &SharedString, _, cx| {

@@ -19,6 +19,10 @@ use super::labels::QWERTY_LAYOUT;
 use super::session::SessionModel;
 use crate::keyboard::{ClickModifiers, Flash};
 
+mod popover;
+
+pub use popover::{HistoryStep, PopoverTarget};
+
 /// The selected key or encoder direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Selected {
@@ -48,6 +52,9 @@ pub struct EditorModel {
     /// another selection was made leaves it alone.
     epoch: u64,
     flash: Option<Flash>,
+    popover: Option<PopoverTarget>,
+    /// How many popovers were opened.
+    popovers: u64,
     /// The layer panel, keymap scale and layout of a keyboard without
     /// settings.
     local_scale: f64,
@@ -83,6 +90,8 @@ impl EditorModel {
                 picked_anchor: None,
                 epoch: 0,
                 flash: None,
+                popover: None,
+                popovers: 0,
                 local_scale: 1.,
                 local_panel_open: true,
                 local_layout: QWERTY_LAYOUT.to_owned(),
@@ -127,9 +136,12 @@ impl EditorModel {
 
     /// Takes the hold a write of several keys needs; `false` while any
     /// keymap write is under way, and the write is then not made.
-    fn start_copy(&mut self) -> bool {
+    fn start_copy(&mut self, cx: &mut Context<Self>) -> bool {
         let free = !self.copying && self.single_writes == 0;
-        self.copying |= free;
+        if free {
+            self.copying = true;
+            cx.notify();
+        }
         free
     }
 
@@ -211,6 +223,7 @@ impl EditorModel {
     fn select(&mut self, selected: Option<Selected>) {
         self.epoch += 1;
         self.selected = selected;
+        self.popover = None;
     }
 
     fn clear_multi(&mut self) {
@@ -254,6 +267,7 @@ impl EditorModel {
         cx: &mut Context<Self>,
     ) {
         let ClickModifiers { ctrl, shift } = modifiers;
+        self.drop_popover();
         if self.has_picked() && !ctrl && !shift {
             self.paste(pos, cx);
             return;
@@ -285,13 +299,6 @@ impl EditorModel {
 
     /// A click on an encoder direction.
     pub fn click_encoder(&mut self, slot: Slot, inner: bool, cx: &mut Context<Self>) {
-        self.select(Some(Selected { slot, mask_part: inner }));
-        cx.notify();
-    }
-
-    /// Selects a key or encoder direction, as the double click that opens
-    /// the key popover does.
-    pub fn select_slot(&mut self, slot: Slot, inner: bool, cx: &mut Context<Self>) {
         self.select(Some(Selected { slot, mask_part: inner }));
         cx.notify();
     }
@@ -391,7 +398,7 @@ impl EditorModel {
                 Some(KeyWrite { layer, row, col, keycode })
             })
             .collect();
-        if writes.is_empty() || !self.start_copy() {
+        if writes.is_empty() || !self.start_copy(cx) {
             return;
         }
         let ticket = self.session.read(cx).commands().set_keys(writes, SetKeysOptions::default());
@@ -432,7 +439,7 @@ impl EditorModel {
 
     /// Exchanges the keycodes of two places of `layer`.
     pub fn swap(&mut self, layer: u8, from: Slot, to: Slot, cx: &mut Context<Self>) {
-        if from == to || !self.start_copy() {
+        if from == to || !self.start_copy(cx) {
             return;
         }
         let ticket = self.session.read(cx).commands().swap_keys(layer, from, to);
@@ -450,31 +457,39 @@ impl EditorModel {
     }
 
     pub fn undo(&mut self, expected: Option<u64>, cx: &mut Context<Self>) {
-        if !self.start_copy() {
+        if !self.start_copy(cx) {
             return;
         }
         let ticket = self.session.read(cx).commands().undo(expected);
-        self.history_step("undo", ticket, cx);
+        self.history_step("undo", ticket, None, cx);
     }
 
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        if !self.start_copy() {
+        if !self.start_copy(cx) {
             return;
         }
         let ticket = self.session.read(cx).commands().redo(None);
-        self.history_step("redo", ticket, cx);
+        self.history_step("redo", ticket, None, cx);
     }
 
+    /// With `popover_epoch` the popover closes once the step is done, unless
+    /// the selection changed meanwhile.
     fn history_step(
         &mut self,
         what: &'static str,
         ticket: pipette_session::Ticket<BatchResult>,
+        popover_epoch: Option<u64>,
         cx: &mut Context<Self>,
     ) {
         self.run(ticket, cx, move |this, result, cx| {
             this.copying = false;
+            cx.notify();
             let Ok(result) = result else { return };
             Self::log_batch(what, &result);
+            let done = result.error.is_none() && !result.landed.is_empty();
+            if done && popover_epoch == Some(this.epoch) {
+                this.drop_popover();
+            }
             this.flash_changes(&result, cx);
         });
     }
@@ -553,9 +568,8 @@ impl EditorModel {
         true
     }
 
-    /// Saves a choice made in the keycode picker. A keyboard without settings
-    /// keeps none.
-    pub fn save_picker_setting(&mut self, key: &str, value: Value, cx: &mut Context<Self>) {
+    /// Saves a per-keyboard choice. A keyboard without settings keeps none.
+    pub fn save_setting(&mut self, key: &str, value: Value, cx: &mut Context<Self>) {
         self.patch(key, value, cx);
     }
 

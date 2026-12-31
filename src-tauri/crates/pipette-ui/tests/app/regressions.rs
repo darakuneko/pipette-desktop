@@ -70,7 +70,7 @@ fn a_keycode_waits_for_a_paste(cx: &mut TestAppContext) {
     cx.update(|cx| {
         let editor = app_state(cx).editor.clone();
         editor.update(cx, |editor, cx| {
-            editor.select_slot(Slot::Key { row: 3, col: 5 }, false, cx);
+            editor.open_popover(Slot::Key { row: 3, col: 5 }, false, cx);
             editor.assign(0x1d, cx);
         });
     });

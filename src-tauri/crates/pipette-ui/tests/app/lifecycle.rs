@@ -5,7 +5,7 @@ use std::path::Path;
 
 use gpui_kit::TestAppContext;
 use pipette_session::Connection;
-use pipette_ui::state::{app_state, is_quitting, quit_finished, request_quit};
+use pipette_ui::state::{app_state, has_failed, is_quitting, quit_finished, request_quit};
 
 use crate::rig::{Rig, start, start_in};
 
@@ -90,6 +90,18 @@ fn quitting_writes_everything_to_disk(cx: &mut TestAppContext) {
     assert!(!rig.user_data().join("quit-pending.json").exists());
     let snapshot = rig.snapshot(cx);
     assert!(matches!(snapshot.connection, Connection::Disconnected));
+}
+
+#[gpui_kit::test]
+fn a_quit_sequence_that_fails_leaves_the_marker_and_a_failure(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    cx.update(|cx| app_state(cx).backend().fail_next_quit());
+    cx.update(request_quit);
+    rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
+    assert!(cx.update(|cx| has_failed(cx)));
+    let marker = std::fs::read_to_string(rig.user_data().join("quit-pending.json")).unwrap();
+    assert!(marker.contains("keyboardSession"), "{marker}");
 }
 
 #[gpui_kit::test]

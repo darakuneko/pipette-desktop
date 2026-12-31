@@ -4,10 +4,13 @@
 //! the app ends.
 //!
 //! The first request starts the sequence. A request while it runs ends the
-//! app at once, after writing the marker that names the running phase.
+//! app at once, after writing the marker that names the running phase. A
+//! sequence that fails writes the marker too and ends the process with a
+//! failure.
 
 use gpui_kit::{App, Global};
 use pipette_services::shutdown::{ExitDecision, MARKER_TIMEOUT, QUIT_DEADLINE, record_interruption};
+use tokio::task::JoinError;
 
 use super::{app_state, window};
 
@@ -17,8 +20,8 @@ pub struct Quitting;
 
 impl Global for Quitting {}
 
-/// Set when the first window could not be opened: the process then ends with
-/// a failure.
+/// Set when the first window could not be opened or the quit sequence failed:
+/// the process then ends with a failure.
 #[derive(Default)]
 struct Failed(bool);
 
@@ -76,7 +79,7 @@ pub fn window_failed(reason: &str, cx: &mut App) {
     request_quit(cx);
 }
 
-/// Whether the app ends because its window could not be opened.
+/// Whether the process is to end with a failure.
 pub fn has_failed(cx: &App) -> bool {
     cx.try_global::<Failed>().is_some_and(|failed| failed.0)
 }
@@ -98,10 +101,11 @@ pub fn request_quit(cx: &mut App) {
             cx.set_global(Quitting);
             let sequence = backend.quit_sequence();
             cx.spawn(async move |cx| {
-                if let Err(err) = sequence.await {
-                    log::error!("[quit] the quit sequence did not finish: {err}");
-                }
+                let done = sequence.await;
                 cx.update(|cx| {
+                    if let Err(err) = done {
+                        quit_failed(&err, cx);
+                    }
                     cx.set_global(Finished(true));
                     cx.quit();
                 });
@@ -119,6 +123,14 @@ pub fn request_quit(cx: &mut App) {
     }
 }
 
+/// A part of the quit sequence failed, so what it was to write may be
+/// missing: the marker names the phase and the process ends with a failure.
+fn quit_failed(err: &JoinError, cx: &mut App) {
+    log::error!("[quit] the quit sequence failed: {err}");
+    cx.set_global(Failed(true));
+    app_state(cx).backend().record_interrupted_quit();
+}
+
 /// The app is ending, whether a quit was asked for or not (the system can end
 /// it). After a quit that went through there is nothing left to do; during
 /// one, it is recorded as interrupted; with none, the sequence runs on this
@@ -133,7 +145,9 @@ pub fn ending(cx: &mut App) {
             window::save_window_state(cx);
             backend.block_on(record_interruption(None, QUIT_DEADLINE, backend.user_data()));
             let sequence = backend.quit_sequence();
-            backend.block_on(sequence);
+            if let Some(Err(err)) = backend.block_on(sequence) {
+                quit_failed(&err, cx);
+            }
             cx.set_global(Finished(true));
         }
         ExitDecision::ExitNow => backend.record_interrupted_quit(),

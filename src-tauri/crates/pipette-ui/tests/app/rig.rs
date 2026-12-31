@@ -250,6 +250,17 @@ impl Rig {
         cx.update(|cx| board.read(cx).part_position(slot, Part::Outer).expect("the key is drawn"))
     }
 
+    /// Moves the pointer to `at` without a button.
+    pub fn hover_point(&self, cx: &mut TestAppContext, at: Point<Pixels>) {
+        self.with(cx, |window, cx| {
+            use gpui_kit::{InputEvent as _, MouseMoveEvent};
+            let moved =
+                MouseMoveEvent { position: at, pressed_button: None, modifiers: Modifiers::default() };
+            window.dispatch_event(moved.to_platform_input(), cx);
+        });
+        self.frame(cx);
+    }
+
     pub fn click_point(&self, cx: &mut TestAppContext, at: Point<Pixels>, modifiers: Modifiers) {
         self.with(cx, |window, cx| {
             use gpui_kit::{InputEvent as _, MouseButton, MouseDownEvent, MouseUpEvent};
@@ -271,6 +282,36 @@ impl Rig {
     pub fn click_key(&self, cx: &mut TestAppContext, row: u32, col: u32) {
         let at = self.key_at(cx, row, col);
         self.click_point(cx, at, Modifiers::default());
+    }
+
+    /// Double clicks a part of a key, which opens the key popover.
+    pub fn double_click_key(&self, cx: &mut TestAppContext, row: u32, col: u32, part: Part) {
+        let board = self.board(cx);
+        let slot = Slot::Key(MatrixPos::new(row, col));
+        let at = cx.update(|cx| board.read(cx).part_position(slot, part).expect("the key is drawn"));
+        self.with(cx, |window, cx| {
+            use gpui_kit::{InputEvent as _, MouseButton, MouseDownEvent, MouseUpEvent};
+            for click_count in [1, 2] {
+                let down = MouseDownEvent {
+                    button: MouseButton::Left,
+                    position: at,
+                    modifiers: Modifiers::default(),
+                    click_count,
+                    first_mouse: false,
+                };
+                window.dispatch_event(down.to_platform_input(), cx);
+                window.render_frame(cx);
+                let up = MouseUpEvent {
+                    button: MouseButton::Left,
+                    position: at,
+                    modifiers: Modifiers::default(),
+                    click_count,
+                };
+                window.dispatch_event(up.to_platform_input(), cx);
+                window.render_frame(cx);
+            }
+        });
+        self.frame(cx);
     }
 
     pub fn drag_keys(&self, cx: &mut TestAppContext, from: (u32, u32), to: (u32, u32)) {

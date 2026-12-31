@@ -117,6 +117,10 @@ pub fn run(user_data: PathBuf) -> ExitCode {
     let instance = match single_instance::claim(&single_instance::Bus::Session) {
         single_instance::Claim::First(instance, launches) => Ok((instance, launches)),
         single_instance::Claim::Second => return ExitCode::SUCCESS,
+        single_instance::Claim::Unanswered(reason) => {
+            eprintln!("The running instance did not take the hand-over: {reason}");
+            return refusal::refuse(&refusal::not_responding());
+        }
         single_instance::Claim::Unavailable(reason) => Err(reason),
     };
     #[cfg(target_os = "windows")]

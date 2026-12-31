@@ -13,7 +13,7 @@ use gpui_kit::{
     Styled as _, Subscription, TestSupportExt as _, Window, div,
 };
 use pipette_js_json::Value;
-use pipette_session::{Keyboard, KeyboardSettings, Snapshot};
+use pipette_session::{Keyboard, KeyboardSettings, ReloadHold, Snapshot};
 
 use super::picker_props::Source;
 use crate::keyboard::ClickModifiers;
@@ -146,6 +146,16 @@ impl PickerSlot {
                 let keyboard_tab = cx.new(|cx| KeyboardTab::new(tab_props, window, cx));
                 picker_props.keyboard_tab = Some(keyboard_tab.clone().into());
                 let picker = cx.new(|cx| Picker::new("picker", picker_props, window, cx));
+                // What is still open when the picker goes, which it can no
+                // longer send.
+                let tab = keyboard_tab.downgrade();
+                Picker::report_release(&picker, cx, move |event, cx| match event {
+                    PickerEvent::ReorderModeChanged(on) => hold_reorder(on, cx),
+                    PickerEvent::KeyboardTabShown(shown) => {
+                        tab.update(cx, |tab, cx| tab.set_shown(shown, cx)).ok();
+                    }
+                    _ => {}
+                });
                 let subscriptions = [
                     cx.subscribe(&picker, |this, _, event: &PickerEvent, cx| this.picker_event(event, cx)),
                     cx.subscribe(&keyboard_tab, |this, _, event: &KeyboardTabEvent, cx| {
@@ -186,21 +196,21 @@ impl PickerSlot {
             }
             PickerEvent::ViewChanged(view) => {
                 let value = Value::from(view.id());
-                editor.update(cx, |editor, cx| editor.save_picker_setting("basicViewType", value, cx));
+                editor.update(cx, |editor, cx| editor.save_setting("basicViewType", value, cx));
             }
             PickerEvent::TabOrderChanged(order) => {
                 let value = order.as_ref().map_or(Value::Null, |order| {
                     Value::Array(order.iter().map(|id| Value::from(id.as_str())).collect())
                 });
-                editor.update(cx, |editor, cx| editor.save_picker_setting("keycodeTabOrder", value, cx));
+                editor.update(cx, |editor, cx| editor.save_setting("keycodeTabOrder", value, cx));
             }
+            &PickerEvent::ReorderModeChanged(on) => hold_reorder(on, cx),
             // A double click has already assigned with its clicks, and the
-            // entry editors are not built.
+            // entry editors are not joined here.
             PickerEvent::DoublePicked(_)
             | PickerEvent::Confirm
             | PickerEvent::Close
-            | PickerEvent::OpenEntry { .. }
-            | PickerEvent::ReorderModeChanged(_) => {}
+            | PickerEvent::OpenEntry { .. } => {}
         }
     }
 
@@ -231,6 +241,12 @@ impl PickerSlot {
             _ => {}
         }
     }
+}
+
+/// Keeps a synced tab order from replacing the one being arranged.
+fn hold_reorder(on: bool, cx: &mut gpui_kit::App) {
+    let session = app_state(cx).session.read(cx).handle().clone();
+    session.set_reload_hold(ReloadHold::KeycodeTabOrder, on);
 }
 
 fn keycodes(numbers: &[i64]) -> Vec<u16> {

@@ -5,7 +5,8 @@
 # through it with gpui-kit's driver and saves screenshots: the device list,
 # the connected keymap, another layer, a renamed layer, two keys swapped by
 # dragging, the undo, a keycode picked for a key, the picker's Keyboard tab,
-# the unlock dialog, the dark theme, and a quit. Then, on the keyboards of
+# the key popover, a layer preview, the Menu's settings with the preview's
+# dialog and the View Matrix, the unlock dialog, the dark theme, and a quit. Then, on the keyboards of
 # examples/scenes: a dummy keyboard with layout options, the warning of an old
 # firmware, the error of a keyboard that cannot be opened and the connecting
 # view.
@@ -218,8 +219,29 @@ drive "click id:picker-device-pipette:virtual-device" >/dev/null
 shot 09-keyboard-tab
 drive "click id:picker-tab-basic" >/dev/null
 
+drive "click $(key 2 3) count=2" >/dev/null
+await popover-tab-key
+shot 19-key-popover
+drive "key escape" >/dev/null
+# Hovering starts with the first move after a key press.
+drive "move 4 4" >/dev/null
+drive "move id:layer-num-1" >/dev/null
+shot 20-layer-preview
+drive "move 4 4" >/dev/null
+
 drive "click id:menu-button" >/dev/null
 shot 10-menu
+drive "click id:overlay-layer-hover-preview-edit" >/dev/null
+await layer-preview-settings
+shot 21-preview-settings
+drive "key escape" >/dev/null
+drive "click id:overlay-view-matrix-edit" >/dev/null
+await view-matrix-modal
+drive "click id:view-matrix-wires-toggle" >/dev/null
+shot 22-view-matrix
+drive "click id:view-matrix-wires-toggle" >/dev/null
+drive "key escape" >/dev/null
+drive "click id:menu-button" >/dev/null
 drive "click id:lock-button" >/dev/null
 await unlock-dialog
 shot 11-unlock-dialog

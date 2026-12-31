@@ -21,6 +21,7 @@ pub mod start;
 #[cfg(target_os = "linux")]
 mod test_bus;
 pub mod tray;
+pub mod view_matrix;
 mod window;
 pub mod window_state;
 
@@ -33,7 +34,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 pub use appearance::{AppearanceModel, BUILTIN_LANGUAGE, PackChoice};
 pub use backend::{APP_VERSION, Backend, BackendDeps, BackendError, Inbound};
 pub use config::ConfigModel;
-pub use editor::{EditorModel, MAX_SCALE, MIN_SCALE, Selected};
+pub use editor::{EditorModel, HistoryStep, MAX_SCALE, MIN_SCALE, PopoverTarget, Selected};
 pub use keymap_view::{
     UnlockKeys, drawn_keys, drawn_slot, layout_options, layout_values, session_slot, unlock_keys_view,
     walk as walk_keys,

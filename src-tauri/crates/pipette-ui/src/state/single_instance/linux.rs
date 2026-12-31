@@ -13,8 +13,8 @@ use zbus::connection::Builder;
 pub const NAME: &str = "app.pipette.desktop.SingleInstance";
 const PATH: &str = "/app/pipette/desktop/SingleInstance";
 const INTERFACE: &str = "org.SingleInstance.DBus";
-/// How long the running instance has to answer a second start.
-const HAND_OVER_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long the bus, and then the running instance, have to answer a start.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The bus to claim the name on.
 pub enum Bus {
@@ -28,6 +28,8 @@ pub enum Claim {
     First(SingleInstance, UnboundedReceiver<()>),
     /// Another instance runs and was asked to show its window.
     Second,
+    /// Another instance holds the name and did not take the hand-over.
+    Unanswered(String),
     /// There is no bus to claim on; the app runs without the hand-over.
     Unavailable(String),
 }
@@ -61,17 +63,20 @@ pub fn claim(bus: &Bus) -> Claim {
         Err(err) => return Claim::Unavailable(err.to_string()),
     };
     let (sender, launches) = unbounded_channel();
-    match runtime.block_on(connect(bus, sender)) {
-        Ok(connection) => {
+    // A bus that takes the connection and then says nothing must not hold the
+    // start before any window exists.
+    let connected =
+        runtime.block_on(async { tokio::time::timeout(ANSWER_TIMEOUT, connect(bus, sender)).await });
+    match connected {
+        Ok(Ok(connection)) => {
             Claim::First(SingleInstance { _connection: connection, _runtime: runtime }, launches)
         }
-        Err(zbus::Error::NameTaken) => {
-            if let Err(err) = runtime.block_on(hand_over(bus)) {
-                log::warn!("The running instance did not answer: {err}");
-            }
-            Claim::Second
-        }
-        Err(err) => Claim::Unavailable(err.to_string()),
+        Ok(Err(zbus::Error::NameTaken)) => match runtime.block_on(hand_over(bus)) {
+            Ok(()) => Claim::Second,
+            Err(err) => Claim::Unanswered(err),
+        },
+        Ok(Err(err)) => Claim::Unavailable(err.to_string()),
+        Err(_) => Claim::Unavailable("the session bus did not answer".to_owned()),
     }
 }
 
@@ -100,7 +105,7 @@ async fn hand_over(bus: &Bus) -> Result<(), String> {
         connection.call_method(Some(NAME), PATH, Some(INTERFACE), "ExecuteCallback", &(argv, cwd)).await?;
         Ok::<(), zbus::Error>(())
     };
-    match tokio::time::timeout(HAND_OVER_TIMEOUT, call).await {
+    match tokio::time::timeout(ANSWER_TIMEOUT, call).await {
         Ok(result) => result.map_err(|err| err.to_string()),
         Err(_) => Err("timed out".to_owned()),
     }

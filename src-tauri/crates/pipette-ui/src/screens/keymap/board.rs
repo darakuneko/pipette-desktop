@@ -30,10 +30,12 @@ fn legend(keyboard: &Keyboard, slot: Slot, keycode: u16, pack: Option<&LabelPack
     (legend, remapped)
 }
 
-/// The keyboard's `layer` as drawn at `scale`.
+/// The keyboard's `layer` as drawn at `scale`. `kept` is a key that keeps the
+/// legend of another layer.
 pub(super) fn layer_props(
     keyboard: &Keyboard,
     layer: u8,
+    kept: Option<(Slot, u8)>,
     pack: Option<&LabelPack>,
     scale: f64,
     label: SharedString,
@@ -42,6 +44,7 @@ pub(super) fn layer_props(
     let mut legends = HashMap::new();
     let mut remapped = HashSet::new();
     for slot in keys.iter().filter_map(Slot::of) {
+        let layer = kept.filter(|(own, _)| *own == slot).map_or(layer, |(_, own)| own);
         let keycode = session_slot(slot)
             .and_then(|slot| keyboard.keycode_of(layer, slot))
             .and_then(|code| u16::try_from(code).ok())

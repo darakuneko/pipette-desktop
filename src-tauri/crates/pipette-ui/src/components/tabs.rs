@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Tabs with an indicator under the active one: a modal's tabs
-//! (modal-tabs.tsx), the keycode picker's (KeycodeTabBar.tsx) and the pack
-//! modals' (PackTabButton.tsx). Each tab is a tab stop of its own.
+//! (modal-tabs.tsx), the keycode picker's (KeycodeTabBar.tsx), the pack
+//! modals' (PackTabButton.tsx) and the Menu panel's
+//! (KeycodesOverlayPanel.tsx). Each tab is a tab stop of its own.
 
 use std::rc::Rc;
 
@@ -23,6 +24,8 @@ pub enum TabStyle {
     Picker,
     /// Tabs sharing the width equally.
     Pack,
+    /// Small tabs sharing the width equally.
+    Overlay,
 }
 
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -95,6 +98,12 @@ impl RenderOnce for TabBar {
                     (TabStyle::Pack, false) => {
                         (palette.content_secondary, None, FontWeight::MEDIUM, Some(palette.content))
                     }
+                    (TabStyle::Overlay, true) => {
+                        (palette.content, Some(palette.accent), FontWeight::MEDIUM, None)
+                    }
+                    (TabStyle::Overlay, false) => {
+                        (palette.content_muted, None, FontWeight::MEDIUM, Some(palette.content))
+                    }
                 };
                 BaseButton::new(id)
                     .track_focus(&focus)
@@ -115,9 +124,12 @@ impl RenderOnce for TabBar {
                             .py(space(1.5))
                             .text_size(TEXT_XS)
                             .line_height(LINE_XS),
+                        TabStyle::Overlay => {
+                            this.justify_center().py(space(1.5)).text_size(TEXT_XS).line_height(LINE_XS)
+                        }
                         _ => this.px(space(4.)).py(space(2.)).text_size(TEXT_SM).line_height(LINE_SM),
                     })
-                    .when(style == TabStyle::Pack, |this| this.flex_1())
+                    .when(matches!(style, TabStyle::Pack | TabStyle::Overlay), |this| this.flex_1())
                     // An inactive pack tab has no border at all.
                     .when(style != TabStyle::Pack || active, |this| {
                         this.border_bottom_rem(2.)
@@ -144,7 +156,7 @@ impl RenderOnce for TabBar {
             .map(|this| match style {
                 TabStyle::Modal => this.px(space(5.)),
                 TabStyle::Picker => this.px(space(3.)).pt(space(1.)).border_color(palette.edge_subtle),
-                TabStyle::Pack => this,
+                TabStyle::Pack | TabStyle::Overlay => this,
             })
             .children(tabs)
     }

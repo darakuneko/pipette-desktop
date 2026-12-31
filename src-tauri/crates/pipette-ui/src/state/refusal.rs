@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Refusing to start while the 0.4 build or another owner of the userData
-//! directory runs: the reason goes to stderr and into a window of its own
-//! (English, as the app has not read its translations), then the process
-//! exits with 1. Without a display there is no window.
+//! directory runs, or while the running app does not answer: the reason goes
+//! to stderr and into a window of its own (English, as the app has not read
+//! its translations), then the process exits with 1. Without a display there
+//! is no window.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -11,6 +12,7 @@ use gpui_kit::{
     App, AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, SharedString,
     Styled as _, TitlebarOptions, Window, WindowBounds, WindowOptions, div, px, size,
 };
+use pipette_i18n::{Args, Catalog};
 use pipette_services::owner::OwnerError;
 
 use crate::assets::Assets;
@@ -42,6 +44,12 @@ pub fn data_folder_refused(err: &OwnerError) -> String {
         ),
         OwnerError::Lock { .. } => format!("Pipette can't start: {err}"),
     }
+}
+
+/// Why a second start does not go on: the running app holds the instance's
+/// name and does not answer.
+pub fn not_responding() -> String {
+    Catalog::english().t("app.instanceNotResponding", &Args::new())
 }
 
 /// Why the app does not start: the lock file `lock` in the data folder could

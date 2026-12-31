@@ -43,6 +43,43 @@ fn an_underscore_of_a_name_is_not_an_access_key() {
     assert_eq!(literal("my_keyboard"), "my__keyboard");
 }
 
+#[test]
+fn a_loss_is_never_followed_by_an_older_shown() {
+    for _ in 0..2000 {
+        let (sender, mut received) = unbounded_channel();
+        let presence = Arc::new(Presence::new(1, sender));
+        let service = Arc::clone(&presence);
+        let lost = std::thread::spawn(move || service.lost("no host".to_owned()));
+        presence.announce();
+        lost.join().unwrap();
+        let mut last = None;
+        while let Ok(message) = received.try_recv() {
+            last = Some(message);
+        }
+        assert!(matches!(last, Some(Inbound::Tray(TrayEvent::Unavailable { generation: 1, .. }))));
+    }
+}
+
+#[test]
+fn only_a_service_that_ends_by_itself_leaves_a_reason() {
+    let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let (status, mut receiver) = watch::channel(TrayStatus::default());
+    let (_stop, mut stopped) = oneshot::channel();
+    status.send_replace(TrayStatus::default());
+    let ended = runtime.block_on(follow(&mut receiver, &mut stopped, |_| std::future::ready(false)));
+    assert_eq!(ended, Some("the tray service ended"));
+
+    let (stop, mut stopped) = oneshot::channel::<()>();
+    drop(stop);
+    let ended = runtime.block_on(follow(&mut receiver, &mut stopped, |_| std::future::ready(true)));
+    assert_eq!(ended, None);
+    // Dropping the owner drops both ends.
+    drop(status);
+    let (_stop, mut stopped) = oneshot::channel();
+    let ended = runtime.block_on(follow(&mut receiver, &mut stopped, |_| std::future::ready(true)));
+    assert_eq!(ended, None);
+}
+
 #[derive(Clone, Default)]
 struct Watcher {
     host: Arc<AtomicBool>,

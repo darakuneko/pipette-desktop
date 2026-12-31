@@ -175,6 +175,14 @@ variants! {
         not_allowed_when_disabled: false,
         ..small(on(STANDARD))
     },
+    /// A small action in a panel's row (`IMPORT_BTN`).
+    OutlineXs => ButtonLook {
+        text: Some(|p| p.content_muted),
+        background: Some(|p| with_alpha(p.surface, 0.3)),
+        border: Some(|p| p.edge),
+        hover_text: Some(|p| p.content),
+        ..small(STANDARD)
+    },
     PrimaryFooter => ButtonLook { pad_x: 10., pad_y: 4., text_size: 12., line_height: 12., ..PRIMARY },
     PackToolbar => ButtonLook {
         weight: 500.,
