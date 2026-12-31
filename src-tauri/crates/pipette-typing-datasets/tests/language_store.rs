@@ -231,3 +231,51 @@ fn concurrent_updates_of_two_providers_keep_both() {
     let written = written.as_object().unwrap();
     assert!(written.contains_key("tatoeba") && written.contains_key("aozora"), "{written:?}");
 }
+
+/// The replies of an update of the default provider, and what it stores.
+fn update_replies(h: &Harness) {
+    h.ok(&ok_json(&format!(r#"{{"provider":"monkeytype","version":"{HUB_VERSION}"}}"#)));
+    h.ok(&ok_json(&format!(
+        r#"{{"provider":"monkeytype","version":"{HUB_VERSION}","downloadUrlBase":"{BASE}","languages":[]}}"#
+    )));
+}
+
+#[test]
+fn an_update_keeps_a_copy_of_overrides_that_hold_no_object() {
+    let h = Harness::new();
+    h.write(OVERRIDES, r#"{"tatoeba":"#);
+    update_replies(&h);
+    block_on(h.store.update(None)).unwrap();
+    let copies: Vec<String> = std::fs::read_dir(h.user_data().join("local"))
+        .unwrap()
+        .flatten()
+        .filter(|item| item.file_name().to_string_lossy().starts_with("typing-test-dataset.json.corrupt-"))
+        .map(|item| std::fs::read_to_string(item.path()).unwrap())
+        .collect();
+    assert_eq!(copies, [r#"{"tatoeba":"#]);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_update_fails_while_the_overrides_cannot_be_read_and_keeps_them() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let h = Harness::new();
+    h.write(OVERRIDES, r#"{"other":{"version":"1"}}"#);
+    let path = h.user_data().join(OVERRIDES);
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&path).is_ok() {
+        return;
+    }
+    // Read meanwhile: the bundled datasets answer.
+    assert!(!block_on(h.store.list(None)).unwrap().is_empty());
+    update_replies(&h);
+    let failed = block_on(h.store.update(None));
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(failed.is_err(), "{failed:?}");
+    assert_eq!(h.read(OVERRIDES).unwrap(), r#"{"other":{"version":"1"}}"#);
+
+    update_replies(&h);
+    block_on(h.store.update(None)).unwrap();
+    assert!(h.read(OVERRIDES).unwrap().starts_with(r#"{"other":{"version":"1"},"monkeytype":"#));
+}
