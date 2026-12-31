@@ -125,6 +125,9 @@ export interface KeymapEditorProps {
   onSetTapDanceEntry?: (index: number, entry: TapDanceEntry) => Promise<void>
   macroCount?: number
   macroBufferSize?: number
+  /** False for a keyboard opened from a file: `macroBufferSize` is then only
+   *  what its macros took there. */
+  macroSizeKnown?: boolean
   macroBuffer?: number[]
   vialProtocol?: number
   parsedMacros?: MacroAction[][] | null

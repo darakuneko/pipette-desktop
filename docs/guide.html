@@ -990,6 +990,7 @@ header {
 <div class="img-wrap"><img src="screenshots/macro-list-mode.png" alt="Macro Modal — List Mode" class="doc-img" loading="lazy"></div>
 <div class="img-wrap"><img src="screenshots/macro-edit-mode.png" alt="Macro Modal — Edit Mode" class="doc-img" loading="lazy"></div>
 <p>Empty keycode actions are tolerated while editing; they are normalized out silently when the macro is saved or exported to a favorite. <code class="ic">KC_NO</code> sends nothing in a macro, so it is left out when the macro is saved to the keyboard.</p>
+<p>All macros share the keyboard's macro memory; the <strong>Memory</strong> line at the top of the modal shows how much of it they take. When they no longer fit, the line turns red and <strong>Save</strong> stays disabled until you shorten a macro.</p>
 <p>When the macro contains a <strong>Text</strong> action, a note below the header reads: "Text is typed with the firmware's keyboard layout (usually US). If your OS layout differs, some characters may come out different." It stays visible while a row is being edited.</p>
 <h4 id="recording-lock">Recording Lock</h4>
 <p>While the built-in recorder is capturing keystrokes, the Macro Modal enters a strict disabled state to prevent accidental edits:</p>
@@ -2061,6 +2062,7 @@ header {
 <div class="img-wrap"><img src="screenshots/macro-list-mode.png" alt="Macro モーダル — リストモード" class="doc-img" loading="lazy"></div>
 <div class="img-wrap"><img src="screenshots/macro-edit-mode.png" alt="Macro モーダル — 編集モード" class="doc-img" loading="lazy"></div>
 <p>編集中に空のキーコードアクションは許容されますが、保存・お気に入りエクスポート時に<strong>自動的に正規化</strong>され取り除かれます。<code class="ic">KC_NO</code> はマクロの中では何も送らないため、キーボードへの保存時に省かれます。</p>
+<p>すべてのマクロは、キーボードのマクロ用メモリを共有します。モーダル上部の <strong>Memory</strong> に使用量が表示されます。収まらなくなると表示が赤くなり、マクロを短くするまで <strong>Save</strong> は押せません。</p>
 <p>マクロに <strong>Text</strong> アクションがあると、ヘッダーの下に「テキストはファームウェアのキーボード配列（通常は US）で入力されます。OS の配列が異なる場合、一部の文字が違って出力されることがあります。」という注意書きが表示されます。行の編集中も表示されたままです。</p>
 <h4 id="記録中のロック">記録中のロック</h4>
 <p>組み込みレコーダーがキーストロークを記録中は、誤編集を防ぐために Macro モーダルが強制的に無効化状態になります:</p>

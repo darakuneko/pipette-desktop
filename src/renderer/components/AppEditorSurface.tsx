@@ -247,6 +247,7 @@ export function AppEditorSurface({
         onSetTapDanceEntry={keyboard.setTapDanceEntry}
         macroCount={keyboard.macroCount}
         macroBufferSize={keyboard.macroBufferSize}
+        macroSizeKnown={!keyboard.isDummy}
         macroBuffer={keyboard.macroBuffer}
         vialProtocol={keyboard.vialProtocol}
         parsedMacros={keyboard.parsedMacros}
