@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-typing-test"
+description = "The Typing Test without its screens: the run state, verbatim, romaji and kana input, word supply, results and history statistics, weak spot training, the run keystroke log and the timelines"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Maps that keep JavaScript's insertion order.
+indexmap = "=2.14.2"
+# `localeCompare` of the mistake ranking and the History sort.
+icu_collator = "=2.4.1"
+# `Math.exp`, `Math.log1p` and `Math.pow` with the results of V8, which uses
+# the same fdlibm routines.
+libm = "=0.2.16"
+# Results, run logs and states read and written as JavaScript does (key
+# order, numbers, lone surrogates).
+pipette-js-json = { path = "../pipette-js-json" }
+# `\s` of JavaScript (`is_js_whitespace`).
+pipette-entry-store = { path = "../pipette-entry-store" }
+# Keycode names and the characters they type.
+pipette-keycodes = { path = "../pipette-keycodes" }
+# What the Analyze screens calculate too: formatters, local time, KSPC and
+# the error class sums.
+pipette-stats = { path = "../pipette-stats" }
+# `Date.parse` and `toISOString`.
+pipette-time = { path = "../pipette-time" }
+# The words and lines of an imported text and the kana-only check.
+pipette-typing-text = { path = "../pipette-typing-text" }
+thiserror = "=2.0.21"
+# NFC of inserted text and NFD of the kana initial.
+unicode-normalization = "=0.1.26"
+
+[dev-dependencies]
+# The recorded fixtures are gzip files.
+miniz_oxide = { version = "=0.8.9", features = ["with-alloc"] }
+# The local zone of the recorded runs.
+pipette-stats = { path = "../pipette-stats" }
+
+[lints]
+workspace = true

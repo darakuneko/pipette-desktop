@@ -1,0 +1,1374 @@
+{
+  "cases": [
+    {
+      "name": "next word confirms: words",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "next word confirms: time with refill",
+      "config": {"mode":"time","duration":60,"punctuation":false,"numbers":false},
+      "words": ["ほん","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","hon"],
+      "keys": ["h","o","n","h","o","n","h","o","n","h"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"},"guideWords":["hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon"]},
+        {"key":"o","wordIndex":1,"input":"ho","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":1,"input":"hon","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"h","wordIndex":2,"input":"h","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":2,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":2,"input":"ho","correct":8,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":2,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":2,"input":"hon","correct":9,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":2,"expected":"n","mistakeKey":"n"}},
+        {"key":"h","wordIndex":3,"input":"h","correct":10,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":3,"expected":"h","mistakeKey":"ho"}}
+      ]
+    },
+    {
+      "name": "next word confirms: imported text, mid-line",
+      "config": {"mode":"fileImport","textId":"t"},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "next word confirms: tatoeba lines, mid-line",
+      "config": {"mode":"tatoeba","language":"japanese_hiragana","pattern":"lines","lineCount":5,"duration":60},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "next word confirms: weak spot training",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"weakSpotTrainingMode":true},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "next word confirms: katakana",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["パン","カバ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["pan","kaba"],
+      "keys": ["p","a","n","k","a","b","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"pan"},"expected":"p","finished":false},
+      "steps": [
+        {"key":"p","wordIndex":0,"input":"p","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"p","remaining":"an"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"p","mistakeKey":"pa"}},
+        {"key":"a","wordIndex":0,"input":"pa","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"pa","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"pa"}},
+        {"key":"n","wordIndex":0,"input":"pan","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"pan","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"aba"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"ba"},"expected":"b","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"b","wordIndex":1,"input":"kab","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kab","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"b","mistakeKey":"ba"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ba"}}
+      ]
+    },
+    {
+      "name": "next word confirms: a full stop that ends the run",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","。"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","."],
+      "keys": ["h","o","n","."],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":".","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":".","wordIndex":2,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":".","mistakeKey":"."}}
+      ]
+    },
+    {
+      "name": "next word confirms: a comma",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","、そう"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon",",sou"],
+      "keys": ["h","o","n",",","s","o","u"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":",","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":",","wordIndex":1,"input":",","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":",","remaining":"sou"},"expected":"s","finished":false,"keystroke":{"wordIndex":1,"expected":",","mistakeKey":","}},
+        {"key":"s","wordIndex":1,"input":",s","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":",s","remaining":"ou"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"s","mistakeKey":"so"}},
+        {"key":"o","wordIndex":1,"input":",so","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":",so","remaining":"u"},"expected":"u","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"so"}},
+        {"key":"u","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"u","mistakeKey":"u"}}
+      ]
+    },
+    {
+      "name": "next word confirms: wu spells a vowel kana",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","うし"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","ushi"],
+      "keys": ["h","o","n","w","u","s","i"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"w","wordIndex":1,"input":"w","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"w","remaining":"ushi"},"expected":"u","finished":false,"keystroke":{"wordIndex":1,"expected":"u","mistakeKey":"u"}},
+        {"key":"u","wordIndex":1,"input":"wu","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"wu","remaining":"shi"},"expected":"s","finished":false,"keystroke":{"wordIndex":1,"expected":"u","mistakeKey":"u"}},
+        {"key":"s","wordIndex":1,"input":"wus","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"wus","remaining":"hi"},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"s","mistakeKey":"shi"}},
+        {"key":"i","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"shi"}}
+      ]
+    },
+    {
+      "name": "next word confirms: a doubled consonant",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","った"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","tta"],
+      "keys": ["h","o","n","t","t","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"t","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"t","wordIndex":1,"input":"t","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"t","remaining":"ta"},"expected":"t","finished":false,"keystroke":{"wordIndex":1,"expected":"t","mistakeKey":"tta"}},
+        {"key":"t","wordIndex":1,"input":"tt","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"tt","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"t","mistakeKey":"tta"}},
+        {"key":"a","wordIndex":2,"input":"","correct":6,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"tta"}}
+      ]
+    },
+    {
+      "name": "next word confirms: xn starts a word that begins with ん",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","んだ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","nda"],
+      "keys": ["h","o","n","x","n","d","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"x","wordIndex":1,"input":"x","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"x","remaining":"nda"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"xn","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"xn","remaining":"da"},"expected":"d","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"d","wordIndex":1,"input":"xnd","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"xnd","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"d","mistakeKey":"da"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"da"}}
+      ]
+    },
+    {
+      "name": "next word confirms: two waiting words in a row",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","ぺん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","pen","kawa"],
+      "keys": ["h","o","n","p","e","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"p","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"p","wordIndex":1,"input":"p","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"p","remaining":"en"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"p","mistakeKey":"pe"}},
+        {"key":"e","wordIndex":1,"input":"pe","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"pe","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"pe"}},
+        {"key":"n","wordIndex":1,"input":"pen","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"pen","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":2,"input":"k","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":2,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":2,"input":"ka","correct":8,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":2,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":2,"input":"kaw","correct":9,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":2,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":3,"input":"","correct":10,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":2,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "next word confirms: a disabled spelling does not",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"romaji":{"disabledStyles":["c"]}},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","c","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"c","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "next word confirms: a one-kana word ん",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["n","kawa"],
+      "keys": ["n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"n"},"expected":"n","finished":false},
+      "steps": [
+        {"key":"n","wordIndex":0,"input":"n","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"n","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":5,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "nn: the second n stays with ん",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "nn: before a na-row word",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","なつ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","natsu"],
+      "keys": ["h","o","n","n","n","a","t","u"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"natsu"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"n","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"n","remaining":"atsu"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"na"}},
+        {"key":"a","wordIndex":1,"input":"na","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"na","remaining":"tsu"},"expected":"t","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"na"}},
+        {"key":"t","wordIndex":1,"input":"nat","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"nat","remaining":"su"},"expected":"s","finished":false,"keystroke":{"wordIndex":1,"expected":"t","mistakeKey":"tsu"}},
+        {"key":"u","wordIndex":2,"input":"","correct":8,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"s","mistakeKey":"tsu"}}
+      ]
+    },
+    {
+      "name": "nn: time mode",
+      "config": {"mode":"time","duration":60,"punctuation":false,"numbers":false},
+      "words": ["ほん","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","hon"],
+      "keys": ["h","o","n","n","h","o","n","n"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"ho"},"guideWords":["hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon"]},
+        {"key":"h","wordIndex":1,"input":"h","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":1,"input":"hon","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":2,"input":"","correct":8,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"ho"}}
+      ]
+    },
+    {
+      "name": "nn: the apostrophe confirms",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","'","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"'","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"'","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "nn: xn confirms",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","x","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"x","wordIndex":0,"input":"hox","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hox","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "nn: the second n on the final word is not counted",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["かわ","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["kawa","hon"],
+      "keys": ["k","a","w","a","h","o","n","n"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+      "steps": [
+        {"key":"k","wordIndex":0,"input":"k","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":0,"input":"ka","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":0,"input":"kaw","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"wa"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true}
+      ]
+    },
+    {
+      "name": "ambiguous: next word starts with a",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","あめ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","ame"],
+      "keys": ["h","o","n","a","n","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":1,"input":"a","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":1,"input":"am","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "ambiguous: next word starts with i",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","いし"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","ishi"],
+      "keys": ["h","o","n","i","n","i","s","i"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"i","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"ishi"},"expected":"i","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"i","wordIndex":1,"input":"i","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"i","remaining":"shi"},"expected":"s","finished":false,"keystroke":{"wordIndex":1,"expected":"i","mistakeKey":"i"}},
+        {"key":"s","wordIndex":1,"input":"is","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"is","remaining":"hi"},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"s","mistakeKey":"shi"}},
+        {"key":"i","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"shi"}}
+      ]
+    },
+    {
+      "name": "ambiguous: next word starts with u",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","うし"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","ushi"],
+      "keys": ["h","o","n","u","n","u","s","i"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"u","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"ushi"},"expected":"u","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"u","wordIndex":1,"input":"u","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"u","remaining":"shi"},"expected":"s","finished":false,"keystroke":{"wordIndex":1,"expected":"u","mistakeKey":"u"}},
+        {"key":"s","wordIndex":1,"input":"us","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"us","remaining":"hi"},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"s","mistakeKey":"shi"}},
+        {"key":"i","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"shi"}}
+      ]
+    },
+    {
+      "name": "ambiguous: next word starts with e",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","えき"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","eki"],
+      "keys": ["h","o","n","e","n","e","k","i"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"e","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"eki"},"expected":"e","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"e","wordIndex":1,"input":"e","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"e","remaining":"ki"},"expected":"k","finished":false,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"e"}},
+        {"key":"k","wordIndex":1,"input":"ek","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"ek","remaining":"i"},"expected":"i","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ki"}},
+        {"key":"i","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"i","mistakeKey":"ki"}}
+      ]
+    },
+    {
+      "name": "ambiguous: next word starts with o",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","おか"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","oka"],
+      "keys": ["h","o","n","o","n","o","k","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"o","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"oka"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"o","wordIndex":1,"input":"o","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"o","remaining":"ka"},"expected":"k","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"o"}},
+        {"key":"k","wordIndex":1,"input":"ok","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"ok","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}}
+      ]
+    },
+    {
+      "name": "ambiguous: next word starts with y",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","やま"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","yama"],
+      "keys": ["h","o","n","y","n","y","a","m","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"y","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"yama"},"expected":"y","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"y","wordIndex":1,"input":"y","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"y","remaining":"ama"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"y","mistakeKey":"ya"}},
+        {"key":"a","wordIndex":1,"input":"ya","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"ya","remaining":"ma"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ya"}},
+        {"key":"m","wordIndex":1,"input":"yam","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"yam","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"ma"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ma"}}
+      ]
+    },
+    {
+      "name": "ambiguous: before a na-row word the second n is ん",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","なつ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","natsu"],
+      "keys": ["h","o","n","n","a","n","a","t","u"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"natsu"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"","remaining":"natsu"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"na"}},
+        {"key":"n","wordIndex":1,"input":"n","correct":5,"incorrect":1,"mistakes":{},"guide":{"typed":"n","remaining":"atsu"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"na"}},
+        {"key":"a","wordIndex":1,"input":"na","correct":6,"incorrect":1,"mistakes":{"na":1},"guide":{"typed":"na","remaining":"tsu"},"expected":"t","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"na"}},
+        {"key":"t","wordIndex":1,"input":"nat","correct":7,"incorrect":1,"mistakes":{"na":1},"guide":{"typed":"nat","remaining":"su"},"expected":"s","finished":false,"keystroke":{"wordIndex":1,"expected":"t","mistakeKey":"tsu"}},
+        {"key":"u","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"na":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"s","mistakeKey":"tsu"}}
+      ]
+    },
+    {
+      "name": "ambiguous: the apostrophe confirms before a vowel",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","あめ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","ame"],
+      "keys": ["h","o","n","'","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"'","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"'","mistakeKey":"n"}},
+        {"key":"a","wordIndex":1,"input":"a","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":1,"input":"am","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "wrong key: then the next word",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","q","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"q","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "wrong key: several count one mistake",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","q","z","q","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"q","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"z","wordIndex":0,"input":"hon","correct":3,"incorrect":2,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"q","wordIndex":0,"input":"hon","correct":3,"incorrect":3,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":3,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":3,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":3,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":3,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "wrong key: then nn",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","q","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"q","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":5,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "wrong key: before the n",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","q","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"q","wordIndex":0,"input":"ho","correct":2,"incorrect":1,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "wrong key: space and backspace are ignored",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n"," ","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":" ","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "wrong key: katakana",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["パン","カバ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["pan","kaba"],
+      "keys": ["p","a","n","q","k","a","b","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"pan"},"expected":"p","finished":false},
+      "steps": [
+        {"key":"p","wordIndex":0,"input":"p","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"p","remaining":"an"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"p","mistakeKey":"pa"}},
+        {"key":"a","wordIndex":0,"input":"pa","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"pa","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"pa"}},
+        {"key":"n","wordIndex":0,"input":"pan","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"pan","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"q","wordIndex":0,"input":"pan","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"pan","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"aba"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"ba"},"expected":"b","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"b","wordIndex":1,"input":"kab","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kab","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"b","mistakeKey":"ba"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ba"}}
+      ]
+    },
+    {
+      "name": "final word: words",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["かわ","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["kawa","hon"],
+      "keys": ["k","a","w","a","h","o","n"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+      "steps": [
+        {"key":"k","wordIndex":0,"input":"k","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":0,"input":"ka","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":0,"input":"kaw","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"wa"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}}
+      ]
+    },
+    {
+      "name": "final word: imported text",
+      "config": {"mode":"fileImport","textId":"t"},
+      "words": ["かわ","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["kawa","hon"],
+      "keys": ["k","a","w","a","h","o","n"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+      "steps": [
+        {"key":"k","wordIndex":0,"input":"k","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":0,"input":"ka","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":0,"input":"kaw","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"wa"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}}
+      ]
+    },
+    {
+      "name": "final word: tatoeba lines",
+      "config": {"mode":"tatoeba","language":"japanese_hiragana","pattern":"lines","lineCount":5,"duration":60},
+      "words": ["かわ","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["kawa","hon"],
+      "keys": ["k","a","w","a","h","o","n"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+      "steps": [
+        {"key":"k","wordIndex":0,"input":"k","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":0,"input":"ka","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":0,"input":"kaw","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"wa"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}}
+      ]
+    },
+    {
+      "name": "final word: a mistake on ん is tallied",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon"],
+      "keys": ["h","o","q","n"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"q","wordIndex":0,"input":"ho","correct":2,"incorrect":1,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":3,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}}
+      ]
+    },
+    {
+      "name": "final word: time mode has none, the last listed word waits",
+      "config": {"mode":"time","duration":60,"punctuation":false,"numbers":false},
+      "words": ["かわ","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["kawa","hon"],
+      "keys": ["k","a","w","a","h","o","n","h"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+      "steps": [
+        {"key":"k","wordIndex":0,"input":"k","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":0,"input":"ka","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":0,"input":"kaw","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"wa"},"guideWords":["kawa","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon"]},
+        {"key":"h","wordIndex":1,"input":"h","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":1,"input":"hon","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"h","wordIndex":2,"input":"h","correct":8,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":2,"expected":"h","mistakeKey":"ho"}}
+      ]
+    },
+    {
+      "name": "line end with Enter: only Enter commits",
+      "config": {"mode":"fileImport","textId":"t"},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","k","Enter","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"mistakeKey":"n"}},
+        {"key":"Enter","wordIndex":1,"input":"","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "line end with Enter: nn then Enter",
+      "config": {"mode":"fileImport","textId":"t"},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","n","Enter","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":0,"input":"honn","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"honn","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"Enter","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+        {"key":"k","wordIndex":1,"input":"k","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "line end with Enter: the guide keeps a single n before a vowel",
+      "config": {"mode":"fileImport","textId":"t"},
+      "words": ["ほん","あめ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","ame"],
+      "keys": ["h","o","n","Enter","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"Enter","wordIndex":1,"input":"","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false},
+        {"key":"a","wordIndex":1,"input":"a","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":1,"input":"am","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":2,"input":"","correct":6,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "line end with Enter: tatoeba lines",
+      "config": {"mode":"tatoeba","language":"japanese_hiragana","pattern":"lines","lineCount":5,"duration":60},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","Enter","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"Enter","wordIndex":1,"input":"","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "line end with Enter: tatoeba time",
+      "config": {"mode":"tatoeba","language":"japanese_hiragana","pattern":"time","lineCount":5,"duration":60},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","Enter","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"Enter","wordIndex":1,"input":"","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "line end without Enter: the next line confirms",
+      "config": {"mode":"fileImport","textId":"t","romaji":{"lineEndEnter":false}},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "line end without Enter: a vowel needs nn",
+      "config": {"mode":"fileImport","textId":"t","romaji":{"lineEndEnter":false}},
+      "words": ["ほん","あめ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["honn","ame"],
+      "keys": ["h","o","n","a","n","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":1,"input":"a","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":1,"input":"am","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "line end without Enter: tatoeba lines",
+      "config": {"mode":"tatoeba","language":"japanese_hiragana","pattern":"lines","lineCount":5,"duration":60,"romaji":{"lineEndEnter":false}},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "mistake: a wrong key while ん waits is the next word's",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","j","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "mistake: ん and the next kana each get one",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","q","n","j","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"q","wordIndex":0,"input":"ho","correct":2,"incorrect":1,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":2,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":2,"mistakes":{"n":1},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":2,"mistakes":{"n":1,"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":2,"mistakes":{"n":1,"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":2,"mistakes":{"n":1,"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "mistake: the next word keeps it when the second n follows",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","j","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":5,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "mistake: before a word that needs nn it is ん's",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","あめ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honn","ame"],
+      "keys": ["h","o","n","j","n","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":1,"input":"a","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":1,"input":"am","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "mistake: a key before the n that starts the next word",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","k","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"k","wordIndex":0,"input":"ho","correct":2,"incorrect":1,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "mistake: the next word starts with a two-kana chunk",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","きゃく"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kyaku"],
+      "keys": ["h","o","n","j","k","y","a","k","u"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"kya"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"yaku"},"expected":"y","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"kya"}},
+        {"key":"y","wordIndex":1,"input":"ky","correct":5,"incorrect":1,"mistakes":{},"guide":{"typed":"ky","remaining":"aku"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"y","mistakeKey":"kya"}},
+        {"key":"a","wordIndex":1,"input":"kya","correct":6,"incorrect":1,"mistakes":{"kya":1},"guide":{"typed":"kya","remaining":"ku"},"expected":"k","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"kya"}},
+        {"key":"k","wordIndex":1,"input":"kyak","correct":7,"incorrect":1,"mistakes":{"kya":1},"guide":{"typed":"kyak","remaining":"u"},"expected":"u","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ku"}},
+        {"key":"u","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"kya":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"u","mistakeKey":"ku"}}
+      ]
+    },
+    {
+      "name": "mistake: the next word is one keystroke",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","。"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","."],
+      "keys": ["h","o","n","j","."],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":".","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":".","finished":false,"keystroke":{"wordIndex":0,"expected":".","mistakeKey":"."}},
+        {"key":".","wordIndex":2,"input":"","correct":4,"incorrect":1,"mistakes":{".":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":".","mistakeKey":"."}}
+      ]
+    },
+    {
+      "name": "mistake: it does not carry to a later word",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほん","かわ","いし"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa","ishi"],
+      "keys": ["h","o","n","j","k","a","w","a","i","s","i"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"","remaining":"ishi"},"expected":"i","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}},
+        {"key":"i","wordIndex":2,"input":"i","correct":8,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"i","remaining":"shi"},"expected":"s","finished":false,"keystroke":{"wordIndex":2,"expected":"i","mistakeKey":"i"}},
+        {"key":"s","wordIndex":2,"input":"is","correct":9,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"is","remaining":"hi"},"expected":"h","finished":false,"keystroke":{"wordIndex":2,"expected":"s","mistakeKey":"shi"}},
+        {"key":"i","wordIndex":3,"input":"","correct":10,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":2,"expected":"h","mistakeKey":"shi"}}
+      ]
+    },
+    {
+      "name": "mistake: time mode",
+      "config": {"mode":"time","duration":60,"punctuation":false,"numbers":false},
+      "words": ["ほん","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","hon"],
+      "keys": ["h","o","n","j","h","o","n","j","h","o"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"},"guideWords":["hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon","hon"]},
+        {"key":"o","wordIndex":1,"input":"ho","correct":5,"incorrect":1,"mistakes":{"ho":1},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":1,"input":"hon","correct":6,"incorrect":1,"mistakes":{"ho":1},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":1,"input":"hon","correct":6,"incorrect":2,"mistakes":{"ho":1},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"h","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"h","wordIndex":2,"input":"h","correct":7,"incorrect":2,"mistakes":{"ho":1},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":2,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":2,"input":"ho","correct":8,"incorrect":2,"mistakes":{"ho":2},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":2,"expected":"o","mistakeKey":"ho"}}
+      ]
+    },
+    {
+      "name": "mistake: at a line end without Enter",
+      "config": {"mode":"fileImport","textId":"t","romaji":{"lineEndEnter":false}},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","j","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "mistake: at a line end that waits for Enter it is ん's",
+      "config": {"mode":"fileImport","textId":"t"},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [0],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","j","n","Enter","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"mistakeKey":"n"}},
+        {"key":"n","wordIndex":0,"input":"honn","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"honn","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"Enter","wordIndex":1,"input":"","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+        {"key":"k","wordIndex":1,"input":"k","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "guide: ん after another first kana, before a vowel",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["にほん","あめ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["nihonn","ame"],
+      "keys": ["n","i","h","o","n","n","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"nihonn"},"expected":"n","finished":false},
+      "steps": [
+        {"key":"n","wordIndex":0,"input":"n","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"n","remaining":"ihonn"},"expected":"i","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"ni"}},
+        {"key":"i","wordIndex":0,"input":"ni","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ni","remaining":"honn"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"i","mistakeKey":"ni"}},
+        {"key":"h","wordIndex":0,"input":"nih","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"nih","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"niho","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"niho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"nihon","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"nihon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":1,"input":"a","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":1,"input":"am","correct":8,"incorrect":0,"mistakes":{},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":2,"input":"","correct":9,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "guide: a later word that needs nn",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["かわ","ほん","あめ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["kawa","honn","ame"],
+      "keys": ["k","a","w","a","h","o","n","n","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+      "steps": [
+        {"key":"k","wordIndex":0,"input":"k","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":0,"input":"ka","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":0,"input":"kaw","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honn"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"wa"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":1,"input":"hon","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":2,"input":"","correct":8,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":2,"input":"a","correct":9,"incorrect":0,"mistakes":{},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":2,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":2,"input":"am","correct":10,"incorrect":0,"mistakes":{},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":2,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":3,"input":"","correct":11,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":2,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "guide: a ん inside the word keeps a single n",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["ほんほん","あめ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["honhonn","ame"],
+      "keys": ["h","o","n","h","o","n","n","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honhonn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onhonn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nhonn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"honn"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"h","wordIndex":0,"input":"honh","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"honh","remaining":"onn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"n"}},
+        {"key":"o","wordIndex":0,"input":"honho","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"honho","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"honhon","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"honhon","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":1,"input":"a","correct":8,"incorrect":0,"mistakes":{},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":1,"input":"am","correct":9,"incorrect":0,"mistakes":{},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":2,"input":"","correct":10,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "guide: nn with Hepburn off",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"romaji":{"disabledStyles":["hepburn"]}},
+      "words": ["しん","あめ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["sinn","ame"],
+      "keys": ["s","i","n","n","a","m","e"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"sinn"},"expected":"s","finished":false},
+      "steps": [
+        {"key":"s","wordIndex":0,"input":"s","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"s","remaining":"inn"},"expected":"i","finished":false,"keystroke":{"wordIndex":0,"expected":"s","mistakeKey":"shi"}},
+        {"key":"i","wordIndex":0,"input":"si","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"si","remaining":"nn"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"i","mistakeKey":"shi"}},
+        {"key":"n","wordIndex":0,"input":"sin","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"sin","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"ame"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"a","wordIndex":1,"input":"a","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"a","remaining":"me"},"expected":"m","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"a"}},
+        {"key":"m","wordIndex":1,"input":"am","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"am","remaining":"e"},"expected":"e","finished":false,"keystroke":{"wordIndex":1,"expected":"m","mistakeKey":"me"}},
+        {"key":"e","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"e","mistakeKey":"me"}}
+      ]
+    },
+    {
+      "name": "guide style: c spells the next word",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"romaji":{"guideStyles":["c"]}},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","cawa"],
+      "keys": ["h","o","n","c","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"c","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"c","wordIndex":1,"input":"c","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"c","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"c","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ca","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ca","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"caw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"caw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "nApos disabled: the apostrophe is a wrong key",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"romaji":{"disabledStyles":["nApos"]}},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","kawa"],
+      "keys": ["h","o","n","'","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"'","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"k","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"ka":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"ka":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    },
+    {
+      "name": "guide style: xn starts the next word with x",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"romaji":{"guideStyles":["xn"]}},
+      "words": ["ほん","んだ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hoxn","xnda"],
+      "keys": ["h","o","n","x","n","d","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hoxn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"oxn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"xn"},"expected":"x","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"x","finished":false,"keystroke":{"wordIndex":0,"expected":"x","mistakeKey":"n"}},
+        {"key":"x","wordIndex":1,"input":"x","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"x","remaining":"nda"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"x","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"xn","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"xn","remaining":"da"},"expected":"d","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"d","wordIndex":1,"input":"xnd","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"xnd","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"d","mistakeKey":"da"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"da"}}
+      ]
+    },
+    {
+      "name": "guide style: xn, typed as the guide shows it",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"romaji":{"guideStyles":["xn"]}},
+      "words": ["ほん","んだ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hoxn","xnda"],
+      "keys": ["h","o","x","n","x","n","d","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hoxn"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"oxn"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"xn"},"expected":"x","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"x","wordIndex":0,"input":"hox","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hox","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"x","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"xnda"},"expected":"x","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"x","wordIndex":1,"input":"x","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"x","remaining":"nda"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"x","mistakeKey":"n"}},
+        {"key":"n","wordIndex":1,"input":"xn","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"xn","remaining":"da"},"expected":"d","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"d","wordIndex":1,"input":"xnd","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"xnd","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"d","mistakeKey":"da"}},
+        {"key":"a","wordIndex":2,"input":"","correct":8,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"da"}}
+      ]
+    },
+    {
+      "name": "time mode: a single word has no next word to show",
+      "config": {"mode":"time","duration":60,"punctuation":false,"numbers":false},
+      "words": ["ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon"],
+      "keys": ["h","o","n","k"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"mistakeKey":"n"}}
+      ]
+    },
+    {
+      "name": "inside a word ん is judged as before",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false},
+      "words": ["かんい","ほんだ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["kanni","honda"],
+      "keys": ["k","a","n","n","i","h","o","n","d","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kanni"},"expected":"k","finished":false},
+      "steps": [
+        {"key":"k","wordIndex":0,"input":"k","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"anni"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":0,"input":"ka","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"nni"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"ka"}},
+        {"key":"n","wordIndex":0,"input":"kan","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"kan","remaining":"ni"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":0,"input":"kann","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"kann","remaining":"i"},"expected":"i","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"i","wordIndex":1,"input":"","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"honda"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"i","mistakeKey":"i"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"onda"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"nda"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":1,"input":"hon","correct":8,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"da"},"expected":"d","finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"d","wordIndex":1,"input":"hond","correct":9,"incorrect":0,"mistakes":{},"guide":{"typed":"hond","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"d","mistakeKey":"n"}},
+        {"key":"a","wordIndex":2,"input":"","correct":10,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"da"}}
+      ]
+    },
+    {
+      "name": "guide style: the apostrophe spelling stays in the guide",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"romaji":{"guideStyles":["nApos"]}},
+      "words": ["ほん","かわ"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon'","kawa"],
+      "keys": ["h","o","n","k","a","w","a"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon'"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on'"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n'"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"'"},"expected":"'","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":0,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+      ]
+    }
+  ]
+}
