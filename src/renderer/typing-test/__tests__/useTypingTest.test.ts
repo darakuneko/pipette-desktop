@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // @vitest-environment jsdom
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useTypingTest } from '../useTypingTest'
 import { deserialize } from '../../../shared/keycodes/keycodes'
@@ -1916,5 +1916,33 @@ describe('useTypingTest onNoteKeystrokeRegistration / window focus gate', () => 
     act(() => result.current.setWindowFocused(true))
     act(() => result.current.processMatrixFrame(pressKeys(['0,0']), keymap))
     expect(noteRegistration).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useTypingTest — characters typed with Option', () => {
+  const words = { mode: 'words', wordCount: 5, punctuation: false, numbers: false } as const
+
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it.each([
+    ['Macintosh; Intel Mac OS X 10_15_7', '@'],
+    ['X11; Linux x86_64', ''],
+    ['Windows NT 10.0; Win64; x64', ''],
+  ])('on %s', (platform, typed) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Mozilla/5.0 (${platform}) AppleWebKit/605.1.15`)
+    const { result } = renderHook(() => useTypingTest(words, 'english'))
+    act(() => result.current.processKeyEvent('@', false, true, false))
+    expect(result.current.state.currentInput).toBe(typed)
+  })
+
+  it.each([
+    ['Macintosh; Intel Mac OS X 10_15_7', ''],
+    ['X11; Linux x86_64', '@'],
+    ['Windows NT 10.0; Win64; x64', '@'],
+  ])('takes a character typed with Ctrl and Alt on %s only as AltGr', (platform, typed) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Mozilla/5.0 (${platform}) AppleWebKit/605.1.15`)
+    const { result } = renderHook(() => useTypingTest(words, 'english'))
+    act(() => result.current.processKeyEvent('@', true, true, false))
+    expect(result.current.state.currentInput).toBe(typed)
   })
 })

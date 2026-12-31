@@ -11,6 +11,11 @@ export function isLinuxWebView(): boolean {
   return typeof navigator !== 'undefined' && /linux/i.test(navigator.userAgent)
 }
 
+/** True on the macOS (WKWebView) WebView, where Option types characters. */
+export function isMacWebView(): boolean {
+  return typeof navigator !== 'undefined' && /macintosh/i.test(navigator.userAgent)
+}
+
 /** Evaluated once: the user agent never changes while the app runs. */
 export const IS_LINUX_WEBVIEW = isLinuxWebView()
 

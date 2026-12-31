@@ -321,11 +321,12 @@ function applyWordMistakes(
   mistakes: Record<string, number>,
 ): Record<string, number> {
   let result = mistakes
-  for (let i = 0; i < word.length; i++) {
-    if (typed[i] === word[i]) continue
+  // By code point, as `handleBackspace` counts its positions.
+  const typedChars = [...typed]
+  for (const [i, key] of [...word].entries()) {
+    if (typedChars[i] === key) continue
     if (missedPositions.includes(i)) continue
     if (result === mistakes) result = { ...mistakes }
-    const key = word[i]
     result[key] = (result[key] ?? 0) + 1
   }
   return result
@@ -340,19 +341,22 @@ function applyWordMistakes(
  *  position still wrong. Deleting a correct char, or a char typed past the
  *  end of the word, tallies nothing. */
 export function handleBackspace(state: TypingTestState): TypingTestState {
-  if (state.currentInput.length === 0) return state
-  const pos = state.currentInput.length - 1
+  // By code point, so that a character outside the BMP goes as a whole.
+  const typed = [...state.currentInput]
+  const last = typed.pop()
+  if (last === undefined) return state
+  const pos = typed.length
   const word = state.words[state.currentWordIndex]
   let mistakes = state.mistakes
   let missedPositions = state.missedPositions
-  if (word !== undefined && pos < word.length && state.currentInput[pos] !== word[pos] && !missedPositions.includes(pos)) {
-    const key = word[pos]
+  const key = word === undefined ? undefined : [...word][pos]
+  if (key !== undefined && !missedPositions.includes(pos) && last !== key) {
     mistakes = { ...mistakes, [key]: (mistakes[key] ?? 0) + 1 }
     missedPositions = [...missedPositions, pos]
   }
   return {
     ...state,
-    currentInput: state.currentInput.slice(0, -1),
+    currentInput: typed.join(''),
     mistakes,
     missedPositions,
   }

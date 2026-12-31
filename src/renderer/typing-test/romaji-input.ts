@@ -197,10 +197,13 @@ export function romajiNextExpectedChar(state: TypingTestState, config: TypingTes
   const index = state.currentWordIndex
   const word = state.words[index]
   const matcher = buildRomajiMatcher(word, state.romajiKeystrokes, romajiMatcherOptions(state, index, config))
-  if (!matcher.isPendingFinalN()) return matcher.nextGuideChar()
-  if (key !== undefined && buildRomajiMatcher(word, state.romajiKeystrokes, romajiDetail(config)).acceptChar(key) !== 'reject') {
+  // While an ん waits on its single "n", the guide can ask for its second
+  // one, as before another ん, although what follows it is taken too.
+  if (key !== undefined && matcher.isPendingN()
+    && buildRomajiMatcher(word, state.romajiKeystrokes, romajiDetail(config)).acceptChar(key) !== 'reject') {
     return key
   }
+  if (!matcher.isPendingFinalN()) return matcher.nextGuideChar()
   const own = matcher.nextGuideChar()
   const next = state.words[index + 1]
   if (own !== undefined || next === undefined || holdsForEnter(state, index, config)) return own
@@ -290,7 +293,9 @@ export function processRomajiKeyEvent(state: TypingTestState, key: string, confi
     const word = state.words[state.currentWordIndex]
     const matcher = buildRomajiMatcher(word, state.romajiKeystrokes, romajiDetail(config))
     if (matcher.isComplete() && state.lineBreaks.has(state.currentWordIndex) && isLineEndEnterRequired(config)) {
-      return commitRomajiWord(state, matcher, config, language)
+      // A final ん still waiting on its single "n" completes its segment here.
+      const held = matcher.isPendingFinalN() ? completeSegment(state, word.slice(matcher.completedKanaCount())) : state
+      return commitRomajiWord(held, matcher, config, language)
     }
     return state
   }
@@ -370,8 +375,9 @@ function completeSegment(state: TypingTestState, kana: string): TypingTestState 
  *  keystroke, or when a waiting ん is committed by the next word's first
  *  keystroke or as the run's final word: one mistake per erred segment,
  *  keyed by the canonical romaji spelling of its kana, however many
- *  keystrokes were rejected. Enter at a line end commits the word without
- *  `completeSegment`, so a still waiting ん's mistake goes untallied. */
+ *  keystrokes were rejected. Enter at a line end does the same for a still
+ *  waiting ん; a keystroke rejected after a complete word held for Enter is
+ *  no segment's mistake. */
 function handleRomajiChar(state: TypingTestState, char: string, config: TypingTestConfig, language: string): TypingTestState {
   if (state.currentWordIndex >= state.words.length) return state
 
