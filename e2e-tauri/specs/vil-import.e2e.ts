@@ -128,9 +128,9 @@ describe('Tauri build .vil import', () => {
     expect(Object.keys(vil.settings).length).toBeGreaterThan(20)
   })
 
-  it('asks before it leaves out macro text that a macro cannot type', async () => {
+  it('asks before it leaves out macro text that a macro cannot type, and reads hex keycodes', async () => {
     const macros = await vialApi<number[]>('getMacroBuffer', MACRO_BUFFER_SIZE)
-    const file = { macro: [[['tap', 'KC_A'], ['text', 'é!']]] }
+    const file = { layout: [[['0xb04']]], macro: [[['tap', 'KC_A'], ['text', 'é!']]] }
     // WebDriver closes a native dialog that is open during any other command,
     // so the page's `confirm` answers for itself and keeps what it was asked.
     const answerWith = (accept: boolean): Promise<void> => browser.execute((answer: boolean) => {
@@ -154,6 +154,7 @@ describe('Tauri build .vil import', () => {
     await browser.waitUntil(async () => (await vialApi<number[]>('getMacroBuffer', 5)).join() === '1,1,4,33,0', {
       timeoutMsg: 'the rest of the macro was not imported',
     })
+    expect(await vialApi('getKeymapBuffer', 0, 2)).toEqual([0x0b, 0x04])
   })
 
   it('logged no page errors', async () => {
