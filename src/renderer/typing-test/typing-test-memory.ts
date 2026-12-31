@@ -8,7 +8,7 @@
  *  rather than here). */
 
 import type { TypingTestConfig } from './types'
-import type { TypingTestState } from './run-state'
+import { runStart, type TypingTestState } from './run-state'
 import type { TypingTestMemory } from '../../shared/types/pipette-settings'
 import type { WordsForConfig } from './word-supply'
 
@@ -26,7 +26,7 @@ export function buildMemorySnapshot(state: TypingTestState, config: TypingTestCo
     correctChars: state.correctChars,
     incorrectChars: state.incorrectChars,
     // startTime already folds in any earlier paused/resumed segments.
-    elapsedMs: state.startTime ? Date.now() - state.startTime : 0,
+    elapsedMs: state.startTime !== null ? performance.now() - state.startTime : 0,
     wpmHistory: state.wpmHistory,
     // Persisted together — see TypingTestMemory's doc comment for why a
     // memory saved before KSPC existed has neither field.
@@ -47,7 +47,9 @@ export function buildMemorySnapshot(state: TypingTestState, config: TypingTestCo
 export function buildRestoredState(memory: TypingTestMemory, resume: boolean, text: WordsForConfig): TypingTestState {
   const { words, quote, lineBreaks, lineIndents, romajiCapable } = text
   const idx = Math.min(Math.max(0, memory.currentWordIndex), words.length - 1)
-  const startTime = Date.now() - memory.elapsedMs
+  // A snapshot taken under a clock that was set back can hold less than 0.
+  const elapsedMs = Math.max(0, memory.elapsedMs)
+  const start = runStart(elapsedMs)
   // A memory saved before KSPC existed carries none of these three
   // fields — validateTypingTestMemory (useDevicePrefs.ts) already
   // enforces that they arrive either all-present or all-absent, so
@@ -67,9 +69,9 @@ export function buildRestoredState(memory: TypingTestMemory, resume: boolean, te
     currentInput: memory.currentInput,
     compositionText: '',
     wordResults: memory.wordResults.map((w) => ({ word: w.word, typed: w.typed, correct: w.correct })),
-    startTime,
+    ...start,
     // Paused: pin endTime so elapsed/WPM display stays frozen at the saved time.
-    endTime: resume ? null : Date.now(),
+    endTime: resume ? null : start.startTime + elapsedMs,
     correctChars: memory.correctChars,
     incorrectChars: memory.incorrectChars,
     totalKeystrokes,

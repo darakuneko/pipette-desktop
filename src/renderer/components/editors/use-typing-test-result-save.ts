@@ -136,10 +136,10 @@ export interface UseTypingTestResultSaveOptions {
 
 export interface UseTypingTestResultSaveReturn {
   /** The just-finished result — the held unsaved one when save-unnamed is off,
-   *  else the saved latest; null until a test finishes. For result-name chips. */
+   *  else the saved one; null until a test finishes. For result-name chips. */
   finishedResult: TypingTestResult | null
   /** Name the just-finished result: persists a held unsaved result under the
-   *  name (save-unnamed off; blank → discarded) or renames the saved latest. */
+   *  name (save-unnamed off; blank → discarded) or renames the saved one. */
   nameFinishedResult: (name: string) => void
   /** The in-memory log `runLog.finishAndSave` just built for the run that
    *  finished (null when recording consent was off / view-only / nothing
@@ -183,12 +183,15 @@ export function useTypingTestResultSave({
   // names it (commitPendingResult), so an unnamed run is discarded.
   const savedResultRef = useRef(false)
   const [pendingUnnamedResult, setPendingUnnamedResult] = useState<TypingTestResult | null>(null)
+  // The result built for the finished run, which a name goes to: the
+  // newest row of the history can be another one.
+  const [finishedRun, setFinishedRun] = useState<TypingTestResult | null>(null)
   const [lastFinishedLog, setLastFinishedLog] = useState<RunKeystrokeLog | null>(null)
   useEffect(() => {
     if (typingTestViewOnly) return
     if (typingTest.state.status === 'finished' && !savedResultRef.current && onSaveTypingTestResult) {
       savedResultRef.current = true
-      const elapsed = typingTest.state.startTime && typingTest.state.endTime
+      const elapsed = typingTest.state.startTime !== null && typingTest.state.endTime !== null
         ? typingTest.state.endTime - typingTest.state.startTime
         : 0
       // The same instant `finishAndSave`'s own `meta.startedAtMs` gets
@@ -196,7 +199,7 @@ export function useTypingTestResultSave({
       // `Date.now()` twice (which could disagree by a few ms and make the
       // hold-stats snapshot's pre-start filter and `convertKeystrokes`'
       // own filter draw the boundary in two slightly different places).
-      const startedAtMs = typingTest.state.startTime ?? Date.now()
+      const startedAtMs = typingTest.state.startedAt ?? Date.now()
 
       // Drain any matrix event still sitting in the tap-hold ordering
       // queue BEFORE snapshotting the recorder's hold stats below —
@@ -257,6 +260,7 @@ export function useTypingTestResultSave({
         holdStats: runLog.currentRunHoldStats(typingTest.state.runId, startedAtMs),
       })
       result.isPb = isPbForConfig(result, typingTestHistory ?? [])
+      setFinishedRun(result)
       if (saveUnnamed) {
         onSaveTypingTestResult(result)
       } else {
@@ -320,6 +324,7 @@ export function useTypingTestResultSave({
       // Leaving the finished state (next test / restart) drops an unsaved,
       // still-unnamed result.
       if (pendingUnnamedResult) setPendingUnnamedResult(null)
+      if (finishedRun) setFinishedRun(null)
       // ...and the just-finished run's raw log, so the completion screen's
       // timeline panel never renders a stale run's data once a fresh one
       // starts (see `lastFinishedLog`'s own doc comment).
@@ -333,18 +338,20 @@ export function useTypingTestResultSave({
     typingTest.state.currentInput, typingTest.state.romajiKeystrokes, typingTest.state.words,
     typingTest.wpm, typingTest.accuracy,
     typingTest.config, typingTest.language,
-    typingTestHistory, onSaveTypingTestResult, saveUnnamed, pendingUnnamedResult, lastFinishedLog,
+    typingTestHistory, onSaveTypingTestResult, saveUnnamed, pendingUnnamedResult, finishedRun, lastFinishedLog,
     resetMatrixPressTracking, flushAfterPendingEmits, runLog.finishAndSave, runLog.currentRunHoldStats])
 
   // The just-finished result, exposed so the pane can build name chips: the
-  // held unsaved one (save-unnamed off) until named, else the saved latest.
+  // held unsaved one (save-unnamed off) until named, else that run's row of
+  // the history, or the result as built when the history has no such row.
+  const saved = finishedRun && finishedRun.runId === typingTest.state.runId ? finishedRun : null
   const finishedResult = typingTest.state.status === 'finished'
-    ? (pendingUnnamedResult ?? typingTestHistory?.[0] ?? null)
+    ? (pendingUnnamedResult ?? (saved && (typingTestHistory?.find((r) => r.date === saved.date) ?? saved)))
     : null
 
   // Name the just-finished result. A held unsaved result (save-unnamed off) is
-  // persisted under the name — blank keeps it discarded; otherwise the already
-  // saved latest result is renamed (save-unnamed on; blank clears its name).
+  // persisted under the name — blank keeps it discarded; otherwise the run's
+  // saved result is renamed (save-unnamed on; blank clears its name).
   const nameFinishedResult = useCallback((name: string) => {
     if (pendingUnnamedResult) {
       const trimmed = name.trim()
@@ -353,9 +360,8 @@ export function useTypingTestResultSave({
       setPendingUnnamedResult(null)
       return
     }
-    const date = typingTestHistory?.[0]?.date
-    if (date) onRenameTypingTestResult?.(date, name)
-  }, [pendingUnnamedResult, onSaveTypingTestResult, onRenameTypingTestResult, typingTestHistory])
+    if (saved) onRenameTypingTestResult?.(saved.date, name)
+  }, [pendingUnnamedResult, onSaveTypingTestResult, onRenameTypingTestResult, saved])
 
   return { finishedResult, nameFinishedResult, lastFinishedLog }
 }
