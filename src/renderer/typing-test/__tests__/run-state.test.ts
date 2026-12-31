@@ -254,3 +254,22 @@ describe('advanceAfterWord — lastRawWord threading', () => {
     }
   })
 })
+
+describe('handleBackspace — characters outside the BMP', () => {
+  it('removes a whole emoji', () => {
+    expect(handleBackspace(makeState({ words: ['a😀b'], currentInput: 'a😀' })).currentInput).toBe('a')
+  })
+
+  it('counts a wrong one once, under the character expected there', () => {
+    const next = handleBackspace(makeState({ words: ['a😀b'], currentInput: 'a😂' }))
+    expect(next.currentInput).toBe('a')
+    expect(next.mistakes).toEqual({ '😀': 1 })
+  })
+
+  it('counts no miss for a correct letter after an emoji typed as something narrower', () => {
+    const state = makeState({ words: ['a😀b'], currentInput: 'axb' })
+    expect(handleBackspace(state).mistakes).toEqual({})
+    expect(handleSpace(state, { mode: 'words', wordCount: 1, punctuation: false, numbers: false }, 'english').mistakes)
+      .toEqual({ '😀': 1 })
+  })
+})

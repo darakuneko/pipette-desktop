@@ -319,7 +319,7 @@ function firstGuideCharAt(
   doubleFinalN: boolean,
 ): string | undefined {
   if (index >= kana.length) return undefined
-  const winner = representativeAt(kana, index, '', disabledStyles, guideStyles, doubleFinalN)
+  const winner = representativeAt(kana, index, '', disabledStyles, guideStyles, doubleFinalN, true)
   return winner ? winner.pattern[0] : undefined
 }
 
@@ -330,9 +330,13 @@ function representativeAt(
   disabledStyles: ReadonlySet<RomajiStyle> | undefined,
   guideStyles: ReadonlySet<RomajiStyle> | undefined,
   doubleFinalN = false,
+  shown = false,
 ): FlatPattern | null {
   const flat = flattenOptions(getSegmentOptions(kana, index, disabledStyles))
-  const skipBareN = doubleFinalN && index === kana.length - 1 && kana[index] === 'ん'
+  // Before another ん, a shown single "n" would be completed by that one's "n"
+  // into one ん.
+  const skipBareN = kana[index] === 'ん'
+    && ((doubleFinalN && index === kana.length - 1) || (shown && kana[index + 1] === 'ん'))
   const alive = flat.filter((f) => f.pattern.startsWith(buffer) && !(skipBareN && f.pattern === 'n'))
   return alive.length > 0 ? pickGuideWinner(alive, guideStyles) : null
 }
@@ -351,11 +355,12 @@ function canonicalSegmentsFrom(
   disabledStyles: ReadonlySet<RomajiStyle> | undefined,
   guideStyles: ReadonlySet<RomajiStyle> | undefined,
   doubleFinalN = false,
+  shown = false,
 ): string[] {
   if (index >= kana.length) return []
-  const winner = representativeAt(kana, index, '', disabledStyles, guideStyles, doubleFinalN)
+  const winner = representativeAt(kana, index, '', disabledStyles, guideStyles, doubleFinalN, shown)
   if (!winner) return []
-  return [winner.pattern, ...canonicalSegmentsFrom(kana, index + winner.length, disabledStyles, guideStyles, doubleFinalN)]
+  return [winner.pattern, ...canonicalSegmentsFrom(kana, index + winner.length, disabledStyles, guideStyles, doubleFinalN, shown)]
 }
 
 function canonicalGuideFrom(
@@ -364,8 +369,9 @@ function canonicalGuideFrom(
   disabledStyles: ReadonlySet<RomajiStyle> | undefined,
   guideStyles: ReadonlySet<RomajiStyle> | undefined,
   doubleFinalN = false,
+  shown = false,
 ): string {
-  return canonicalSegmentsFrom(kana, index, disabledStyles, guideStyles, doubleFinalN).join('')
+  return canonicalSegmentsFrom(kana, index, disabledStyles, guideStyles, doubleFinalN, shown).join('')
 }
 
 /** Canonical romaji spelling of a kana substring (e.g. a single completed
@@ -466,6 +472,9 @@ export interface RomajiMatcher {
    *  (e.g. the run-keystroke-log recorder's per-press `expectedChar`). */
   nextGuideChar(): string | undefined
   isComplete(): boolean
+  /** True while a single "n" has been typed for an ん that a second one can
+   *  still follow. */
+  isPendingN(): boolean
   /** True while the word's final kana is ん and a single "n" has been typed
    *  for it: the word is complete, but a second "n" can still follow. */
   isPendingFinalN(): boolean
@@ -611,17 +620,17 @@ export function createRomajiMatcher(word: string, opts?: RomajiMatcherOptions): 
 
     remainingGuide(): string {
       if (position >= kana.length) return ''
-      const winner = representativeAt(kana, position, buffer, disabledStyles, guideStyles, doubleFinalN)
+      const winner = representativeAt(kana, position, buffer, disabledStyles, guideStyles, doubleFinalN, true)
       if (!winner) return ''
       return (
         winner.pattern.slice(buffer.length) +
-        canonicalGuideFrom(kana, position + winner.length, disabledStyles, guideStyles, doubleFinalN)
+        canonicalGuideFrom(kana, position + winner.length, disabledStyles, guideStyles, doubleFinalN, true)
       )
     },
 
     nextGuideChar(): string | undefined {
       if (position >= kana.length) return undefined
-      const winner = representativeAt(kana, position, buffer, disabledStyles, guideStyles, doubleFinalN)
+      const winner = representativeAt(kana, position, buffer, disabledStyles, guideStyles, doubleFinalN, true)
       if (!winner) return undefined
       const rest = winner.pattern.slice(buffer.length)
       // Mirrors remainingGuide's own fallthrough: when the current
@@ -642,6 +651,10 @@ export function createRomajiMatcher(word: string, opts?: RomajiMatcherOptions): 
       // typeable — word-final ん must be completable with a single tap.
       const winner = exactWinnerAt(kana, position, buffer, disabledStyles)
       return winner !== null && position + winner.length >= kana.length
+    },
+
+    isPendingN(): boolean {
+      return buffer === 'n' && kana[position] === 'ん'
     },
 
     isPendingFinalN(): boolean {
