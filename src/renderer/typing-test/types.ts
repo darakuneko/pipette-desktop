@@ -225,6 +225,10 @@ export interface RomajiGuide {
   words: string[]
   lineCount: number
   showRow: boolean
+  /** Set while the current word's final ん waits on a single "n" and the next
+   *  keystroke is the next word's first: the guide shows that word even when
+   *  `lineCount` would end before it. */
+  nextWordDue?: boolean
 }
 
 /** Capitalizes only the first character of a whole word (used for `words`

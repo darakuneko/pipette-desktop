@@ -316,9 +316,10 @@ function firstGuideCharAt(
   index: number,
   disabledStyles: ReadonlySet<RomajiStyle> | undefined,
   guideStyles: ReadonlySet<RomajiStyle> | undefined,
+  doubleFinalN: boolean,
 ): string | undefined {
   if (index >= kana.length) return undefined
-  const winner = representativeAt(kana, index, '', disabledStyles, guideStyles)
+  const winner = representativeAt(kana, index, '', disabledStyles, guideStyles, doubleFinalN)
   return winner ? winner.pattern[0] : undefined
 }
 
@@ -328,9 +329,11 @@ function representativeAt(
   buffer: string,
   disabledStyles: ReadonlySet<RomajiStyle> | undefined,
   guideStyles: ReadonlySet<RomajiStyle> | undefined,
+  doubleFinalN = false,
 ): FlatPattern | null {
   const flat = flattenOptions(getSegmentOptions(kana, index, disabledStyles))
-  const alive = flat.filter((f) => f.pattern.startsWith(buffer))
+  const skipBareN = doubleFinalN && index === kana.length - 1 && kana[index] === 'ん'
+  const alive = flat.filter((f) => f.pattern.startsWith(buffer) && !(skipBareN && f.pattern === 'n'))
   return alive.length > 0 ? pickGuideWinner(alive, guideStyles) : null
 }
 
@@ -347,11 +350,12 @@ function canonicalSegmentsFrom(
   index: number,
   disabledStyles: ReadonlySet<RomajiStyle> | undefined,
   guideStyles: ReadonlySet<RomajiStyle> | undefined,
+  doubleFinalN = false,
 ): string[] {
   if (index >= kana.length) return []
-  const winner = representativeAt(kana, index, '', disabledStyles, guideStyles)
+  const winner = representativeAt(kana, index, '', disabledStyles, guideStyles, doubleFinalN)
   if (!winner) return []
-  return [winner.pattern, ...canonicalSegmentsFrom(kana, index + winner.length, disabledStyles, guideStyles)]
+  return [winner.pattern, ...canonicalSegmentsFrom(kana, index + winner.length, disabledStyles, guideStyles, doubleFinalN)]
 }
 
 function canonicalGuideFrom(
@@ -359,8 +363,9 @@ function canonicalGuideFrom(
   index: number,
   disabledStyles: ReadonlySet<RomajiStyle> | undefined,
   guideStyles: ReadonlySet<RomajiStyle> | undefined,
+  doubleFinalN = false,
 ): string {
-  return canonicalSegmentsFrom(kana, index, disabledStyles, guideStyles).join('')
+  return canonicalSegmentsFrom(kana, index, disabledStyles, guideStyles, doubleFinalN).join('')
 }
 
 /** Canonical romaji spelling of a kana substring (e.g. a single completed
@@ -461,6 +466,9 @@ export interface RomajiMatcher {
    *  (e.g. the run-keystroke-log recorder's per-press `expectedChar`). */
   nextGuideChar(): string | undefined
   isComplete(): boolean
+  /** True while the word's final kana is ん and a single "n" has been typed
+   *  for it: the word is complete, but a second "n" can still follow. */
+  isPendingFinalN(): boolean
   /** Number of kana characters fully confirmed so far — i.e. committed
    *  segments only, excluding whatever's in the in-progress keystroke
    *  buffer for the segment currently being typed. Romaji spelling length
@@ -523,6 +531,11 @@ export interface RomajiMatcherOptions {
    *  plain Hepburn-based spelling. Display-only: never affects what
    *  `acceptChar` accepts. */
   guideStyles?: readonly RomajiStyle[]
+  /** Spell a word-final ん with two keystrokes in the guide, for a word
+   *  whose single "n" no following keystroke can confirm (see
+   *  `romajiMatcherOptions` in romaji-input.ts). Display-only, like
+   *  `guideStyles`. */
+  doubleFinalN?: boolean
 }
 
 export function createRomajiMatcher(word: string, opts?: RomajiMatcherOptions): RomajiMatcher {
@@ -531,6 +544,7 @@ export function createRomajiMatcher(word: string, opts?: RomajiMatcherOptions): 
     opts?.disabledStyles && opts.disabledStyles.length > 0 ? new Set(opts.disabledStyles) : undefined
   const guideStyles =
     opts?.guideStyles && opts.guideStyles.length > 0 ? new Set(opts.guideStyles) : undefined
+  const doubleFinalN = opts?.doubleFinalN === true
   let position = 0
   let buffer = ''
   let typed = ''
@@ -597,17 +611,17 @@ export function createRomajiMatcher(word: string, opts?: RomajiMatcherOptions): 
 
     remainingGuide(): string {
       if (position >= kana.length) return ''
-      const winner = representativeAt(kana, position, buffer, disabledStyles, guideStyles)
+      const winner = representativeAt(kana, position, buffer, disabledStyles, guideStyles, doubleFinalN)
       if (!winner) return ''
       return (
         winner.pattern.slice(buffer.length) +
-        canonicalGuideFrom(kana, position + winner.length, disabledStyles, guideStyles)
+        canonicalGuideFrom(kana, position + winner.length, disabledStyles, guideStyles, doubleFinalN)
       )
     },
 
     nextGuideChar(): string | undefined {
       if (position >= kana.length) return undefined
-      const winner = representativeAt(kana, position, buffer, disabledStyles, guideStyles)
+      const winner = representativeAt(kana, position, buffer, disabledStyles, guideStyles, doubleFinalN)
       if (!winner) return undefined
       const rest = winner.pattern.slice(buffer.length)
       // Mirrors remainingGuide's own fallthrough: when the current
@@ -615,7 +629,9 @@ export function createRomajiMatcher(word: string, opts?: RomajiMatcherOptions): 
       // exactly — e.g. a pending bare "n" that could still extend to
       // "nn"), the next displayed character comes from the following
       // segment instead.
-      return rest.length > 0 ? rest[0] : firstGuideCharAt(kana, position + winner.length, disabledStyles, guideStyles)
+      return rest.length > 0
+        ? rest[0]
+        : firstGuideCharAt(kana, position + winner.length, disabledStyles, guideStyles, doubleFinalN)
     },
 
     isComplete(): boolean {
@@ -626,6 +642,10 @@ export function createRomajiMatcher(word: string, opts?: RomajiMatcherOptions): 
       // typeable — word-final ん must be completable with a single tap.
       const winner = exactWinnerAt(kana, position, buffer, disabledStyles)
       return winner !== null && position + winner.length >= kana.length
+    },
+
+    isPendingFinalN(): boolean {
+      return buffer === 'n' && position === kana.length - 1 && kana[position] === 'ん'
     },
 
     completedKanaCount(): number {

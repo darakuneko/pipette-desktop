@@ -544,6 +544,28 @@ describe.each(BACKENDS)('$name', (backend) => {
         expect(result.current.typingTestMemory?.kspcUncomputable).toBe(false)
       })
 
+      it.each([
+        ['keeps the half-typed romaji keystrokes', 'hon', 'hon'],
+        ['drops romaji keystrokes that are not a string', 3, undefined],
+      ])('%s', async (_name, stored, expected) => {
+        setupMocks()
+        mockPipetteSettingsGet.mockResolvedValue({
+          _rev: 1,
+          keyboardLayout: 'qwerty',
+          autoAdvance: true,
+          layerNames: [],
+          typingTestMemory: { ...baseMemory, romajiKeystrokes: stored },
+        } as never)
+
+        const { result } = renderHookWithConfig(() => useDevicePrefs())
+        await act(async () => {})
+        await act(async () => {
+          await result.current.applyDevicePrefs('0xAABB')
+        })
+
+        expect(result.current.typingTestMemory?.romajiKeystrokes).toBe(expected)
+      })
+
       it('drops the whole group (all three fields) when only some are present — legacy-format fallback applies on restore', async () => {
         setupMocks()
         mockPipetteSettingsGet.mockResolvedValue({

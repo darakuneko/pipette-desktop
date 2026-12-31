@@ -21,6 +21,7 @@ export function buildMemorySnapshot(state: TypingTestState, config: TypingTestCo
     runId: state.runId,
     currentWordIndex: state.currentWordIndex,
     currentInput: state.currentInput,
+    ...(state.romajiKeystrokes ? { romajiKeystrokes: state.romajiKeystrokes } : {}),
     wordResults: state.wordResults.map((w) => ({ word: w.word, typed: w.typed, correct: w.correct })),
     correctChars: state.correctChars,
     incorrectChars: state.incorrectChars,
@@ -78,11 +79,10 @@ export function buildRestoredState(memory: TypingTestMemory, resume: boolean, te
     wpmHistory: memory.wpmHistory,
     lineBreaks: new Set(lineBreaks),
     lineIndents,
-    romajiKeystrokes: '',
-    // Same "word-level progress preserved, current-word keystroke progress
-    // reset" rule as romajiKeystrokes above — kana-input.ts's kanaCharIndex
-    // isn't part of TypingTestMemory either, so a paused mid-word kana
-    // character restarts from its first stroke on resume.
+    romajiKeystrokes: memory.romajiKeystrokes ?? '',
+    // kana-input.ts's kanaCharIndex isn't part of TypingTestMemory, so a
+    // paused mid-word kana character restarts from its first stroke on
+    // resume.
     kanaCharIndex: 0,
     kanaAwaitingMark: false,
     kanaSegmentErred: false,
@@ -94,6 +94,7 @@ export function buildRestoredState(memory: TypingTestMemory, resume: boolean, te
     // best-effort per run, not a durable record.
     mistakes: {},
     romajiSegmentErred: false,
+    romajiNextSegmentErred: false,
     missedPositions: [],
   }
 }
