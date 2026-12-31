@@ -266,11 +266,11 @@ export function useLayoutPicker({
   }, [t, loadPickerFromJson])
 
   // --- Device probe handler ---
-  const handleProbeDevice = useCallback(async (vendorId: number, productId: number, serialNumber: string) => {
+  const handleProbeDevice = useCallback(async ({ vendorId, productId, serialNumber, path }: DeviceInfo) => {
     setProbeStatus('probing')
     const seq = ++scaleSeqRef.current
     try {
-      const result = await window.vialAPI.probeDevice(vendorId, productId, serialNumber)
+      const result = await window.vialAPI.probeDevice(vendorId, productId, serialNumber, path)
       const toKeyboard = (codes: Record<string, number>): Map<string, number> =>
         new Map(Object.entries(codes).map(([key, code]) => [key, convertKeycode(code, result.vialProtocol, getProtocol())]))
       const fileLayout = parseKle(result.definition.layouts.keymap)
@@ -317,7 +317,8 @@ export function useLayoutPicker({
 
   // --- Device list for probe picker (includes connected device) ---
   const isConnectedDevice = useCallback((d: DeviceInfo) => {
-    return !!connectedDevice && d.vendorId === connectedDevice.vendorId && d.productId === connectedDevice.productId && d.serialNumber === connectedDevice.serialNumber
+    return !!connectedDevice && d.vendorId === connectedDevice.vendorId && d.productId === connectedDevice.productId &&
+      d.serialNumber === connectedDevice.serialNumber && d.path === connectedDevice.path
   }, [connectedDevice])
 
   const handleDeviceSelect = useCallback((d: DeviceInfo) => {
@@ -329,7 +330,7 @@ export function useLayoutPicker({
       setDeviceBrowsing(false)
     } else {
       setDeviceBrowsing(false)
-      handleProbeDevice(d.vendorId, d.productId, d.serialNumber)
+      handleProbeDevice(d)
     }
   }, [isConnectedDevice, handleProbeDevice, changePickerScale])
 

@@ -75,12 +75,15 @@ export function UnlockDialog({
         if (data.length < 3) return
 
         const unlocked = data[0]
+        // Set until the firmware has left the sequence, during which it
+        // ignores writes, also on a keyboard that reports itself unlocked.
+        const inProgress = data[1]
         const cnt = data[2]
 
         if (cnt > totalRef.current) totalRef.current = cnt
         setCounter(cnt)
 
-        if (unlocked === 1) {
+        if (unlocked === 1 && inProgress !== 1) {
           if (intervalId) clearInterval(intervalId)
           onCompleteRef.current()
           return

@@ -74,6 +74,24 @@
   {
     "member": "appConfigSet",
     "args": [
+      "lastDevice",
+      {
+        "vendorId": 31353,
+        "productId": 61539,
+        "path": "/dev/hidraw3",
+        "place": "usb-0000:00:14.0-2/input1"
+      }
+    ],
+    "command": "app_config_set",
+    "invokeArgs": {
+      "key": "lastDevice",
+      "value": "{\"vendorId\":31353,\"productId\":61539,\"path\":\"/dev/hidraw3\",\"place\":\"usb-0000:00:14.0-2/input1\"}"
+    },
+    "response": null
+  },
+  {
+    "member": "appConfigSet",
+    "args": [
       "windowState",
       {
         "x": 0,

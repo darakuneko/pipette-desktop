@@ -10,19 +10,34 @@
         "productId": 61539,
         "productName": "Virtual Keyboard",
         "serialNumber": "vial:f64c2b3c:virtual",
-        "type": "vial"
+        "type": "vial",
+        "path": "pipette:virtual-device"
       }
     ]
   },
   {
     "member": "openDevice",
-    "args": [31353, 61539],
+    "args": [31353, 61539, "vial:f64c2b3c:virtual", "pipette:virtual-device"],
     "command": "open_device",
     "invokeArgs": {
       "vendorId": 31353,
-      "productId": 61539
+      "productId": 61539,
+      "serialNumber": "vial:f64c2b3c:virtual",
+      "path": "pipette:virtual-device"
     },
     "response": true
+  },
+  {
+    "member": "openDevice",
+    "args": [31353, 61539, "vial:f64c2b3c:virtual", "/dev/hidraw-gone"],
+    "command": "open_device",
+    "invokeArgs": {
+      "vendorId": 31353,
+      "productId": 61539,
+      "serialNumber": "vial:f64c2b3c:virtual",
+      "path": "/dev/hidraw-gone"
+    },
+    "response": false
   },
   {
     "member": "closeDevice",

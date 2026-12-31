@@ -113,7 +113,7 @@ export function LayoutPickerContent({
               ) : probeStatus === 'error' ? (
                 <p className="py-4 text-center text-xs text-danger">{t('editor.keymap.pickerProbeError')}</p>
               ) : devices?.length ? devices.map((d) => (
-                <button key={`${d.vendorId}:${d.productId}:${d.serialNumber}`} type="button"
+                <button key={`${d.vendorId}:${d.productId}:${d.serialNumber}:${d.path}`} type="button"
                   className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition-colors hover:bg-surface-dim ${isConnectedDevice(d) ? 'border-accent/40 bg-accent/5' : 'border-edge'}`}
                   onClick={() => handleDeviceSelect(d)}>
                   <span className="font-medium text-content">{d.productName || `${d.vendorId.toString(16)}:${d.productId.toString(16)}`}</span>

@@ -185,7 +185,7 @@ export function useDeviceLifecycle(options: Options) {
             }
           }
           await applyDevicePrefs(uid)
-        } else {
+        } else if (reloadResult.reason !== 'cancelled') {
           try { await handleDisconnect({ keepLastDevice: true }) } catch { /* cleanup best-effort */ }
           setDeviceLoadError(
             t(reloadResult.reason === 'notVial' ? 'error.notVialCompatible' : 'error.deviceLoadFailed'),
