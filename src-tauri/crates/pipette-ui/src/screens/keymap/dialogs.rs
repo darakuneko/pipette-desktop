@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The dialogs of the keyboard's entries opened from the picker: one dynamic
-//! entry, one macro, or everything of a kind as JSON. The keymap pane gives
+//! The dialogs opened from the picker: one dynamic entry, one macro,
+//! everything of a kind as JSON, a QMK settings tab, or the lighting. The keymap pane gives
 //! each what the keyboard holds now and does what it asks; a write that fails
 //! leaves the dialog with what was typed.
 
@@ -13,7 +13,9 @@ use pipette_keyboard_data::MacroAction;
 use pipette_session::{DynamicEntry, EditResult, EntriesResult, Keyboard, Mode, Snapshot, Ticket};
 
 use super::KeymapPane;
+use super::lighting::{self, LightingDialog};
 use super::picker_props::Source;
+use super::qmk_dialog::{self, QmkDialog};
 use crate::editors::json::model::{Held, JsonWrite};
 use crate::editors::json::{JsonDialog, JsonDialogEvent, JsonDialogProps};
 use crate::editors::macros::draft::{MacroSet, MacroWrite};
@@ -30,12 +32,17 @@ use crate::state::app_state;
 pub(super) enum DialogRequest {
     Entry(EntryKind, usize),
     Json(EntryKind),
+    /// The QMK settings tab of this name.
+    Settings(&'static str),
+    Lighting,
 }
 
 enum View {
     Entry(Entity<EntryDialog>),
     Macro(Entity<MacroDialog>),
     Json(Entity<JsonDialog>),
+    Qmk(Entity<QmkDialog>),
+    Lighting(Entity<LightingDialog>),
 }
 
 /// A JSON apply on its way.
@@ -46,7 +53,8 @@ enum Writing {
 
 pub(super) struct Dialog {
     view: View,
-    kind: EntryKind,
+    /// The entries the dialog edits; none for the settings.
+    kind: Option<EntryKind>,
     index: usize,
     generation: u64,
     /// The keyboard and unlock state the dialog was last given.
@@ -60,6 +68,8 @@ impl Dialog {
             View::Entry(view) => view.clone().into_any_element(),
             View::Macro(view) => view.clone().into_any_element(),
             View::Json(view) => view.clone().into_any_element(),
+            View::Qmk(view) => view.clone().into_any_element(),
+            View::Lighting(view) => view.clone().into_any_element(),
         }
     }
 }
@@ -229,10 +239,11 @@ impl KeymapPane {
             return;
         };
         let (kind, index) = match request {
-            DialogRequest::Entry(kind, index) => (kind, index),
-            DialogRequest::Json(kind) => (kind, 0),
+            DialogRequest::Entry(kind, index) => (Some(kind), index),
+            DialogRequest::Json(kind) => (Some(kind), 0),
+            DialogRequest::Settings(_) | DialogRequest::Lighting => (None, 0),
         };
-        if kind == EntryKind::Macro && !keyboard.unlocked() {
+        if kind == Some(EntryKind::Macro) && !keyboard.unlocked() {
             app_state(cx).session.read(cx).commands().request_unlock(true);
             return;
         }
@@ -263,6 +274,19 @@ impl KeymapPane {
                 });
                 (View::Json(view), events)
             }
+            DialogRequest::Settings(name) => {
+                let Some(tab) = crate::state::qmk_form::tab(name) else { return };
+                let snapshot = Arc::clone(&snapshot);
+                let view = cx.new(|cx| QmkDialog::new(tab, snapshot, window, cx));
+                let events = cx.subscribe(&view, |this, _, _: &qmk_dialog::Closed, cx| this.close_dialog(cx));
+                (View::Qmk(view), events)
+            }
+            DialogRequest::Lighting => {
+                let generation_snapshot = Arc::clone(&snapshot);
+                let view = cx.new(|cx| LightingDialog::new(generation_snapshot, &keyboard, window, cx));
+                let events = cx.subscribe(&view, |this, _, _: &lighting::Closed, cx| this.close_dialog(cx));
+                (View::Lighting(view), events)
+            }
         };
         let (view, events) = opened;
         self.dialog = Some(Dialog {
@@ -282,7 +306,8 @@ impl KeymapPane {
         let Some(dialog) = &self.dialog else { return };
         let snapshot = Arc::clone(app_state(cx).session.read(cx).snapshot());
         let same = |keyboard: &Arc<Keyboard>| {
-            snapshot.generation == dialog.generation && dialog.index < entry_count(keyboard, dialog.kind)
+            snapshot.generation == dialog.generation
+                && dialog.kind.is_none_or(|kind| dialog.index < entry_count(keyboard, kind))
         };
         let (Some(keyboard), Some(mode)) =
             (snapshot.keyboard.clone().filter(same), snapshot.connection.mode())
@@ -298,6 +323,7 @@ impl KeymapPane {
         match &dialog.view {
             View::Entry(view) => {
                 let view = view.clone();
+                let Some(kind) = kind else { return };
                 if let Some(props) = self.entry_props(&snapshot, &keyboard, mode, kind, index, cx) {
                     view.update(cx, |view, cx| view.set_props(props, window, cx));
                 }
@@ -310,9 +336,16 @@ impl KeymapPane {
             }
             View::Json(view) => {
                 let view = view.clone();
+                let Some(kind) = kind else { return };
                 if let Some(props) = Self::json_props(&snapshot, &keyboard, mode, kind) {
                     view.update(cx, |view, cx| view.set_props(props, window, cx));
                 }
+            }
+            // It reads its values itself.
+            View::Qmk(_) => {}
+            View::Lighting(view) => {
+                let view = view.clone();
+                view.update(cx, |view, cx| view.follow(&keyboard, window, cx));
             }
         }
         if let Some(dialog) = &mut self.dialog {

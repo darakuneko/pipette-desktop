@@ -270,7 +270,9 @@ impl RenderOnce for Select {
                         .text_color(palette.content)
                         .key_context(FORM_SELECT_CONTEXT)
                 } else {
-                    this.gap(space(2.))
+                    // The arrow stays at the end of a stretched select.
+                    this.justify_between()
+                        .gap(space(2.))
                         .px(space(2.))
                         .py(space(1.))
                         .bg(palette.surface)

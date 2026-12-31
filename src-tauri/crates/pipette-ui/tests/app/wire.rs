@@ -2,6 +2,7 @@
 //! The virtual keyboard in memory behind the real HID service, which a test
 //! can pull out and plug in again.
 
+use std::collections::{BTreeMap, HashSet};
 use std::ffi::CString;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -10,6 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use pipette_hid::{HidBackend, HidError, HidHandle, HidService, RawDeviceInfo, Timing, VirtualDeviceMode};
 use pipette_protocol::Report;
 use pipette_virtual_device::VirtualDevice;
+use pipette_virtual_device::qmk_settings::qmk_settings_get;
 
 pub const ROWS: usize = 5;
 pub const COLS: usize = 14;
@@ -44,15 +46,30 @@ pub struct Plug {
     delay: Mutex<Duration>,
     /// How much longer the answer to a write takes.
     write_delay: Mutex<Duration>,
+    /// Writes wait while this is set.
+    holding: AtomicBool,
     /// Whether the definition is the one with layout options.
     options: AtomicBool,
     /// The keycode and keyboard value writes received.
     writes: Mutex<Vec<Report>>,
+    /// The QMK setting commands, as (sub command, QSID), the keyboard answers
+    /// with an error.
+    refused_settings: Mutex<HashSet<(u8, u16)>>,
+    /// The QMK backlight and underglow of a keyboard that has them, by value
+    /// id; `None` for the VialRGB keyboard.
+    qmk_lighting: Mutex<Option<BTreeMap<u8, [u8; 2]>>>,
     /// A request starting with these bytes fails, once.
     fail_once: Mutex<Option<Vec<u8>>>,
     /// Unplugged when this many more keycode writes were taken.
     unplug_after: Mutex<Option<usize>>,
 }
+
+/// The virtual keyboard's definition with a backlight and underglow.
+const WITH_QMK_LIGHTING: &[u8] = include_bytes!("qmk-lighting.lzma");
+
+/// The sub commands of the QMK settings.
+pub const QMK_GET: u8 = 0x0a;
+pub const QMK_SET: u8 = 0x0b;
 
 /// The virtual keyboard's definition with three layout options.
 const WITH_OPTIONS: &[u8] = include_bytes!("options.lzma");
@@ -65,8 +82,11 @@ impl Plug {
             fault: Mutex::default(),
             delay: Mutex::default(),
             write_delay: Mutex::default(),
+            holding: AtomicBool::new(false),
             options: AtomicBool::new(false),
             writes: Mutex::default(),
+            refused_settings: Mutex::default(),
+            qmk_lighting: Mutex::default(),
             fail_once: Mutex::default(),
             unplug_after: Mutex::default(),
         })
@@ -80,6 +100,48 @@ impl Plug {
         *lock(&self.write_delay) = delay;
     }
 
+    /// Makes it a keyboard with a QMK backlight and underglow, from its next
+    /// connection. The virtual keyboard has neither, so this wire answers for
+    /// them as vial-gui asks for them: get and set by value id, two bytes for
+    /// the colour, and save.
+    pub fn with_qmk_lighting(&self) {
+        *lock(&self.qmk_lighting) = Some(BTreeMap::new());
+    }
+
+    /// The bytes of the QMK lighting value `id`.
+    pub fn lighting(&self, id: u8) -> [u8; 2] {
+        lock(&self.qmk_lighting).as_ref().and_then(|v| v.get(&id).copied()).unwrap_or_default()
+    }
+
+    /// The mode, speed, hue, saturation and value of VialRGB.
+    pub fn vialrgb(&self) -> (u16, u8, u8, u8, u8) {
+        let device = lock(&self.device);
+        let rgb = &device.state().rgb;
+        (rgb.mode, rgb.speed, rgb.hue, rgb.sat, rgb.val)
+    }
+
+    /// Answers the QMK setting command `command` of `qsid` with an error.
+    pub fn refuse_setting(&self, command: u8, qsid: u16) {
+        lock(&self.refused_settings).insert((command, qsid));
+    }
+
+    pub fn accept_settings(&self) {
+        lock(&self.refused_settings).clear();
+    }
+
+    /// The bytes the keyboard holds for the QMK setting `qsid`.
+    pub fn setting(&self, qsid: u16, width: usize) -> Vec<u8> {
+        let device = lock(&self.device);
+        let mut buffer = [0; 32];
+        qmk_settings_get(&device.state().qmk_settings, qsid, &mut buffer, 0);
+        buffer[..width].to_vec()
+    }
+
+    /// Keeps a write unanswered until it is let go, as a slow keyboard does.
+    pub fn hold_writes(&self, hold: bool) {
+        self.holding.store(hold, Ordering::SeqCst);
+    }
+
     /// Gives the keyboard layout options, from its next connection.
     pub fn with_layout_options(&self) {
         self.options.store(true, Ordering::SeqCst);
@@ -90,8 +152,8 @@ impl Plug {
         lock(&self.device).state().layout_options
     }
 
-    /// The writes of keycodes (0x05) and keyboard values (0x03) since the
-    /// last call.
+    /// The writes of keycodes (0x05), keyboard values (0x03), lighting (0x07,
+    /// 0x09) and QMK settings since the last call.
     pub fn taken(&self) -> Vec<Report> {
         std::mem::take(&mut *lock(&self.writes))
     }
@@ -184,9 +246,24 @@ impl HidHandle for Handle {
                 *n -= 1;
             }
         }
-        if matches!(request[0], 0x03 | 0x05) {
+        let qsid = u16::from_le_bytes([request[2], request[3]]);
+        let setting = (request[0] == 0xfe).then(|| (request[1], qsid));
+        if let Some(refused) = setting
+            && lock(&self.plug.refused_settings).contains(&refused)
+        {
+            let mut answer = request;
+            answer[0] = 1;
+            *lock(&self.answer) = Some(answer);
+            return Ok(data.len());
+        }
+        if matches!(request[0], 0x03 | 0x05 | 0x07 | 0x09)
+            || setting.is_some_and(|(command, _)| command == QMK_SET)
+        {
             lock(&self.plug.writes).push(request);
             std::thread::sleep(*lock(&self.plug.write_delay));
+            while self.plug.holding.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
         }
         std::thread::sleep(*lock(&self.plug.delay));
         let mut answer = lock(&self.plug.device).handle_report(&request, now_ms()).ok();
@@ -197,8 +274,11 @@ impl HidHandle for Handle {
                 _ => {}
             }
             if self.plug.options.load(Ordering::SeqCst) && request[0] == 0xfe {
-                serve_options(&request, answer);
+                serve_definition(WITH_OPTIONS, &request, answer);
             }
+        }
+        if let Some(values) = lock(&self.plug.qmk_lighting).as_mut() {
+            serve_lighting(values, &request, &mut answer);
         }
         *lock(&self.answer) = answer;
         Ok(data.len())
@@ -240,20 +320,37 @@ impl HidBackend for Wire {
 }
 
 /// Answers the definition's size (0xfe 0x01) and blocks (0xfe 0x02) with
-/// [`WITH_OPTIONS`].
-fn serve_options(request: &Report, answer: &mut Report) {
+/// `definition`.
+fn serve_definition(definition: &[u8], request: &Report, answer: &mut Report) {
     if request[1] == 0x01 {
         *answer = Report::default();
-        let size = u32::try_from(WITH_OPTIONS.len()).unwrap();
+        let size = u32::try_from(definition.len()).unwrap();
         answer[..4].copy_from_slice(&size.to_le_bytes());
     }
     if request[1] == 0x02 {
         let block = u32::from_le_bytes([request[2], request[3], request[4], request[5]]);
         *answer = Report::default();
-        if let Some(rest) = WITH_OPTIONS.get(usize::try_from(block).unwrap() * 32..) {
+        if let Some(rest) = definition.get(usize::try_from(block).unwrap() * 32..) {
             let length = rest.len().min(32);
             answer[..length].copy_from_slice(&rest[..length]);
         }
+    }
+}
+
+/// Answers a QMK lighting get or set, and the definition that names them.
+fn serve_lighting(values: &mut BTreeMap<u8, [u8; 2]>, request: &Report, answer: &mut Option<Report>) {
+    let Some(answer) = answer else { return };
+    match request[0] {
+        0x07 => {
+            values.insert(request[1], [request[2], request[3]]);
+            *answer = *request;
+        }
+        0x08 => {
+            *answer = *request;
+            answer[2..4].copy_from_slice(&values.get(&request[1]).copied().unwrap_or_default());
+        }
+        0xfe => serve_definition(WITH_QMK_LIGHTING, request, answer),
+        _ => {}
     }
 }
 

@@ -566,8 +566,10 @@ fn vialrgb_brightness_is_capped_at_the_keyboards_maximum() {
         LightingChange::VialRgb { mode: 2, speed: 3, hue: 4, sat: 5, val: 255 },
     ] {
         h.rig.clear_log();
+        let applied = change.applied(&h.keyboard().lighting);
         let ticket = h.on().set_lighting(change);
         h.answer(ticket).unwrap();
+        assert_eq!(h.keyboard().lighting, applied, "{change:?}");
         assert_eq!(h.keyboard().lighting.vialrgb_val, max, "{change:?}");
         // CMD_VIA_LIGHTING_SET_VALUE, VIALRGB_SET_MODE
         assert_eq!(h.rig.sent(&[0x07, 0x41])[0][7], max, "{change:?}");

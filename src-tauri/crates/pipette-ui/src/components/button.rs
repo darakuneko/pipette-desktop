@@ -179,6 +179,9 @@ variants! {
         not_allowed_when_disabled: false,
         ..small(on(STANDARD))
     },
+    /// The two sides of a choice: `rounded-md border px-3 py-1.5 text-sm`.
+    ChoiceActive => ButtonLook { radius: 6., ..on(STANDARD) },
+    ChoiceInactive => ButtonLook { radius: 6., ..off(STANDARD) },
     /// A small action in a panel's row (`IMPORT_BTN`).
     OutlineXs => ButtonLook {
         text: Some(|p| p.content_muted),

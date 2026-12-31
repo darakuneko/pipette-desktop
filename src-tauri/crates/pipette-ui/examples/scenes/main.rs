@@ -2,8 +2,9 @@
 //! The app on a keyboard in memory that shows what the program on the plain
 //! virtual keyboard does not, for the screenshot script. `PIPETTE_SCENE`
 //! picks it: `layout` (a keyboard with layout options), `protocol` (firmware
-//! that is too old), `error` (a keyboard that cannot be opened) or
-//! `connecting` (one that answers slowly). It needs `PIPETTE_USER_DATA_DIR`,
+//! that is too old), `error` (a keyboard that cannot be opened),
+//! `connecting` (one that answers slowly), `tester` (keys held, for the Key
+//! Tester) or `unrestored` (a keyboard pulled out while a layout is loaded). It needs `PIPETTE_USER_DATA_DIR`,
 //! as the program does.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -46,6 +47,15 @@ fn main() {
         "protocol" => plug.set_fault(wire::Fault::OldProtocol),
         "error" => plug.set_fault(wire::Fault::NoOpen),
         "connecting" => plug.set_delay(Duration::from_millis(150)),
+        "tester" => {
+            plug.hold_unlock_keys();
+            plug.press(2, 3);
+        }
+        "unrestored" => {
+            plug.hold_unlock_keys();
+            // After the one key the script assigns, in the middle of the load.
+            plug.unplug_after(5);
+        }
         _ => {}
     }
     let hid = wire::service(&plug);

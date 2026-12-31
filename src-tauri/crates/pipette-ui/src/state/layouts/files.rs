@@ -56,7 +56,9 @@ fn export_entry_text(file: &VilFile, keyboard: &Keyboard, export: ExportAs) -> R
 fn backfill_settings(file: &mut VilFile, keyboard: &Keyboard) {
     let empty = |value: Option<&Value>| value.and_then(Value::as_object).is_none_or(|o| o.is_empty());
     let values = &keyboard.data.qmk_settings_values;
-    if empty(file.get("qmkSettings")) && !values.is_empty() {
+    // A partial set would leave the rest out of the file for good.
+    let all = keyboard.data.supported_qsids.iter().all(|&q| values.contains_key(&(q as u16).to_string()));
+    if empty(file.get("qmkSettings")) && !values.is_empty() && all {
         file.set("qmkSettings", Value::Object(values.clone()));
     }
 }

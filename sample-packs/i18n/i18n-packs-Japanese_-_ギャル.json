@@ -1,5 +1,5 @@
 {
-  "version": "0.1.144",
+  "version": "0.1.145",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -112,6 +112,7 @@
       "comboSettings": "Combo 設定☆",
       "comboLabel": "Combo",
       "qmkSettingsSaveFailed": "設定保存できなかったっしょ…接続確認してもっかい試して☆",
+      "qmkSettingsUnknown": "読めなかった…",
       "previousLayers": "前のレイヤーっしょ",
       "nextLayers": "次のレイヤー☆",
       "layerN": "レイヤー {{n}}",

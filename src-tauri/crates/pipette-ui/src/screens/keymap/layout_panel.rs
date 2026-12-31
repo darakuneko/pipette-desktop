@@ -315,6 +315,17 @@ impl LayoutPanel {
                     })
                     .into_any_element(),
             );
+            let session = app_state(cx).session.clone();
+            let tester = session.read(cx).snapshot().matrix.tester;
+            if tester || keyboard.capabilities(mode).matrix_tester {
+                rows.push(
+                    ToggleRow::new("overlay-matrix-row", cx.t("editor.keyTester.title"), tester)
+                        .on_change(move |on, _, cx| {
+                            session.read(cx).commands().set_matrix_tester(on);
+                        })
+                        .into_any_element(),
+                );
+            }
             rows.push(Self::card(
                 "overlay-view-matrix-edit",
                 cx.t("editor.viewMatrix.label"),

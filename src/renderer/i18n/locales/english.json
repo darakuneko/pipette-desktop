@@ -1,5 +1,5 @@
 {
-  "version": "0.1.144",
+  "version": "0.1.145",
   "name": "English",
   "common": {
     "save": "Save",
@@ -112,6 +112,7 @@
       "comboSettings": "Combo",
       "comboLabel": "Combo",
       "qmkSettingsSaveFailed": "Failed to save settings. Check the connection and try again.",
+      "qmkSettingsUnknown": "Could not be read",
       "previousLayers": "Previous layers",
       "nextLayers": "Next layers",
       "layerN": "Layer {{n}}",

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The buttons under the picker's tabs (`use-keymap-tab-footer.tsx`): the
-//! JSON editors, and the QMK settings and lighting dialogs, which are not built
-//! yet, so their buttons take no click.
+//! JSON editors, the QMK settings and the lighting dialog.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -22,8 +21,8 @@ use crate::theme::{ActivePalette as _, color::with_alpha};
 #[derive(Clone, Copy)]
 enum Action {
     Json(EntryKind),
-    /// A dialog that is not built.
-    Unbuilt,
+    Settings(&'static str),
+    Lighting,
 }
 
 #[derive(Clone, Copy)]
@@ -35,7 +34,8 @@ struct Entry {
 
 /// Whether the keyboard reports a setting of the QMK settings tab `name`.
 fn has_settings(keyboard: &Keyboard, mode: Mode, name: &str) -> bool {
-    mode == Mode::Device
+    // A file keeps the settings it names; a definition alone has none.
+    mode != Mode::Dummy
         && QMK_SETTINGS_TABS
             .iter()
             .filter(|tab| tab.name == name)
@@ -47,7 +47,7 @@ fn entries(keyboard: &Keyboard, mode: Mode) -> Vec<(&'static str, Entry)> {
     let capabilities = keyboard.capabilities(mode);
     let counts = keyboard.dynamic_counts;
     let json = |id, kind| Entry { id, label: "editor.tapDance.editJson", action: Action::Json(kind) };
-    let settings = |id, label| Entry { id, label, action: Action::Unbuilt };
+    let settings = |id, label, tab| Entry { id, label, action: Action::Settings(tab) };
     let all = [
         (
             "tapDance",
@@ -57,32 +57,32 @@ fn entries(keyboard: &Keyboard, mode: Mode) -> Vec<(&'static str, Entry)> {
         (
             "tapDance",
             has_settings(keyboard, mode, "Tap-Hold"),
-            settings("tap-hold-settings-btn", "editor.keymap.tapHoldLabel"),
+            settings("tap-hold-settings-btn", "editor.keymap.tapHoldLabel", "Tap-Hold"),
         ),
         (
             "system",
             has_settings(keyboard, mode, "Mouse keys"),
-            settings("mouse-keys-settings-btn", "editor.keymap.mouseKeysLabel"),
+            settings("mouse-keys-settings-btn", "editor.keymap.mouseKeysLabel", "Mouse keys"),
         ),
         (
             "modifiers",
             has_settings(keyboard, mode, "Grave Escape"),
-            settings("grave-escape-settings-btn", "editor.keymap.graveEscapeLabel"),
+            settings("grave-escape-settings-btn", "editor.keymap.graveEscapeLabel", "Grave Escape"),
         ),
         (
             "modifiers",
             has_settings(keyboard, mode, "One Shot Keys"),
-            settings("one-shot-keys-settings-btn", "editor.keymap.oneShotKeysLabel"),
+            settings("one-shot-keys-settings-btn", "editor.keymap.oneShotKeysLabel", "One Shot Keys"),
         ),
         (
             "behavior",
             has_settings(keyboard, mode, "Magic"),
-            settings("magic-settings-btn", "editor.keymap.magicLabel"),
+            settings("magic-settings-btn", "editor.keymap.magicLabel", "Magic"),
         ),
         (
             "behavior",
             has_settings(keyboard, mode, "Auto Shift"),
-            settings("auto-shift-settings-btn", "editor.keymap.autoShiftLabel"),
+            settings("auto-shift-settings-btn", "editor.keymap.autoShiftLabel", "Auto Shift"),
         ),
         (
             "macro",
@@ -93,7 +93,7 @@ fn entries(keyboard: &Keyboard, mode: Mode) -> Vec<(&'static str, Entry)> {
         (
             "combo",
             has_settings(keyboard, mode, "Combo"),
-            settings("combo-settings-btn", "common.configuration"),
+            settings("combo-settings-btn", "common.configuration", "Combo"),
         ),
         (
             "keyOverride",
@@ -105,7 +105,11 @@ fn entries(keyboard: &Keyboard, mode: Mode) -> Vec<(&'static str, Entry)> {
             capabilities.alt_repeat_key && counts.alt_repeat_key > 0,
             json("ark-json-editor-btn", EntryKind::AltRepeatKey),
         ),
-        ("lighting", capabilities.lighting, settings("lighting-settings-btn", "common.configuration")),
+        (
+            "lighting",
+            capabilities.lighting,
+            Entry { id: "lighting-settings-btn", label: "common.configuration", action: Action::Lighting },
+        ),
     ];
     all.into_iter().filter_map(|(tab, shown, entry)| shown.then_some((tab, entry))).collect()
 }
@@ -120,7 +124,18 @@ fn row(entries: &[Entry], owner: &WeakEntity<PickerSlot>, cx: &mut App) -> AnyEl
     let buttons = entries.iter().map(|entry| {
         let button = Button::new(entry.id, cx.t(entry.label)).variant(ButtonVariant::FooterAction);
         match entry.action {
-            Action::Unbuilt => button.disabled(true),
+            Action::Lighting => {
+                let owner = owner.clone();
+                button.on_click(move |_, _, cx| {
+                    owner.update(cx, |_, cx| cx.emit(DialogRequest::Lighting)).ok();
+                })
+            }
+            Action::Settings(tab) => {
+                let owner = owner.clone();
+                button.on_click(move |_, _, cx| {
+                    owner.update(cx, |_, cx| cx.emit(DialogRequest::Settings(tab))).ok();
+                })
+            }
             Action::Json(kind) => {
                 let owner = owner.clone();
                 button.on_click(move |_, _, cx| {

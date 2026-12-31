@@ -1,5 +1,5 @@
 {
-  "version": "0.1.144",
+  "version": "0.1.145",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -112,6 +112,7 @@
       "comboSettings": "Combo 設定どすえ",
       "comboLabel": "Combo",
       "qmkSettingsSaveFailed": "設定の保存があきまへんでした。つながりを確かめてもういっぺんお試しやす。",
+      "qmkSettingsUnknown": "読めまへんどした",
       "previousLayers": "前のレイヤーどすえ",
       "nextLayers": "次のレイヤーどすえ",
       "layerN": "Layer {{n}}",

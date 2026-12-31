@@ -11,11 +11,13 @@ mod entry_hover;
 mod footers;
 mod layers;
 mod layout_panel;
+mod lighting;
 mod picker_props;
 mod picker_slot;
 mod popup;
 mod preview;
 mod preview_dialog;
+mod qmk_dialog;
 mod save_entry;
 mod save_tab;
 mod shows;
@@ -23,14 +25,15 @@ mod toolbar;
 mod view_matrix;
 mod zoom_field;
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use gpui_kit::{
     AppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, Render, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window, div,
 };
-use pipette_session::{Mode, Snapshot};
+use pipette_layout::MatrixPos;
+use pipette_session::{MatrixView, Mode, Snapshot};
 
 use crate::components::{Card, cached_view};
 use crate::i18n::{Args, Translate as _};
@@ -69,6 +72,8 @@ struct Drawn {
     flash: Option<Flash>,
     /// The layer previewed and the key that keeps its legend.
     preview: Option<(u8, Option<(Slot, u8)>)>,
+    /// The matrix, while the Key Tester shows it.
+    tester: Option<Arc<MatrixView>>,
 }
 
 /// The width of the Menu panel.
@@ -94,6 +99,8 @@ pub struct KeymapPane {
     popup_anchor: Option<(Slot, Bounds<Pixels>)>,
     /// The layer a press that may become a drag was made on.
     press_layer: u8,
+    /// The Key Tester was on when last looked.
+    testing: bool,
     /// The connection and layer last shown, and how often the layer changed.
     shown: (u64, u8),
     layer_changes: u64,
@@ -157,6 +164,7 @@ impl KeymapPane {
             dialog: None,
             entry_bubble,
             press_layer: 0,
+            testing: false,
             shown,
             layer_changes: 0,
             drawn: None,
@@ -202,6 +210,7 @@ impl KeymapPane {
         self.end_preview(window, cx);
         let editor = app_state(cx).editor.clone();
         editor.update(cx, |editor, cx| editor.deselect(cx));
+        app_state(cx).session.read(cx).commands().set_matrix_tester(false);
         let dialog = cx.new(|cx| ViewMatrixDialog::new(window, cx));
         let closed = cx.subscribe(&dialog, |this, _, _: &view_matrix::Closed, cx| {
             this.view_matrix = None;
@@ -242,6 +251,11 @@ impl KeymapPane {
             }
             self.shown = (snapshot.generation, layer);
         }
+        // The View Matrix closes when the Key Tester comes on.
+        let was_testing = std::mem::replace(&mut self.testing, snapshot.matrix.tester);
+        if snapshot.matrix.tester && !was_testing {
+            self.view_matrix = None;
+        }
         let Some(keyboard) = &snapshot.keyboard else {
             self.menu_open = false;
             self.preview_dialog = None;
@@ -275,6 +289,7 @@ impl KeymapPane {
             picking: editor.has_picked(),
             flash: editor.flash().cloned(),
             preview,
+            tester: snapshot.matrix.tester.then(|| Arc::clone(&snapshot.matrix)),
         };
         if self.drawn.as_ref() == Some(&drawn) {
             return;
@@ -295,7 +310,15 @@ impl KeymapPane {
         }
         props.marks.multi_selected = Arc::new(editor.multi().map(Slot::Key).collect::<HashSet<_>>());
         props.marks.flash = editor.flash().cloned();
-        props.options.drag_swap = !editor.has_picked();
+        let tester = snapshot.matrix.tester;
+        if tester {
+            let drawn = |keys: &BTreeSet<(u32, u32)>| {
+                Arc::new(keys.iter().map(|&(row, col)| Slot::Key(MatrixPos::new(row, col))).collect())
+            };
+            props.marks.pressed = drawn(&snapshot.matrix.pressed);
+            props.marks.ever_pressed = drawn(&snapshot.matrix.ever_pressed);
+        }
+        props.options.drag_swap = !editor.has_picked() && !tester;
         self.board.update(cx, |board, cx| board.set_props(props, window, cx));
         cx.notify();
     }

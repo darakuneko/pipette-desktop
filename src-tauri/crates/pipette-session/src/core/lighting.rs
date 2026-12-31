@@ -44,6 +44,14 @@ pub enum LightingChange {
     },
 }
 
+impl LightingChange {
+    /// `lighting` as it is once this change is written, for a view to show
+    /// before the keyboard has answered.
+    pub fn applied(self, lighting: &Lighting) -> Lighting {
+        changed(lighting, self).0
+    }
+}
+
 /// The one request a change takes.
 enum Write {
     Value(u8, u8),

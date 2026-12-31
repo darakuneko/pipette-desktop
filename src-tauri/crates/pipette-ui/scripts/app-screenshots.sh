@@ -7,10 +7,11 @@
 # dragging, the undo, a keycode picked for a key, the picker's Keyboard tab,
 # the key popover, a layer preview, the Menu's Save tab with a saved layout,
 # its settings with the preview's dialog and the View Matrix, the entry dialog,
-# the unlock dialog, the dark theme, and a quit. Then, on the keyboards of
-# examples/scenes: a dummy keyboard with layout options, the warning of an old
-# firmware, the error of a keyboard that cannot be opened and the connecting
-# view.
+# the unlock dialog, QMK settings, lighting, the dark theme, and a quit. Then,
+# on the keyboards of examples/scenes: a dummy keyboard with layout options,
+# the warning of an old firmware, the error of a keyboard that cannot be
+# opened, the connecting view, the Key Tester and the report of a keyboard left
+# partly written.
 #
 #   app-screenshots.sh [output directory]
 #
@@ -143,6 +144,16 @@ print(f"{x + 29 + 54 * column} {y + 29 + 54 * row}")
 ' "$1" "$2"
 }
 
+# Clicks the switch at the right end of the row with the id.
+switch() {
+  drive "click $(drive "find id:$1" | python3 -I -c '
+import json, sys
+
+row = json.load(sys.stdin)["elements"][0]["bounds"]
+print(row["x"] + row["width"] - 34, row["y"] + row["height"] / 2)
+')" >/dev/null
+}
+
 shot() {
   drive "wait 800" >/dev/null
   import -display ":$number" -window root "$out/$1.png"
@@ -236,6 +247,22 @@ drive "click id:td-tile-0" >/dev/null
 await td-modal
 shot 25-entry-dialog
 drive "click id:td-modal-close" >/dev/null
+drive "click id:tap-hold-settings-btn" >/dev/null
+await editor-qmk-settings
+shot 27-qmk-tap-hold
+drive "click id:qmk-settings-close" >/dev/null
+drive "click id:picker-tab-behavior" >/dev/null
+drive "click id:magic-settings-btn" >/dev/null
+await editor-qmk-settings
+shot 28-qmk-magic
+drive "click id:qmk-settings-close" >/dev/null
+drive "click id:picker-tab-lighting" >/dev/null
+drive "click id:lighting-settings-btn" >/dev/null
+await editor-lighting
+shot 29-lighting
+drive "click id:picker-mode-hsv" >/dev/null
+shot 30-lighting-hsv
+drive "click id:lighting-modal-close" >/dev/null
 drive "click id:picker-tab-basic" >/dev/null
 
 drive "click id:menu-button" >/dev/null
@@ -320,4 +347,48 @@ quit
 scene connecting restore
 await connecting-overlay
 shot 18-connecting
+quit
+
+scene tester
+await device-button-0
+drive "click id:device-button-0" >/dev/null
+await primary-pane
+drive "click id:menu-button" >/dev/null
+drive "click id:overlay-tabs-tab-tools" >/dev/null
+await overlay-matrix-row
+switch overlay-matrix-row
+sleep 2
+drive "click id:menu-button" >/dev/null
+shot 31-key-tester
+quit
+
+scene unrestored
+await device-button-0
+drive "click id:device-button-0" >/dev/null
+await primary-pane
+drive "click id:menu-button" >/dev/null
+await overlay-data-panel
+drive "click id:layout-store-save-input" >/dev/null
+drive "type Daily" >/dev/null
+drive "key enter" >/dev/null
+await layout-store-list
+entry="$(python3 -I - "$data" <<'PY'
+import glob, json, sys
+
+index, = glob.glob(sys.argv[1] + "/sync/keyboards/*/snapshots/index.json")
+with open(index) as file:
+    print(json.load(file)["entries"][0]["id"])
+PY
+)"
+drive "click id:menu-button" >/dev/null
+drive "click $(key 2 3)" >/dev/null
+drive "click id:pick-KC_A" >/dev/null
+drive "key escape" >/dev/null
+drive "click id:menu-button" >/dev/null
+await layout-store-list
+drive "click id:layout-entry-load-$entry" >/dev/null
+drive "click id:layout-entry-load-confirm-$entry" >/dev/null
+await layout-store-error-banner
+await device-button-0
+shot 32-device-list-unrestored
 quit

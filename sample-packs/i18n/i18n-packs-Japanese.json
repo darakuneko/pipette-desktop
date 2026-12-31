@@ -1,5 +1,5 @@
 {
-  "version": "0.1.144",
+  "version": "0.1.145",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -112,6 +112,7 @@
       "comboSettings": "Combo 設定",
       "comboLabel": "Combo",
       "qmkSettingsSaveFailed": "設定の保存に失敗しました。接続を確認して再度お試しください。",
+      "qmkSettingsUnknown": "読み取れませんでした",
       "previousLayers": "前のレイヤー",
       "nextLayers": "次のレイヤー",
       "layerN": "Layer {{n}}",
