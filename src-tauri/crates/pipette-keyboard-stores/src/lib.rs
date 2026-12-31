@@ -56,8 +56,9 @@ use pipette_entry_store::{Clock, IdGen, RandomUuid, WriteLocks};
 
 pub use analyze_filters::{
     AnalyzeFilterError, MAX_ANALYZE_FILTERS_PER_KEYBOARD, analyze_filters_sync_unit, delete_analyze_filter,
-    list_analyze_filters, load_analyze_filter, rename_analyze_filter, save_analyze_filter,
-    set_analyze_filter_hub_post_id, set_analyze_filter_hub_private, update_analyze_filter,
+    list_analyze_filters, load_analyze_filter, rename_analyze_filter, replace_analyze_filter,
+    save_analyze_filter, set_analyze_filter_hub_post_id, set_analyze_filter_hub_private,
+    update_analyze_filter,
 };
 pub use coded_error::{CodedStoreError, ErrorCode, coded_store_response};
 pub use entry_index::MAX_NAME_LENGTH;
@@ -98,9 +99,9 @@ pub use snapshot_filename::{
     MAX_SNAPSHOT_DEVICE_NAME_BYTES, build_snapshot_filename, cap_snapshot_device_name,
 };
 pub use snapshots::{
-    MAX_SNAPSHOTS_PER_KEYBOARD, SnapshotError, delete_snapshot, list_snapshots, load_snapshot,
-    rename_snapshot, replace_snapshot, save_snapshot, set_snapshot_hub_post_id, set_snapshot_hub_private,
-    snapshots_sync_unit, update_snapshot,
+    MAX_SNAPSHOTS_PER_KEYBOARD, SnapshotError, UnnamedSnapshot, delete_snapshot, list_snapshots,
+    load_snapshot, rename_snapshot, replace_snapshot, save_snapshot, set_snapshot_hub_post_id,
+    set_snapshot_hub_private, snapshots_sync_unit, update_snapshot,
 };
 pub use stored_keyboards::{StoredKeyboard, list_stored_keyboards, stored_keyboards_json};
 pub use typing_texts::{

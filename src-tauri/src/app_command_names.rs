@@ -106,6 +106,7 @@ pub const APP_COMMANDS: &[&str] = &[
     // src/store_commands/analyze_filters.rs
     "analyze_filter_store_list",
     "analyze_filter_store_save",
+    "analyze_filter_store_replace",
     "analyze_filter_store_load",
     "analyze_filter_store_update",
     "analyze_filter_store_rename",

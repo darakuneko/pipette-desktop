@@ -5,10 +5,11 @@
 
 [[set]]
 identifier = "analyze-filters"
-description = "Lists, saves, loads, updates, renames and deletes the saved Analyze filters of a keyboard, and records their Hub links."
+description = "Lists, saves, replaces, loads, updates, renames and deletes the saved Analyze filters of a keyboard, and records their Hub links."
 permissions = [
   "allow-analyze-filter-store-list",
   "allow-analyze-filter-store-save",
+  "allow-analyze-filter-store-replace",
   "allow-analyze-filter-store-load",
   "allow-analyze-filter-store-update",
   "allow-analyze-filter-store-rename",

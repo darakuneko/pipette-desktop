@@ -31,7 +31,7 @@ use pipette_entry_store::{
 use pipette_js_json::{JsString, Object, Value};
 use pipette_time::{iso_8601_millis, iso_8601_millis_checked};
 
-use crate::entry_files::{BodyPathError, body_path, body_path_of, entry_error_text, read_text};
+use crate::entry_files::{BodyPathError, body_path, body_path_of, entry_error_text, read_text, swap_in};
 use crate::keyboard_index::{self, IndexError, KeyboardIndex, write_index};
 use crate::keyboard_meta::{KEYBOARD_META_SYNC_UNIT, MetaOutcome, upsert_keyboard_meta};
 use crate::snapshot_filename::build_snapshot_filename;
@@ -79,8 +79,17 @@ pub enum SnapshotError {
     TooDeep(PathBuf),
     /// The keyboard names could not record the device name of a save; the
     /// snapshot itself was saved.
-    #[error("{}", meta_error_text(.0))]
-    Meta(StoreError),
+    #[error("{}", meta_error_text(&.0.error))]
+    Meta(Box<UnnamedSnapshot>),
+}
+
+/// A snapshot that was saved while its keyboard's name was not.
+#[derive(Debug)]
+pub struct UnnamedSnapshot {
+    /// The entry as stored.
+    pub entry: Entry,
+    /// Why the name was not recorded.
+    pub error: StoreError,
 }
 
 impl From<IndexError> for SnapshotError {
@@ -169,18 +178,18 @@ pub fn save_snapshot(
         index.entries.insert(0, entry.clone());
         write_index(&dir, index)?;
         ctx.notify(&snapshots_sync_unit(uid));
-        record_device(ctx, uid, device_name)?;
-        Ok(entry)
+        record_device(ctx, uid, device_name, entry)
     })
 }
 
 /// Saves `json` as a new snapshot of `uid` that takes the place of `old`,
 /// in one write of the index: the new entry comes first and `old` is
 /// tombstoned, with the limit counted on what that leaves. A failure before
-/// that write leaves `old` as it was. The new entry is linked to
-/// `hub_post_id` when given. An `old` that is gone is not an error: the save
-/// is then a new one. [`SnapshotError::Meta`] is answered as by
-/// [`save_snapshot`], with the snapshot stored.
+/// that write leaves `old` as it was. The new entry keeps the Hub link of
+/// `old`, public or private; `hub_post_id` is linked only when there is
+/// none. An `old` that is gone is not an error: the save is then a new one.
+/// [`SnapshotError::Meta`] is answered as by [`save_snapshot`], with the
+/// snapshot stored.
 #[allow(clippy::too_many_arguments)]
 pub fn replace_snapshot(
     ctx: &StoreContext,
@@ -209,20 +218,9 @@ pub fn replace_snapshot(
         let body = body_path_of(&dir, &filename).ok_or(SnapshotError::InvalidFilename)?;
         pipette_fs::write_file_atomic(&body, json.as_bytes())?;
 
-        let entry = new_entry(&id, label, &filename, now, vil_version);
-        index.entries.insert(0, entry);
-        let id = JsString::from(id.as_str());
+        let new = new_entry(&id, label, &filename, now, vil_version);
         let changed = (|| {
-            if replaced.is_some() {
-                let old = JsString::from(old);
-                apply_entry_mutation(&mut index.entries, &old, EntryMutation::Delete, now, |_| {})?;
-            }
-            if let Some(post) = hub_post_id {
-                let linked = |entry: &mut Entry| entry.set("hubPostId", post);
-                let hub = EntryMutation::Meta(MetaGroup::Hub);
-                apply_entry_mutation(&mut index.entries, &id, hub, now, linked)?;
-            }
-            let entry = index.entries[0].clone();
+            let entry = swap_in(&mut index.entries, new, replaced, hub_post_id, now)?;
             write_index(&dir, index)?;
             Ok::<_, SnapshotError>(entry)
         })();
@@ -231,8 +229,7 @@ pub fn replace_snapshot(
             let _ = fs::remove_file(&body);
         })?;
         ctx.notify(&snapshots_sync_unit(uid));
-        record_device(ctx, uid, device_name)?;
-        Ok(entry)
+        record_device(ctx, uid, device_name, entry)
     })
 }
 
@@ -249,13 +246,23 @@ fn new_entry(id: &str, label: &str, filename: &str, now: i64, vil_version: Optio
     create_entry(STORE, fields, now)
 }
 
-/// Records the device name of a save in the keyboard names.
-fn record_device(ctx: &StoreContext, uid: &str, device_name: &str) -> Result<(), SnapshotError> {
-    let recorded = upsert_keyboard_meta(ctx, uid, &JsString::from(device_name));
-    if recorded.map_err(SnapshotError::Meta)? == MetaOutcome::Upserted {
-        ctx.notify(KEYBOARD_META_SYNC_UNIT);
+/// Records the device name of the save of `entry` in the keyboard names and
+/// answers the entry.
+fn record_device(
+    ctx: &StoreContext,
+    uid: &str,
+    device_name: &str,
+    entry: Entry,
+) -> Result<Entry, SnapshotError> {
+    match upsert_keyboard_meta(ctx, uid, &JsString::from(device_name)) {
+        Ok(outcome) => {
+            if outcome == MetaOutcome::Upserted {
+                ctx.notify(KEYBOARD_META_SYNC_UNIT);
+            }
+            Ok(entry)
+        }
+        Err(error) => Err(SnapshotError::Meta(Box::new(UnnamedSnapshot { entry, error }))),
     }
-    Ok(())
 }
 
 /// The body of `uid`'s snapshot `id` (the `snapshot_store_load` command).

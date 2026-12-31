@@ -8,6 +8,7 @@
 //! the renderer as `JSON.stringify` writes them. A failure of the store is
 //! such an answer too; a command fails only when its task cannot run.
 
+use pipette_entry_store::Entry;
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::{SnapshotError, StoreContext, done, field};
 use tauri::State;
@@ -31,6 +32,18 @@ pub async fn snapshot_store_list(
     .await
 }
 
+/// The entry of a save. A keyboard name that could not be recorded after it
+/// is only logged, as the snapshot is stored.
+fn stored(saved: Result<Entry, SnapshotError>) -> Result<Entry, SnapshotError> {
+    match saved {
+        Err(SnapshotError::Meta(unnamed)) => {
+            log::warn!("The keyboard's name could not be saved: {}", unnamed.error);
+            Ok(unnamed.entry)
+        }
+        saved => saved,
+    }
+}
+
 /// `vil_version` null or missing stores no `vilVersion`.
 #[tauri::command]
 pub async fn snapshot_store_save(
@@ -42,17 +55,15 @@ pub async fn snapshot_store_save(
     vil_version: Option<f64>,
 ) -> Result<Response, CommandError> {
     answer(&stores, move |stores| -> Answer {
-        let entry =
-            pipette_keyboard_stores::save_snapshot(stores, &uid, &json, &device_name, &label, vil_version)?;
-        Ok(field("entry", entry))
+        let saved =
+            pipette_keyboard_stores::save_snapshot(stores, &uid, &json, &device_name, &label, vil_version);
+        Ok(field("entry", stored(saved)?))
     })
     .await
 }
 
 /// Saves as [`snapshot_store_save`] does, with `entry_id` taken out in the
-/// same write of the index (`replace_snapshot`). A keyboard name that cannot
-/// be recorded after that write leaves the entries swapped, so it is logged
-/// and the answer is a success.
+/// same write of the index (`replace_snapshot`).
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn snapshot_store_replace(
@@ -76,18 +87,7 @@ pub async fn snapshot_store_replace(
             vil_version,
             hub_post_id.as_deref(),
         );
-        let entry = match replaced {
-            Err(SnapshotError::Meta(err)) => {
-                log::warn!("The keyboard's name could not be saved: {err}");
-                // The store does not hand the entry over with this error. The
-                // new one comes first in the index.
-                let label = Value::from(label.as_str());
-                let listed = pipette_keyboard_stores::list_snapshots(stores, &uid).unwrap_or_default();
-                listed.into_iter().find(|entry| entry.get("label") == Some(&label))
-            }
-            replaced => Some(replaced?),
-        };
-        Ok(entry.map_or_else(Object::new, |entry| field("entry", entry)))
+        Ok(field("entry", stored(replaced)?))
     })
     .await
 }
@@ -220,6 +220,39 @@ mod tests {
         let pending = app.state::<PendingStore>();
         assert_ne!(pending.pending_generation_of(&snapshots_sync_unit("0xA1")), 0);
         assert_ne!(pending.pending_generation_of(pipette_keyboard_stores::KEYBOARD_META_SYNC_UNIT), 0);
+    }
+
+    #[test]
+    fn a_save_whose_keyboard_name_cannot_be_recorded_answers_the_new_entry() {
+        let user_data = TempDir::new().unwrap();
+        // A directory where the keyboard names would go.
+        std::fs::create_dir_all(user_data.path().join("sync/meta/keyboard-names.json")).unwrap();
+        let app = tauri::test::mock_app();
+        let ctx = StoreContext::new(
+            user_data.path(),
+            Arc::new(SystemClock),
+            Arc::new(WriteLocks::new()),
+            Arc::new(|_: &str| {}),
+        )
+        .with_ids(Arc::new(SequenceIds::new(["id-1", "id-2"])));
+        app.manage(ctx);
+        let stores = app.state::<StoreContext>();
+
+        let response = tauri::async_runtime::block_on(snapshot_store_save(
+            stores.clone(),
+            "0xA1".into(),
+            "{}".into(),
+            "Board".into(),
+            "L".into(),
+            None,
+        ))
+        .unwrap();
+
+        let InvokeResponseBody::Json(text) = response.body().unwrap() else { panic!("not JSON") };
+        let answered: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(answered["success"], json!(true));
+        assert_eq!(answered["entry"]["id"], json!("id-1"));
+        assert_eq!(pipette_keyboard_stores::list_snapshots(&stores, "0xA1").unwrap().len(), 1);
     }
 
     #[test]
