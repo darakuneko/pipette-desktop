@@ -37,7 +37,7 @@ use crate::codec::EnvelopeCodec;
 use crate::day_uploads::{DayUpload, day_content_sha256, day_upload, set_day_upload};
 use crate::merge::{
     AnalyticsEnv, MergeEnv, MergeError, MergeEvents, PackRosters, merge_analytics_unit,
-    merge_device_day_bundle, merge_sync_unit,
+    merge_device_day_bundle, merge_sync_unit, settle_settings,
 };
 use crate::password::check::validated_password_check;
 use crate::typing_remote::{pointer_key, set_uploaded_days, uploaded_days};
@@ -410,6 +410,18 @@ impl UnitSync {
         Ok(merge_device_day_bundle(&env, &bundle, day, &own).await?)
     }
 
+    /// Drive holds nothing to merge a settings file written in place of a
+    /// damaged one with, so it is sent as the stored settings.
+    async fn settle(&self, unit: &str) -> Result<(), UnitError> {
+        let parts: Vec<&str> = unit.split('/').collect();
+        let ["keyboards", uid, "settings"] = parts.as_slice() else { return Ok(()) };
+        if !is_safe_path_segment(uid) {
+            return Ok(());
+        }
+        let (ctx, uid) = (self.ctx.clone(), (*uid).to_owned());
+        tokio::task::spawn_blocking(move || settle_settings(&ctx, &uid)).await.map_err(other)?.map_err(other)
+    }
+
     /// Merges `unit` with its Drive file in `listing` when there is
     /// one, otherwise uploads it.
     pub async fn sync_or_upload(
@@ -423,6 +435,7 @@ impl UnitSync {
                 match listing.pick_canonical(&drive_file_name(unit)) {
                     Some(file) => self.merge_unlocked(file, unit, password, Some(listing)).await,
                     None => {
+                        self.settle(unit).await?;
                         self.upload_sync_unit(unit, password, Some(listing)).await?;
                         self.rosters.mark_synced(unit);
                         Ok(())
