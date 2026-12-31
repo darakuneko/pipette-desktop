@@ -6790,6 +6790,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "pipette-analyze"
+version = "0.0.0"
+dependencies = [
+ "indexmap 2.14.2",
+ "pipette-i18n",
+ "pipette-js-json",
+ "pipette-keyboard-data",
+ "pipette-keycodes",
+ "pipette-layout",
+ "pipette-stats",
+ "pipette-time",
+ "pipette-typing-analytics",
+ "pipette-typing-analytics-db",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pipette-app"
 version = "0.0.0"
 dependencies = [
@@ -7199,6 +7217,17 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "zeroize",
+]
+
+[[package]]
+name = "pipette-stats"
+version = "0.0.0"
+dependencies = [
+ "jiff 0.2.38",
+ "pipette-js-json",
+ "pipette-time",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

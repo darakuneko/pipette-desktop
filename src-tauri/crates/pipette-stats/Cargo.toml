@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-stats"
+description = "The calculations the Analyze screens and the typing test share: formatters, local time buckets, WPM, typing benchmarks and saved test results"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The system time zone and the IANA time zone data for local clock times
+# (src/zone.rs): `TZ` first, as JavaScript reads it.
+jiff = "=0.2.38"
+# `Date.parse` of the timestamps the app writes.
+pipette-time = { path = "../pipette-time" }
+# The saved typing test results as the settings file holds them, and
+# JavaScript's number to text.
+pipette-js-json = { path = "../pipette-js-json" }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true
