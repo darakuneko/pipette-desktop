@@ -70,7 +70,8 @@ describe('extractTokenIntervals — direct mode', () => {
 
   it('excludes a word whose keystroke count does not match the expected token count', () => {
     const w = word('cat', 'cat', [ks(0, 'c', true), ks(200, 'a', true)]) // missing 't'
-    const result = extractTokenIntervals(log([w]), 'direct')
+    // Not the last word of the run, which may lack its last press.
+    const result = extractTokenIntervals(log([w, word('a', 'a', [ks(400, 'a', true)])]), 'direct')
     expect(result.size).toBe(0)
   })
 
@@ -227,7 +228,7 @@ describe('extractTokenIntervals — romaji mode', () => {
     // canonical "shi"/"n"/"ka" spelling from the 3rd consumed keystroke
     // onward, which the fix must detect and exclude on. `correct` (3rd
     // arg) is irrelevant to this check — only its non-`undefined`-ness
-    // matters, to `isCleanWord`.
+    // matters, to `cleanKeystrokes`.
     const w = word('しんか', 'しんか', [
       ks(0, 's', true),
       ks(150, 'h', false), // diverges from canonical "shi"'s 2nd char
@@ -291,5 +292,48 @@ describe('mergeTokenIntervals', () => {
 
   it('returns an empty map for an empty input array', () => {
     expect(mergeTokenIntervals([]).size).toBe(0)
+  })
+})
+
+describe('extractTokenIntervals — the keys around a direct word', () => {
+  it('leaves out the key that submitted the word', () => {
+    const w = word('cat', 'cat', [ks(0, 'c', true), ks(300, 'a', true), ks(650, 't', true), ks(800, undefined, undefined)])
+    const result = extractTokenIntervals(log([w]), 'direct')
+    expect([...result]).toEqual([['a', [300]], ['t', [350]]])
+  })
+
+  it('takes the last word of a run without the press that ended the run', () => {
+    const w = word('cat', 'cat', [ks(0, 'c', true), ks(300, 'a', true)])
+    expect([...extractTokenIntervals(log([w]), 'direct')]).toEqual([['a', [300]]])
+  })
+
+  it('leaves out an earlier word that is a keystroke short', () => {
+    const short = word('cat', 'cat', [ks(0, 'c', true), ks(300, 'a', true)])
+    const last = word('by', 'by', [ks(5000, 'b', true), ks(5100, 'y', true)])
+    expect([...extractTokenIntervals(log([short, last]), 'direct')]).toEqual([['y', [100]]])
+  })
+
+  it('leaves out a last word that is short of another key than its last', () => {
+    const w = word('cat', 'cat', [ks(0, 'c', true), ks(650, 't', true)])
+    expect(extractTokenIntervals(log([w]), 'direct').size).toBe(0)
+  })
+
+  it('leaves out a submitted word with a wrong character', () => {
+    const wrong = word('cat', 'car', [ks(0, 'c', true), ks(300, 'a', true), ks(650, 't', false), ks(800, undefined, undefined)])
+    expect(extractTokenIntervals(log([wrong]), 'direct').size).toBe(0)
+  })
+
+  // The space is judged where the letter left out should be.
+  it('leaves out a word submitted short of a letter', () => {
+    const short = word('cat', 'ca', [ks(0, 'c', true), ks(300, 'a', true), ks(650, 't', false)])
+    expect(extractTokenIntervals(log([short, word('a', 'a', [ks(900, 'a', true)])]), 'direct').size).toBe(0)
+  })
+
+  // Either press of a doubled last letter can be the one the log lacks.
+  it.each([
+    ['see', [ks(0, 's', true), ks(300, 'e', true)], []],
+    ['tree', [ks(0, 't', true), ks(300, 'r', true), ks(900, 'e', true)], [['r', [300]]]],
+  ])('takes no time for the doubled letter ending a last word like %s that lacks a press', (display, keystrokes, expected) => {
+    expect([...extractTokenIntervals(log([word(display, display, keystrokes)]), 'direct')]).toEqual(expected)
   })
 })

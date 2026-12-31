@@ -1009,3 +1009,78 @@ describe('RunLogRecorder', () => {
     })
   })
 })
+
+describe('RunLogRecorder — a keystroke with one half missing', () => {
+  const press = (recorder: RunLogRecorder, ts: number, col: number, wordIndex: number, expected: string): void => {
+    register(recorder, 'run-1', 0, col, ts, wordIndex, expected)
+    recorder.record(ctx(), matrixPress({ col, ts }))
+  }
+  const char = (recorder: RunLogRecorder, ts: number, key: string, expected: string): void => {
+    noteChar(recorder, 'run-1', 0, expected)
+    recorder.record(ctx(), charEvent(key, ts))
+  }
+  const judged = (recorder: RunLogRecorder) =>
+    recorder.finish([{ word: 'abc', typed: 'abc', correct: true }], finishMeta())!
+      .words[0].keystrokes.map((k) => [k.col, k.expectedChar, k.correct, k.typedChar])
+
+  it('keeps the characters after a press the matrix poll missed on their own presses', () => {
+    const recorder = new RunLogRecorder()
+    char(recorder, 1000, 'a', 'a')
+    char(recorder, 1200, 'b', 'b')
+    press(recorder, 1210, 1, 0, 'b')
+    char(recorder, 1400, 'c', 'c')
+    press(recorder, 1410, 2, 0, 'c')
+    expect(judged(recorder)).toEqual([[1, 'b', true, undefined], [2, 'c', true, undefined]])
+  })
+
+  it('keeps the characters after a press that typed nothing on their own presses', () => {
+    const recorder = new RunLogRecorder()
+    press(recorder, 1000, 0, 0, 'a')
+    recorder.record(ctx(), matrixRelease({ col: 0, ts: 1050, durationMs: 50 }))
+    char(recorder, 1400, 'b', 'b')
+    press(recorder, 1410, 1, 0, 'b')
+    expect(judged(recorder)).toEqual([[0, 'a', undefined, undefined], [1, 'b', true, undefined]])
+  })
+
+  it('takes no press for the repeats of a held key', () => {
+    const recorder = new RunLogRecorder()
+    char(recorder, 1000, 'Backspace', 'b')
+    press(recorder, 1010, 0, 0, 'b')
+    for (const ts of [1500, 1533, 1566]) {
+      noteChar(recorder, 'run-1', 0, 'a')
+      recorder.record(ctx(), { ...charEvent('Backspace', ts), repeat: true })
+    }
+    char(recorder, 1580, 'a', 'a')
+    press(recorder, 1590, 1, 0, 'a')
+    expect(judged(recorder)).toEqual([[0, 'b', undefined, undefined], [1, 'a', true, undefined]])
+  })
+
+  it('still takes the character a held key sends at its release', () => {
+    const recorder = new RunLogRecorder()
+    press(recorder, 1000, 0, 0, 'A')
+    recorder.record(ctx(), matrixRelease({ col: 0, ts: 1180, durationMs: 180 }))
+    char(recorder, 1185, 'A', 'A')
+    expect(judged(recorder)).toEqual([[0, 'A', true, undefined]])
+  })
+
+  // With Hold On Other Key Press the keyboard sends a key pressed during a
+  // tap-hold key at once, while its press is held back until the tap-hold
+  // key is resolved.
+  it('pairs a press held back behind a tap-hold key with the character sent long before', () => {
+    const recorder = new RunLogRecorder()
+    char(recorder, 1012, 'b', 'b')
+    register(recorder, 'run-1', 0, 1, 1000, 0, 'b')
+    recorder.record(ctx(), matrixPress({ col: 1, ts: 1000 }), 1250)
+    char(recorder, 1400, 'c', 'c')
+    press(recorder, 1410, 2, 0, 'c')
+    expect(judged(recorder)).toEqual([[1, 'b', true, undefined], [2, 'c', true, undefined]])
+  })
+
+  it('pairs a press emitted late by the time it was sent', () => {
+    const recorder = new RunLogRecorder()
+    char(recorder, 1300, 'a', 'a')
+    register(recorder, 'run-1', 0, 0, 1000, 0, 'a')
+    recorder.record(ctx(), matrixPress({ col: 0, ts: 1000 }), 1310)
+    expect(judged(recorder)).toEqual([[0, 'a', true, undefined]])
+  })
+})

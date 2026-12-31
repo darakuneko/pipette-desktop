@@ -250,7 +250,7 @@ export function useTypingAnalyticsSink({
     runLog.record({
       typingTestLabel: context.runLogTest, runId: context.runId, windowFocused: context.windowFocused,
       kanaInput: context.kanaInput,
-    }, payload)
+    }, payload, Date.now())
     // GATE SPLIT: a run-log-only event (armed-waiting, `perMinuteAuthorized`
     // false) must never reach the per-minute analytics pipeline, even
     // though prepareAnalyticsEvent doesn't return null for it.
@@ -260,6 +260,7 @@ export function useTypingAnalyticsSink({
     const event = context.typingTest
       ? { ...payload, keyboard: context.keyboard, typingTest: context.typingTest, runId: context.runId ?? undefined }
       : { ...payload, keyboard: context.keyboard }
+    if (event.kind === 'char') delete event.repeat
     // The return value is only ever awaited by a forced drain
     // (MatrixAnalyticsQueue.drainAll, via resetMatrixPressTracking) — the
     // ordinary press/release/deadline paths call this and ignore it,

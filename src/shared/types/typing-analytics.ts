@@ -87,7 +87,13 @@ interface TypingAnalyticsEventCommon {
 }
 
 export type TypingAnalyticsEventPayload =
-  | (TypingAnalyticsEventCommon & { kind: 'char'; key: string; ts: number })
+  | (TypingAnalyticsEventCommon & {
+      kind: 'char'
+      key: string
+      ts: number
+      /** A key repeat, for the run keystroke log; not sent to the backend. */
+      repeat?: boolean
+    })
   | (TypingAnalyticsEventCommon & {
       kind: 'matrix'
       row: number
