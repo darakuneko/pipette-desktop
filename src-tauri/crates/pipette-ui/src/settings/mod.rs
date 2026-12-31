@@ -12,6 +12,7 @@
 //!   [`SettingsEvent::OpenExternal`];
 //! - fetches the notices once the Notification tab is first shown, and answers
 //!   [`SettingsEvent::CheckForUpdate`] with [`SettingsDialog::update_checked`];
+//! - shows the update window on [`SettingsEvent::ShowUpdate`];
 //! - hands each [`sync::SyncRequest`] to the sync and password services and
 //!   answers with [`SettingsDialog::answer`], after giving the state they left
 //!   in the next props. The services decide what is allowed; the password

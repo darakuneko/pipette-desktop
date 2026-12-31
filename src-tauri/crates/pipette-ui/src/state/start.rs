@@ -18,7 +18,7 @@ use pipette_hid::{HidService, VirtualDeviceMode};
 use pipette_services::owner::UserDataLock;
 
 use super::{Backend, BackendDeps, os::OsHooks, refusal};
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 use super::{Inbound, single_instance};
 use crate::assets::Assets;
 
@@ -85,7 +85,7 @@ fn lock_against_v04(dir: &Path) -> Result<(), String> {
 }
 
 /// Passes the second launches on to the main thread.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 fn forward_launches(mut launches: tokio::sync::mpsc::UnboundedReceiver<()>, backend: &Backend) {
     let Some(runtime) = backend.runtime() else { return };
     let inbound = backend.inbound();
@@ -114,7 +114,11 @@ pub fn run(user_data: PathBuf) -> ExitCode {
     // Before the lock, so that a second launch hands over instead of being
     // refused by it.
     #[cfg(target_os = "linux")]
-    let instance = match single_instance::claim(&single_instance::Bus::Session) {
+    let claimed = single_instance::claim(&single_instance::Bus::Session);
+    #[cfg(target_os = "windows")]
+    let claimed = single_instance::claim(&user_data);
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    let instance = match claimed {
         single_instance::Claim::First(instance, launches) => Ok((instance, launches)),
         single_instance::Claim::Second => return ExitCode::SUCCESS,
         single_instance::Claim::Unanswered(reason) => {
@@ -150,8 +154,8 @@ pub fn run(user_data: PathBuf) -> ExitCode {
     // Installed before the window opens: a signal from then on runs the quit
     // sequence.
     backend.listen_for_termination();
-    #[cfg(target_os = "linux")]
-    let _instance = match instance {
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    let instance = match instance {
         Ok((instance, launches)) => {
             forward_launches(launches, &backend);
             Some(instance)
@@ -171,6 +175,8 @@ pub fn run(user_data: PathBuf) -> ExitCode {
     application.run(move |cx| {
         crate::app::init(cx);
         super::init(backend, inbound, os, cx);
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        super::hold_until_relaunch(instance, cx);
         super::open_first_window(cx);
         super::settings_sync::start_at_launch(cx);
         services.start_hub_background();

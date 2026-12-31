@@ -42,6 +42,8 @@ pub struct NoticesModel {
     /// The notices of this start not yet seen.
     unseen: Vec<AppNotification>,
     started: bool,
+    /// The fetch of this start has ended, whatever it found.
+    settled: bool,
 }
 
 /// The one [`NoticesModel`] of the app.
@@ -52,8 +54,14 @@ pub fn model(cx: &mut App) -> Entity<NoticesModel> {
     let state = app_state(cx);
     let services = Arc::clone(&state.backend().services);
     let config = state.config.clone();
-    let model =
-        cx.new(|_| NoticesModel { services, config, source: None, unseen: Vec::new(), started: false });
+    let model = cx.new(|_| NoticesModel {
+        services,
+        config,
+        source: None,
+        unseen: Vec::new(),
+        started: false,
+        settled: false,
+    });
     cx.set_global(Held(model.clone()));
     model
 }
@@ -72,6 +80,11 @@ impl NoticesModel {
     /// The notices to show at this start, newest first.
     pub fn unseen(&self) -> &[AppNotification] {
         &self.unseen
+    }
+
+    /// Whether the fetch of this start has ended.
+    pub fn settled(&self) -> bool {
+        self.settled
     }
 
     /// The published notices; none when the fetch failed.
@@ -102,6 +115,7 @@ impl NoticesModel {
             let _ = this.update(cx, |this, cx| {
                 let seen = this.config.read(cx).text("lastNotificationSeen").map(str::to_owned);
                 this.unseen = notices::unseen(&all, seen.as_deref());
+                this.settled = true;
                 cx.notify();
             });
         })

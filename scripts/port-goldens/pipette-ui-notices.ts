@@ -195,6 +195,42 @@ async function main(): Promise<void> {
     return { prompt, canSkip, shown, calls }
   }
 
+  // ---------- An install from the update window ----------
+
+  async function recordInstall(prompt: Json, progress: Json | null, result: Json | null): Promise<unknown> {
+    let report: (value: unknown) => void = () => {}
+    let answer: (value: unknown) => void = () => {}
+    Object.assign((window as unknown as { vialAPI: Json }).vialAPI, {
+      updateInstall: () => new Promise((resolve) => { answer = resolve }),
+      updateOnProgress: (callback: (value: unknown) => void) => { report = callback; return () => {} },
+    })
+    const Modal = UpdateAvailableModal as unknown as FunctionComponent<Json>
+    const view = render(createElement(Modal, { prompt, onClose: () => {}, onSkip: () => {} }))
+    const shown = (): Json => {
+      const root = view.getByTestId('update-modal')
+      const bar = view.queryByTestId('update-modal-progress')?.querySelector<HTMLElement>('.bg-accent')
+      return {
+        progress: view.queryByTestId('update-modal-progress')?.querySelector('p')?.textContent ?? null,
+        bar: bar?.style.width ?? null,
+        restarting: view.queryByTestId('update-modal-restarting')?.textContent ?? null,
+        error: texts(view.queryByTestId('update-modal-error')?.querySelectorAll('p') ?? []),
+        close: view.queryByTestId('update-modal-close') !== null,
+        buttons: texts(root.querySelectorAll('button')).filter(Boolean),
+      }
+    }
+    fireEvent.click(view.getByTestId('update-modal-install'))
+    await flush()
+    if (progress !== null) await act(async () => { report(progress) })
+    const during = shown()
+    if (result !== null) {
+      await act(async () => { answer(result) })
+      await flush()
+    }
+    const after = result === null ? null : shown()
+    cleanup()
+    return { progress, result, during, after }
+  }
+
   const url = 'https://example.invalid/releases/v2.0.0'
   const available = { kind: 'available', version: '2.0.0', currentVersion: '1.2.3', releaseUrl: url }
   const tabs = [
@@ -222,7 +258,15 @@ async function main(): Promise<void> {
     recordUpdate({ kind: 'failed', version: '2.0.0', code: 'signature', releaseUrl: url }, false),
     recordUpdate({ kind: 'failed', version: '2.0.0', code: 'previousAppNotRestored', releaseUrl: url, backupPath: '/tmp/old' }, false),
   ]
-  writeFileSync(join(FIXTURES, 'notices.json'), `${JSON.stringify({ tabs, startup, about, update, legal: LEGAL_SECTIONS })}\n`)
+  const installs = [
+    await recordInstall(available, null, { status: 'restarting' }),
+    await recordInstall(available, { downloaded: 262144, total: null }, { status: 'failed', code: 'network', releaseUrl: url }),
+    await recordInstall(available, { downloaded: 5, total: 8 }, { status: 'failed', code: 'signature', releaseUrl: url }),
+    await recordInstall(available, { downloaded: 999, total: 1000 }, null),
+    await recordInstall(available, { downloaded: 12, total: 10 }, null),
+    await recordInstall(available, { downloaded: 1572864, total: 0 }, null),
+  ]
+  writeFileSync(join(FIXTURES, 'notices.json'), `${JSON.stringify({ tabs, startup, about, update, installs, legal: LEGAL_SECTIONS })}\n`)
 }
 
 await main()

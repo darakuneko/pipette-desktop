@@ -232,3 +232,30 @@ fn speaks_tls_for_https() {
     let err = get(&format!("https://{addr}/ok")).unwrap_err();
     assert!(matches!(err, HttpError::Network(_)), "{err:?}");
 }
+
+#[test]
+fn tells_how_much_of_the_body_has_come() {
+    let base = serve(routes);
+    let client = ReqwestClient::new(TEST_LIMITS, "pipette-test");
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let download = |path: &str| {
+        let mut told = Vec::new();
+        let answer = runtime.block_on(client.get_bytes_with_progress(
+            &format!("{base}{path}"),
+            &mut |received, length| {
+                told.push((received, length));
+            },
+        ));
+        (answer.unwrap().body.len(), told)
+    };
+    // One piece a byte, with the length the server declares.
+    let (body, told) = download("/slow");
+    assert_eq!(body, 10);
+    assert_eq!(told.last(), Some(&(10, Some(10))));
+    assert!(told.len() > 1 && told.windows(2).all(|pair| pair[0].0 < pair[1].0), "{told:?}");
+    let (body, told) = download("/16-unsized");
+    assert_eq!(body, 16);
+    assert_eq!(told.last(), Some(&(16, None)));
+    // A failed status has no body to tell of.
+    assert_eq!(download("/missing"), (0, Vec::new()));
+}

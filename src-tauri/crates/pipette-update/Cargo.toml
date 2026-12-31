@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-update"
+description = "The in-app update without a window: which builds update and from which manifest, the manifest, the download, the check of its signature and version, and putting the new program in place"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version = "1.90"
+
+[dependencies]
+pipette-fs = { path = "../pipette-fs" }
+pipette-net = { path = "../pipette-net" }
+base64 = { version = "=0.22.1", default-features = false, features = ["alloc"] }
+log = "=0.4.34"
+# The signatures `tauri signer sign` writes.
+minisign-verify = "=0.3.0"
+semver = "=1.0.28"
+serde = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+thiserror = "=2.0.21"
+url = "=2.5.8"
+
+# Replacing the application bundle: the archive, and the exchange of the two
+# directories in one step.
+[target.'cfg(target_os = "macos")'.dependencies]
+flate2 = "=1.1.10"
+rustix = { version = "=1.1.2", features = ["fs"] }
+tar = "=0.4.46"
+
+[features]
+# Lets the environment replace the public key and fake the install, and takes
+# a manifest from the loopback interface only, for the tests against the fake
+# update server. src/lib.rs refuses it without debug assertions.
+dev-tools = []
+
+[dev-dependencies]
+# The macOS replacement is tested on Linux too.
+flate2 = "=1.1.10"
+rustix = { version = "=1.1.2", features = ["fs"] }
+tar = "=0.4.46"
+tokio = { version = "=1.53.3", features = ["rt"] }
+url = "=2.5.8"
+
+[lints]
+workspace = true

@@ -284,6 +284,11 @@ enum Overflow {
     Truncate,
 }
 
+/// Told how many bytes of a body are in and how many were declared.
+pub type Progress<'a> = &'a mut (dyn FnMut(u64, Option<u64>) + Send);
+
+fn ignore(_received: u64, _declared: Option<u64>) {}
+
 /// The real client. It follows up to 10 redirects (fetch follows 20) but
 /// none from https to plain http, and reads the proxy from the environment
 /// (and from the system settings on Windows and macOS). The reqwest client
@@ -357,14 +362,15 @@ impl ReqwestClient {
         Ok(self.client.get_or_init(|| client))
     }
 
-    async fn get(&self, url: &str) -> Result<HttpResponse, HttpError> {
+    async fn get(&self, url: &str, progress: Progress<'_>) -> Result<HttpResponse, HttpError> {
         self.check_destination(url)?;
         let mut response = self.client()?.get(url).send().await.map_err(|err| self.request_error(err))?;
         let status = response.status().as_u16();
         if !response.status().is_success() {
             return Ok(HttpResponse { status, body: Vec::new() });
         }
-        let body = self.read_body(&mut response, self.limits.max_body_bytes, Overflow::Fail).await?;
+        let body =
+            self.read_body(&mut response, self.limits.max_body_bytes, Overflow::Fail, progress).await?;
         Ok(HttpResponse { status, body })
     }
 
@@ -393,9 +399,9 @@ impl ReqwestClient {
         let retry_after = header(reqwest::header::RETRY_AFTER);
         let content_type = header(reqwest::header::CONTENT_TYPE);
         let body = if response.status().is_success() {
-            self.read_body(&mut response, self.limits.max_body_bytes, Overflow::Fail).await?
+            self.read_body(&mut response, self.limits.max_body_bytes, Overflow::Fail, &mut ignore).await?
         } else if error_body {
-            self.read_body(&mut response, ERROR_BODY_LIMIT as u64, Overflow::Truncate).await?
+            self.read_body(&mut response, ERROR_BODY_LIMIT as u64, Overflow::Truncate, &mut ignore).await?
         } else {
             Vec::new()
         };
@@ -409,6 +415,7 @@ impl ReqwestClient {
         response: &mut reqwest::Response,
         limit: u64,
         overflow: Overflow,
+        progress: Progress<'_>,
     ) -> Result<Vec<u8>, HttpError> {
         let declared = response.content_length();
         if overflow == Overflow::Fail && declared.is_some_and(|length| length > limit) {
@@ -426,6 +433,7 @@ impl ReqwestClient {
                 break;
             }
             body.extend_from_slice(&chunk);
+            progress(body.len() as u64, declared);
         }
         Ok(body)
     }
@@ -449,19 +457,31 @@ impl ReqwestClient {
 
 impl HttpClient for ReqwestClient {
     fn get_bytes<'a>(&'a self, url: &'a str) -> HttpFuture<'a> {
-        Box::pin(async move {
-            let result = self.get(url).await;
-            if let Err(err @ (HttpError::Timeout | HttpError::TooLarge { .. } | HttpError::Refused(_))) =
-                &result
-            {
-                log::warn!("GET {url}: {err}");
-            }
-            result
-        })
+        Box::pin(async move { self.get_logged(url, &mut ignore).await })
     }
 }
 
 impl ReqwestClient {
+    /// [`HttpClient::get_bytes`], telling `progress` after each piece how
+    /// many bytes of the body are in and how many the server declared.
+    pub async fn get_bytes_with_progress(
+        &self,
+        url: &str,
+        progress: Progress<'_>,
+    ) -> Result<HttpResponse, HttpError> {
+        self.get_logged(url, progress).await
+    }
+
+    async fn get_logged(&self, url: &str, progress: Progress<'_>) -> Result<HttpResponse, HttpError> {
+        let result = self.get(url, progress).await;
+        if let Err(err @ (HttpError::Timeout | HttpError::TooLarge { .. } | HttpError::Refused(_))) = &result
+        {
+            // The path only: a query may carry a token.
+            log::warn!("GET {}: {err}", url.split('?').next().unwrap_or_default());
+        }
+        result
+    }
+
     /// [`ReqwestClient::send`], logging the failures that say something
     /// about the request rather than the network.
     async fn send_logged(&self, request: HttpRequest, error_body: bool) -> Result<HttpReply, HttpError> {

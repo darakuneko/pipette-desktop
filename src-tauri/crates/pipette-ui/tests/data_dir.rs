@@ -55,6 +55,14 @@ impl Drop for Running {
     }
 }
 
+/// Whether the X server of `display` is `server`: the lock file holds the
+/// process id of the server that has the display, which another test may have
+/// taken between the look and the start.
+fn has(display: u32, server: &Running) -> bool {
+    std::fs::read_to_string(format!("/tmp/.X{display}-lock"))
+        .is_ok_and(|lock| lock.trim() == server.0.id().to_string())
+}
+
 /// An X server on the first free display from :90.
 fn x_server() -> Option<(Running, String)> {
     for number in 90..200 {
@@ -75,13 +83,18 @@ fn x_server() -> Option<(Running, String)> {
             .stderr(Stdio::null())
             .spawn()
             .ok()?;
-        let server = Running(child);
+        let mut server = Running(child);
         let until = Instant::now() + Duration::from_secs(20);
-        while RustConnection::connect(Some(&display)).is_err() {
+        while !(has(number, &server) && RustConnection::connect(Some(&display)).is_ok()) {
+            if server.0.try_wait().unwrap().is_some() {
+                break;
+            }
             assert!(Instant::now() < until, "Xvfb did not answer");
             std::thread::sleep(Duration::from_millis(50));
         }
-        return Some((server, display));
+        if server.0.try_wait().unwrap().is_none() {
+            return Some((server, display));
+        }
     }
     None
 }

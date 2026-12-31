@@ -42,7 +42,7 @@ pipette-autostart = { path = "../pipette-autostart" }
 # The tray icon's pixels.
 image = { version = "=0.25.9", default-features = false, features = ["png"] }
 # The services' runtime, the channels into the main thread and the signals.
-tokio = { version = "=1.53.3", features = ["rt", "rt-multi-thread", "sync", "signal", "time"] }
+tokio = { version = "=1.53.3", features = ["rt", "rt-multi-thread", "sync", "signal", "time", "io-util"] }
 log = "=0.4.34"
 thiserror = "=2.0.21"
 indexmap = "=2.14.2"
@@ -61,6 +61,9 @@ icu_collator = "=2.4.1"
 # The sync password a form sends is zeroed once dropped.
 zeroize = "=1.9.0"
 pipette-pack-stores = { path = "../pipette-pack-stores" }
+# The in-app update (src/state/updates.rs).
+pipette-update = { path = "../pipette-update" }
+semver = "=1.0.28"
 # The requests to the Hub.
 pipette-hub = { path = "../pipette-hub" }
 # The tools of the MCP integration (src/state/mcp.rs) and the names of what a
@@ -91,6 +94,10 @@ pipette-time = { path = "../pipette-time" }
 pipette-native = { path = "../pipette-native" }
 tray-icon = "=0.25.1"
 
+# The named pipe of the single instance.
+[target.'cfg(target_os = "windows")'.dependencies]
+tokio = { version = "=1.53.3", features = ["net"] }
+
 # The position of the pressed key (vendor/gpui_platform_linux).
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform_linux = "=0.3.0"
@@ -110,7 +117,7 @@ test-support = ["pipette-services/test-support"]
 # The development tools, as in the Tauri app: the endpoint variables that
 # point the sync at servers on the loopback interface and the plain-text key
 # file. build.rs refuses it in the release profile.
-dev-tools = ["pipette-services/dev-tools"]
+dev-tools = ["pipette-services/dev-tools", "pipette-update/dev-tools"]
 # gpui-kit's UI driver, for the screenshot script; it starts only in a build
 # with debug assertions, and only when GPUI_KIT_DRIVER is set.
 driver = ["gpui-kit/driver"]
@@ -118,6 +125,7 @@ driver = ["gpui-kit/driver"]
 [dev-dependencies]
 # The tests and the gallery are built with "test-support".
 pipette-ui = { path = ".", features = ["test-support"] }
+tokio = { version = "=1.53.3", features = ["macros"] }
 # Headless windows with element lookup and simulated input.
 gpui-kit = { version = "=1.2.0", default-features = false, features = ["test-support"] }
 # The recorded goldens and test keyboard definitions.
@@ -125,6 +133,7 @@ serde_json = "=1.0.154"
 # The virtual keyboard the app tests plug in and pull out.
 pipette-hid = { path = "../pipette-hid", features = ["test-util"] }
 pipette-virtual-device = { workspace = true }
+url = "=2.5.8"
 # The fake client of the MCP tests.
 pipette-mcp-wire = { path = "../pipette-mcp-wire" }
 pipette-protocol = { path = "../pipette-protocol" }

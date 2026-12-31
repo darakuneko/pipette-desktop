@@ -7589,18 +7589,42 @@ dependencies = [
  "pipette-typing-datasets",
  "pipette-typing-test",
  "pipette-ui",
+ "pipette-update",
  "pipette-vial",
  "pipette-virtual-device",
  "raw-window-handle",
+ "semver",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tray-icon",
+ "url",
  "x11rb 0.14.0",
  "zbus 6.11.1",
  "zeroize",
+]
+
+[[package]]
+name = "pipette-update"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "log",
+ "minisign-verify",
+ "pipette-fs",
+ "pipette-net",
+ "rustix",
+ "semver",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
 ]
 
 [[package]]

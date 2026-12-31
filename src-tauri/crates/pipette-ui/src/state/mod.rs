@@ -34,6 +34,7 @@ mod test_bus;
 pub mod tray;
 mod typing;
 mod typing_ports;
+pub mod updates;
 pub mod view_matrix;
 mod window;
 pub mod window_controls;
@@ -61,8 +62,8 @@ pub use layouts::{
     ErrorSource, Errors, ExportAs, FileWatcher, LayoutsModel, Question, SavedEntry, keeps_layouts,
 };
 pub use lifecycle::{
-    Quitting, ending, has_failed, is_quitting, keeps_running_without_windows, quit_finished, request_quit,
-    window_failed,
+    Quitting, ending, has_failed, hold_until_relaunch, is_quitting, keeps_running_without_windows,
+    quit_finished, request_quit, window_failed,
 };
 pub use session::{FRAME, SessionModel};
 pub(crate) use typing::SyncApplied;

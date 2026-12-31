@@ -5,9 +5,11 @@
 use std::time::Duration;
 
 use tokio::runtime::Runtime;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use zbus::Connection;
 use zbus::connection::Builder;
+
+use super::Claim;
 
 /// The bus name the running instance owns.
 pub const NAME: &str = "app.pipette.desktop.SingleInstance";
@@ -20,18 +22,6 @@ const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 pub enum Bus {
     Session,
     Address(String),
-}
-
-/// What [`claim`] found.
-pub enum Claim {
-    /// This is the instance; launches after it arrive on the channel.
-    First(SingleInstance, UnboundedReceiver<()>),
-    /// Another instance runs and was asked to show its window.
-    Second,
-    /// Another instance holds the name and did not take the hand-over.
-    Unanswered(String),
-    /// There is no bus to claim on; the app runs without the hand-over.
-    Unavailable(String),
 }
 
 /// The hold on the name, kept while the app runs.

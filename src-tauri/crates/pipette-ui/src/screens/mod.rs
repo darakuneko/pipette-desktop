@@ -21,6 +21,7 @@ mod tracked;
 mod typing;
 mod typing_record;
 mod unlock;
+mod update_window;
 mod upload_confirm;
 
 pub use keymap::KeymapPane;

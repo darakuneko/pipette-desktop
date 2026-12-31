@@ -19,8 +19,8 @@ use pipette_notification::AppNotification;
 use pipette_ui::settings::legal::LEGAL_SECTIONS;
 use pipette_ui::settings::model::{Features, ToolsConfig};
 use pipette_ui::settings::notices::{
-    self, NoticeDialog, NoticeEvent, UpdateCheck, UpdateDialog, UpdateError, UpdateEvent, UpdatePrompt,
-    sync_update_banner,
+    self, InstallPhase, NoticeDialog, NoticeEvent, UpdateCheck, UpdateDialog, UpdateError, UpdateEvent,
+    UpdatePrompt, sync_update_banner,
 };
 use pipette_ui::settings::sync::SyncData;
 use pipette_ui::settings::{Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
@@ -234,13 +234,13 @@ fn the_about_tab_checks_for_updates_as_recorded(cx: &mut TestAppContext) {
             continue;
         }
         click(&ui, cx, "about-update-open");
-        click(&ui, cx, "update-modal-release-link");
-        assert_eq!(ui.take(cx), vec![SettingsEvent::OpenExternal(text(&case["check"]["releaseUrl"]))]);
-        // From here there is no version to skip; closing leaves Settings.
-        assert_eq!(label(&ui, cx, "update-modal-skip"), None);
-        ui.press(cx, "escape");
-        assert!(label(&ui, cx, "update-modal").is_none());
-        assert!(ui.take(cx).is_empty(), "Settings stays open");
+        // The app shows the update window, over Settings.
+        let prompt = UpdatePrompt::Available {
+            version: text(&case["check"]["version"]),
+            current_version: text(&case["check"]["currentVersion"]),
+            release_url: text(&case["check"]["releaseUrl"]),
+        };
+        assert_eq!(ui.take(cx), vec![SettingsEvent::ShowUpdate(prompt)]);
     }
 }
 
@@ -307,7 +307,7 @@ fn the_update_window_shows_and_sends_what_was_recorded(cx: &mut TestAppContext) 
             .collect();
         assert_eq!(buttons, recorded);
         let install = ui.with(cx, |window, _| window.try_find("update-modal-install").map(|f| f.disabled()));
-        assert!(install.is_none_or(|disabled| disabled == Some(true)), "there is no updater");
+        assert!(install.is_none_or(|disabled| disabled != Some(true)));
 
         click(&ui, cx, "update-modal-release-link");
         for id in ["update-modal-skip", "update-modal-later", "update-modal-close"] {
@@ -322,6 +322,7 @@ fn the_update_window_shows_and_sends_what_was_recorded(cx: &mut TestAppContext) 
                 UpdateEvent::OpenReleasePage(url) => serde_json::json!(["openExternal", url]),
                 UpdateEvent::Skip(_) => serde_json::json!(["skip"]),
                 UpdateEvent::Close => serde_json::json!(["close"]),
+                UpdateEvent::Install(version) => serde_json::json!(["install", version]),
             })
             .collect();
         assert_eq!(&calls, list(&case["calls"]));
@@ -360,4 +361,68 @@ fn the_banner_opens_the_download_page_and_is_dismissed(cx: &mut TestAppContext) 
     let close = common::part("sync-update-banner", "close");
     ui.with(cx, |window, cx| window.click(close, cx));
     assert_eq!((counts.0.get(), counts.1.get()), (1, 1));
+}
+
+/// What the window shows of an install, in the recording's terms.
+fn install_shown(ui: &Fixture<Shown<UpdateDialog, UpdateEvent>>, cx: &mut TestAppContext, shown: &Value) {
+    let text_of = |key: &str| shown[key].as_str().map(str::to_owned);
+    assert_eq!(label(ui, cx, "update-modal-progress"), text_of("progress"), "{shown}");
+    assert_eq!(label(ui, cx, "update-modal-restarting"), text_of("restarting"), "{shown}");
+    let errors: Vec<String> = ["update-modal-error", "update-modal-error-hint"]
+        .into_iter()
+        .filter_map(|id| label(ui, cx, id))
+        .collect();
+    assert_eq!(errors, list(&shown["error"]).iter().map(text).collect::<Vec<_>>());
+    let close = ui.with(cx, |window, _| window.try_find("update-modal-close").is_some());
+    assert_eq!(Some(close), shown["close"].as_bool(), "{shown}");
+    let recorded: Vec<String> = list(&shown["buttons"]).iter().skip(1).map(text).collect();
+    let buttons: Vec<String> = ["update-modal-skip", "update-modal-later", "update-modal-install"]
+        .into_iter()
+        .filter_map(|id| label(ui, cx, id))
+        .collect();
+    assert_eq!(buttons, recorded, "{shown}");
+    if let Some(bar) = shown["bar"].as_str() {
+        let percent: f32 = bar.trim_end_matches('%').parse().unwrap();
+        let (filled, whole) = ui.with(cx, |window, _| {
+            let width = |id: &'static str| f32::from(window.find(id).bounds().size.width);
+            (width("update-modal-bar"), width("update-modal-track"))
+        });
+        assert!((filled - whole * percent / 100.).abs() < 1., "{filled} of {whole} for {percent}%");
+    }
+}
+
+#[gpui_kit::test]
+fn an_install_is_shown_as_recorded(cx: &mut TestAppContext) {
+    let goldens = goldens();
+    for case in list(&goldens["installs"]) {
+        PROMPT.with_borrow_mut(|next| *next = Some((prompt_of(&goldens["update"][0]["prompt"]), true)));
+        let ui: Fixture<Shown<UpdateDialog, UpdateEvent>> =
+            show(cx, (1200., 1000.), |_: &mut Window, cx: &mut App| {
+                let (prompt, can_skip) = PROMPT.with_borrow_mut(Option::take).expect("a prompt");
+                cx.new(|_| UpdateDialog::new(prompt, can_skip))
+            });
+        click(&ui, cx, "update-modal-install");
+        assert_eq!(ui.take(cx), vec![UpdateEvent::Install("2.0.0".to_owned())]);
+        let progress = &case["progress"];
+        let phase = InstallPhase::Installing {
+            downloaded: progress["downloaded"].as_u64().unwrap_or(0),
+            total: progress["total"].as_u64(),
+        };
+        ui.change(cx, |view, _, cx| view.set_phase(phase, cx));
+        install_shown(&ui, cx, &case["during"]);
+        // While it runs, nothing closes it.
+        ui.press(cx, "escape");
+        assert!(ui.take(cx).is_empty());
+
+        let result = &case["result"];
+        if result.is_null() {
+            continue;
+        }
+        let phase = match result["status"].as_str().unwrap() {
+            "restarting" => InstallPhase::Restarting,
+            _ => InstallPhase::Failed(error_of(result["code"].as_str().unwrap())),
+        };
+        ui.change(cx, |view, _, cx| view.set_phase(phase, cx));
+        install_shown(&ui, cx, &case["after"]);
+    }
 }

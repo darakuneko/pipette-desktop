@@ -10,22 +10,22 @@ use super::{Closed, next_origin};
 use crate::i18n::Translate as _;
 use crate::screens;
 use crate::settings::model::{Features, ToolsConfig};
-use crate::settings::notices::{self, UpdateCheck};
+use crate::settings::notices;
 use crate::settings::{
     HubData, HubRequest, Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab,
 };
 use crate::state::hub::{self, HubModel, NameSaved};
 use crate::state::mcp::mcp_model;
 use crate::state::settings_sync::{self, SyncAnswered, SyncModel, dates};
-use crate::state::{APP_VERSION, BUILTIN_LANGUAGE, app_state, settings_notices};
+use crate::state::{APP_VERSION, BUILTIN_LANGUAGE, app_state, settings_notices, updates};
 
 /// The app's language when no pack is chosen.
 const ENGLISH: &str = "English";
 const THEMES: [&str; 3] = ["system", "light", "dark"];
 const PACK_PREFIX: &str = "pack:";
 
-/// What this build has of the settings: the update check is not built.
-const FEATURES: Features = Features { mcp: true, pack_windows: true, update_check: false };
+/// What this build has of the settings.
+const FEATURES: Features = Features { mcp: true, pack_windows: true, update_check: true };
 
 pub(in crate::screens) struct SettingsHost {
     origin: u64,
@@ -198,7 +198,17 @@ impl SettingsHost {
                 self.hub.update(cx, |hub, cx| hub.resolve_conflict(name, cx));
             }
             SettingsEvent::CheckForUpdate => {
-                self.dialog.update(cx, |dialog, cx| dialog.update_checked(UpdateCheck::Disabled, cx));
+                let check = updates::model(cx).update(cx, |updates, cx| updates.check(cx));
+                let dialog = self.dialog.clone();
+                cx.spawn(async move |_, cx| {
+                    let result = check.await;
+                    dialog.update(cx, |dialog, cx| dialog.update_checked(result, cx));
+                })
+                .detach();
+            }
+            SettingsEvent::ShowUpdate(prompt) => {
+                let prompt = prompt.clone();
+                updates::model(cx).update(cx, |updates, cx| updates.show(prompt, false, cx));
             }
             SettingsEvent::OpenExternal(url) => cx.open_url(url),
         }

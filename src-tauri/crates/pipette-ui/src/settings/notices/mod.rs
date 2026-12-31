@@ -24,7 +24,7 @@ use crate::metrics::{MODAL_HEIGHT_80VH, space};
 
 pub use banner::{RELEASES_URL, sync_update_banner};
 pub(super) use list::{ListStyle, notice_list};
-pub use update::{UpdateCheck, UpdateDialog, UpdateError, UpdateEvent, UpdatePrompt};
+pub use update::{InstallPhase, UpdateCheck, UpdateDialog, UpdateError, UpdateEvent, UpdatePrompt};
 pub use window::{NoticeDialog, NoticeEvent};
 
 /// The part of a notice or update window under its title, which scrolls

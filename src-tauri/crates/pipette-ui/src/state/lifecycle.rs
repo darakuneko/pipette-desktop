@@ -7,6 +7,12 @@
 //! app at once, after writing the marker that names the running phase. A
 //! sequence that fails writes the marker too and ends the process with a
 //! failure.
+//!
+//! An update installs once the sequence has ended ([`quit_for_update`]): a
+//! quit cannot cut it short, and one that ends the app at once installs
+//! nothing.
+
+use std::any::Any;
 
 use gpui_kit::{App, Global};
 use pipette_services::shutdown::{ExitDecision, MARKER_TIMEOUT, QUIT_DEADLINE, record_interruption};
@@ -32,6 +38,46 @@ impl Global for Failed {}
 struct Finished(bool);
 
 impl Global for Finished {}
+
+type After = Box<dyn FnOnce(&mut App)>;
+
+/// What runs between the end of the sequence and the end of the app.
+#[derive(Default)]
+struct AfterSequence(Option<After>);
+
+impl Global for AfterSequence {}
+
+/// What this process holds that only one may, to be given up before an
+/// update starts the app again: the single instance.
+#[derive(Default)]
+struct Held(
+    // Only ever dropped.
+    #[allow(dead_code)] Option<Box<dyn Any>>,
+);
+
+impl Global for Held {}
+
+/// Keeps `held` for the life of the app, or until it starts itself again.
+pub fn hold_until_relaunch(held: impl Any, cx: &mut App) {
+    cx.set_global(Held(Some(Box::new(held))));
+}
+
+/// Drops what [`hold_until_relaunch`] kept.
+pub(super) fn release_before_relaunch(cx: &mut App) {
+    drop(std::mem::take(cx.default_global::<Held>()));
+}
+
+/// Quits as [`request_quit`] does and runs `after` once the sequence has
+/// ended. `false`, changing nothing, when the app is already quitting.
+pub(super) fn quit_for_update(cx: &mut App, after: impl FnOnce(&mut App) + 'static) -> bool {
+    if is_quitting(cx) {
+        return false;
+    }
+    log::info!("[quit] an update asked for the quit");
+    cx.set_global(AfterSequence(Some(Box::new(after))));
+    request_quit(cx);
+    true
+}
 
 pub(crate) fn init(cx: &mut App) {
     cx.set_global(Finished::default());
@@ -106,6 +152,10 @@ pub fn request_quit(cx: &mut App) {
                 cx.update(|cx| {
                     if let Err(err) = done {
                         quit_failed(&err, cx);
+                    }
+                    if let Some(after) = std::mem::take(cx.default_global::<AfterSequence>()).0 {
+                        window::save_window_state(cx);
+                        after(cx);
                     }
                     cx.set_global(Finished(true));
                     cx.quit();

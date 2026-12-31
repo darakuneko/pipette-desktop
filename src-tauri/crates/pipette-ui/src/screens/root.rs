@@ -196,7 +196,9 @@ impl Render for RootView {
             return div()
                 .size_full()
                 .track_focus(&self.focus)
-                .child(WindowShell::new(APP_TITLE).child(quitting(cx)));
+                .child(WindowShell::new(APP_TITLE).child(quitting(cx)))
+                // An update says that the app starts again.
+                .children(super::update_window::restarting(window, cx));
         }
         let snapshot = Arc::clone(app_state(cx).session.read(cx).snapshot());
         let screen = screen_of(&snapshot.connection);
@@ -227,6 +229,7 @@ impl Render for RootView {
             .child(super::mcp::overlay(window, cx))
             .child(super::settings_windows::overlay(window, cx))
             .child(super::pack_windows::overlay(screen == Screen::Connected, window, cx))
+            .child(super::update_window::overlay(window, cx))
             .children(lock_confirm(cx))
             .children(missing_label_dialog(&crate::state::missing_label::model(cx), cx))
             .children(file_question(cx))

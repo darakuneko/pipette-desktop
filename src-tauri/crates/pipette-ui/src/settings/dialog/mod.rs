@@ -20,7 +20,7 @@ use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscrip
 use self::hub::HubForm;
 pub use self::hub::{HubData, HubRequest};
 use super::model::{Features, McpInstall, McpStatus, ToolsConfig, Write, client_config, heal_layout};
-use super::notices::{Notice, UpdateCheck, UpdateDialog, UpdateEvent, UpdatePrompt};
+use super::notices::{Notice, UpdateCheck, UpdatePrompt};
 use super::sync::{SyncAnswer, SyncData, SyncForm, SyncRequest};
 use crate::components::{
     Modal, ModalHeader, ModalHeight, NumberEvent, NumberState, TabBar, TabPanel, TabStyle, new_number_state,
@@ -113,6 +113,8 @@ pub enum SettingsEvent {
     Hub(HubRequest),
     /// Answered with [`SettingsDialog::update_checked`].
     CheckForUpdate,
+    /// Show the update window for the version the check found.
+    ShowUpdate(UpdatePrompt),
     /// Open this address in the browser.
     OpenExternal(String),
 }
@@ -132,8 +134,6 @@ pub struct SettingsDialog {
     /// The orphaned default layout already asked to be reset.
     healed: Option<String>,
     update_check: UpdateCheckState,
-    /// The update window opened from the About tab.
-    update_window: Option<(Entity<UpdateDialog>, Subscription)>,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsDialog {}
@@ -182,7 +182,6 @@ impl SettingsDialog {
             copy_timer: None,
             healed: None,
             update_check: UpdateCheckState::Idle,
-            update_window: None,
         };
         // Once the owner listens.
         cx.defer_in(window, |this, _, cx| this.heal(cx));
@@ -201,7 +200,6 @@ impl SettingsDialog {
         self.reset_mcp();
         self.hub.reset();
         self.update_check = UpdateCheckState::Idle;
-        self.update_window = None;
         self.tab = tab;
         cx.emit(SettingsEvent::TabShown(tab));
         cx.notify();
@@ -263,21 +261,11 @@ impl SettingsDialog {
         else {
             return;
         };
-        let prompt = UpdatePrompt::Available {
+        cx.emit(SettingsEvent::ShowUpdate(UpdatePrompt::Available {
             version: version.clone(),
             current_version: current_version.clone(),
             release_url: release_url.clone(),
-        };
-        let window = cx.new(|_| UpdateDialog::new(prompt, false));
-        let events = cx.subscribe(&window, |this, _, event: &UpdateEvent, cx| match event {
-            UpdateEvent::OpenReleasePage(url) => cx.emit(SettingsEvent::OpenExternal(url.clone())),
-            UpdateEvent::Close | UpdateEvent::Skip(_) => {
-                this.update_window = None;
-                cx.notify();
-            }
-        });
-        self.update_window = Some((window, events));
-        cx.notify();
+        }));
     }
 
     fn ask(&mut self, request: Option<SyncRequest>, cx: &mut Context<Self>) {
@@ -387,7 +375,6 @@ impl Render for SettingsDialog {
         } else {
             modal = modal.on_close(close);
         }
-        // Both are drawn over the window, each on its own layer.
-        div().child(modal).children(self.update_window.as_ref().map(|(window, _)| window.clone()))
+        div().child(modal)
     }
 }
