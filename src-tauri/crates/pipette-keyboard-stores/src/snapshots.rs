@@ -4,10 +4,8 @@
 //!
 //! `index.json` is `{uid, entries}` written as `JSON.stringify(index, null,
 //! 2)`; each body (`{device}_{ts}_{id}.pipette`) is the renderer's text as
-//! it is. An index that cannot be read, is not an object, or names another
-//! uid reads as empty and is replaced by the next write; one nested too
-//! deeply to parse here (`JSON.parse` reads it) fails every operation
-//! instead and is left as it is. Fields this build does not know, of the
+//! it is. A file that cannot be read or is no index of the keyboard is never
+//! written over (keyboard_index.rs). Fields this build does not know, of the
 //! index and of its entries, and their order survive a write.
 //!
 //! The writes run under the uid's write lock and move legacy body names to

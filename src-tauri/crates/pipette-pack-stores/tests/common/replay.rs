@@ -186,6 +186,17 @@ fn show(value: &Value) -> String {
 /// panicking with every difference found. A step recorded with `changed`
 /// must report it, and the others must not.
 pub fn replay(name: &str, play_step: &mut PlayStep<'_>) {
+    replay_with(name, play_step, &|_, _, _, _| {});
+}
+
+/// Changes what a named scenario is expected to leave, given the tree it
+/// starts with.
+pub type Depart<'a> = dyn Fn(&str, &[(String, Node)], &mut Vec<String>, &mut Tree) + 'a;
+
+pub type Tree = std::collections::BTreeMap<String, Node>;
+
+/// [`replay`] where the crate departs from the recording as `depart` says.
+pub fn replay_with(name: &str, play_step: &mut PlayStep<'_>, depart: &Depart<'_>) {
     let mut failures = Vec::new();
     for scenario in fixture(name) {
         let scenario = scenario.as_object().unwrap();
@@ -236,16 +247,24 @@ pub fn replay(name: &str, play_step: &mut PlayStep<'_>) {
                 failures.push(format!("{name}, step {i} ({op}): changed {changed} != {}", effects.changed));
             }
         }
-        let notified: Vec<String> = match scenario.get("notified") {
+        let mut notified: Vec<String> = match scenario.get("notified") {
             Some(Value::Array(units)) => units.iter().map(text).collect(),
             _ => panic!(),
         };
+        let mut expected_tree: Tree = tree_of(scenario.get("after").unwrap()).into_iter().collect();
+        depart(&name, &tree, &mut notified, &mut expected_tree);
         if notified != h.notified() {
             failures.push(format!("{name}: notified {notified:?} != {:?}", h.notified()));
         }
-        let expected_tree: std::collections::BTreeMap<String, Node> =
-            tree_of(scenario.get("after").unwrap()).into_iter().collect();
-        let actual_tree = recorded(h.user_data(), INLINE_LIMIT);
+        let mut actual_tree = recorded(h.user_data(), INLINE_LIMIT);
+        // The recordings have no set-aside copies of index files; each must
+        // hold what the scenario started with.
+        actual_tree.retain(|path, node| {
+            let Some((index, _)) = path.split_once(".corrupt-") else { return true };
+            let built = tree.iter().find(|(built, _)| built == index).map(|(_, node)| node);
+            assert_eq!(Some(&*node), built, "{name}: {path}");
+            false
+        });
         for (path, node) in &expected_tree {
             match actual_tree.get(path) {
                 Some(actual) if actual == node => {}

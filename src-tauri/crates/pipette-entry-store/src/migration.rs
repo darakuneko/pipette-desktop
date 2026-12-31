@@ -21,6 +21,7 @@ use pipette_js_json::{JsString, Object, Value, parse, stringify_with_gap};
 
 use crate::body_filename::{body_filename_has_id, id_body_filename};
 use crate::entry::Entry;
+use crate::index_file::expire_copies;
 use crate::normalize::normalize_entries;
 use crate::safe_filename::is_safe_path_segment;
 use crate::store_groups::EntryStore;
@@ -95,6 +96,8 @@ pub fn migrate_body_filenames<L: EntryList + ?Sized>(
     }
     persist(list)?;
 
+    // A set-aside index may name the legacy files too.
+    let copies = expire_copies(dir);
     let named: HashSet<&JsString> = list.entries().iter().filter_map(Entry::filename).collect();
     let mut removed = HashSet::new();
     for (_, from, _) in &moves {
@@ -102,7 +105,9 @@ pub fn migrate_body_filenames<L: EntryList + ?Sized>(
             continue;
         }
         // Best effort: an unnamed leftover file is never read.
-        if let Ok(path) = join_segment(dir, from) {
+        if let Ok(path) = join_segment(dir, from)
+            && !copies.may_name(&path)
+        {
             let _ = std::fs::remove_file(path);
         }
     }
@@ -177,12 +182,14 @@ pub fn is_body_file_name(store: EntryStore, name: &str) -> bool {
 
 /// Unlinks the body files under `dir` that no entry names. Returns how many
 /// were removed; failures are skipped. Names that are not UTF-8 are taken
-/// in their lossy form.
+/// in their lossy form. A file a set-aside index may name stays
+/// ([`expire_copies`]).
 pub fn unlink_unreferenced_body_files(
     store: EntryStore,
     dir: &Path,
     referenced: &HashSet<JsString>,
 ) -> usize {
+    let copies = expire_copies(dir);
     let Ok(listing) = std::fs::read_dir(dir) else {
         return 0;
     };
@@ -196,7 +203,10 @@ pub fn unlink_unreferenced_body_files(
         if referenced.contains(&name) {
             continue;
         }
-        if join_segment(dir, &name).and_then(std::fs::remove_file).is_ok() {
+        if let Ok(path) = join_segment(dir, &name)
+            && !copies.may_name(&path)
+            && std::fs::remove_file(path).is_ok()
+        {
             removed += 1;
         }
     }

@@ -81,7 +81,7 @@ impl Harness {
 
 /// What is at a path: a file's bytes, a large file's SHA-256 and size, or a
 /// directory (the path ends in `/`).
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Node {
     File(Vec<u8>),
     Hashed { sha256: String, size: usize },

@@ -338,6 +338,34 @@ export function DataModal({
   )
 }
 
+/** What the last Local Data import did, or why the last export failed. */
+function LocalDataOutcome({
+  troubleshoot,
+  t,
+}: {
+  troubleshoot: ReturnType<typeof useTroubleshooting>
+  t: (key: string) => string
+}) {
+  const { importOutcome, exportError } = troubleshoot
+  if (exportError === null && !importOutcome) return <span />
+  const imported = exportError === null && importOutcome?.status === 'success'
+  const message = exportError ?? (importOutcome?.status === 'error' ? importOutcome.message : null)
+  let label = imported ? t('sync.importComplete') : t('sync.importFailed')
+  if (exportError !== null) label = t('analyze.export.failed')
+  return (
+    <div className="min-w-0">
+      <span className={`text-sm ${imported ? 'text-accent' : 'text-danger'}`} data-testid="local-data-import-result">
+        {label}
+      </span>
+      {message !== null ? (
+        <span className="block break-all text-xs text-content-muted" data-testid="local-data-import-error">
+          {message}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
 /** Inline component for Local > Application content */
 function LocalApplicationContent({
   troubleshoot,
@@ -353,23 +381,7 @@ function LocalApplicationContent({
       <section>
         <p className="text-sm text-content-secondary mb-3">{t('dataModal.importExportDesc')}</p>
         <div className="flex items-center justify-between mb-3">
-          {troubleshoot.importOutcome ? (
-            <div className="min-w-0">
-              <span
-                className={`text-sm ${troubleshoot.importOutcome.status === 'success' ? 'text-accent' : 'text-danger'}`}
-                data-testid="local-data-import-result"
-              >
-                {troubleshoot.importOutcome.status === 'success' ? t('sync.importComplete') : t('sync.importFailed')}
-              </span>
-              {troubleshoot.importOutcome.status === 'error' ? (
-                <span className="block break-all text-xs text-content-muted" data-testid="local-data-import-error">
-                  {troubleshoot.importOutcome.message}
-                </span>
-              ) : null}
-            </div>
-          ) : (
-            <span />
-          )}
+          <LocalDataOutcome troubleshoot={troubleshoot} t={t} />
           <div className="flex items-center gap-2">
             <button
               type="button"
