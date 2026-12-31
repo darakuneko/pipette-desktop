@@ -7545,6 +7545,7 @@ dependencies = [
 name = "pipette-ui"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "embed-resource",
  "getrandom 0.3.4",
  "gpui-kit",
@@ -7597,10 +7598,13 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "sys-locale",
  "tempfile",
  "thiserror 2.0.21",
+ "tiny-skia",
  "tokio",
  "tray-icon",
+ "ttf-parser",
  "url",
  "x11rb 0.14.0",
  "zbus 6.11.1",

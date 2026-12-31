@@ -41,6 +41,7 @@ fn saved(id: &str, label: &str) -> (SavedCondition, String) {
         label: label.to_owned(),
         summary: "All devices".to_owned(),
         saved_at: "2026-10-18T12:00:00.000Z".to_owned(),
+        link: None,
     };
     (entry, json.to_owned())
 }
@@ -189,6 +190,38 @@ fn a_finger_is_assigned_to_a_key_and_saved(cx: &mut TestAppContext) {
     assert!(!fixture.exists(cx, "finger-assignment-modal"));
     let written = pipette_js_json::stringify(&fixture.stub.last_written());
     assert!(written.contains(r#""fingerAssignments":{"0,0":"right-index"}"#), "{written}");
+}
+
+/// The dialog opened while the settings could not be read holds none of the
+/// stored assignments: Save must not replace them with what it holds.
+#[gpui_kit::test]
+fn a_save_puts_its_changes_over_the_stored_assignments(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-ergonomics");
+    fixture.click(cx, "analyze-finger-assignment-open");
+    *lock(&fixture.stub.analyze) = Some(json(r#"{"fingerAssignments":{"1,1":"left-ring"}}"#));
+    fixture.with(cx, |window, cx| {
+        window.click_at("analyze-finger-board", point(px(20.), px(20.)), cx);
+    });
+    fixture.frame(cx);
+    fixture.click(cx, "finger-select-right-index");
+    fixture.click(cx, "finger-assignment-save");
+    let written = pipette_js_json::stringify(&fixture.stub.last_written());
+    assert!(written.contains(r#""fingerAssignments":{"1,1":"left-ring","0,0":"right-index"}"#), "{written}");
+}
+
+/// A reset takes back what the dialog showed.
+#[gpui_kit::test]
+fn a_reset_removes_the_assignments_the_dialog_showed(cx: &mut TestAppContext) {
+    let stored = r#"{"fingerAssignments":{"0,0":"left-ring"}}"#;
+    let stub = Stub { analyze: Mutex::new(Some(json(stored))), ..Stub::default() };
+    let (fixture, _) = open_page(cx, stub);
+    fixture.click(cx, "analyze-tab-ergonomics");
+    fixture.click(cx, "analyze-finger-assignment-open");
+    fixture.click(cx, "finger-assignment-reset-all");
+    fixture.click(cx, "finger-assignment-save");
+    let written = pipette_js_json::stringify(&fixture.stub.last_written());
+    assert!(written.contains(r#""fingerAssignments":{}"#), "{written}");
 }
 
 #[gpui_kit::test]

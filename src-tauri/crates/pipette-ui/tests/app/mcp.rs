@@ -251,7 +251,7 @@ fn the_socket_follows_the_setting(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_saved_snapshot_shows_in_the_list_and_a_pdf_is_not_exported_yet(cx: &mut TestAppContext) {
+fn a_saved_snapshot_shows_in_the_list_and_a_pdf_is_exported(cx: &mut TestAppContext) {
     let rig = start(cx, ENABLED);
     rig.connect(cx);
 
@@ -261,8 +261,14 @@ fn a_saved_snapshot_shows_in_the_list_and_a_pdf_is_not_exported_yet(cx: &mut Tes
         cx.update(|cx| app_state(cx).layouts.read(cx).entries().iter().any(|entry| entry.label == "from mcp"))
     });
 
+    let path = rig.user_data().join("exported.pdf");
     let client = Client::ask(&rig, cx, "export_keymap", json!({ "format": "pdf" }));
-    assert_eq!(client.error(&rig, cx), "the export failed (Failed to export Keymap PDF)");
+    rig.wait(cx, "the save dialog", |_, cx| cx.did_prompt_for_new_path());
+    rig.save_as(cx, path.clone());
+    let reply = client.reply(&rig, cx);
+    assert_eq!(reply["result"]["saved"], true, "{reply}");
+    let written = std::fs::read(path).unwrap();
+    assert!(written.starts_with(b"%PDF-") && written.ends_with(b"%%EOF"));
 }
 
 #[gpui_kit::test]

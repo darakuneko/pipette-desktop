@@ -22,7 +22,7 @@ use crate::components::{
 };
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_XS, RADIUS_LG, RADIUS_XL, REM_PX, TEXT_2XS, TEXT_XS, rem, space};
-use crate::state::window_controls::{always_on_top_supported, opacity_supported};
+use crate::state::window_controls::always_on_top_supported;
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
 /// The narrowest card of the keyboard (`min-w-keyboard-pane`).
@@ -45,7 +45,7 @@ const OPACITY_STEP: f32 = 5.;
 pub(super) struct ViewMenu {
     on_top: bool,
     percent: u8,
-    /// Made only where the window's opacity can be set.
+    /// Made when the menu is first drawn.
     opacity: Option<(Entity<SliderState>, Subscription)>,
 }
 
@@ -115,36 +115,34 @@ impl TypingScreen {
                 false,
             )
         });
-        let opacity = opacity_supported().then(|| {
-            let slider = self.opacity_slider(window, cx);
-            div()
-                .flex()
-                .flex_col()
-                .gap(space(1.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(space(1.))
-                        .child(
-                            div().text_color(palette.content_muted).child(cx.t("editor.typingTest.opacity")),
-                        )
-                        .child(
-                            div()
-                                .text_color(palette.content_secondary)
-                                .child(format!("{}%", self.view_window.percent)),
-                        ),
-                )
-                .child(Slider::new("typing-view-opacity", &slider, cx.t("editor.typingTest.opacityAria")))
-        });
+        // Listed everywhere, as the shipped menu is, although it changes
+        // nothing on Linux.
+        let slider = self.opacity_slider(window, cx);
+        let opacity = div()
+            .flex()
+            .flex_col()
+            .gap(space(1.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(space(1.))
+                    .child(div().text_color(palette.content_muted).child(cx.t("editor.typingTest.opacity")))
+                    .child(
+                        div()
+                            .text_color(palette.content_secondary)
+                            .child(format!("{}%", self.view_window.percent)),
+                    ),
+            )
+            .child(Slider::new("typing-view-opacity", &slider, cx.t("editor.typingTest.opacityAria")));
         div()
             .flex()
             .flex_col()
             .gap(space(1.5))
             .child(reset)
             .child(fit)
-            .children(opacity)
+            .child(opacity)
             .children(on_top)
             .into_any_element()
     }

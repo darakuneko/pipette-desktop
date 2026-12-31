@@ -306,7 +306,10 @@ impl QmkDialog {
                     .into_any_element()
             }),
             QmkFieldKind::Integer => self.numbers.get(&field.qsid).map(|(state, _)| {
-                NumberInput::new(id.clone(), state, label.clone()).width(space(28.)).into_any_element()
+                NumberInput::new(id.clone(), state, label.clone())
+                    .width(space(28.))
+                    .align_start()
+                    .into_any_element()
             }),
         };
         let control = control.unwrap_or_else(|| {
@@ -452,6 +455,7 @@ impl Render for QmkDialog {
                 .into_any_element()
         };
         Modal::new("qmk-settings", title)
+            .plain()
             .width(MODAL_MD)
             .p(space(6.))
             .on_close(move |_, cx| close(&dismiss, cx))

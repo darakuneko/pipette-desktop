@@ -55,8 +55,7 @@ fn props(data: &Entity<DataModel>, cx: &App) -> DataProps {
         downloading: data.downloading().map(str::to_owned),
         download_errors: data.download_errors().to_vec(),
         content: data.content().clone(),
-        // Writing a save as a PDF is not built.
-        features: Features { pdf_export: false },
+        features: Features { pdf_export: true },
         typing: data.typing_keyboards().to_vec(),
         devices: data.devices().to_vec(),
     }
@@ -114,6 +113,10 @@ impl DataHost {
             DataEvent::Open(page) => {
                 let page = page.clone();
                 self.data.update(cx, |data, cx| data.show(page, cx));
+            }
+            DataEvent::LayoutPost { uid, name, id, ask } => {
+                let (uid, name, id, ask) = (uid.clone(), name.clone(), id.clone(), *ask);
+                self.data.update(cx, |data, cx| data.layout_post(uid, name, id, ask, cx));
             }
             DataEvent::FavoritePost { kind, id, ask } => {
                 let (kind, id, ask) = (*kind, id.clone(), *ask);

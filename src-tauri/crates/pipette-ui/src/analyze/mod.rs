@@ -18,6 +18,7 @@ mod comparison;
 mod ergonomics;
 mod export;
 mod export_modal;
+mod export_upload;
 mod filter_modal;
 mod finger_modal;
 mod goal;
@@ -39,11 +40,12 @@ mod summary;
 mod text;
 mod wpm;
 
+pub(crate) use backend::comparison_layout;
 pub use backend::{Backend, SessionSettings, Sync};
 pub use page::{AnalyzePage, PageEvent, SPLIT_MIN_WIDTH};
 pub use ports::{
     AnalyzePorts, AnalyzeServices, AnalyzeSettings, Answer, ConditionChange, ConditionError, Data, Filters,
-    Query, SavedCondition, SavedConditions, Scope, StoredSettings, Window,
+    HubRequest, Query, SavedCondition, SavedConditions, Scope, StoredSettings, Window,
 };
 pub use screen::{AnalyzeEvent, AnalyzeScreen};
 pub use state::PaneState;

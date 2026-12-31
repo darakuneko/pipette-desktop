@@ -2,6 +2,9 @@
 //! The single instance on Windows: the running instance serves a named pipe,
 //! which a second start cannot create and connects to instead. The window
 //! brings itself forward (GPUI's activation).
+//!
+//! The pipe's handles are not inherited by the programs this one starts (no
+//! security attributes), so the name is free once this process has ended.
 
 use std::path::Path;
 use std::time::Duration;

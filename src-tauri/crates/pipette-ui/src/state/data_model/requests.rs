@@ -18,7 +18,7 @@ use pipette_keyboard_data::file_export::{ConnectedProtocols, keymap_c_of_file, v
 use pipette_keyboard_data::load_file::{keymap_c_table_for_file, vial_gui_table_for_file};
 use pipette_keyboard_data::vil_file::{VilFile, is_vil_file};
 use pipette_keyboard_stores::{
-    StoreContext, delete_favorite, delete_snapshot, import_favorites, load_snapshot,
+    StoreContext, delete_favorite, delete_snapshot, import_favorites, list_snapshots, load_snapshot,
     read_favorites_for_export, rename_favorite,
 };
 use pipette_services::Services;
@@ -35,7 +35,9 @@ use super::stores::favorite_type;
 use super::typing::{self, Days};
 use crate::data::model::{CloudTarget, Scan};
 use crate::data::{DataAnswer, DataRequest, SaveFormat};
+use crate::pdf::{self, KeymapSheet};
 use crate::picker::entries::EntryKind;
+use crate::state::hub::layouts::LayoutPost;
 use crate::state::hub::outcome;
 use crate::state::hub::replace::HubLink;
 use crate::state::settings_sync;
@@ -105,12 +107,12 @@ async fn choose(cx: &mut AsyncApp) -> Result<Option<PathBuf>, String> {
 
 /// Asks where to save `content` as `name` and writes it there. A dialog
 /// closed without a path writes nothing.
-async fn save_as(cx: &mut AsyncApp, name: String, content: String) -> Result<(), String> {
+async fn save_as(cx: &mut AsyncApp, name: String, content: Vec<u8>) -> Result<(), String> {
     let chosen = cx.update(|cx| cx.prompt_for_new_path(&start_dir(), Some(&name)));
     match chosen.await {
         // The dialog has asked before a file that exists is taken.
         Ok(Ok(Some(path))) => cx
-            .background_spawn(async move { write_user_file(&path, content.as_bytes()) })
+            .background_spawn(async move { write_user_file(&path, &content) })
             .await
             .map_err(|err| err.to_string()),
         Ok(Ok(None)) => Ok(()),
@@ -124,7 +126,7 @@ fn export(
     model: &mut DataModel,
     origin: u64,
     number: u64,
-    build: impl FnOnce(&StoreContext) -> Result<(String, String), String> + Send + 'static,
+    build: impl FnOnce(&StoreContext) -> Result<(String, Vec<u8>), String> + Send + 'static,
     cx: &mut Context<DataModel>,
 ) {
     let stores = model.stores.clone();
@@ -148,12 +150,12 @@ fn favorites_file(
     stores: &StoreContext,
     kind: EntryKind,
     id: Option<&str>,
-) -> Result<(String, String), String> {
+) -> Result<(String, Vec<u8>), String> {
     let ty = favorite_type(kind);
     let bodies = read_favorites_for_export(stores, ty, id).map_err(|err| err.to_string())?;
     let file = build_favorite_export(ty, f64::from(FALLBACK_VIAL_PROTOCOL), &bodies, id.is_some(), now_ms())
         .map_err(|err| err.to_string())?;
-    Ok((file.default_filename, file.content))
+    Ok((file.default_filename, file.content.into_bytes()))
 }
 
 fn save_file(
@@ -162,7 +164,7 @@ fn save_file(
     id: &str,
     format: SaveFormat,
     device: &str,
-) -> Result<(String, String), String> {
+) -> Result<(String, Vec<u8>), String> {
     let text = load_snapshot(stores, uid, id).map_err(|err| err.to_string())?;
     let value = pipette_js_json::parse(&text).map_err(|err| err.to_string())?;
     if !is_vil_file(&value) {
@@ -181,17 +183,48 @@ fn save_file(
             };
             let content =
                 vial_gui_of_file(&file, definition, connected, &table).map_err(|e| e.to_string())?;
-            Ok((name(".vil"), content))
+            Ok((name(".vil"), content.into_bytes()))
         }
         SaveFormat::KeymapC => {
             let table = keymap_c_table_for_file(&file, definition, FALLBACK_VIAL_PROTOCOL)
                 .map_err(|err| err.to_string())?;
             let content = keymap_c_of_file(&file, definition, &table).map_err(|err| err.to_string())?;
-            Ok((name("_keymap.c"), content))
+            Ok((name("_keymap.c"), content.into_bytes()))
         }
-        // The window does not offer it.
-        SaveFormat::Pdf => Err("PDF export is not built".to_owned()),
+        SaveFormat::Pdf => {
+            // Only a save that holds its own definition can be drawn.
+            let sheet = KeymapSheet::of_file(&file, definition, FALLBACK_VIAL_PROTOCOL, device)
+                .map_err(|err| err.to_string())?;
+            Ok((name(".pdf"), pdf::keymap(&sheet, &pdf::stamp_now()).to_bytes()))
+        }
     }
+}
+
+/// The Hub post of the save `id` of the keyboard `uid`, named `device`; only
+/// a save that holds its own definition has one.
+pub(super) fn layout_post(
+    stores: &StoreContext,
+    uid: &str,
+    id: &str,
+    device: &str,
+) -> Result<LayoutPost, String> {
+    let entries = list_snapshots(stores, uid).map_err(|err| err.to_string())?;
+    let entry = entries.iter().find(|e| e.id().is_some_and(|have| have.to_string_lossy() == id));
+    let label = entry.and_then(|e| e.get("label")).and_then(Value::as_str).unwrap_or_default();
+    let text = load_snapshot(stores, uid, id).map_err(|err| err.to_string())?;
+    let value = pipette_js_json::parse(&text).map_err(|err| err.to_string())?;
+    let file = VilFile::from_value(value).map_err(|err| err.to_string())?;
+    if file.is_v1() || file.definition().is_none() {
+        return Err("the save has no definition of its own".to_owned());
+    }
+    let written = |format| {
+        let (_, bytes) = save_file(stores, uid, id, format, device)?;
+        String::from_utf8(bytes).map_err(|err| err.to_string())
+    };
+    let (vil, keymap_c) = (written(SaveFormat::Vil)?, written(SaveFormat::KeymapC)?);
+    let sheet =
+        KeymapSheet::of_file(&file, None, FALLBACK_VIAL_PROTOCOL, device).map_err(|err| err.to_string())?;
+    LayoutPost::new(&file, vil, keymap_c, &sheet, label, device)
 }
 
 /// The favorites of an export file, saved; what was saved before a failure
@@ -261,7 +294,7 @@ fn export_data(model: &mut DataModel, origin: u64, number: u64, cx: &mut Context
         number,
         |stores| {
             let categories = collect_export_categories(stores).map_err(|err| err.to_string())?;
-            Ok((export_default_filename(now_ms()), export_text(categories, now_ms())))
+            Ok((export_default_filename(now_ms()), export_text(categories, now_ms()).into_bytes()))
         },
         cx,
     );

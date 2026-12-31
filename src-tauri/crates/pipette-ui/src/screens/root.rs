@@ -71,6 +71,7 @@ impl RootView {
         let (session, editor) = (state.session.clone(), state.editor.clone());
         let layouts = state.layouts.clone();
         let (appearance, labels) = (state.appearance.clone(), state.labels.clone());
+        let config = state.config.clone();
         let missing = crate::state::missing_label::model(cx);
         let upload = crate::state::hub::confirm::model(cx);
         let selector = cx.new(|cx| DeviceSelector::new(window, cx));
@@ -91,6 +92,7 @@ impl RootView {
             cx.observe(&appearance, |_, _, cx| cx.notify()),
             cx.observe(&labels, |_, _, cx| cx.notify()),
             cx.observe(&missing, |_, _, cx| cx.notify()),
+            cx.observe(&config, |_, _, cx| cx.notify()),
             cx.observe(&upload, |_, _, cx| cx.notify()),
             cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
             cx.observe_global::<Quitting>(|_, cx| cx.notify()),
@@ -160,7 +162,9 @@ impl RootView {
         let overlay = match &snapshot.connection {
             Connection::Connecting { stage, .. } => *stage != ConnectStage::Opening,
             // A cloud download for the keyboard just opened.
-            Connection::Connected { mode: Mode::Device, .. } => snapshot.syncing,
+            Connection::Connected { mode: Mode::Device, .. } => {
+                snapshot.syncing || app_state(cx).layouts.read(cx).upgrading().is_some()
+            }
             _ => false,
         };
         if !overlay {
@@ -249,6 +253,7 @@ impl Render for RootView {
             .child(super::pack_windows::overlay(screen == Screen::Connected, window, cx))
             .child(super::update_window::overlay(window, cx))
             .children(lock_confirm(cx))
+            .children(super::ja_removed::ja_removed_notice(cx))
             .children(missing_label_dialog(&crate::state::missing_label::model(cx), cx))
             .children(file_question(cx))
             .children(upload_confirm(&crate::state::hub::confirm::model(cx), cx))

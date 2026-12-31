@@ -186,3 +186,100 @@ fn a_file_that_cannot_be_read_or_sideloaded_is_reported(cx: &mut TestAppContext)
     rig.choose_file(cx, bad);
     rig.wait(cx, "the sideload error", |rig, cx| rig.exists(cx, "sideload-error-banner"));
 }
+
+/// The bytes of the file a save dialog is answered with.
+fn saved_pdf(rig: &Rig, cx: &mut TestAppContext, path: PathBuf) -> Vec<u8> {
+    rig.wait(cx, "the save dialog", |_, cx| cx.did_prompt_for_new_path());
+    rig.save_as(cx, path.clone());
+    rig.wait(cx, "the PDF", |_, _| path.exists());
+    let written = std::fs::read(path).unwrap();
+    assert!(written.starts_with(b"%PDF-") && written.ends_with(b"%%EOF"));
+    written
+}
+
+fn holds(file: &[u8], text: &str) -> bool {
+    file.windows(text.len()).any(|window| window == text.as_bytes())
+}
+
+#[gpui_kit::test]
+fn the_keymap_and_a_saved_layout_are_written_as_pdf(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    open_save_tab(&rig, cx);
+    rig.click(cx, "layout-store-current-export-pdf");
+    let current = saved_pdf(&rig, cx, out(&rig, "current.pdf"));
+    assert!(holds(&current, "(Layer 0) Tj") && holds(&current, "by Pipette"));
+    assert!(rig.exists(cx, "layout-store-exported"));
+
+    save_as_label(&rig, cx, "one");
+    rig.wait(cx, "the entry", |_, cx| entries(cx).len() == 1);
+    let id = entries(cx)[0].id.clone();
+    rig.click(cx, ElementId::Name(format!("layout-entry-export-{id}-pdf").into()));
+    let saved = saved_pdf(&rig, cx, out(&rig, "saved.pdf"));
+    assert!(holds(&saved, "(Layer 0) Tj"));
+
+    // The Data window draws the save without the keyboard.
+    let uid = rig.snapshot(cx).keyboard.as_ref().unwrap().uid();
+    rig.click(cx, "disconnect-button");
+    rig.wait(cx, "the device list", |rig, cx| rig.exists(cx, "data-button"));
+    rig.click(cx, "data-button");
+    for node in ["nav-local".to_owned(), "nav-local-keyboards".to_owned(), format!("nav-kb-{uid}")] {
+        let node = ElementId::Name(node.into());
+        rig.wait(cx, "the tree", |rig, cx| rig.exists(cx, node.clone()));
+        rig.click(cx, node);
+    }
+    let export = ElementId::Name(format!("layout-store-entry-export-pdf-{id}").into());
+    rig.wait(cx, "the save", |rig, cx| rig.exists(cx, export.clone()));
+    rig.click(cx, export);
+    let drawn = saved_pdf(&rig, cx, out(&rig, "data.pdf"));
+    assert!(holds(&drawn, "(Layer 0) Tj"));
+}
+
+/// A definition with layout options.
+const WITH_OPTIONS: &str = include_str!("../../../../../e2e-tauri/fixtures/e2e_test_001.json");
+
+#[gpui_kit::test]
+fn the_layout_options_are_written_as_pdf(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    cx.update(|cx| drop(app_state(cx).session.read(cx).handle().open_dummy(WITH_OPTIONS.to_owned())));
+    rig.wait(cx, "the keymap", |rig, cx| rig.exists(cx, "primary-pane"));
+    rig.open_menu(cx);
+    for (button, name) in [("layout-pdf-all-button", "all.pdf"), ("layout-pdf-current-button", "options.pdf")]
+    {
+        rig.click(cx, button);
+        let options = saved_pdf(&rig, cx, out(&rig, name));
+        // The header says what the options choose.
+        assert!(holds(&options, "Bottom Section: ") && !holds(&options, "(Layer 0) Tj"), "{name}");
+    }
+}
+
+#[gpui_kit::test]
+fn the_menu_panel_ends_above_an_error_under_the_editor(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    let bad = out(&rig, "bad.vil");
+    std::fs::write(&bad, "{}").unwrap();
+    rig.open_settings(cx);
+    rig.click(cx, "overlay-import-vil");
+    rig.choose_file(cx, bad);
+    rig.wait(cx, "the error", |rig, cx| rig.exists(cx, "file-io-error-banner"));
+    rig.frame(cx);
+    rig.frame(cx);
+    let panel = rig.find(cx, "overlay-panel").bounds();
+    let band = rig.find(cx, "file-io-error-banner").bounds();
+    assert!(panel.bottom() <= band.top(), "{panel:?} over {band:?}");
+}
+
+/// A name is changed on a line under it, not in a boxed field.
+#[gpui_kit::test]
+fn a_saved_layout_is_renamed_on_its_line(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    open_save_tab(&rig, cx);
+    save_as_label(&rig, cx, "Daily");
+    rig.wait(cx, "the entry", |_, cx| !entries(cx).is_empty());
+    let id = entries(cx)[0].id.clone();
+    rig.click(cx, part("label", &id));
+    let field = rig.find(cx, part("rename-input", &id)).bounds();
+    assert_eq!(field.size.height, gpui_kit::px(20.));
+}

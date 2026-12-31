@@ -37,6 +37,12 @@ fn body(
     let handle = scroll_handle(&id, &tab, window, cx);
     let mut content = content.flex().flex_col().px(space(5.)).pb(space(5.));
     content.style().refine(style);
+    // GPUI takes an element without children to be as much content as it has
+    // room, so that its padding would be there to scroll to.
+    let mut children = children;
+    if children.is_empty() {
+        children.push(div().into_any_element());
+    }
     scroll_area(id, &handle, content.children(children))
 }
 

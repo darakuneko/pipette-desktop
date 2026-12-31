@@ -53,10 +53,13 @@ pub struct KeyboardView {
     pub(super) pointer: PointerState,
     /// The shape the keyboard cursor was put on.
     pub(super) cursor: Option<usize>,
+    /// The focus was last taken by a press of the pointer.
+    pub(super) pointer_focus: bool,
     flash_timer: Option<Task<()>>,
     scene_builds: u64,
     pub(super) paints: u64,
     _activation: Subscription,
+    _blur: Subscription,
 }
 
 impl EventEmitter<KeyboardEvent> for KeyboardView {}
@@ -108,6 +111,11 @@ impl KeyboardView {
                 view.cancel_pointer(Some(window), cx);
             }
         });
+        // A focus that comes back by the keys shows the ring again.
+        let blur = cx.on_blur(&focus, window, |view, _, cx| {
+            view.pointer_focus = false;
+            cx.notify();
+        });
         let mut view = Self {
             id: id.into(),
             scene: build_scene(&props),
@@ -119,10 +127,12 @@ impl KeyboardView {
             zoom: 1.,
             pointer: PointerState::default(),
             cursor: None,
+            pointer_focus: false,
             flash_timer: None,
             scene_builds: 1,
             paints: 0,
             _activation: activation,
+            _blur: blur,
         };
         view.schedule_flash(cx);
         view

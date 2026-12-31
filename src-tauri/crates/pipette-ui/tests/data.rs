@@ -127,6 +127,7 @@ fn content(path: &NavPath, stores: &Value) -> Content {
                         label: text(&s["label"]),
                         date: date.clone(),
                         version: s["vilVersion"].as_u64().map(|v| u32::try_from(v).unwrap()),
+                        link: None,
                     })
                     .collect(),
             ),
@@ -293,6 +294,7 @@ impl Owner {
                 match event {
                     DataEvent::Close => calls.push(json!(["close"])),
                     DataEvent::FavoritePost { id, .. } => calls.push(json!(["favoritePost", id])),
+                    DataEvent::LayoutPost { id, .. } => calls.push(json!(["layoutPost", id])),
                     DataEvent::ScanSync => calls.push(json!(["scan"])),
                     DataEvent::Open(path) => {
                         if path == NavPath::Trash {
@@ -476,8 +478,13 @@ fn props_with(content: Content) -> DataProps {
 }
 
 fn saves(uid: &str) -> Content {
-    let row =
-        SaveRow { id: "s1".to_owned(), label: "Daily".to_owned(), date: "d".to_owned(), version: Some(2) };
+    let row = SaveRow {
+        id: "s1".to_owned(),
+        label: "Daily".to_owned(),
+        date: "d".to_owned(),
+        version: Some(2),
+        link: None,
+    };
     Content::Saves { uid: uid.to_owned(), entries: Some(vec![row]) }
 }
 
@@ -634,4 +641,16 @@ fn a_zone_is_named_with_its_offset() {
     assert_eq!(zone_label(Some("America/Sao_Paulo"), -180), "America/Sao_Paulo GMT-3");
     assert_eq!(zone_label(Some("Etc/UTC"), 0), "UTC");
     assert_eq!(zone_label(None, 0), "GMT+0");
+}
+
+/// A name of one word stays whole beside a question that takes the room.
+#[gpui_kit::test]
+fn a_target_of_one_word_is_not_broken_by_the_question(cx: &mut TestAppContext) {
+    let scan = scan(&json!({"favorites": [1]})).expect("a scan");
+    let props = DataProps { sync_enabled: true, scan: Some(scan), ..DataProps::default() };
+    let ui = open(cx, props);
+    ui.change(cx, |view, _, cx| view.open(NavPath::CloudData, cx));
+    ui.press_id(cx, "cloud-data-reset-favorites");
+    let name = ui.with(cx, |window, _| window.find("row-label-Favorite").bounds().size.height);
+    assert_eq!(name, gpui_kit::px(20.), "one line");
 }

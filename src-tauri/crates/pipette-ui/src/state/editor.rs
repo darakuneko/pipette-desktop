@@ -10,15 +10,17 @@ use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Task};
 use pipette_js_json::{Object, Value};
 use pipette_layout::{LayoutOptionValues, MatrixPos, pack_layout_options};
 use pipette_session::{
-    AfterPick, BatchResult, KeyWrite, Keyboard, MaskPart, SetKeysOptions, Slot, Snapshot, after_pick,
-    paste_targets, resolve_keycode,
+    AfterPick, AppSettings, BatchResult, KeyWrite, Keyboard, KeyboardSettings, MaskPart, Mode,
+    SetKeysOptions, SettingsChange, Slot, Snapshot, after_pick, app_defaults, paste_targets, resolve_keycode,
 };
 
+use super::app_state;
 use super::keymap_view::{drawn_slot, layout_options, layout_values, walk};
 use super::labels::QWERTY_LAYOUT;
 use super::session::SessionModel;
 use crate::keyboard::{ClickModifiers, Flash};
 
+mod pack;
 mod popover;
 
 pub use popover::{HistoryStep, PopoverTarget};
@@ -29,6 +31,44 @@ pub struct Selected {
     pub slot: Slot,
     /// The inner rectangle of a tap/hold key.
     pub mask_part: bool,
+}
+
+/// The app's values the settings defaults are read from.
+struct Values(Object);
+
+impl AppSettings for Values {
+    fn get(&self, key: &str) -> Option<Value> {
+        self.0.get(key).cloned()
+    }
+
+    fn set(&self, _: &str, _: Value) -> Result<(), String> {
+        Err("These values are only read".to_owned())
+    }
+}
+
+fn default_values(cx: &App) -> Values {
+    let config = app_state(cx).config.read(cx);
+    let keys = [
+        "defaultKeyboardLayout",
+        "defaultAutoAdvance",
+        "defaultLayerPanelOpen",
+        "defaultBasicViewType",
+        "defaultSplitKeyMode",
+        "defaultQuickSelect",
+    ];
+    let mut values = Object::new();
+    for key in keys {
+        if let Some(value) = config.value(key) {
+            values.insert(key, value.clone());
+        }
+    }
+    Values(values)
+}
+
+/// The settings a keyboard without stored ones starts with.
+fn session_settings(cx: &App) -> Option<Arc<KeyboardSettings>> {
+    let (defaults, new_file) = app_defaults(&default_values(cx));
+    KeyboardSettings::new("", None, &defaults, &new_file).map(Arc::new)
 }
 
 struct PendingLayout {
@@ -71,6 +111,10 @@ pub struct EditorModel {
     layout_pending: Option<PendingLayout>,
     /// The lock waits for the user to confirm that the recording stops.
     lock_confirm: bool,
+    keymap_pack: pack::PackKeymap,
+    /// The settings of a keyboard without stored ones (a dummy, a file without
+    /// an id), for as long as it is open. Nothing of them is written.
+    local_settings: Option<Arc<KeyboardSettings>>,
     _observe: Subscription,
 }
 
@@ -100,6 +144,8 @@ impl EditorModel {
                 single_writes: 0,
                 layout_pending: None,
                 lock_confirm: false,
+                keymap_pack: pack::PackKeymap::default(),
+                local_settings: None,
                 _observe: observe,
             }
         })
@@ -123,6 +169,16 @@ impl EditorModel {
             self.local_layout = QWERTY_LAYOUT.to_owned();
             self.layout_pending = None;
             self.lock_confirm = false;
+            self.keymap_pack.reset();
+            self.local_settings = None;
+        }
+        // A connected keyboard has its settings before it is shown.
+        if self.local_settings.is_none()
+            && snapshot.settings.is_none()
+            && matches!(snapshot.connection.mode(), Some(Mode::Dummy | Mode::PipetteFile))
+        {
+            self.local_settings = session_settings(cx);
+            cx.notify();
         }
         if let Some(keyboard) = &snapshot.keyboard
             && u32::from(self.layer) >= keyboard.layers().max(1)
@@ -185,8 +241,14 @@ impl EditorModel {
 
     fn walk(&self, cx: &App) -> Vec<MatrixPos> {
         let snapshot = self.snapshot(cx);
-        let view_matrix = snapshot.settings.as_ref().and_then(|s| s.prefs.view_matrix.clone());
+        let view_matrix = self.settings(cx).and_then(|s| s.prefs.view_matrix.clone());
         snapshot.keyboard.as_ref().map_or_else(Vec::new, |k| walk(k, view_matrix.as_ref()))
+    }
+
+    /// The open keyboard's settings: the stored ones, else those kept while it
+    /// is open.
+    pub fn settings(&self, cx: &App) -> Option<Arc<KeyboardSettings>> {
+        self.session.read(cx).snapshot().settings.clone().or_else(|| self.local_settings.clone())
     }
 
     pub fn keymap_scale(&self, cx: &App) -> f64 {
@@ -553,12 +615,25 @@ impl EditorModel {
         cx.notify();
     }
 
+    /// Takes a change into the settings that are only kept while the keyboard
+    /// is open.
+    fn patch_local(&mut self, patch: Object, cx: &mut Context<Self>) {
+        let Some(held) = &self.local_settings else { return };
+        let mut changed = KeyboardSettings::clone(held);
+        let (defaults, _) = app_defaults(&default_values(cx));
+        if changed.apply(&SettingsChange::Fields(patch), &defaults).is_some() {
+            self.local_settings = Some(Arc::new(changed));
+            cx.notify();
+        }
+    }
+
     fn patch(&mut self, key: &str, value: Value, cx: &mut Context<Self>) -> bool {
-        let Some(uid) = self.session.read(cx).snapshot().settings.as_ref().map(|s| s.uid.clone()) else {
-            return false;
-        };
         let mut patch = Object::new();
         patch.insert(key, value);
+        let Some(uid) = self.session.read(cx).snapshot().settings.as_ref().map(|s| s.uid.clone()) else {
+            self.patch_local(patch, cx);
+            return false;
+        };
         let ticket = self.session.read(cx).handle().patch_settings(&uid, patch);
         self.run(ticket, cx, |_, result, _| {
             if let Ok(Err(err)) = result {

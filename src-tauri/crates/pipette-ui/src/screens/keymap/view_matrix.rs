@@ -14,7 +14,7 @@ use gpui_kit::{
 };
 use pipette_js_json::Value;
 use pipette_layout::MatrixPos;
-use pipette_session::Snapshot;
+use pipette_session::{KeyboardSettings, Snapshot};
 
 use super::board::layer_props;
 use super::zoom_field::ScaleField;
@@ -53,9 +53,13 @@ pub(super) struct ViewMatrixDialog {
 impl EventEmitter<Closed> for ViewMatrixDialog {}
 
 /// The keyboard's saved map and whether the wires are drawn.
-fn saved(snapshot: &Snapshot) -> (Option<&Value>, bool) {
-    let prefs = snapshot.settings.as_ref().map(|s| &s.prefs);
+fn saved(settings: Option<&KeyboardSettings>) -> (Option<&Value>, bool) {
+    let prefs = settings.map(|s| &s.prefs);
     (prefs.and_then(|p| p.view_matrix.as_ref()), prefs.is_some_and(|p| p.view_matrix_wires))
+}
+
+fn open_settings(cx: &gpui_kit::App) -> Option<Arc<KeyboardSettings>> {
+    app_state(cx).editor.read(cx).settings(cx)
 }
 
 fn save(key: &'static str, value: Value, cx: &mut gpui_kit::App) {
@@ -113,7 +117,8 @@ impl ViewMatrixDialog {
         let pack = labels.update(cx, |labels, _| labels.pack(&layout));
         let editor = editor.read(cx);
         let scale = editor.keymap_scale(cx);
-        let (view_matrix, wires) = saved(&snapshot);
+        let settings = editor.settings(cx);
+        let (view_matrix, wires) = saved(settings.as_deref());
         let cells = effective_cells(view_matrix, &keyboard.layout.keys);
         let title = cx.t("editor.viewMatrix.label");
         let mut props = layer_props(keyboard, editor.layer(), None, pack.as_deref(), scale, title);
@@ -200,12 +205,12 @@ impl ViewMatrixDialog {
     }
 
     fn set_axis(&mut self, axis: Axis, value: u32, cx: &mut Context<Self>) {
-        let snapshot = Arc::clone(app_state(cx).session.read(cx).snapshot());
         let selection: Vec<MatrixPos> = self.selected.iter().map(|&(r, c)| MatrixPos::new(r, c)).collect();
         if selection.is_empty() {
             return;
         }
-        let (view_matrix, _) = saved(&snapshot);
+        let settings = open_settings(cx);
+        let (view_matrix, _) = saved(settings.as_deref());
         save("viewMatrix", with_axis(view_matrix, &selection, axis, value), cx);
     }
 
@@ -220,8 +225,9 @@ impl ViewMatrixDialog {
             (0..count).map(|i| SelectOption::new(i.to_string(), i.to_string())).collect();
         // One selected key shows its place; several may differ.
         let single = (self.selected.len() == 1).then(|| self.selected.first().copied()).flatten();
+        let settings = open_settings(cx);
         let value = single.map(|(row, col)| {
-            let cell = effective_cell(saved(snapshot).0, MatrixPos::new(row, col));
+            let cell = effective_cell(saved(settings.as_deref()).0, MatrixPos::new(row, col));
             match axis {
                 Axis::Row => cell.row,
                 Axis::Col => cell.col,
@@ -252,7 +258,8 @@ impl ViewMatrixDialog {
     }
 
     fn footer(&self, snapshot: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (_, wires) = saved(snapshot);
+        let settings = open_settings(cx);
+        let (_, wires) = saved(settings.as_deref());
         let toggle = Button::new("view-matrix-wires-toggle", cx.t("editor.viewMatrix.wires"))
             .variant(if wires { ButtonVariant::AccentOutlineXs } else { ButtonVariant::OutlineXs })
             .pressed(wires)
@@ -366,21 +373,27 @@ impl Render for ViewMatrixDialog {
             .border_color(cx.palette().edge)
             .child(header);
         let clear = cx.entity().downgrade();
-        let card = Card { id: "view-matrix-pane", layer_label: "".into(), label_color: None, selected: None }
-            .render(
-                &self.board,
-                move |_, window, cx| {
-                    clear
-                        .update(cx, |this, cx| {
-                            this.clear();
-                            this.follow(window, cx);
-                        })
-                        .ok();
-                },
-                None,
-                window,
-                cx,
-            );
+        let card = Card {
+            id: "view-matrix-pane",
+            layer_label: "".into(),
+            label_color: None,
+            selected: None,
+            footer_extra: None,
+        }
+        .render(
+            &self.board,
+            move |_, window, cx| {
+                clear
+                    .update(cx, |this, cx| {
+                        this.clear();
+                        this.follow(window, cx);
+                    })
+                    .ok();
+            },
+            None,
+            window,
+            cx,
+        );
         let zoom = self.zoom_row(cx);
         let body = div()
             .id("view-matrix-body")

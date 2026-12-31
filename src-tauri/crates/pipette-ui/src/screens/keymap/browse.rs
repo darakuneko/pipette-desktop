@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The saved side of the picker's Keyboard tab (`useLayoutPicker.tsx`): the
-//! stored keyboards, their saved layouts, and the layout or file shown to
-//! pick keycodes from. Nothing of it is written to the keyboard.
+//! What the picker's Keyboard tab browses (`useLayoutPicker.tsx`): another
+//! keyboard that is plugged in, the stored keyboards, their saved layouts,
+//! and the keymap shown to pick keycodes from. Nothing of it is written to a
+//! keyboard.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -13,21 +14,24 @@ use pipette_keyboard_data::vil_protocol::vil_for_keyboard;
 use pipette_keyboard_stores::{
     StoreContext, list_snapshots, list_stored_keyboards, load_snapshot, read_pipette_settings,
 };
+use pipette_keycodes::convert_keycode;
 use pipette_layout::{
     EncoderPos, KeyboardDefinition, parse_definition_layout, parse_layout_labels, unpack_layout_options,
     visible_keys,
 };
-use pipette_session::{Keyboard, selectable_keys, sort_by_view_matrix};
+use pipette_session::{Device, Keyboard, ProbeResult, selectable_keys, sort_by_view_matrix};
 
-use super::picker_slot::PickerSlot;
+use super::picker_slot::{PickerSlot, device_key, is_connected};
 use crate::i18n::Translate as _;
 use crate::keyboard::Slot;
-use crate::picker::{EntryRow, KeymapPreview, StoredRow};
+use crate::picker::{EntryRow, KeymapPreview, Probe, StoredRow};
 use crate::state::app_state;
 
 /// What the Keyboard tab shows besides the connected keyboard.
 #[derive(Default)]
 pub(super) struct Browse {
+    /// The read of another keyboard.
+    pub(super) probe: Probe,
     pub(super) stored: Arc<Vec<StoredRow>>,
     /// The stored keyboard whose layouts are listed.
     stored_uid: Option<String>,
@@ -67,46 +71,90 @@ fn preview(text: &str, keyboard: &Keyboard) -> Result<(KeymapPreview, Option<Str
     let (file, _) =
         vil_for_keyboard(&file, keyboard.data.vial_protocol, &keyboard.table).map_err(|_| failed)?;
     let definition = KeyboardDefinition::from_value(file.definition().cloned().ok_or(failed)?);
-    let layout = parse_definition_layout(&definition).map_err(|_| failed)?.layout.ok_or(failed)?;
-    let options = parse_layout_labels(definition.layout_labels());
     let number = |value: Option<&Value>| match value {
         Some(Value::Number(n)) => *n as i64,
         _ => 0,
     };
-    let chosen = unpack_layout_options(number(file.get("layoutOptions")), &options);
-    let keys: Arc<[_]> = visible_keys(&layout.keys, &chosen).into();
     let keymap = file.get("keymap").and_then(Value::as_object);
     let encoders = file.get("encoderLayout").and_then(Value::as_object);
     let layers = derive_layer_count(file.get("keymap").unwrap_or(&Value::Null)) as u32;
-    let mut codes = HashMap::new();
-    for layer in 0..layers {
-        for slot in keys.iter().filter_map(Slot::of) {
-            let code = match slot {
-                Slot::Key(pos) => keymap.and_then(|m| m.get(&format!("{layer},{},{}", pos.row, pos.col))),
-                Slot::Encoder(EncoderPos { index, direction, .. }) => {
-                    encoders.and_then(|m| m.get(&format!("{layer},{index},{direction}")))
-                }
-            };
-            codes.insert((layer, slot), number(code));
-        }
-    }
     let names: Vec<String> = file
         .layer_names()
         .map(|names| names.iter().map(|n| n.as_str().map(str::to_owned).unwrap_or_default()).collect())
         .unwrap_or_default();
-    // A file has no View Matrix of its own here: its keys are in matrix order.
-    let order = sort_by_view_matrix(&selectable_keys(&layout.keys, &chosen), None);
     let name = definition.name().map(str::to_owned).unwrap_or_else(|| "File".to_owned());
+    let chosen = number(file.get("layoutOptions"));
+    let code = |layer: u32, slot: Slot| {
+        number(match slot {
+            Slot::Key(pos) => keymap.and_then(|m| m.get(&format!("{layer},{},{}", pos.row, pos.col))),
+            Slot::Encoder(EncoderPos { index, direction, .. }) => {
+                encoders.and_then(|m| m.get(&format!("{layer},{index},{direction}")))
+            }
+        })
+    };
+    let mut preview = keymap_preview(&definition, chosen, layers, code).ok_or(failed)?;
+    preview.layer_names = Arc::new(names);
+    preview.name = Some(name.into());
     let uid = file.uid();
-    let preview = KeymapPreview {
+    Ok((preview, Some(uid).filter(|uid| !uid.is_empty())))
+}
+
+/// The keys `definition` shows with the layout options `chosen`, each with the
+/// keycode `code` gives for it on each layer.
+fn keymap_preview(
+    definition: &KeyboardDefinition,
+    chosen: i64,
+    layers: u32,
+    code: impl Fn(u32, Slot) -> i64,
+) -> Option<KeymapPreview> {
+    let layout = parse_definition_layout(definition).ok()?.layout?;
+    let options = parse_layout_labels(definition.layout_labels());
+    let chosen = unpack_layout_options(chosen, &options);
+    let keys: Arc<[_]> = visible_keys(&layout.keys, &chosen).into();
+    let mut codes = HashMap::new();
+    for layer in 0..layers {
+        for slot in keys.iter().filter_map(Slot::of) {
+            codes.insert((layer, slot), code(layer, slot));
+        }
+    }
+    // Only the keyboard on screen has a View Matrix here: the others' keys are
+    // in matrix order.
+    let order = sort_by_view_matrix(&selectable_keys(&layout.keys, &chosen), None);
+    Some(KeymapPreview {
         keys,
         codes: Arc::new(codes),
         layers,
-        layer_names: Arc::new(names),
-        name: Some(name.into()),
+        layer_names: Arc::default(),
+        name: None,
         order: order.into(),
+    })
+}
+
+/// The keymap of a keyboard just read, as keycodes of the keyboard on screen.
+fn probed(result: &ProbeResult, keyboard: &Keyboard) -> Option<KeymapPreview> {
+    let definition = KeyboardDefinition::from_value(result.definition.value.clone());
+    let (rows, cols) = (result.rows as usize, result.cols as usize);
+    let (from, to) = (result.vial_protocol, keyboard.data.vial_protocol as i32);
+    let code = |layer: u32, slot: Slot| {
+        let raw = match slot {
+            Slot::Key(pos) => {
+                let (row, col) = (pos.row as usize, pos.col as usize);
+                let index = (layer as usize * rows + row) * cols + col;
+                result.keymap.get(index).filter(|_| row < rows && col < cols).copied()
+            }
+            Slot::Encoder(EncoderPos { index, direction, .. }) => u8::try_from(layer)
+                .ok()
+                .zip(u8::try_from(index).ok())
+                .and_then(|at| result.encoders.get(&at))
+                .and_then(|codes| codes.get(direction as usize))
+                .copied(),
+        };
+        convert_keycode(raw.unwrap_or(0), from, to)
     };
-    Ok((preview, Some(uid).filter(|uid| !uid.is_empty())))
+    let layers = u32::from(result.layers);
+    let mut preview = keymap_preview(&definition, i64::from(result.layout_options), layers, code)?;
+    preview.name = Some(result.name.clone().into());
+    Some(preview)
 }
 
 /// The keymap zoom a stored keyboard's settings keep.
@@ -251,6 +299,7 @@ impl PickerSlot {
             editor.update(cx, |editor, cx| editor.clear_picked(cx));
         }
         self.browse.error = None;
+        self.browse.probe = Probe::Idle;
         self.browsed(window, cx);
     }
 
@@ -328,8 +377,59 @@ impl PickerSlot {
         self.browsed(window, cx);
     }
 
-    pub(super) fn device_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the keymap of the keyboard `id` of the device list: the one on
+    /// screen as it is, another one once it was read.
+    pub(super) fn device_chosen(&mut self, id: &SharedString, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_loaded(window, cx);
+        let snapshot = Arc::clone(app_state(cx).session.read(cx).snapshot());
+        let found = snapshot.devices.iter().find(|device| device_key(device) == *id);
+        if let Some(device) = found.filter(|device| !is_connected(&snapshot, device)) {
+            self.probe(device.clone(), window, cx);
+        }
+    }
+
+    fn probe(&mut self, device: Device, window: &mut Window, cx: &mut Context<Self>) {
+        let session = app_state(cx).session.read(cx);
+        let generation = session.snapshot().generation;
+        let Some(keyboard) = session.snapshot().keyboard.clone() else { return };
+        let ticket = session.commands().probe(device);
+        let stores = app_state(cx).backend().services.stores.clone();
+        let request = self.browse.request;
+        self.browse.probe = Probe::Probing;
+        self.browsed(window, cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let result = ticket.await;
+            let read = cx.background_spawn(async move {
+                let result = result
+                    .map_err(|err| err.to_string())
+                    .and_then(|read| read.map_err(|err| err.to_string()))?;
+                let preview = probed(&result, &keyboard).ok_or("its definition has no layout")?;
+                let uid = Some(result.uid.clone()).filter(|uid| !uid.is_empty());
+                let scale = uid.as_deref().and_then(|uid| saved_scale(&stores, uid));
+                Ok::<_, String>(Loaded { preview, uid, scale })
+            });
+            let read = read.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let now = app_state(cx).session.read(cx).snapshot().generation;
+                if this.browse.request != request || now != generation {
+                    return;
+                }
+                match read {
+                    Ok(loaded) => {
+                        this.browse.probe = Probe::Idle;
+                        this.browse.loaded = Some(loaded);
+                        let editor = app_state(cx).editor.clone();
+                        editor.update(cx, |editor, cx| editor.clear_picked(cx));
+                    }
+                    Err(err) => {
+                        log::warn!("The keyboard could not be read: {err}");
+                        this.browse.probe = Probe::Error;
+                    }
+                }
+                this.browsed(window, cx);
+            });
+        })
+        .detach();
     }
 
     /// The zoom of the keyboard shown, kept in its settings.

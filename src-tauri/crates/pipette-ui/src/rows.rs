@@ -8,7 +8,7 @@ use gpui_kit::{
     Styled, TestSupportExt as _, Window, div,
 };
 
-use crate::components::{Button, ButtonVariant, RemStyled as _};
+use crate::components::{Button, ButtonVariant, RemStyled as _, keeping_words};
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS, TEXT_SM, TEXT_XS, space};
 use crate::theme::ActivePalette as _;
@@ -93,7 +93,7 @@ impl ConfirmRow {
             .when(self.bordered, |this| {
                 this.px(space(3.)).py(space(2.)).rounded(RADIUS).border_rem(1.).border_color(palette.edge)
             })
-            .child(div().min_w_0().child(self.label))
+            .child(self.label)
             .child(actions)
             .into_any_element()
     }
@@ -102,7 +102,9 @@ impl ConfirmRow {
 /// A row's name; a file's name is cut off instead of wrapping.
 pub(crate) fn row_label(text: SharedString, truncate: bool, cx: &App) -> AnyElement {
     text_sm()
-        .when(truncate, |this| this.truncate())
+        .id(SharedString::from(format!("row-label-{text}")))
+        .test_support()
+        .map(|this| if truncate { this.min_w_0().truncate() } else { keeping_words(this, &text) })
         .text_color(cx.palette().content)
         .child(text)
         .into_any_element()

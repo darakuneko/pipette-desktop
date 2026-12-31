@@ -5,19 +5,25 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod analyze;
+mod analyze_hub;
 mod appearance;
 mod dialogs;
 mod favorite_hub;
 mod favorites;
+mod file_tab;
 mod hub;
 mod keymap;
+mod keymap_apply;
 mod layout_faults;
+mod layout_hub;
 mod layouts;
 mod lifecycle;
 mod lighting;
 // The MCP bridge is asked on its Unix socket.
+mod device_list;
 #[cfg(unix)]
 mod mcp;
+mod migration;
 mod os;
 mod packs;
 mod popover;

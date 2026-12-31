@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Menu panel below its button (KeycodesOverlayPanel.tsx): the layout
 //! options, the Save tab and the settings tab, where only the Key Tester is
-//! missing. PDF export of the layouts is not built yet, so its buttons take no
-//! click.
+//! missing.
 
 use std::sync::Arc;
 
@@ -184,8 +183,14 @@ impl LayoutPanel {
     /// The layout PDF buttons under the options.
     fn pdf_footer(cx: &gpui_kit::App) -> AnyElement {
         let palette = cx.palette();
-        let button = |id: &'static str, key: &str| {
-            Button::new(id, cx.t(key)).variant(ButtonVariant::StatusBarInactive).disabled(true)
+        let busy = app_state(cx).layouts.read(cx).busy();
+        let button = |id: &'static str, key: &str, all: bool| {
+            Button::new(id, cx.t(key)).variant(ButtonVariant::StatusBarInactive).disabled(busy).on_click(
+                move |_, _, cx| {
+                    let layouts = app_state(cx).layouts.clone();
+                    layouts.update(cx, |layouts, cx| layouts.export_layout_pdf(all, cx));
+                },
+            )
         };
         div()
             .flex()
@@ -203,8 +208,8 @@ impl LayoutPanel {
                     .text_color(palette.content_muted)
                     .child(cx.t("layout.pdfFooterLabel")),
             )
-            .child(button("layout-pdf-all-button", "layout.exportAllPdf"))
-            .child(button("layout-pdf-current-button", "layout.exportCurrentPdf"))
+            .child(button("layout-pdf-all-button", "layout.exportAllPdf", true))
+            .child(button("layout-pdf-current-button", "layout.exportCurrentPdf", false))
             .into_any_element()
     }
 
@@ -295,7 +300,7 @@ impl LayoutPanel {
             })
             .into_any_element();
         let mut rows = vec![zoom, auto];
-        let settings = state.session.read(cx).snapshot().settings.clone();
+        let settings = editor.read(cx).settings(cx);
         if let Some(settings) = settings {
             let prefs = &settings.prefs;
             let (preview, quick_select, wires) =
@@ -436,7 +441,7 @@ impl Render for LayoutPanel {
     }
 }
 
-/// The keyboard's settings, which a definition alone may not have.
+/// The open keyboard's settings.
 fn state_settings(cx: &gpui_kit::App) -> Option<Arc<KeyboardSettings>> {
-    app_state(cx).session.read(cx).snapshot().settings.clone()
+    app_state(cx).editor.read(cx).settings(cx)
 }

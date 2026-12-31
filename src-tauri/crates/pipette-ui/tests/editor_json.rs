@@ -7,6 +7,7 @@ mod common;
 mod picker_support;
 
 use gpui_kit::prelude::*;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, Window};
 use picker_support::{Fixture, Shown, show, table};
 use pipette_keyboard_data::MacroAction;
@@ -243,4 +244,16 @@ fn escape_closes_from_the_text_and_export_gives_it(cx: &mut TestAppContext) {
     replace(cx, &ui, "[]");
     ui.press(cx, "escape");
     assert_eq!(ui.take(cx), [JsonDialogEvent::Close]);
+}
+
+/// Export and Cancel have the look of a list's export and import
+/// (`px-4 py-2 text-sm`, in the content's colour), not that of a faint
+/// secondary button.
+#[gpui_kit::test]
+fn export_and_cancel_are_full_buttons(cx: &mut TestAppContext) {
+    let ui = open(cx);
+    for id in ["json-editor-export", "json-editor-cancel"] {
+        let height = ui.with(cx, |window, _| window.find(id).bounds().size.height);
+        assert_eq!(height, gpui_kit::px(38.), "{id}");
+    }
 }

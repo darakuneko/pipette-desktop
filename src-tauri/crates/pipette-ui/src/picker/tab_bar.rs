@@ -18,7 +18,7 @@ use super::content::visible_tabs;
 use super::tab_order::{KEYBOARD_TAB, move_visible, resolve_full_order};
 use super::view::{Picker, PickerEvent, PickerProps};
 use crate::assets::IconName;
-use crate::components::{IconButton, RemStyled as _, Tooltip, modal_count};
+use crate::components::{IconButton, RemStyled as _, Tooltip, focus_ring, modal_count};
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{LINE_XS, RADIUS, RADIUS_LG, TEXT_XS, rem, space};
 use crate::theme::{ActivePalette as _, color::with_alpha};
@@ -246,7 +246,7 @@ impl Picker {
         self.reorder.press = Some(Press { at: event.position, _timer: timer });
     }
 
-    fn tab_button(&mut self, id: &str, cx: &mut Context<Self>) -> AnyElement {
+    fn tab_button(&mut self, id: &str, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.palette();
         let focus = self.tab_focus(id, cx);
         let active = self.tab().as_ref() == id;
@@ -268,7 +268,7 @@ impl Picker {
             .role(Role::Tab)
             .aria_label(label.clone())
             .aria_selected(active)
-            .track_focus(&focus.tab_stop(true).tab_index(0))
+            .track_focus(&focus.clone().tab_stop(true).tab_index(0))
             .relative()
             .flex_none()
             .cursor_pointer()
@@ -284,6 +284,7 @@ impl Picker {
             .when_some(shift_hint, |this, keys| this.aria_keyshortcuts(keys))
             .when(!active, |this| this.hover(move |style| style.text_color(hover_color)))
             .child(label.clone())
+            .children(focus_ring(&focus, 0., window, cx))
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 // The release does not reach a listener after this one.
@@ -347,10 +348,10 @@ impl Picker {
         button.test_support().into_any_element()
     }
 
-    pub(super) fn tab_bar(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn tab_bar(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.palette();
         let ids = self.tabs();
-        let tabs: Vec<AnyElement> = ids.iter().map(|id| self.tab_button(id, cx)).collect();
+        let tabs: Vec<AnyElement> = ids.iter().map(|id| self.tab_button(id, window, cx)).collect();
         let close = self.props.closable.then(|| {
             let this = cx.entity().downgrade();
             div().ml_auto().flex().flex_shrink_0().items_center().py(space(1.5)).child(

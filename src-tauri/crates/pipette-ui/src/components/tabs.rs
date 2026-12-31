@@ -13,7 +13,7 @@ use gpui_kit::{
     prelude::*,
 };
 
-use super::{RemStyled as _, focus_ring, keyed_focus};
+use super::{RemStyled as _, focus_ring, keeping_words, keyed_focus};
 use crate::metrics::{LINE_SM, LINE_XS, TEXT_SM, TEXT_XS, space};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
@@ -112,7 +112,7 @@ impl RenderOnce for TabBar {
                     .aria_selected(active)
                     .relative()
                     .flex()
-                    .min_w_0()
+                    .map(|this| keeping_words(this, &label))
                     .cursor_pointer()
                     .text_color(text)
                     .font_weight(weight)

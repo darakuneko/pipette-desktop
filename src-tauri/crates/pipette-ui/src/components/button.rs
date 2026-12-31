@@ -12,7 +12,7 @@ use gpui_kit::{
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div, prelude::*,
 };
 
-use super::{Icon, RemStyled as _, focus_ring, keyed_focus};
+use super::{Icon, RemStyled as _, focus_ring, keeping_words, keyed_focus};
 use crate::assets::IconName;
 use crate::metrics::{ICON_SM, rem, space};
 use crate::theme::{ActivePalette as _, Palette, color::with_alpha};
@@ -406,7 +406,7 @@ impl RenderOnce for Button {
             .accessibility_label(self.name)
             .relative()
             .flex()
-            .min_w_0()
+            .map(|this| keeping_words(this, self.label.as_deref().unwrap_or_default()))
             .gap(space(1.))
             .when(look.nowrap, |this| this.whitespace_nowrap().flex_shrink_0())
             .px(rem(look.pad_x))

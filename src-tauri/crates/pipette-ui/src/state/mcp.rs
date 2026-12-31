@@ -31,7 +31,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
 use super::{APP_VERSION, Inbound, app_state, reveal};
-use crate::i18n::Catalog;
+use crate::pdf::{self, KeymapSheet};
 
 /// The app config keys of the integration.
 const ENABLED: &str = "mcpEnabled";
@@ -425,16 +425,26 @@ impl McpModel {
     }
 
     fn export(&mut self, export: Export, answer: oneshot::Sender<Exported>, cx: &mut Context<Self>) {
-        let (Some(text), format) = (export.text, export.format) else {
-            // The PDF is not drawn yet.
-            let why = Catalog::english().t("error.exportPdfFailed", &Default::default());
-            let _ = answer.send(Exported::Failed(why));
-            return;
-        };
+        let format = export.format;
         let suffix = match format {
             ExportFormat::KeymapC => "_keymap.c",
             ExportFormat::Pdf => ".pdf",
             ExportFormat::Vil => ".vil",
+        };
+        let bytes = match (export.text, format) {
+            (Some(text), _) => text.into_bytes(),
+            (None, ExportFormat::Pdf) => {
+                let keyboard = &export.keyboard;
+                // The tool names the file `{device}_current`.
+                let device = export.file_name.strip_suffix("_current").unwrap_or(&export.file_name);
+                let sheet =
+                    KeymapSheet::of_keyboard(&keyboard.data, &keyboard.layout.keys, &keyboard.table, device);
+                pdf::keymap(&sheet, &pdf::stamp_now()).to_bytes()
+            }
+            (None, _) => {
+                let _ = answer.send(Exported::Failed("there is nothing to write".to_owned()));
+                return;
+            }
         };
         let name = format!("{}{suffix}", sanitize_filename(&export.file_name));
         reveal_later(cx);
@@ -444,7 +454,7 @@ impl McpModel {
             let exported = match chosen.await {
                 // The dialog has asked before a file that exists is taken.
                 Ok(Ok(Some(path))) => {
-                    let write = move || match write_user_file(&path, text.as_bytes()) {
+                    let write = move || match write_user_file(&path, &bytes) {
                         Ok(()) => Exported::Saved(Some(path.to_string_lossy().into_owned())),
                         Err(err) => Exported::Failed(err.to_string()),
                     };

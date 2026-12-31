@@ -201,6 +201,8 @@ fn the_view_only_mode_shows_a_menu_on_a_click(cx: &mut TestAppContext) {
     assert!(!fixture.exists(cx, "typing-view-menu"));
     fixture.click(cx, "typing-view-only");
     assert!(fixture.exists(cx, "typing-view-menu"));
+    // Listed where it does nothing too.
+    assert!(fixture.exists(cx, "typing-view-opacity"));
     fixture.keys(cx, "escape");
     assert!(!fixture.exists(cx, "typing-view-menu"));
     fixture.click(cx, "typing-view-only");

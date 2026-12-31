@@ -11,7 +11,7 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::*,
 };
 
-use super::{Icon, RemStyled as _, focus_ring, keyed_focus};
+use super::{Icon, RemStyled as _, focus_ring, keeping_words, keyed_focus};
 use crate::assets::IconName;
 use crate::metrics::{LINE_SM, RADIUS, RADIUS_PX, TEXT_SM, rem, space};
 use crate::theme::ActivePalette as _;
@@ -106,7 +106,7 @@ impl RenderOnce for Checkbox {
             .accessibility_label(self.label.clone())
             .when_some(self.description, |this, text| this.aria_description(text))
             .flex()
-            .min_w_0()
+            .map(|this| keeping_words(this, &self.label))
             .items_center()
             .gap(space(1.5))
             .rounded(RADIUS)

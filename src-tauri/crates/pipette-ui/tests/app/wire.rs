@@ -17,6 +17,8 @@ pub const ROWS: usize = 5;
 pub const COLS: usize = 14;
 
 const PATH: &[u8] = b"/dev/hidraw-test";
+/// A second keyboard, which answers as the first does.
+const TWIN_PATH: &[u8] = b"/dev/hidraw-twin";
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -41,6 +43,8 @@ pub enum Fault {
 pub struct Plug {
     device: Mutex<VirtualDevice>,
     listed: AtomicBool,
+    /// Whether a second keyboard is listed beside it.
+    twin: AtomicBool,
     fault: Mutex<Fault>,
     /// How long every answer takes.
     delay: Mutex<Duration>,
@@ -62,10 +66,16 @@ pub struct Plug {
     fail_once: Mutex<Option<Vec<u8>>>,
     /// Unplugged when this many more keycode writes were taken.
     unplug_after: Mutex<Option<usize>>,
+    /// The keycodes of an encoder on every layer, for a keyboard with one:
+    /// clockwise and counterclockwise by layer.
+    encoder: Mutex<Option<BTreeMap<u8, [u16; 2]>>>,
 }
 
 /// The virtual keyboard's definition with a backlight and underglow.
 const WITH_QMK_LIGHTING: &[u8] = include_bytes!("qmk-lighting.lzma");
+
+/// The virtual keyboard's definition with one encoder.
+const WITH_ENCODER: &[u8] = include_bytes!("encoder.lzma");
 
 /// The sub commands of the QMK settings.
 pub const QMK_GET: u8 = 0x0a;
@@ -79,6 +89,7 @@ impl Plug {
         Arc::new(Self {
             device: Mutex::new(VirtualDevice::new()),
             listed: AtomicBool::new(true),
+            twin: AtomicBool::new(false),
             fault: Mutex::default(),
             delay: Mutex::default(),
             write_delay: Mutex::default(),
@@ -89,6 +100,7 @@ impl Plug {
             qmk_lighting: Mutex::default(),
             fail_once: Mutex::default(),
             unplug_after: Mutex::default(),
+            encoder: Mutex::default(),
         })
     }
 
@@ -142,6 +154,18 @@ impl Plug {
         self.holding.store(hold, Ordering::SeqCst);
     }
 
+    /// Gives the keyboard an encoder holding `codes` on every layer, from its
+    /// next connection. The virtual keyboard has none, so this wire answers
+    /// for it.
+    pub fn with_encoder(&self, codes: [u16; 2]) {
+        *lock(&self.encoder) = Some((0..16).map(|layer| (layer, codes)).collect());
+    }
+
+    /// The keycodes of the encoder on `layer`.
+    pub fn encoder(&self, layer: u8) -> [u16; 2] {
+        lock(&self.encoder).as_ref().and_then(|e| e.get(&layer).copied()).unwrap_or_default()
+    }
+
     /// Gives the keyboard layout options, from its next connection.
     pub fn with_layout_options(&self) {
         self.options.store(true, Ordering::SeqCst);
@@ -170,6 +194,11 @@ impl Plug {
     /// Pulls the keyboard out at the keycode write after `writes` more.
     pub fn unplug_after(&self, writes: usize) {
         *lock(&self.unplug_after) = Some(writes);
+    }
+
+    /// Plugs a second keyboard in or pulls it out.
+    pub fn set_twin(&self, plugged: bool) {
+        self.twin.store(plugged, Ordering::SeqCst);
     }
 
     pub fn unplug(&self) {
@@ -277,6 +306,9 @@ impl HidHandle for Handle {
                 serve_definition(WITH_OPTIONS, &request, answer);
             }
         }
+        if let Some(encoder) = lock(&self.plug.encoder).as_mut() {
+            serve_encoder(encoder, &request, &mut answer);
+        }
         if let Some(values) = lock(&self.plug.qmk_lighting).as_mut() {
             serve_lighting(values, &request, &mut answer);
         }
@@ -300,23 +332,51 @@ impl HidBackend for Wire {
         if !self.0.listed.load(Ordering::SeqCst) {
             return Ok(Vec::new());
         }
-        Ok(vec![RawDeviceInfo {
-            path: CString::new(PATH).unwrap(),
+        let device = |path: &[u8], product: &str| RawDeviceInfo {
+            path: CString::new(path).unwrap(),
             vendor_id: 0x7a79,
             product_id: 0xf063,
             serial_number: Some("vial:f64c2b3c".into()),
-            product: Some("Virtual Keyboard".into()),
-        }])
+            product: Some(product.into()),
+        };
+        let mut listed = vec![device(PATH, "Virtual Keyboard")];
+        if self.0.twin.load(Ordering::SeqCst) {
+            listed.push(device(TWIN_PATH, "Second Keyboard"));
+        }
+        Ok(listed)
     }
 
     fn open_path(&self, path: &CString) -> Result<Arc<dyn HidHandle>, HidError> {
         let refused = *lock(&self.0.fault) == Fault::NoOpen;
-        if refused || path.as_bytes() != PATH || !self.0.listed.load(Ordering::SeqCst) {
+        let listed =
+            path.as_bytes() == PATH || path.as_bytes() == TWIN_PATH && self.0.twin.load(Ordering::SeqCst);
+        if refused || !listed || !self.0.listed.load(Ordering::SeqCst) {
             return Err(HidError::NotOpen);
         }
         lock(&self.0.device).open();
         Ok(Arc::new(Handle { plug: Arc::clone(&self.0), answer: Mutex::new(None) }))
     }
+}
+
+/// Answers the definition with an encoder, and reads (0xfe 0x03) and writes
+/// (0xfe 0x04) it.
+fn serve_encoder(encoder: &mut BTreeMap<u8, [u16; 2]>, request: &Report, answer: &mut Option<Report>) {
+    if request[0] != 0xfe {
+        return;
+    }
+    let mut reply = answer.unwrap_or_default();
+    serve_definition(WITH_ENCODER, request, &mut reply);
+    let codes = encoder.entry(request[2]).or_default();
+    match request[1] {
+        0x03 => {
+            reply = Report::default();
+            reply[..2].copy_from_slice(&codes[0].to_be_bytes());
+            reply[2..4].copy_from_slice(&codes[1].to_be_bytes());
+        }
+        0x04 => codes[usize::from(request[4] & 1)] = u16::from_be_bytes([request[5], request[6]]),
+        _ => {}
+    }
+    *answer = Some(reply);
 }
 
 /// Answers the definition's size (0xfe 0x01) and blocks (0xfe 0x02) with

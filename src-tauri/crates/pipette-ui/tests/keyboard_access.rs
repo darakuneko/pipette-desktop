@@ -258,3 +258,26 @@ fn a_screen_reader_keeps_the_keys_and_finds_every_action(cx: &mut TestAppContext
     assert_eq!(label(cx, "key-edit", masked), None);
     assert_eq!(label(cx, "key-inner", masked), None);
 }
+
+/// A click gives the keyboard the focus, and a key pressed after it (Escape,
+/// Undo) must not draw the ring there, which would read as a selected key.
+#[gpui_kit::test]
+fn the_keys_after_a_click_draw_no_ring(cx: &mut TestAppContext) {
+    init(cx);
+    let kb = Kb::open(cx, props());
+    let ringed = |cx: &mut TestAppContext| {
+        let view = kb.view(cx);
+        kb.ui.with(cx, |window, cx| view.read(cx).ringed(window))
+    };
+    let at = kb.at(cx, PLAIN, Part::Outer);
+    kb.click(cx, at);
+    kb.ui.press(cx, "escape");
+    assert!(!ringed(cx));
+    // The arrows move the cursor, which shows where it is.
+    kb.ui.press(cx, "right");
+    assert!(ringed(cx));
+    // A press of the pointer takes it off again.
+    kb.click(cx, at);
+    kb.ui.press(cx, "escape");
+    assert!(!ringed(cx));
+}

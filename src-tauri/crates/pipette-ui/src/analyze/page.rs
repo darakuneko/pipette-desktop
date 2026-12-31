@@ -11,11 +11,12 @@ use gpui_kit::{
 use pipette_analyze::layout_comparison::skip_warning;
 use pipette_analyze::tapping_term::ConnectedTappingTerm;
 
-use super::ports::AnalyzePorts;
+use super::ports::{AnalyzePorts, HubRequest};
 use super::screen::{AnalyzeEvent, AnalyzeScreen};
 use crate::components::{Button, ButtonVariant, RemStyled as _, Tooltip};
 use crate::i18n::{Translate as _, catalog};
 use crate::metrics::{REM_PX, TEXT_XS, space};
+use crate::state::hub::analyze::AnalyzeRows;
 use crate::theme::ActivePalette as _;
 
 /// The narrowest window the two panes fit side by side in, in design pixels.
@@ -26,6 +27,7 @@ pub enum PageEvent {
     Back,
     /// The typing test was asked to show the run's keystroke timeline.
     OpenRunTimeline(String),
+    Hub(HubRequest),
 }
 
 /// A pane with what the page hears from it.
@@ -39,6 +41,8 @@ pub struct AnalyzePage {
     /// The keyboard of the second pane, kept while it is closed.
     second_uid: Option<String>,
     connected: Option<(String, ConnectedTappingTerm)>,
+    /// What both panes show of the Hub.
+    hub: Option<AnalyzeRows>,
 }
 
 impl EventEmitter<PageEvent> for AnalyzePage {}
@@ -53,16 +57,16 @@ impl AnalyzePage {
     ) -> Self {
         let pane = cx.new(|cx| AnalyzeScreen::new(uid, ports.clone(), window, cx));
         let first = Self::follow(pane, cx);
-        Self { ports, first, second: None, split: false, second_uid: None, connected: None }
+        Self { ports, first, second: None, split: false, second_uid: None, connected: None, hub: None }
     }
 
     /// The footer is drawn from what the panes show.
     fn follow(pane: Entity<AnalyzeScreen>, cx: &mut Context<Self>) -> Pane {
         let observed = cx.observe(&pane, |_, _, cx| cx.notify());
-        let asked = cx.subscribe(&pane, |_, _, event: &AnalyzeEvent, cx| {
-            if let AnalyzeEvent::OpenRunTimeline(run_id) = event {
-                cx.emit(PageEvent::OpenRunTimeline(run_id.clone()));
-            }
+        let asked = cx.subscribe(&pane, |_, _, event: &AnalyzeEvent, cx| match event {
+            AnalyzeEvent::OpenRunTimeline(run_id) => cx.emit(PageEvent::OpenRunTimeline(run_id.clone())),
+            AnalyzeEvent::Hub(request) => cx.emit(PageEvent::Hub(request.clone())),
+            AnalyzeEvent::Keyboard(_) => {}
         });
         (pane, [observed, asked])
     }
@@ -80,6 +84,18 @@ impl AnalyzePage {
 
     pub fn second_pane(&self) -> Option<&Entity<AnalyzeScreen>> {
         self.second.as_ref().map(|(pane, _)| pane)
+    }
+
+    /// How the Hub actions on saved conditions stand, for both panes.
+    pub fn set_hub(&mut self, hub: Option<AnalyzeRows>, cx: &mut Context<Self>) {
+        if self.hub == hub {
+            return;
+        }
+        self.hub = hub;
+        for (pane, _) in std::iter::once(&self.first).chain(&self.second) {
+            let hub = self.hub.clone();
+            pane.update(cx, |pane, cx| pane.set_hub(hub, cx));
+        }
     }
 
     /// The TAPPING_TERM of the connected keyboard, for both panes.
@@ -112,9 +128,11 @@ impl AnalyzePage {
             let uid = self.second_uid.clone();
             let ports = self.ports.clone();
             let connected = self.connected.clone();
+            let hub = self.hub.clone();
             let pane = cx.new(|cx| {
                 let mut pane = AnalyzeScreen::compare(uid, ports, window, cx);
                 pane.set_connected_term(connected, window, cx);
+                pane.set_hub(hub, cx);
                 pane
             });
             self.second = Some(Self::follow(pane, cx));

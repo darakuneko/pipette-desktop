@@ -399,7 +399,9 @@ impl Core {
     /// Reads another keyboard for the layout picker, between two operations
     /// of the open one.
     pub(crate) fn probe(&mut self, device: Device, reply: Reply<EditResult<Box<ProbeResult>>>) {
-        if !self.live() {
+        // The other keyboard is read on a handle of its own, so a dummy or
+        // file keyboard on screen will do as well.
+        if self.mode().is_none() {
             reply.send(Err(EditError::NotSupported));
             return;
         }

@@ -308,7 +308,7 @@ impl SavedConditions for Stub {
                 list.retain(|(entry, _)| Some(&entry.id) != replace.as_ref());
                 let id = format!("saved-{}", lock(&self.changes).len());
                 let saved_at = "2026-10-19T02:49:00.000Z".to_owned();
-                list.insert(0, (SavedCondition { id, label, summary, saved_at }, json));
+                list.insert(0, (SavedCondition { id, label, summary, saved_at, link: None }, json));
             }
             ConditionChange::Rename { id, label } => {
                 for (entry, _) in list.iter_mut().filter(|(entry, _)| entry.id == id) {

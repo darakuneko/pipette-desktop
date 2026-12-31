@@ -11,7 +11,7 @@ use super::DeviceSelector;
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_XS, TEXT_XS, space};
 use crate::screens::settings_windows::{Closed, DataHost, Place, SettingsHost};
-use crate::settings::sync::SyncState;
+use crate::screens::status_bar::sync_color;
 use crate::state::settings_sync;
 use crate::theme::ActivePalette as _;
 
@@ -67,13 +67,7 @@ impl DeviceSelector {
         let model = settings_sync::existing(cx)?;
         let state = model.read(cx).data(cx).state;
         let palette = cx.palette();
-        let color = match state {
-            SyncState::None => return None,
-            SyncState::Pending => palette.pending,
-            SyncState::Syncing | SyncState::Partial => palette.warning,
-            SyncState::Synced => palette.accent,
-            SyncState::Error => palette.danger,
-        };
+        let color = sync_color(state, &palette)?;
         let text = cx.t(&format!("statusBar.sync.{}", state.id()));
         Some(
             div()

@@ -2,6 +2,8 @@
 //! What the screen is given: the data it reads ([`AnalyzeServices`]), where
 //! its settings go ([`AnalyzeSettings`]) and the local clock.
 
+use crate::state::hub::analyze::AnalyzePost;
+use crate::state::hub::replace::HubLink;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -251,6 +253,30 @@ pub struct SavedCondition {
     /// The conditions it holds, in words; empty when none were written.
     pub summary: String,
     pub saved_at: String,
+    /// Its post on the Hub.
+    pub link: Option<HubLink>,
+}
+
+/// What the page asks of the Hub.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HubRequest {
+    /// A new post of the condition `id`, or with `current` the update of the
+    /// one it links.
+    Publish {
+        uid: String,
+        id: String,
+        post: Box<AnalyzePost>,
+        current: Option<HubLink>,
+    },
+    Remove {
+        uid: String,
+        id: String,
+    },
+    /// A condition that linked `link` was deleted.
+    Deleted {
+        uid: String,
+        link: HubLink,
+    },
 }
 
 /// Why a saved condition could not be read or written.

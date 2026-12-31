@@ -164,6 +164,7 @@ impl KeyboardView {
         if event.button != MouseButton::Left {
             return;
         }
+        self.pointer_focus = true;
         // A drag still running here lost its release.
         self.cancel_drag(window, cx);
         self.pointer.swallow = false;

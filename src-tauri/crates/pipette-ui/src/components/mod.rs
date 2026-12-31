@@ -12,6 +12,7 @@ mod cached;
 mod card;
 mod checkbox;
 mod confirm_button;
+mod confirm_flash;
 mod describe;
 mod disclosure_row;
 mod floating;
@@ -44,6 +45,7 @@ pub use cached::cached_view;
 pub(crate) use card::Card;
 pub use checkbox::Checkbox;
 pub use confirm_button::{ConfirmAction, ConfirmButton};
+pub(crate) use confirm_flash::Confirmed;
 pub use describe::Describe;
 pub use disclosure_row::DisclosureRow;
 pub use hover_bubble::HoverBubble;
@@ -57,12 +59,12 @@ pub use modal_parts::{ModalBody, ModalFooter, TabPanel};
 pub use number_input::{NumberEvent, NumberInput, NumberState, new_number_state};
 pub use popover::{Popover, PopoverAlign, PopoverSide};
 pub use row_list::{ListRow, RowList};
-pub(crate) use scroll::with_scrollbar;
+pub(crate) use scroll::{sideways, with_scrollbar};
 pub use select::{ListSide, Select, SelectKind};
 pub use select_options::{SelectOption, SelectOptions, SelectTag};
 pub use slider::{Slider, SliderEvent, SliderState, SliderValue, new_slider_state};
 pub use tabs::{TabBar, TabStyle};
-pub use text_input::{TextInput, new_input_state};
+pub use text_input::{NameInput, TextInput, new_input_state};
 pub use textarea::{TextArea, new_textarea_state};
 pub use toggle::Toggle;
 pub use toggle_row::ToggleRow;
@@ -71,8 +73,8 @@ pub use tooltip::{Placed, Side, Tooltip, TooltipAlign, bubble_position};
 use std::sync::Arc;
 
 use gpui_kit::{
-    AbsoluteLength, App, Context, ElementId, Entity, FocusHandle, IntoElement, SharedString, Styled, Window,
-    div,
+    AbsoluteLength, App, Context, ElementId, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    SharedString, Styled, TestSupportExt as _, Window, div,
 };
 
 use crate::metrics::rem;
@@ -125,6 +127,20 @@ pub fn child_id(id: &ElementId, name: impl Into<SharedString>) -> ElementId {
     ElementId::NamedChild(Arc::new(id.clone()), name.into())
 }
 
+/// `element`, a control or a label that shows `text`, able to shrink where its
+/// text can be broken. GPUI has no smallest width of the longest word, as CSS
+/// has: squeezed, it breaks a word anywhere. A text without a place to break
+/// (no space, and no character a line may break beside) is kept on one line,
+/// and the element is not shrunk below it unless told to (`min_w_0`,
+/// `truncate`).
+pub(crate) fn keeping_words<E: Styled>(element: E, text: &str) -> E {
+    if text.chars().any(|c| c.is_whitespace() || c >= '\u{2E80}') {
+        element.min_w_0()
+    } else {
+        element.whitespace_nowrap()
+    }
+}
+
 /// The focus handle of the control `id`, the same one in every frame.
 pub(crate) fn keyed_focus(id: &ElementId, window: &mut Window, cx: &mut App) -> FocusHandle {
     window.use_keyed_state(child_id(id, "focus"), cx, |_, cx| cx.focus_handle()).read(cx).clone()
@@ -142,6 +158,8 @@ pub(crate) fn focus_ring(
     let accent = cx.palette().accent;
     shown.then(|| {
         div()
+            .id("focus-ring")
+            .test_support()
             .absolute()
             .top(rem(-2.))
             .right(rem(-2.))

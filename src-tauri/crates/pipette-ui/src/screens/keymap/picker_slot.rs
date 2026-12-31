@@ -10,11 +10,11 @@ use std::sync::Arc;
 
 use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Styled as _, Subscription, TestSupportExt as _, Window, div,
+    Render, SharedString, Styled as _, Subscription, TestSupportExt as _, Window, div,
 };
 use pipette_js_json::Value;
 use pipette_keycodes::{get_tap_dance_index, is_tap_dance_keycode};
-use pipette_session::{Keyboard, KeyboardSettings, ReloadHold, Snapshot};
+use pipette_session::{Device, Keyboard, KeyboardSettings, ReloadHold, Snapshot};
 
 use super::browse::Browse;
 use super::dialogs::DialogRequest;
@@ -52,6 +52,9 @@ struct Given {
     labels: u64,
     scale: f64,
     browsed: u64,
+    /// The keymap on screen is a pack's simulation: nothing is picked.
+    read_only: bool,
+    devices: Arc<Vec<Device>>,
 }
 
 impl Given {
@@ -70,6 +73,8 @@ impl Given {
             && self.labels == other.labels
             && self.scale == other.scale
             && self.browsed == other.browsed
+            && self.read_only == other.read_only
+            && Arc::ptr_eq(&self.devices, &other.devices)
     }
 }
 
@@ -96,6 +101,8 @@ impl PickerSlot {
         self.browse = Browse::default();
         if let Some(joined) = self.joined.take() {
             joined.keyboard_tab.update(cx, |tab, cx| tab.set_shown(false, cx));
+            // The tab's last word is not heard once its views are gone.
+            follow_devices(false, cx);
             cx.notify();
         }
     }
@@ -120,7 +127,7 @@ impl PickerSlot {
         let edited = editor.read(cx);
         let given = Given {
             keyboard,
-            settings: snapshot.settings.clone(),
+            settings: edited.settings(cx),
             selected: edited.selected(),
             picked: edited.picked().collect(),
             layer: edited.layer(),
@@ -128,6 +135,8 @@ impl PickerSlot {
             labels: labels.read(cx).revision(),
             scale: edited.keymap_scale(cx),
             browsed: self.browse.revision,
+            read_only: edited.pack_read_only(),
+            devices: Arc::clone(&snapshot.devices),
         };
         if self.joined.as_ref().is_some_and(|joined| joined.given.same(&given)) {
             return;
@@ -144,14 +153,12 @@ impl PickerSlot {
             default_view: config.text("defaultBasicViewType").unwrap_or("ansi"),
             default_split: config.text("defaultSplitKeyMode").unwrap_or("split"),
         };
-        let device = snapshot.connection.device().map(|device| DeviceRow {
-            id: device.path.to_string_lossy().into_owned().into(),
-            name: device.info.product_name.clone().into(),
-            connected: true,
-        });
-        let (mut picker_props, mut tab_props) = (source.picker(given.layer), source.keyboard_tab(device));
+        let devices = device_rows(&snapshot);
+        let (mut picker_props, mut tab_props) = (source.picker(given.layer), source.keyboard_tab(devices));
         picker_props.footers = footers(&given.keyboard, mode, cx.entity().downgrade());
+        picker_props.multi_select &= !given.read_only;
         let browse = &self.browse;
+        tab_props.probe = browse.probe;
         tab_props.stored = browse.stored.clone();
         tab_props.entries = browse.entries.clone();
         tab_props.load_error = browse.error.clone();
@@ -203,6 +210,10 @@ impl PickerSlot {
     fn picker_event(&mut self, event: &PickerEvent, cx: &mut Context<Self>) {
         let Some(joined) = &self.joined else { return };
         let editor = app_state(cx).editor.clone();
+        let picks = matches!(event, PickerEvent::Picked(_) | PickerEvent::MultiSelect { .. });
+        if picks && editor.read(cx).pack_read_only() {
+            return;
+        }
         match event {
             PickerEvent::Picked(keycode) => {
                 let table = &joined.given.keyboard.table;
@@ -253,13 +264,14 @@ impl PickerSlot {
         match *event {
             KeyboardTabEvent::ShowFiles => self.show_files(true, window, cx),
             KeyboardTabEvent::ShowDevices => self.show_files(false, window, cx),
-            KeyboardTabEvent::SelectDevice(_) => self.device_chosen(window, cx),
+            KeyboardTabEvent::SelectDevice(ref id) => self.device_chosen(id, window, cx),
             KeyboardTabEvent::OpenStored(ref uid) => self.open_stored(Some(uid), window, cx),
             KeyboardTabEvent::CloseStored => self.open_stored(None, window, cx),
             KeyboardTabEvent::LoadEntry(ref id) => self.load_entry(id, window, cx),
             KeyboardTabEvent::LoadFile => self.load_file(window, cx),
             KeyboardTabEvent::DismissError => self.dismiss_error(window, cx),
             KeyboardTabEvent::LoadedScale(scale) => self.set_loaded_scale(scale, window, cx),
+            KeyboardTabEvent::KeyClicked { .. } if editor.read(cx).pack_read_only() => {}
             KeyboardTabEvent::KeyClicked { code, index, ctrl, shift, ref numbers } => {
                 let pick = ctrl || shift || editor.read(cx).selected().is_none();
                 match (index.filter(|_| pick), u16::try_from(code)) {
@@ -279,10 +291,45 @@ impl PickerSlot {
                 let scale = editor.keymap_scale(cx);
                 editor.set_keymap_scale(scale + by, cx);
             }),
-            // Only the connected keyboard is offered: others are not probed.
-            KeyboardTabEvent::DeviceListShown(_) => {}
+            KeyboardTabEvent::DeviceListShown(shown) => follow_devices(shown, cx),
         }
     }
+}
+
+/// Has the session read the device list again and again, for a list on screen.
+fn follow_devices(on: bool, cx: &mut gpui_kit::App) {
+    app_state(cx).session.read(cx).handle().set_device_list_active(on);
+}
+
+/// The id a row of the device list has for `device`.
+pub(super) fn device_key(device: &Device) -> SharedString {
+    device.path.to_string_lossy().into_owned().into()
+}
+
+/// Whether `device` is the keyboard on screen.
+pub(super) fn is_connected(snapshot: &Snapshot, device: &Device) -> bool {
+    snapshot.connection.device().is_some_and(|open| {
+        open.path == device.path
+            && open.info.vendor_id == device.info.vendor_id
+            && open.info.product_id == device.info.product_id
+            && open.info.serial_number == device.info.serial_number
+    })
+}
+
+fn device_rows(snapshot: &Snapshot) -> Vec<DeviceRow> {
+    snapshot
+        .devices
+        .iter()
+        .map(|device| {
+            let info = &device.info;
+            let name = if info.product_name.is_empty() {
+                format!("{:x}:{:x}", info.vendor_id, info.product_id)
+            } else {
+                info.product_name.clone()
+            };
+            DeviceRow { id: device_key(device), name: name.into(), connected: is_connected(snapshot, device) }
+        })
+        .collect()
 }
 
 /// Keeps a synced tab order from replacing the one being arranged.

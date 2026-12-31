@@ -2,14 +2,14 @@
 //! A kind's saved favorites (FavoriteTabContent.tsx).
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{Escape, Input};
+use gpui_kit::component::input::Escape;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, FontWeight, IntoElement, SharedString, TestSupportExt as _, Window, div,
 };
 
 use super::{Confirming, Content, DataDialog, DataEvent, DataRequest, FavoriteRow, PostAsk, Shown};
-use crate::components::{Button, ButtonVariant, RemStyled as _};
+use crate::components::{Button, ButtonVariant, NameInput, RemStyled as _};
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{LINE_SM, RADIUS_LG, TEXT_SM, space};
 use crate::picker::entries::EntryKind;
@@ -77,20 +77,14 @@ pub(super) fn rename_input(
     id: &str,
     prefix: &str,
     label: &str,
+    bold: bool,
     cx: &mut Cx,
 ) -> Option<AnyElement> {
-    let palette = cx.palette();
     let rename = this.page.rename.as_ref().filter(|rename| rename.id == id)?;
-    let input = Input::new(&rename.input)
-        .id(SharedString::from(format!("{prefix}-{id}")))
-        .aria_label(cx.t(label))
-        .w_full()
-        .px(space(1.))
-        .border_b_1()
-        .border_color(palette.accent)
-        .text_size(TEXT_SM)
-        .line_height(LINE_SM)
-        .text_color(palette.content);
+    let mut input = NameInput::new(SharedString::from(format!("{prefix}-{id}")), &rename.input, cx.t(label));
+    if bold {
+        input = input.bold();
+    }
     let entity = cx.entity();
     let input = div()
         // Escape gives the edit up and leaves the window open.
@@ -107,7 +101,8 @@ pub(super) fn rename_input(
 
 fn name(this: &DataDialog, row: &FavoriteRow, cx: &mut Cx) -> AnyElement {
     let palette = cx.palette();
-    if let Some(input) = rename_input(this, &row.id, "data-modal-fav-rename-input", "favoriteStore.title", cx)
+    if let Some(input) =
+        rename_input(this, &row.id, "data-modal-fav-rename-input", "favoriteStore.title", true, cx)
     {
         return input;
     }
@@ -220,8 +215,7 @@ fn footer(this: &DataDialog, kind: EntryKind, cx: &mut Cx) -> AnyElement {
     let busy = this.busy();
     let button = |id: &'static str, key: &str, request: DataRequest, cx: &mut Cx| {
         Button::new(id, cx.t(key))
-            .px(space(4.))
-            .py(space(2.))
+            .variant(ButtonVariant::FileAction)
             .disabled(busy)
             .on_click(DataDialog::click(cx, move |this, _, cx| this.ask(request.clone(), cx)))
     };

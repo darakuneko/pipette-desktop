@@ -373,6 +373,9 @@ is derived from the official index of [Aozora Bunko](https://www.aozora.gr.jp/) 
 are downloaded directly from Aozora Bunko, with Aozora's ruby and editorial annotation markup cleaned during import.
 Thank you to the Aozora Bunko volunteers for decades of careful digitization.
 
+The preview images of the layouts posted to Pipette Hub are drawn with [Liberation Sans](https://github.com/liberationfonts/liberation-fonts),
+licensed under the [SIL Open Font License 1.1](LICENSES/liberation-fonts.txt).
+
 ## License
 
 [GPL-3.0-or-later](LICENSE)

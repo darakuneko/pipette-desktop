@@ -5,15 +5,15 @@ use std::sync::{Arc, LazyLock};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, FontWeight, Image, ImageFormat, IntoElement, SharedString, TestSupportExt as _,
-    Window, div, img,
+    AnyElement, Context, FontWeight, Image, ImageFormat, IntoElement, ScrollHandle, SharedString,
+    TestSupportExt as _, Window, div, img,
 };
 
 use super::super::legal::LEGAL_SECTIONS;
 use super::super::link::link;
 use super::parts::{text_sm, with_text};
 use super::{SettingsDialog, SettingsEvent, UpdateCheck, UpdateCheckState};
-use crate::components::{Button, RemStyled as _};
+use crate::components::{Button, RemStyled as _, with_scrollbar};
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{LINE_LG, RADIUS_LG, TEXT_LG, TEXT_XS, rem, space};
 use crate::theme::ActivePalette as _;
@@ -73,10 +73,14 @@ fn update_check(this: &SettingsDialog, window: &mut Window, cx: &mut Cx) -> AnyE
         .into_any_element()
 }
 
-fn legal(cx: &mut Cx) -> AnyElement {
+fn legal(window: &mut Window, cx: &mut Cx) -> AnyElement {
+    let scroll =
+        window.use_keyed_state("about-legal-scroll", cx, |_, _| ScrollHandle::new()).read(cx).clone();
     let palette = cx.palette();
-    let sections = LEGAL_SECTIONS.iter().map(|(title, paragraphs)| {
+    let sections = LEGAL_SECTIONS.iter().enumerate().map(|(index, (title, paragraphs))| {
         div()
+            .id(("about-legal-section", index))
+            .test_support()
             .flex()
             .flex_col()
             .flex_shrink_0()
@@ -91,22 +95,22 @@ fn legal(cx: &mut Cx) -> AnyElement {
                     .child(*paragraph)
             }))
     });
-    div()
+    let text = div()
         .id("about-legal-content")
         .test_support()
         .flex()
         .flex_col()
-        .flex_shrink_0()
         .gap(space(4.))
         .max_h(space(60.))
         .overflow_y_scroll()
+        .track_scroll(&scroll)
         .p(space(4.))
         .rounded(RADIUS_LG)
         .border_rem(1.)
         .border_color(palette.edge)
         .bg(palette.surface)
-        .children(sections)
-        .into_any_element()
+        .children(sections);
+    with_scrollbar("about-legal-scrollbar".into(), &scroll, text).flex_none().into_any_element()
 }
 
 pub(super) fn view(this: &SettingsDialog, window: &mut Window, cx: &mut Cx) -> AnyElement {
@@ -142,6 +146,6 @@ pub(super) fn view(this: &SettingsDialog, window: &mut Window, cx: &mut Cx) -> A
         .gap(space(6.))
         .pt(space(4.))
         .child(head)
-        .child(legal(cx))
+        .child(legal(window, cx))
         .into_any_element()
 }

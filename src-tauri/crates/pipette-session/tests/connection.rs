@@ -718,6 +718,15 @@ fn a_probe_reads_another_keyboard_between_the_work_on_the_open_one() {
 }
 
 #[test]
+fn a_probe_reads_a_keyboard_while_a_definition_file_is_shown() {
+    let mut h = Harness::connected();
+    let ticket = h.on().sideload_definition(DUMMY.into());
+    assert_eq!(h.answer(ticket), Ok(()));
+    let ticket = h.on().probe(h.rig.other_keyboard());
+    assert_eq!(h.answer(ticket).unwrap().rows, 5);
+}
+
+#[test]
 fn a_probe_needs_an_open_keyboard_and_reports_a_missing_target() {
     let mut h = Harness::new();
     let ticket = h.on().probe(h.rig.virtual_keyboard());

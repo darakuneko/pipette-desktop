@@ -5,7 +5,8 @@
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, IntoElement, Role, Subscription, TestSupportExt as _, Window, div,
+    AnyElement, Context, Entity, Focusable as _, IntoElement, Role, Subscription, TestSupportExt as _,
+    Window, div,
 };
 use pipette_keyboard_data::macros::macro_actions_to_json;
 
@@ -34,6 +35,8 @@ impl MacroDialog {
         input.update(cx, |input, cx| {
             input.set_value(text.clone(), window, cx);
             input.focus(window, cx);
+            // All of it, so that what is typed or pasted takes its place.
+            input.select_all(window, cx);
         });
         let events = cx.subscribe_in(&input, window, |this, input, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
@@ -101,11 +104,13 @@ impl MacroDialog {
             .flex()
             .justify_end()
             .gap(space(2.))
-            .child(Button::new("macro-text-editor-cancel", cx.t("common.cancel")).on_click(
-                move |_, _, cx| {
-                    cancel.update(cx, Self::close_text_editor);
-                },
-            ))
+            .child(
+                Button::new("macro-text-editor-cancel", cx.t("common.cancel"))
+                    .variant(ButtonVariant::FileAction)
+                    .on_click(move |_, _, cx| {
+                        cancel.update(cx, Self::close_text_editor);
+                    }),
+            )
             .child(
                 Button::new("macro-text-editor-apply", cx.t("common.save"))
                     .variant(ButtonVariant::Primary)
@@ -131,6 +136,8 @@ impl MacroDialog {
             .child(buttons);
         Some(
             Modal::new("macro-text-editor", title)
+                // The text, not the panel, takes the keys.
+                .initial_focus(&editor.input.focus_handle(cx))
                 .width(MODAL_APP)
                 .escape_from_input()
                 .on_close(move |_, cx| {

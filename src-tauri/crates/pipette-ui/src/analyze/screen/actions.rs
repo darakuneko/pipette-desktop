@@ -159,28 +159,54 @@ impl AnalyzeScreen {
         let analyze = self.stored().and_then(|s| s.analyze.as_ref());
         let assigned = pane_prefs(analyze).finger_assignments;
         let (catalog, theme) = (self.format.catalog.clone(), self.theme);
+        let shown = assigned.clone();
         let modal = cx.new(|cx| FingerModal::new(catalog, theme, keys, assigned, window, cx));
-        let events = cx.subscribe_in(&modal, window, |this, _, event: &FingerEvent, window, cx| {
+        let events = cx.subscribe_in(&modal, window, move |this, _, event: &FingerEvent, window, cx| {
             this.modal = None;
             if let FingerEvent::Save(assigned) = event {
-                this.save_fingers(assigned, window, cx);
+                this.save_fingers(&shown, assigned, window, cx);
             }
             cx.notify();
         });
         self.open(modal.into(), events, cx);
     }
 
-    /// Replaces the assigned fingers; none puts every key back to what its
-    /// place suggests.
-    fn save_fingers(&mut self, assigned: &FingerAssignments, window: &mut Window, cx: &mut Context<Self>) {
-        let fingers: Object = assigned
+    /// Saves what the dialog changed of the `shown` assignments, on top of the
+    /// stored ones: those are not what was shown when the settings could not
+    /// be read, or when a sync has brought others meanwhile. A key without one
+    /// takes the finger its place suggests.
+    fn save_fingers(
+        &mut self,
+        shown: &FingerAssignments,
+        assigned: &FingerAssignments,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = |pos: &str| JsString::from(pos);
+        let set: Vec<(JsString, Value)> = assigned
             .iter()
-            .map(|(pos, finger)| (JsString::from(pos.as_str()), Value::from(finger.as_str())))
+            .filter(|(pos, finger)| shown.get(*pos) != Some(*finger))
+            .map(|(pos, finger)| (text(pos), Value::from(finger.as_str())))
             .collect();
-        let fingers = Value::Object(fingers);
-        self.save_analyze(move |_| {
+        let removed: Vec<JsString> =
+            shown.keys().filter(|pos| !assigned.contains_key(*pos)).map(|pos| text(pos)).collect();
+        self.save_analyze(move |analyze| {
+            let stored = analyze.and_then(Value::as_object).and_then(|a| a.get("fingerAssignments"));
+            let mut fingers: Object = stored
+                .and_then(Value::as_object)
+                .map(|stored| {
+                    stored
+                        .iter()
+                        .filter(|(pos, _)| !removed.contains(pos))
+                        .map(|(pos, finger)| (pos.clone(), finger.clone()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            for (pos, finger) in &set {
+                fingers.insert(pos.clone(), finger.clone());
+            }
             let mut patch = Object::new();
-            patch.insert("fingerAssignments", fingers.clone());
+            patch.insert("fingerAssignments", Value::Object(fingers));
             Some(patch.into())
         });
         self.refresh(window, cx);

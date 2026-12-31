@@ -3,6 +3,7 @@
 
 mod typing_support;
 
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, TestAppContext};
 use pipette_js_json::Value;
 use pipette_typing_test::config::{Mode, TypingTestConfig};
@@ -197,6 +198,11 @@ fn a_comparison_baseline_is_chosen_and_shown(cx: &mut TestAppContext) {
     lock(&start.services.results).push(result("2026-03-01T00:00:00.000Z", 80));
     let fixture = open_with(cx, start, false);
     fixture.click(cx, "typing-comparison");
+    // Off is the last of the list, under the chosen result.
+    let top = |cx: &mut TestAppContext, kind| {
+        fixture.with(cx, |window, _| window.find(button("typing-compare-kind", kind)).bounds().top())
+    };
+    assert!(top(cx, 0) > top(cx, 4) && top(cx, 4) > top(cx, 1));
     // Best.
     fixture.click(cx, button("typing-compare-kind", 2));
     fixture.click(cx, "typing-compare-save");
@@ -260,4 +266,28 @@ fn the_aozora_catalog_is_read_once_until_its_dataset_is_updated(cx: &mut TestApp
     open_catalog(cx);
     fixture.click(cx, "typing-dataset-update");
     assert_eq!(fixture.services.called("list aozora").len(), 2);
+}
+
+/// The quote lengths stand on one line each, the longer word taking the room.
+#[gpui_kit::test]
+fn the_quote_lengths_do_not_wrap(cx: &mut TestAppContext) {
+    let quote = r#"{"mode":"quote","quoteLength":"medium"}"#;
+    let fixture = open_with(cx, setup(quote, "t", r#""abc""#), false);
+    let width = |cx: &mut TestAppContext, at| {
+        fixture.with(cx, |window, _| window.find(button("typing-quote", at)).bounds().size.width)
+    };
+    let (short, medium, all) = (width(cx, 0), width(cx, 1), width(cx, 3));
+    assert!(medium > all, "{short:?} {medium:?} {all:?}");
+}
+
+/// A catalog's tab opens with the keys in its search field.
+#[gpui_kit::test]
+fn a_catalog_tab_opens_in_its_search_field(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "typing-language");
+    for tab in ["typing-language-tab-tatoeba", "typing-language-tab-aozora", "typing-language-tab-existing"] {
+        fixture.click(cx, tab);
+        let focused = fixture.with(cx, |window, _| window.find("typing-language-search").focused());
+        assert_eq!(focused, Some(true), "{tab}");
+    }
 }

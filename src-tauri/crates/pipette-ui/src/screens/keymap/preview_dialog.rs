@@ -40,7 +40,7 @@ struct Saved {
 }
 
 fn saved(cx: &App) -> Saved {
-    let settings = app_state(cx).session.read(cx).snapshot().settings.clone();
+    let settings = app_state(cx).editor.read(cx).settings(cx);
     settings.map_or(Saved { enabled: true, delay: 300, auto_switch: false, switch_after: 1000 }, |s| Saved {
         enabled: s.prefs.layer_hover_preview,
         delay: s.prefs.layer_hover_preview_delay_ms as i64,
@@ -57,7 +57,7 @@ fn save(key: &'static str, value: Value, cx: &mut App) {
 pub(super) struct PreviewDialog {
     delay: Entity<NumberState>,
     switch_after: Entity<NumberState>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl EventEmitter<Closed> for PreviewDialog {}
@@ -77,6 +77,9 @@ impl PreviewDialog {
         };
         let subscriptions = [
             cx.observe_in(&session, window, |this, _, window, cx| this.follow(window, cx)),
+            cx.observe_in(&app_state(cx).editor.clone(), window, |this, _, window, cx| {
+                this.follow(window, cx);
+            }),
             cx.subscribe(&delay, commit(DELAY_KEY)),
             cx.subscribe(&switch_after, commit(SWITCH_AFTER_KEY)),
         ];

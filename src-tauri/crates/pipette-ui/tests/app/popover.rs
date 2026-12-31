@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The key popover over the keymap.
 
+use std::time::Duration;
+
 use gpui_kit::{Modifiers, TestAppContext, point, px};
 use pipette_session::Slot;
 use pipette_ui::keyboard::Part;
@@ -190,4 +192,20 @@ fn a_boot_keycode_waits_for_the_unlock(cx: &mut TestAppContext) {
     rig.unlock(cx);
     written(&rig, cx, 0, 0, u16::try_from(boot).unwrap());
     gone(&rig, cx);
+}
+
+/// The pointer stays where the device's button was; no key was ever drawn
+/// there for it to have entered.
+#[gpui_kit::test]
+fn connecting_leaves_no_bubble_behind(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.resize(cx, 1440., 1024.);
+    rig.wait(cx, "the device list", |rig, cx| rig.exists(cx, ("device-button", 0usize)));
+    rig.click(cx, ("device-button", 0usize));
+    rig.wait(cx, "the keymap", |rig, cx| rig.exists(cx, "primary-pane"));
+    for _ in 0..3 {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+    }
+    assert!(!rig.exists(cx, "keycode-bubble"));
 }

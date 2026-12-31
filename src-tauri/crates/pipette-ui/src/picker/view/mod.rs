@@ -349,7 +349,7 @@ impl Render for Picker {
         let palette = cx.palette();
         let shown = self.shown.clone();
         super::tab_bar::end_when_left(self, window, cx);
-        let bar = self.tab_bar(cx);
+        let bar = self.tab_bar(window, cx);
         let content = if shown == KEYBOARD_TAB {
             self.props
                 .keyboard_tab

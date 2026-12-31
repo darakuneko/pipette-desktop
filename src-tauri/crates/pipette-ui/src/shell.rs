@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 
 use crate::components::RemStyled as _;
-use crate::metrics::{LINE_XS, TEXT_XS, space, to_pixels};
+use crate::metrics::{LINE_XS, TEXT_XS, rem, space, to_pixels};
 use crate::theme::ActivePalette as _;
 use crate::title_bar::{TITLE_BAR_HEIGHT_PX, TitleBar};
 
@@ -175,5 +175,7 @@ impl RenderOnce for StatusBar {
 
 /// The `|` between the items of the status bar.
 pub fn status_separator(cx: &App) -> impl IntoElement + use<> {
-    div().flex_shrink_0().text_color(cx.palette().edge).child("|")
+    // The width the line has in the shipped app: some fonts give `|` much room
+    // at its sides, which over a full bar leaves the items too little.
+    div().flex().flex_shrink_0().justify_center().w(rem(3.)).text_color(cx.palette().edge).child("|")
 }

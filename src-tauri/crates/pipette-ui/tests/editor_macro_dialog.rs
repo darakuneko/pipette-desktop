@@ -308,3 +308,13 @@ fn the_text_form_is_applied_only_when_it_reads(cx: &mut TestAppContext) {
     ui.press_id(cx, "macro-text-editor-apply");
     assert_eq!(actions(cx, &ui), [MacroAction::Delay(5.)]);
 }
+
+/// What is typed or pasted on opening replaces the whole text.
+#[gpui_kit::test]
+fn the_text_form_opens_with_all_of_it_selected(cx: &mut TestAppContext) {
+    let ui = open!(cx, props(b"a\0\0", 900));
+    ui.press_id(cx, "macro-text-editor-btn");
+    ui.type_text(cx, r#"[["delay",5]]"#);
+    ui.press_id(cx, "macro-text-editor-apply");
+    assert_eq!(actions(cx, &ui), [MacroAction::Delay(5.)]);
+}

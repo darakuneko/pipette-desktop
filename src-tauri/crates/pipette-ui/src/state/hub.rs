@@ -4,9 +4,11 @@
 //! it from being used. The requests are those of `pipette-hub`, on the Hub
 //! the services hold; they run off the main thread.
 
+pub mod analyze;
 pub mod confirm;
 mod errors;
 pub mod favorites;
+pub mod layouts;
 pub mod replace;
 
 use std::collections::HashMap;
@@ -22,12 +24,14 @@ use pipette_hub::token::{
 use pipette_js_json::{Object, Value};
 use pipette_services::Services;
 use pipette_services::hub::Hub;
+use pipette_session::Mode;
 
 pub use errors::localized;
 
 use super::app_state;
 use super::config::ConfigModel;
 use super::packs::{Message, PackKind};
+use super::session::SessionModel;
 use super::settings_sync::{self, SyncModel};
 
 /// The fields of a `{success, ...}` answer, or why it failed.
@@ -147,12 +151,15 @@ pub struct HubModel {
     /// Kept here so that a window opened again does not ask again at once.
     checked: HashMap<PackKind, Checked>,
     favorites: favorites::FavoritePosts,
+    layouts: layouts::LayoutPosts,
+    analyze: analyze::AnalyzePosts,
+    session: Entity<SessionModel>,
     /// Whether the Hub was on and signed in when last looked at.
     usable: (bool, bool),
     /// Goes up when the account may have changed, so that what was asked for
     /// the earlier one is dropped.
     generation: u64,
-    _follow: [Subscription; 2],
+    _follow: [Subscription; 3],
 }
 
 impl EventEmitter<NameSaved> for HubModel {}
@@ -169,10 +176,12 @@ pub fn model(cx: &mut App) -> Entity<HubModel> {
     let state = app_state(cx);
     let services = Arc::clone(&state.backend().services);
     let config = state.config.clone();
+    let session = state.session.clone();
     let model = cx.new(|cx| {
         let follow = [
             cx.observe(&sync, |this: &mut HubModel, _, cx| this.follow(cx)),
             cx.observe(&config, |this: &mut HubModel, _, cx| this.follow(cx)),
+            cx.observe(&session, |this: &mut HubModel, _, cx| this.follow_keyboard(cx)),
         ];
         let mut this = HubModel {
             hub: Arc::clone(&services.hub),
@@ -182,10 +191,14 @@ pub fn model(cx: &mut App) -> Entity<HubModel> {
             account: Account::default(),
             checked: HashMap::new(),
             favorites: favorites::FavoritePosts::default(),
+            layouts: layouts::LayoutPosts::default(),
+            analyze: analyze::AnalyzePosts::default(),
+            session,
             usable: (false, false),
             generation: 0,
             _follow: follow,
         };
+        this.follow_keyboard(cx);
         this.follow(cx);
         this
     });
@@ -231,6 +244,7 @@ impl HubModel {
 
     /// Asks for the posts again, after one was changed.
     pub fn refresh_posts(&mut self, cx: &mut Context<Self>) {
+        self.refresh_keyboard_posts(cx);
         let hub = self.hub();
         let params = MyPostsParams { page: Some(1.), per_page: Some(PER_PAGE) };
         self.ask(cx, async move { my_posts(&hub, params).await }, |this, posts, _| this.answered(posts));
@@ -244,6 +258,43 @@ impl HubModel {
     /// The Hub the requests go to.
     pub(super) fn hub(&self) -> Arc<Hub> {
         Arc::clone(&self.hub)
+    }
+
+    /// Takes the name of the keyboard that is open, and asks for its posts
+    /// when it is another one.
+    fn follow_keyboard(&mut self, cx: &mut Context<Self>) {
+        let snapshot = self.session.read(cx).snapshot();
+        let connection = &snapshot.connection;
+        // A dummy or a file has no posts of its own.
+        let name = (connection.mode() == Some(Mode::Device) && snapshot.keyboard.is_some())
+            .then(|| connection.device().map(|device| device.info.product_name.clone()))
+            .flatten()
+            .filter(|name| !name.is_empty());
+        if name == self.layouts.keyboard {
+            return;
+        }
+        self.layouts.keyboard = name;
+        self.layouts.posts.clear();
+        self.refresh_keyboard_posts(cx);
+        cx.notify();
+    }
+
+    /// Asks for the posts of the open keyboard.
+    fn refresh_keyboard_posts(&mut self, cx: &mut Context<Self>) {
+        self.layouts.listing += 1;
+        let listing = self.layouts.listing;
+        let usable = self.usable == (true, true);
+        let Some(name) = self.layouts.keyboard.clone().filter(|_| usable) else {
+            self.layouts.posts.clear();
+            return;
+        };
+        let hub = self.hub();
+        let work = async move { outcome(posts::fetch_my_keyboard_posts(hub.token(), Some(&name)).await) };
+        self.ask(cx, work, move |this, answer, _| {
+            if this.layouts.listing == listing {
+                this.layouts.posts = answer.ok().as_ref().map(posts_of).unwrap_or_default();
+            }
+        });
     }
 
     /// Asks the Hub about the account when it came to be on and signed in,
@@ -263,6 +314,7 @@ impl HubModel {
         if usable == (true, true) {
             self.connect(cx);
         }
+        self.refresh_keyboard_posts(cx);
         cx.notify();
     }
 

@@ -40,7 +40,7 @@ use super::scroll::scroll_area;
 use super::select::FORM_SELECT_CONTEXT;
 use super::surface::surface_text;
 use super::{RemStyled as _, child_id};
-use crate::metrics::{Elevation, MODAL_MD, RADIUS_2XL, TEXT_BASE, backdrop};
+use crate::metrics::{Elevation, MODAL_MD, RADIUS_2XL, RADIUS_LG, TEXT_BASE, backdrop};
 use crate::theme::ActivePalette as _;
 
 /// The most of the window a modal takes that is as high as its content.
@@ -69,6 +69,7 @@ pub struct Modal {
     height: ModalHeight,
     backdrop_closes: bool,
     escape_from_input: bool,
+    plain: bool,
     initial_focus: Option<FocusHandle>,
     on_close: Option<CloseHandler>,
     style: StyleRefinement,
@@ -88,6 +89,7 @@ impl Modal {
             height: ModalHeight::default(),
             backdrop_closes: true,
             escape_from_input: false,
+            plain: false,
             initial_focus: None,
             on_close: None,
             style: StyleRefinement::default(),
@@ -122,6 +124,13 @@ impl Modal {
     /// Closes on Escape even from a text input (the JSON editor).
     pub fn escape_from_input(mut self) -> Self {
         self.escape_from_input = true;
+        self
+    }
+
+    /// The panel of the editors' modals: smaller corners and no frame
+    /// (`rounded-lg`).
+    pub fn plain(mut self) -> Self {
+        self.plain = true;
         self
     }
 
@@ -239,6 +248,7 @@ impl RenderOnce for Modal {
         };
         let on_close = self.on_close;
         let escape_from_input = self.escape_from_input;
+        let plain = self.plain;
         let close_on_escape = on_close.clone();
 
         let mut style = self.style;
@@ -264,9 +274,13 @@ impl RenderOnce for Modal {
             .when_some(height, |this, height| this.h(height))
             .max_h(height.unwrap_or(area.size.height * CONTENT_MAX_HEIGHT))
             .overflow_hidden()
-            .rounded(RADIUS_2XL)
-            .border_rem(1.)
-            .border_color(palette.edge)
+            .map(|this| {
+                if plain {
+                    this.rounded(RADIUS_LG)
+                } else {
+                    this.rounded(RADIUS_2XL).border_rem(1.).border_color(palette.edge)
+                }
+            })
             .bg(palette.surface_alt)
             .map(|mut this| {
                 if background.is_some() {

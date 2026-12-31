@@ -39,6 +39,7 @@ pub mod i18n;
 pub mod inherited_env;
 pub mod keyboard;
 pub mod metrics;
+pub mod pdf;
 pub mod picker;
 mod rows;
 pub mod screens;

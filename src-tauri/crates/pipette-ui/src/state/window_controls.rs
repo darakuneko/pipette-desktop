@@ -295,7 +295,9 @@ pub fn set_always_on_top(window: &mut Window, cx: &mut App, on: bool) {
 
 /// Sets the opacity, kept within 0.5 to 1; nothing where it is not supported.
 pub fn set_opacity(window: &Window, opacity: f64) {
-    platform::set_opacity(window, clamp_view_only_opacity(opacity));
+    if opacity_supported() {
+        platform::set_opacity(window, clamp_view_only_opacity(opacity));
+    }
 }
 
 /// The size to save for the window while compact mode is on.

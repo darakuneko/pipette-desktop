@@ -9,6 +9,8 @@ mod autostart;
 mod backend;
 mod config;
 pub mod data_model;
+#[cfg(all(unix, feature = "dev-tools"))]
+mod dev_virtual;
 mod editor;
 pub mod favorites;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]

@@ -280,6 +280,7 @@ impl Render for MacroDialog {
         let title =
             cx.t_args("editor.macro.editTitle", &Args::new().with("index", self.editor.active() as f64));
         let modal = Modal::new("macro-modal", title)
+            .plain()
             .width(if self.props.dummy { MODAL_2XL } else { MODAL_3XL })
             .wide()
             // The pick's content sets the height.

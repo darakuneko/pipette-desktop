@@ -132,7 +132,8 @@ fn key_labels(stores: &StoreContext) -> Result<Vec<PackRow>, Message> {
             let found = row(entry)?;
             let builtin = found.id == QWERTY_ENTRY_ID;
             let writable = !builtin
-                && crate::state::labels::read(stores, &table, &found.id).is_some_and(|pack| pack.writable);
+                && crate::state::labels::read(stores, &table, &found.id)
+                    .is_some_and(|pack| pack.writable().is_some());
             Some(PackRow { builtin, writable, ..found })
         })
         .collect())

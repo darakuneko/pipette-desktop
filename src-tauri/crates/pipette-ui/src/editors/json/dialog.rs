@@ -212,22 +212,28 @@ impl JsonDialog {
             .mt(space(4.))
             .flex()
             .items_center()
-            .child(Button::new("json-editor-export", cx.t("layoutStore.export")).on_click(move |_, _, cx| {
-                export.update(cx, |this, cx| {
-                    let name = format!("pipette-fav-{}-current-all", export_name(this.props.kind));
-                    cx.emit(JsonDialogEvent::Export { name: name.into(), text: this.text.clone() });
-                });
-            }))
+            .child(
+                Button::new("json-editor-export", cx.t("layoutStore.export"))
+                    .variant(ButtonVariant::FileAction)
+                    .on_click(move |_, _, cx| {
+                        export.update(cx, |this, cx| {
+                            let name = format!("pipette-fav-{}-current-all", export_name(this.props.kind));
+                            cx.emit(JsonDialogEvent::Export { name: name.into(), text: this.text.clone() });
+                        });
+                    }),
+            )
             .child(
                 div()
                     .ml_auto()
                     .flex()
                     .gap(space(2.))
-                    .child(Button::new("json-editor-cancel", cx.t("common.cancel")).on_click(
-                        move |_, _, cx| {
-                            cancel.update(cx, Self::close);
-                        },
-                    ))
+                    .child(
+                        Button::new("json-editor-cancel", cx.t("common.cancel"))
+                            .variant(ButtonVariant::FileAction)
+                            .on_click(move |_, _, cx| {
+                                cancel.update(cx, Self::close);
+                            }),
+                    )
                     .child(
                         Button::new("json-editor-apply", cx.t("common.save"))
                             .variant(ButtonVariant::Primary)
@@ -285,6 +291,7 @@ impl Render for JsonDialog {
             .children(error)
             .child(self.buttons(cx));
         Modal::new("json-editor", title)
+            .plain()
             .width(MODAL_MD)
             .escape_from_input()
             .on_close(move |_, cx| {

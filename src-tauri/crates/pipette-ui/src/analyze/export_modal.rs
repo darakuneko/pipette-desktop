@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The export dialog (AnalyzeExportModal.tsx): the conditions, the
-//! categories to export, all of them picked at first, and the write of their
-//! files into a chosen directory.
+//! categories, all of them picked at first, and the write of their files into
+//! a chosen directory, or their upload to the Hub.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -17,6 +17,7 @@ use pipette_analyze::layout_comparison::{BUILTIN_QWERTY_LAYOUT_ID, BUILTIN_QWERT
 use pipette_fs::write_user_file;
 
 use super::export::{ExportContext, files};
+use super::export_upload::UploadState;
 use super::model::Format;
 use super::ports::AnalyzeServices;
 use crate::assets::IconName;
@@ -27,6 +28,13 @@ use crate::theme::{ActivePalette as _, color::with_alpha};
 
 pub enum ExportEvent {
     Close,
+    /// Send the post of the condition `entry` with these.
+    Upload {
+        entry: String,
+        categories: Vec<Category>,
+        targets: Vec<String>,
+        apps: Vec<String>,
+    },
 }
 
 pub struct ExportModal {
@@ -37,13 +45,23 @@ pub struct ExportModal {
     off: HashSet<Category>,
     exporting: bool,
     error: Option<SharedString>,
+    /// Set for an upload to the Hub.
+    pub(super) upload: Option<UploadState>,
 }
 
 impl EventEmitter<ExportEvent> for ExportModal {}
 
 impl ExportModal {
     pub fn new(services: Arc<dyn AnalyzeServices>, format: Format, context: ExportContext) -> Self {
-        Self { services, format, context, off: HashSet::new(), exporting: false, error: None }
+        Self { services, format, context, off: HashSet::new(), exporting: false, error: None, upload: None }
+    }
+
+    pub(super) fn services(&self) -> Arc<dyn AnalyzeServices> {
+        Arc::clone(&self.services)
+    }
+
+    pub(super) fn context(&self) -> &ExportContext {
+        &self.context
     }
 
     /// Takes the shown conditions, which may still be arriving.
@@ -55,7 +73,28 @@ impl ExportModal {
     }
 
     fn available(&self, category: Category) -> bool {
-        category_available(category, self.context.keymap().is_some(), self.context.has_target())
+        let target = match &self.upload {
+            Some(upload) => !upload.targets.is_empty(),
+            None => self.context.has_target(),
+        };
+        category_available(category, self.context.keymap().is_some(), target)
+    }
+
+    fn confirm(&mut self, cx: &mut Context<Self>) {
+        match &self.upload {
+            None => self.export(cx),
+            Some(upload) => {
+                let (categories, busy) = (self.picked(), upload.busy);
+                if !busy && !categories.is_empty() {
+                    cx.emit(ExportEvent::Upload {
+                        entry: upload.entry.clone(),
+                        categories,
+                        targets: upload.targets.clone(),
+                        apps: upload.picked_apps.clone(),
+                    });
+                }
+            }
+        }
     }
 
     fn picked(&self) -> Vec<Category> {
@@ -137,6 +176,13 @@ impl ExportModal {
         let read_out = [&conditions.device, &conditions.app, &conditions.keymap, &conditions.range]
             .map(String::as_str)
             .join(", ");
+        // A post takes the keymap and every app of the period.
+        let uploading = self.upload.is_some();
+        let read_out = if uploading {
+            [&conditions.device, &conditions.range].map(String::as_str).join(", ")
+        } else {
+            read_out
+        };
         div()
             .flex()
             .flex_col()
@@ -151,8 +197,8 @@ impl ExportModal {
             .line_height(LINE_XS)
             .text_color(palette.content_secondary)
             .child(line("device", &conditions.device, cx))
-            .child(line("app", &conditions.app, cx))
-            .child(line("keymap", &conditions.keymap, cx))
+            .children((!uploading).then(|| line("app", &conditions.app, cx)))
+            .children((!uploading).then(|| line("keymap", &conditions.keymap, cx)))
             .child(line("range", &conditions.range, cx))
             .id("analyze-export-common")
             .role(Role::Group)
@@ -169,13 +215,19 @@ impl ExportModal {
         // As the web app, only the built-in layout is named here.
         let layout =
             |id: &str| (id == BUILTIN_QWERTY_LAYOUT_ID).then(|| BUILTIN_QWERTY_LAYOUT_NAME.to_owned());
-        let specifics = specifics_for(
-            &self.format.catalog,
-            category,
-            &self.context.filters,
-            self.context.fingers.len(),
-            layout,
-        );
+        // The layouts of an upload are picked under the category.
+        let picking = category == Category::LayoutComparison && self.upload.is_some();
+        let specifics = if picking {
+            Vec::new()
+        } else {
+            specifics_for(
+                &self.format.catalog,
+                category,
+                &self.context.filters,
+                self.context.fingers.len(),
+                layout,
+            )
+        };
         let read_out = std::iter::once(name.to_string()).chain(specifics.iter().cloned()).collect::<Vec<_>>();
         let id = SharedString::from(format!("analyze-export-toggle-{}", category.as_str()));
         let details = (!specifics.is_empty()).then(|| {
@@ -188,7 +240,7 @@ impl ExportModal {
                 .text_color(palette.content_muted)
                 .children(specifics.into_iter().map(SharedString::from))
         });
-        BaseButton::new(id)
+        let button = BaseButton::new(id)
             .accessibility_label(SharedString::from(read_out.join(", ")))
             .aria_selected(active)
             .flex()
@@ -220,8 +272,14 @@ impl ExportModal {
                     this.off.insert(category);
                 }
                 cx.notify();
-            }))
-            .into_any_element()
+            }));
+        match &self.upload {
+            Some(upload) if picking => {
+                let picker = self.target_picker(upload, cx);
+                div().flex().flex_col().child(button).child(picker).into_any_element()
+            }
+            _ => button.into_any_element(),
+        }
     }
 }
 
@@ -250,6 +308,9 @@ impl Render for ExportModal {
             note("analyze-export-snapshot-warning", text, palette.content_muted)
         });
         let error = self.error.clone().map(|text| note("analyze-export-error", text, palette.danger));
+        let apps = self.upload.as_ref().and_then(|upload| self.app_picker(upload, cx));
+        let failure = self.upload.as_ref().and_then(|upload| upload.failure.clone());
+        let failure = failure.map(|text| note("analyze-export-upload-result", text, palette.danger));
         let shut = close.clone();
         let head = div().flex().justify_end().px(space(3.)).pt(space(3.)).child(
             IconButton::new("analyze-export-close", IconName::X, cx.t("common.close"))
@@ -265,12 +326,18 @@ impl Render for ExportModal {
             .overflow_y_scroll()
             .child(conditions)
             .child(div().flex().flex_col().gap(space(2.)).children(categories))
+            .children(apps)
             .children(missing)
-            .children(error);
-        let confirm = Button::new("analyze-export-confirm", cx.t("analyze.export.confirm"))
+            .children(error)
+            .children(failure);
+        let (label, busy) = match &self.upload {
+            Some(upload) => (self.confirm_label(upload, cx), upload.busy),
+            None => (cx.t("analyze.export.confirm"), self.exporting),
+        };
+        let confirm = Button::new("analyze-export-confirm", label)
             .variant(ButtonVariant::Format)
-            .disabled(self.exporting || self.picked().is_empty())
-            .on_click(cx.listener(|this, _, _, cx| this.export(cx)));
+            .disabled(busy || self.picked().is_empty())
+            .on_click(cx.listener(|this, _, _, cx| this.confirm(cx)));
         let footer = div()
             .flex()
             .justify_end()

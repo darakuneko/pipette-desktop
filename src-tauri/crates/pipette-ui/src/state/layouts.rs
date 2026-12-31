@@ -20,9 +20,14 @@ use pipette_keyboard_stores::{
 };
 use pipette_session::{Applied, ApplyError, Keyboard, Mode, Snapshot};
 
+use super::hub;
+use super::hub::favorites::link_of;
+use super::hub::layouts::LayoutAction;
+use super::hub::replace::HubLink;
 use super::session::SessionModel;
 
 mod files;
+mod migrate;
 
 /// Called with each step of reading or writing a file, on the thread that
 /// takes it.
@@ -40,6 +45,8 @@ pub struct SavedEntry {
     pub saved_at: String,
     pub vil_version: Option<f64>,
     pub hub_post_id: Option<String>,
+    /// The post recorded on it, public or private.
+    pub link: Option<HubLink>,
 }
 
 impl SavedEntry {
@@ -54,7 +61,16 @@ impl SavedEntry {
                 _ => None,
             },
             hub_post_id: text("hubPostId").filter(|id| !id.is_empty()),
+            link: link_of(entry),
         })
+    }
+}
+
+/// The post id of a public link.
+fn public(link: Option<HubLink>) -> Option<String> {
+    match link {
+        Some(HubLink::Public(post)) => Some(post),
+        _ => None,
     }
 }
 
@@ -63,6 +79,7 @@ impl SavedEntry {
 pub enum ExportAs {
     Vil,
     KeymapC,
+    Pdf,
 }
 
 impl ExportAs {
@@ -71,6 +88,7 @@ impl ExportAs {
         match self {
             Self::Vil => ".vil",
             Self::KeymapC => "_keymap.c",
+            Self::Pdf => ".pdf",
         }
     }
 
@@ -78,6 +96,7 @@ impl ExportAs {
         match self {
             Self::Vil => "error.saveFailed",
             Self::KeymapC => "error.exportKeymapCFailed",
+            Self::Pdf => "error.exportPdfFailed",
         }
     }
 }
@@ -164,6 +183,7 @@ pub struct LayoutsModel {
     synced: u64,
     /// Counts the syncs that changed favorites.
     favorites_synced: u64,
+    upgrades: migrate::Upgrades,
     _observe: Subscription,
 }
 
@@ -217,6 +237,7 @@ impl LayoutsModel {
                 exported: 0,
                 synced: 0,
                 favorites_synced: 0,
+                upgrades: migrate::Upgrades::default(),
                 _observe: observe,
             }
         })
@@ -307,6 +328,7 @@ impl LayoutsModel {
     /// Another keyboard starts with nothing of the last one.
     fn follow(&mut self, cx: &mut Context<Self>) {
         let snapshot = self.snapshot(cx);
+        self.upgrade_old(&snapshot, cx);
         let uid = snapshot.keyboard.as_ref().map(|k| k.uid());
         if snapshot.generation == self.generation && uid == self.uid {
             return;
@@ -401,16 +423,20 @@ impl LayoutsModel {
         }
         let json = keyboard.data.serialize(&keyboard.table).to_json_pretty();
         let name = device_name(&snapshot);
+        let hub = hub::model(cx);
         let old = overwrite.as_ref().and_then(|id| self.entries.iter().find(|e| &e.id == id));
-        let post = old.and_then(|e| e.hub_post_id.clone());
+        // The public post the replaced layout shows; the new one keeps the
+        // link recorded on it, and takes this one when there is none.
+        let post = old.and_then(|e| public(hub.read(cx).layout_link(&e.label, e.link.as_ref())));
         let activity = snapshot.activity;
         self.saving = true;
         self.errors.store = None;
         cx.notify();
         let generation = self.generation;
+        let overwrites = overwrite.is_some();
         self.store(
             cx,
-            move |stores| -> Result<(), SnapshotError> {
+            move |stores| -> Result<Entry, SnapshotError> {
                 let version = Some(f64::from(VILFILE_CURRENT_VERSION));
                 let saved = match overwrite.as_deref() {
                     Some(old) => {
@@ -420,19 +446,22 @@ impl LayoutsModel {
                 };
                 match saved {
                     // The layout is stored; only its keyboard's name is not.
-                    Err(err @ SnapshotError::Meta(_)) => {
-                        log::warn!("The keyboard's name could not be saved: {err}");
-                        Ok(())
+                    Err(SnapshotError::Meta(unnamed)) => {
+                        log::warn!("The keyboard's name could not be saved: {}", unnamed.error);
+                        Ok(unnamed.entry)
                     }
-                    saved => saved.map(drop),
+                    saved => saved,
                 }
             },
             move |this, result, cx| {
                 this.saving = false;
                 if this.generation == generation {
                     match result {
-                        Ok(()) => {
+                        Ok(entry) => {
                             this.saved += 1;
+                            if overwrites {
+                                this.push_post(&entry, cx);
+                            }
                             // What changed while the file was written is not
                             // in it.
                             if this.snapshot(cx).activity == activity {
@@ -456,13 +485,26 @@ impl LayoutsModel {
     pub fn rename(&mut self, id: &str, label: &str, cx: &mut Context<Self>) {
         let Some(uid) = self.uid.clone() else { return };
         let (id, label) = (id.to_owned(), label.to_owned());
+        let hub = hub::model(cx);
+        let shown = self.entries.iter().find(|e| e.id == id);
+        let post = shown.and_then(|e| public(hub.read(cx).layout_link(&e.label, e.link.as_ref())));
+        let target = post.as_ref().and_then(|_| self.hub_target(&id, cx));
         self.errors.store = None;
         self.store(
             cx,
-            move |stores| rename_snapshot(stores, &uid, &id, &label),
-            |this, result, cx| {
-                if let Err(err) = result {
-                    log::error!("The layout could not be renamed: {err}");
+            move |stores| rename_snapshot(stores, &uid, &id, &label).map(|()| label),
+            move |this, result, cx| {
+                match result {
+                    // The post takes the layout's new name.
+                    Ok(label) => {
+                        if let (Some(post), Some(target)) = (post, target)
+                            && hub.read(cx).ready(cx)
+                        {
+                            let action = LayoutAction::Rename { post, label };
+                            hub.update(cx, |hub, cx| hub.run_layout(target, action, cx));
+                        }
+                    }
+                    Err(err) => log::error!("The layout could not be renamed: {err}"),
                 }
                 this.refresh(cx);
             },
@@ -472,13 +514,25 @@ impl LayoutsModel {
     pub fn delete(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(uid) = self.uid.clone() else { return };
         let id = id.to_owned();
+        let hub = hub::model(cx);
+        let shown = self.entries.iter().find(|e| e.id == id);
+        let link = shown.and_then(|e| hub.read(cx).layout_link(&e.label, e.link.as_ref()));
+        let (stores, keyboard) = (self.stores.clone(), uid.clone());
         self.errors.store = None;
         self.store(
             cx,
             move |stores| delete_snapshot(stores, &uid, &id),
-            |this, result, cx| {
-                if let Err(err) = result {
-                    log::error!("The layout could not be deleted: {err}");
+            move |this, result, cx| {
+                match result {
+                    // Its post goes after it, and only while the Hub answers.
+                    Ok(()) => {
+                        if let Some(link) = link
+                            && hub.read(cx).ready(cx)
+                        {
+                            hub.update(cx, |hub, cx| hub.drop_layout_post(stores, keyboard, link, cx));
+                        }
+                    }
+                    Err(err) => log::error!("The layout could not be deleted: {err}"),
                 }
                 this.refresh(cx);
             },

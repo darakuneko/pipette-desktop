@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, FontWeight, KeyDownEvent, SharedString, TestSupportExt as _, div};
 
 use super::save_tab::{Confirm, SaveTab, date};
-use crate::components::{Button, ButtonVariant, RemStyled as _, TextInput};
+use crate::components::{Button, ButtonVariant, NameInput, RemStyled as _};
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS_LG, TEXT_SM, TEXT_XS, space};
 use crate::state::{ExportAs, SavedEntry, app_state};
@@ -25,7 +25,7 @@ impl SaveTab {
                 .variant(ButtonVariant::Format)
                 .disabled(disabled)
         };
-        let vil = export.clone();
+        let (vil, pdf) = (export.clone(), export.clone());
         vec![
             button("vil", "layoutStore.exportVil")
                 .on_click(move |_, _, cx| vil(ExportAs::Vil, cx))
@@ -33,7 +33,9 @@ impl SaveTab {
             button("keymap-c", "layoutStore.exportKeymapC")
                 .on_click(move |_, _, cx| export(ExportAs::KeymapC, cx))
                 .into_any_element(),
-            button("pdf", "layoutStore.exportPdf").disabled(true).into_any_element(),
+            button("pdf", "layoutStore.exportPdf")
+                .on_click(move |_, _, cx| pdf(ExportAs::Pdf, cx))
+                .into_any_element(),
         ]
     }
 
@@ -54,7 +56,10 @@ impl SaveTab {
                         cx.notify();
                     }
                 }))
-                .child(TextInput::new(part("rename-input"), &rename.input, cx.t("common.labelPlaceholder")))
+                .child(
+                    NameInput::new(part("rename-input"), &rename.input, cx.t("common.labelPlaceholder"))
+                        .bold(),
+                )
                 .into_any_element(),
             None => {
                 let (rename_id, old) = (entry.id.clone(), entry.label.clone());
@@ -136,6 +141,7 @@ impl SaveTab {
         div()
             .id(part("card"))
             .test_support()
+            .relative()
             .flex_shrink_0()
             .rounded(RADIUS_LG)
             .border_rem(1.)
@@ -175,6 +181,8 @@ impl SaveTab {
                     )
                     .child(div().flex().gap(space(1.)).children(exports)),
             )
+            .children(self.hub_row(entry, cx))
+            .children(self.renamed.frame(&entry.id, RADIUS_LG, cx))
             .into_any_element()
     }
 }

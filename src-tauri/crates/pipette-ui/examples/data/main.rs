@@ -40,6 +40,7 @@ fn page(scene: &str) -> (NavPath, Content) {
                 label: label.to_owned(),
                 date: date.clone(),
                 version: Some(2),
+                link: None,
             };
             let entries = Some(vec![save("1", "Daily"), save("2", "Gaming")]);
             (keyboard, Content::Saves { uid: "0x1234567890abcdef".to_owned(), entries })

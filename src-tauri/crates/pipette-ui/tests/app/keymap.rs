@@ -220,3 +220,98 @@ fn zooms_the_keymap_and_opens_the_menu(cx: &mut TestAppContext) {
     rig.press(cx, "escape");
     assert!(!rig.exists(cx, "overlay-panel"));
 }
+
+/// Types `percent` as the keymap's zoom.
+fn set_zoom(rig: &crate::rig::Rig, cx: &mut TestAppContext, percent: &str) {
+    rig.click(cx, "scale-display");
+    rig.press(cx, "ctrl-a");
+    rig.type_text(cx, percent);
+    rig.press(cx, "enter");
+}
+
+#[gpui_kit::test]
+fn an_enlarged_keymap_is_scrolled_sideways(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    rig.resize(cx, 1280., 900.);
+    set_zoom(&rig, cx, "200");
+    rig.wait(cx, "a keyboard wider than its room", |rig, cx| {
+        rig.find(cx, "primary-pane").bounds().size.width > rig.find(cx, "keymap-surface").bounds().size.width
+    });
+
+    let surface = rig.find(cx, "keymap-surface").bounds();
+    let card = rig.find(cx, "primary-pane").bounds();
+    assert!(card.left() >= surface.left(), "the left end is in reach: {card:?} in {surface:?}");
+    rig.scroll_sideways(cx, "keymap-surface", -10_000.);
+    let card = rig.find(cx, "primary-pane").bounds();
+    assert!(card.right() <= surface.right() + px(1.), "the right end is in reach: {card:?} in {surface:?}");
+}
+
+#[gpui_kit::test]
+fn the_palette_keyboard_is_scrolled_sideways_in_a_narrow_window(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    rig.resize(cx, 1280., 900.);
+
+    let room = rig.find(cx, "picker-layout-scroll").bounds();
+    let layout = rig.find(cx, "picker-layout").bounds();
+    assert!(layout.size.width > room.size.width, "the case needs a palette wider than its room");
+    assert!(layout.left() >= room.left(), "{layout:?} in {room:?}");
+    rig.scroll_sideways(cx, "picker-layout-scroll", -10_000.);
+    let layout = rig.find(cx, "picker-layout").bounds();
+    assert!(layout.right() <= room.right() + px(1.), "{layout:?} in {room:?}");
+}
+
+/// The accent frame lies over the card's own border.
+#[gpui_kit::test]
+fn a_layer_switch_frames_the_whole_card(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    assert!(!rig.exists(cx, "layer-switch-flash"));
+    rig.click(cx, ("layer-num", 1usize));
+
+    let ring = rig.find(cx, "layer-switch-flash").bounds();
+    assert_eq!(ring, rig.find(cx, "primary-pane").bounds());
+}
+
+#[gpui_kit::test]
+fn the_tabs_show_where_the_keyboard_focus_is(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    rig.tab_to(cx, "picker-tab-layers");
+    rig.click(cx, "menu-button");
+    rig.tab_to(cx, "overlay-tabs-tab-tools");
+}
+
+#[gpui_kit::test]
+fn a_renamed_layer_flashes_and_is_typed_on_a_line(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    let row = ("layer-name", 1usize);
+    rig.click(cx, row);
+    let input = rig.find(cx, ("layer-name-input", 1usize)).bounds();
+    assert!(input.size.height < rig.find(cx, row).bounds().size.height);
+    assert!(!rig.exists(cx, "confirm-flash"));
+    rig.type_text(cx, "Nav");
+    rig.press(cx, "enter");
+    assert!(rig.exists(cx, "confirm-flash"));
+    cx.executor().advance_clock(std::time::Duration::from_secs(2));
+    rig.press(cx, "escape");
+    assert!(!rig.exists(cx, "confirm-flash"));
+}
+
+#[gpui_kit::test]
+fn the_layer_list_slides_when_folded(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    let width = |cx: &mut TestAppContext| rig.find(cx, "layer-panel-frame").bounds().size.width;
+    let open = width(cx);
+    rig.click(cx, "layer-panel-collapse");
+    cx.executor().advance_clock(std::time::Duration::from_millis(100));
+    rig.frame(cx);
+    let halfway = width(cx);
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    rig.frame(cx);
+    let folded = width(cx);
+    assert!(folded < halfway && halfway < open, "{folded:?} {halfway:?} {open:?}");
+}

@@ -17,6 +17,7 @@ use gpui_kit::{
     TestSupportExt as _, WeakEntity, Window, div,
 };
 use pipette_analyze::color::Theme;
+use pipette_analyze::export::Category;
 use pipette_analyze::filters::{
     AnalysisTab, AnalyzeFilters, DeviceScope, FilterSnapshotPayload, FingerAssignments,
     apply_filter_snapshot, filter_snapshot_json, filter_snapshot_summary, pane_prefs, parse_filter_snapshot,
@@ -47,13 +48,14 @@ use super::finger_modal::{FingerEvent, FingerModal};
 use super::header::{HeaderEvent, HeaderPart, HeaderState, HeaderView};
 use super::model::{self, Format, Input, Model, Rows};
 use super::pane::{Content, PaneEvent, PaneView};
-use super::ports::{AnalyzePorts, Data, Query, StoredSettings};
+use super::ports::{AnalyzePorts, Data, HubRequest, Query, StoredSettings};
 use super::queries::Queries;
 use super::state::{PaneState, fingers_of, whole};
 use super::store_panel::{StoreEvent, StorePanel, Written};
 use crate::components::cached_view;
 use crate::i18n::{catalog, observe_catalog};
 use crate::metrics::space;
+use crate::state::hub::analyze::{AnalyzePost, AnalyzeRows, ComparisonRequest};
 
 mod actions;
 mod content;
@@ -69,6 +71,7 @@ pub enum AnalyzeEvent {
     Keyboard(Option<String>),
     /// The typing test was asked to show the run's keystroke timeline.
     OpenRunTimeline(String),
+    Hub(HubRequest),
 }
 
 /// A dialog over the pane, closed by dropping it.
@@ -94,6 +97,8 @@ pub struct AnalyzeScreen {
     store_open: bool,
     /// The export dialog, while it is open.
     export: WeakEntity<ExportModal>,
+    /// What the saved conditions show of the Hub; `None` without one.
+    hub: Option<AnalyzeRows>,
     /// The keyboard to show once the list has it.
     wanted_uid: Option<String>,
     /// The filters saved for a keyboard that is still being read.
@@ -220,6 +225,7 @@ impl AnalyzeScreen {
             store,
             store_open: false,
             export: WeakEntity::new_invalid(),
+            hub: None,
             wanted_uid: uid,
             staged: None,
             restored: None,

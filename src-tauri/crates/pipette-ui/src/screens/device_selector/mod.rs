@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The list of keyboards, shown while nothing is open (DeviceSelector.tsx),
 //! with the Data and Settings windows its header opens. Its Analyze tab
-//! opens the Analyze page. The saved files of the File tab are not built yet.
+//! opens the Analyze page; its File tab lists the saved layouts.
 
 mod errors;
 mod parts;
+mod saved;
 mod windows;
 
 use std::path::{Path, PathBuf};
@@ -12,12 +13,14 @@ use std::path::{Path, PathBuf};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    PathPromptOptions, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, TestSupportExt as _, Window, div,
+    PathPromptOptions, Render, ScrollHandle, SharedString, Styled as _, Subscription, TestSupportExt as _,
+    Window, div,
 };
 use pipette_session::{ConnectStage, Connection, Device};
 
 use errors::{Dismissal, ErrorPlace, place_of};
+use parts::Detail;
+use saved::SavedFiles;
 use windows::Windows;
 
 use crate::components::RemStyled as _;
@@ -29,6 +32,8 @@ use crate::theme::ActivePalette as _;
 
 /// The height of the device list (`min-h-device-list`).
 const LIST_HEIGHT: f32 = 340.;
+/// The width of the focus ring around a control.
+const RING: f32 = 2.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Tab {
@@ -52,8 +57,10 @@ pub(super) struct DeviceSelector {
     dismiss_device: Dismissal,
     scroll: ScrollHandle,
     windows: Windows,
+    saved: SavedFiles,
     _session: Subscription,
     _sync: Subscription,
+    _layouts: Subscription,
 }
 
 impl DeviceSelector {
@@ -72,6 +79,8 @@ impl DeviceSelector {
         });
         let sync = settings_sync::model(cx);
         let sync = cx.observe(&sync, |_, _, cx| cx.notify());
+        let layouts = app_state(cx).layouts.clone();
+        let layouts = cx.observe(&layouts, |this: &mut Self, _, cx| this.follow_synced(cx));
         Self {
             tab: Tab::default(),
             file_error: None,
@@ -79,8 +88,10 @@ impl DeviceSelector {
             dismiss_device: Dismissal::default(),
             scroll: ScrollHandle::new(),
             windows: Windows::default(),
+            saved: SavedFiles::default(),
             _session: session,
             _sync: sync,
+            _layouts: layouts,
         }
     }
 
@@ -95,6 +106,9 @@ impl DeviceSelector {
         };
         self.tab = tab;
         self.clear_file_error(cx);
+        if tab == Tab::File {
+            self.open_saved_files(cx);
+        }
         cx.notify();
     }
 
@@ -156,7 +170,13 @@ impl DeviceSelector {
         }
     }
 
-    fn keyboard_tab(&self, devices: &[Device], connecting: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn keyboard_tab(
+        &self,
+        devices: &[Device],
+        connecting: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let title = self.section_title(cx.t("app.selectDevices"), cx);
         let rows: Vec<AnyElement> = devices
             .iter()
@@ -176,7 +196,7 @@ impl DeviceSelector {
                 }
                 let label = SharedString::from(format!("{name} {id}"));
                 let device = device.clone();
-                self.entry(("device-button", index), label, name.into(), id, cx)
+                self.entry(("device-button", index), label, name.into(), Detail::Code(id), window, cx)
                     .disabled(connecting)
                     .when(connecting, |this| this.opacity(0.5))
                     .on_click(move |_, _, cx| Self::connect(device.clone(), cx))
@@ -197,42 +217,15 @@ impl DeviceSelector {
                 .text_color(palette.content_muted)
                 .child(cx.t("app.deviceNotConnected"))
         });
-        let list = div()
-            .id("device-list")
-            .test_support()
-            .h(rem(LIST_HEIGHT))
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            .flex()
-            .flex_col()
-            .gap(space(2.))
-            .pb(space(2.))
-            .pr(space(1.))
-            .children(rows)
-            .children(empty);
-        let dummy =
-            self.load_button("dummy-button", FileKind::Definition, cx.t("app.loadDummy"), connecting, cx);
+        let list = Self::list_box("device-list", &self.scroll).test_support().children(rows).children(empty);
+        let label = cx.t("app.loadDummy");
+        let dummy = self.load_button("dummy-button", FileKind::Definition, label, connecting, window, cx);
         div()
             .flex()
             .flex_col()
             .child(div().mb(space(5.)).flex().flex_col().child(title).child(list))
             .child(Self::separator(cx))
             .child(dummy)
-            .into_any_element()
-    }
-
-    /// The saved files are not listed yet; a `.pipette` file can be loaded.
-    fn file_tab(&self, cx: &mut Context<Self>) -> AnyElement {
-        let load =
-            self.load_button("pipette-file-button", FileKind::Layout, cx.t("app.loadPipetteFile"), false, cx);
-        div()
-            .id("file-tab-content")
-            .test_support()
-            .flex()
-            .flex_col()
-            .child(div().mb(space(5.)).h(rem(LIST_HEIGHT + 25.)))
-            .child(Self::separator(cx))
-            .child(load)
             .into_any_element()
     }
 }
@@ -262,7 +255,7 @@ fn read_text(path: &Path) -> Option<(PathBuf, String)> {
 }
 
 impl Render for DeviceSelector {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let snapshot = app_state(cx).session.read(cx).snapshot().clone();
         let connecting =
             matches!(snapshot.connection, Connection::Connecting { stage: ConnectStage::Opening, .. });
@@ -281,14 +274,14 @@ impl Render for DeviceSelector {
         let warning = at(ErrorPlace::Warning);
         let file_error = self.error_box("file-load-error", ErrorPlace::File, file_message, cx);
         let device_error = self.error_box("device-error", ErrorPlace::Device, device_message, cx);
-        let header = self.header(connecting, cx);
+        let header = self.header(connecting, window, cx);
         let sync_status = self.sync_status(cx);
         // Over the top edge: the list fills the whole window.
         let banner = sync_banner(cx).map(|banner| div().absolute().top_0().left_0().right_0().child(banner));
-        let tabs = self.tabs(cx);
+        let tabs = self.tabs(window, cx);
         let content = match self.tab {
-            Tab::Keyboard => Some(self.keyboard_tab(&snapshot.devices, connecting, cx)),
-            Tab::File => Some(self.file_tab(cx)),
+            Tab::Keyboard => Some(self.keyboard_tab(&snapshot.devices, connecting, window, cx)),
+            Tab::File => Some(self.file_tab(&snapshot.devices, connecting, window, cx)),
             // Never the list's tab: `set_tab` opens the page instead.
             Tab::Analyze => None,
         };

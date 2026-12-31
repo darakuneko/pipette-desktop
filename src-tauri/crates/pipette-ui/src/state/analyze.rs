@@ -100,7 +100,11 @@ impl AnalyzeModel {
             let state = app_state(cx);
             let (session, editor) = (state.session.clone(), state.editor.clone());
             session.read(cx).commands().set_matrix_tester(false);
-            editor.update(cx, |editor, cx| editor.deselect(cx));
+            // The keymap under the page is shown anew on the way back.
+            editor.update(cx, |editor, cx| {
+                editor.deselect(cx);
+                editor.reset_pack_tab(cx);
+            });
         }
         self.origin = Some(origin);
         self.timeline = None;

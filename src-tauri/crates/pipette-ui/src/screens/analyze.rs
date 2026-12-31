@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use gpui_kit::{
-    AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _, Subscription,
-    Window, div,
+    App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
+    Subscription, Window, div,
 };
 use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_keyboard_data::qmk_settings::resolve_tapping_term;
@@ -15,7 +15,9 @@ use pipette_session::{Mode, SystemClock};
 use pipette_stats::LocalZone;
 use pipette_stats::locale::Locale;
 
-use crate::analyze::{AnalyzePage, AnalyzePorts, Backend, PageEvent, SessionSettings};
+use crate::analyze::{AnalyzePage, AnalyzePorts, Backend, HubRequest, PageEvent, SessionSettings};
+use crate::state::hub;
+use crate::state::hub::analyze::{AnalyzeAction, ask_analyze_upload};
 use crate::state::{AnalyzeModel, AnalyzeSyncApplied, analyze_model, app_state};
 
 /// The uid of no keyboard.
@@ -23,9 +25,20 @@ const EMPTY_UID: &str = "0x0";
 
 /// The locale numbers are grouped by, the system's.
 fn system_locale() -> Locale {
+    Locale::from_tag(system_tag().as_deref().unwrap_or("en-US"))
+}
+
+/// The user's preferred language, as a web view goes by.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn system_tag() -> Option<String> {
+    sys_locale::get_locale()
+}
+
+/// The environment's locale for numbers.
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn system_tag() -> Option<String> {
     let set = |name| std::env::var(name).ok().filter(|value: &String| !value.is_empty());
-    let tag = set("LC_ALL").or_else(|| set("LC_NUMERIC")).or_else(|| set("LANG"));
-    Locale::from_tag(tag.as_deref().unwrap_or("en-US"))
+    set("LC_ALL").or_else(|| set("LC_NUMERIC")).or_else(|| set("LANG"))
 }
 
 fn ports(cx: &gpui_kit::App) -> Option<AnalyzePorts> {
@@ -58,7 +71,23 @@ fn connected_term(cx: &gpui_kit::App) -> Option<(String, ConnectedTappingTerm)> 
 
 struct Open {
     page: Entity<AnalyzePage>,
-    _events: Subscription,
+    _events: [Subscription; 2],
+}
+
+/// Passes what the page asks of the Hub on to it.
+fn ask_hub(request: HubRequest, cx: &mut App) {
+    let hub = hub::model(cx);
+    match request {
+        HubRequest::Publish { uid, id, post, current } => {
+            ask_analyze_upload(hub, uid, id, post, current.as_ref(), cx);
+        }
+        HubRequest::Remove { uid, id } => {
+            hub.update(cx, |hub, cx| hub.run_analyze(uid, id, AnalyzeAction::Remove, cx));
+        }
+        HubRequest::Deleted { uid, link } => {
+            hub.update(cx, |hub, cx| hub.drop_analyze_post(uid, link, cx));
+        }
+    }
 }
 
 pub(super) struct AnalyzePane {
@@ -109,8 +138,18 @@ impl AnalyzePane {
                     let run_id = run_id.clone();
                     this.model.update(cx, |model, cx| model.open_timeline(run_id, cx));
                 }
+                PageEvent::Hub(request) => ask_hub(request.clone(), cx),
             });
-            self.open = Some(Open { page, _events: events });
+            let hub = hub::model(cx);
+            let followed = cx.observe(&hub, |this, hub, cx| {
+                let rows = hub.read(cx).analyze_rows();
+                if let Some(open) = &this.open {
+                    open.page.update(cx, |page, cx| page.set_hub(Some(rows), cx));
+                }
+            });
+            let rows = hub.read(cx).analyze_rows();
+            page.update(cx, |page, cx| page.set_hub(Some(rows), cx));
+            self.open = Some(Open { page, _events: [events, followed] });
             cx.notify();
         }
         let term = connected_term(cx);

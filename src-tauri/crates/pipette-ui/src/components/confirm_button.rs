@@ -10,7 +10,7 @@ use gpui_kit::{
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::*,
 };
 
-use super::{RemStyled as _, focus_ring, keyed_focus};
+use super::{RemStyled as _, focus_ring, keeping_words, keyed_focus};
 use crate::metrics::{LINE_SM, RADIUS, RADIUS_PX, TEXT_SM, space};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
@@ -99,7 +99,7 @@ impl RenderOnce for ConfirmButton {
             .accessibility_label(label.clone())
             .relative()
             .flex()
-            .min_w_0()
+            .map(|this| keeping_words(this, &label))
             .when_some(self.description, |this, text| this.aria_description(text))
             .px(space(4.))
             .py(space(2.))

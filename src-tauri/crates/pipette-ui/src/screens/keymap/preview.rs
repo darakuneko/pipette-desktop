@@ -69,7 +69,7 @@ pub(super) struct Preview {
 
 impl KeymapPane {
     fn preview_timing(cx: &Context<Self>) -> Timing {
-        let settings = app_state(cx).session.read(cx).snapshot().settings.clone();
+        let settings = app_state(cx).editor.read(cx).settings(cx);
         let millis = |value: f64| Duration::from_millis(value as u64);
         settings.map_or(Timing { enabled: true, delay: DEFAULT_DELAY, switch_after: None }, |settings| {
             let prefs = &settings.prefs;
@@ -90,6 +90,7 @@ impl KeymapPane {
             || editor.multi().next().is_some()
             || self.board.read(cx).dragging().is_some()
             || self.view_matrix.is_some()
+            || editor.pack_read_only()
     }
 
     fn still_so(target: &Target, cx: &Context<Self>) -> bool {

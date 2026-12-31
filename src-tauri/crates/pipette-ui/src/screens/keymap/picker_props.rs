@@ -100,7 +100,7 @@ impl Source<'_> {
         props.selecting = !self.picked.is_empty();
         props.selected = Arc::new(self.picked.clone());
         props.highlighted = Arc::new(highlighted);
-        props.labels = self.labels.map(|pack| Arc::new(pack.labels.clone()));
+        props.labels = self.labels.and_then(LabelPack::picker_labels).cloned().map(Arc::new);
         props.entries = entries;
         props.entry_hover = prefs.is_some_and(|p| p.entry_hover_preview);
         props.tab_order = prefs
@@ -110,9 +110,9 @@ impl Source<'_> {
         props
     }
 
-    /// The Keyboard tab: the connected keyboard. Other keyboards and saved
-    /// files are not read yet, so their lists are empty.
-    pub(super) fn keyboard_tab(&self, device: Option<DeviceRow>) -> KeyboardTabProps {
+    /// The Keyboard tab: the connected keyboard and the list of `devices`.
+    /// What was browsed beside them is added by the caller.
+    pub(super) fn keyboard_tab(&self, devices: Vec<DeviceRow>) -> KeyboardTabProps {
         let keyboard = self.keyboard;
         let keys: Arc<[_]> = drawn_keys(keyboard).into();
         let layers = keyboard.layers();
@@ -127,7 +127,7 @@ impl Source<'_> {
         let view_matrix = self.settings.and_then(|s| s.prefs.view_matrix.as_ref());
         KeyboardTabProps {
             table: Arc::new(keyboard.table.clone()),
-            devices: Arc::new(device.into_iter().collect()),
+            devices: Arc::new(devices),
             probe: Probe::Idle,
             stored: Arc::default(),
             entries: Arc::default(),

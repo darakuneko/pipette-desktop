@@ -4,6 +4,8 @@
 //! itself; saving, loading and exporting are asked of the screen, which holds
 //! the conditions.
 
+mod hub;
+
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -24,6 +26,8 @@ use super::ports::{ConditionChange, ConditionError, SavedCondition, SavedConditi
 use crate::components::{Button, ButtonVariant, RemStyled as _, TextInput, Tooltip, modal_open};
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS_LG, TEXT_2XS, TEXT_SM, TEXT_XS, rem, space};
+use crate::state::hub::analyze::AnalyzeRows;
+use crate::state::hub::replace::HubLink;
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
 /// The width of the panel, and of the text of an entry inside its padding.
@@ -45,6 +49,15 @@ pub enum StoreEvent {
     Export(String),
     /// Open the export of the shown conditions.
     ExportShown,
+    /// Load the condition and open the upload of its post.
+    Publish(String),
+    /// Take the post of the condition off the Hub.
+    Unpublish(String),
+    /// A condition of `uid` that linked `link` was deleted.
+    Deleted {
+        uid: String,
+        link: HubLink,
+    },
     Close,
 }
 
@@ -79,6 +92,10 @@ pub struct StorePanel {
     saving: bool,
     loading: bool,
     saved_flash: Option<Task<()>>,
+    /// What the rows show of the Hub; `None` without one.
+    hub: Option<AnalyzeRows>,
+    /// The condition whose post's removal is to be confirmed.
+    hub_confirm: Option<String>,
     listing: Option<Task<()>>,
     _events: [Subscription; 2],
 }
@@ -136,6 +153,8 @@ impl StorePanel {
             saving: false,
             loading: false,
             saved_flash: None,
+            hub: None,
+            hub_confirm: None,
             listing: None,
             _events: [typed, escape],
         }
@@ -177,6 +196,10 @@ impl StorePanel {
             self.exportable = exportable;
             cx.notify();
         }
+    }
+
+    pub fn entry_of(&self, id: &str) -> Option<&SavedCondition> {
+        self.entries.iter().find(|entry| entry.id == id)
     }
 
     /// While a condition is read, its entries take no second load.
@@ -457,8 +480,18 @@ impl StorePanel {
                     .variant(ButtonVariant::RowDanger)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.deleting = None;
+                        let entry = this.entries.iter().find(|e| e.id == delete);
+                        // Its post goes after it.
+                        let linked = entry.and_then(|e| e.link.clone()).zip(this.uid.clone());
                         let change = ConditionChange::Delete { id: delete.clone() };
-                        this.change(change, |_, _, _| {}, cx);
+                        let done = move |_: &mut Self,
+                                         result: Result<(), ConditionError>,
+                                         cx: &mut Context<Self>| {
+                            if let Some((link, uid)) = linked.filter(|_| result.is_ok()) {
+                                cx.emit(StoreEvent::Deleted { uid, link });
+                            }
+                        };
+                        this.change(change, done, cx);
                         cx.notify();
                     }))
                     .into_any_element(),
@@ -554,6 +587,7 @@ impl StorePanel {
                     )
                     .children(export),
             )
+            .children(self.post_row(entry, cx))
             .into_any_element()
     }
 

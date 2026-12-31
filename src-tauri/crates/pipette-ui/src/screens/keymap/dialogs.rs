@@ -93,12 +93,13 @@ impl KeymapPane {
             |s| s.prefs.keyboard_layout.to_string_lossy().into_owned(),
         );
         let pack = labels.update(cx, |labels, _| labels.pack(&layout));
+        let settings = editor.read(cx).settings(cx);
         let config = config.read(cx);
         let picked = Default::default();
         let source = Source {
             keyboard,
             mode,
-            settings: snapshot.settings.as_deref(),
+            settings: settings.as_deref(),
             selected: None,
             picked: &picked,
             labels: pack.as_deref(),
@@ -109,8 +110,8 @@ impl KeymapPane {
         source.picker(editor.read(cx).layer())
     }
 
-    fn quick_select(snapshot: &Snapshot, cx: &Context<Self>) -> bool {
-        snapshot.settings.as_ref().map_or_else(
+    fn quick_select(cx: &Context<Self>) -> bool {
+        app_state(cx).editor.read(cx).settings(cx).map_or_else(
             || app_state(cx).config.read(cx).flag("defaultQuickSelect"),
             |s| s.prefs.quick_select,
         )
@@ -131,7 +132,7 @@ impl KeymapPane {
             index,
             entry,
             picker: self.dialog_picker(snapshot, keyboard, mode, cx),
-            quick_select: Self::quick_select(snapshot, cx),
+            quick_select: Self::quick_select(cx),
             unlocked: keyboard.unlocked(),
             dummy: mode != Mode::Device,
             favorites,
@@ -158,7 +159,7 @@ impl KeymapPane {
             buffer: data.macro_buffer.clone().into(),
             picker: self.dialog_picker(snapshot, keyboard, mode, cx),
             layers: keyboard.layers(),
-            quick_select: Self::quick_select(snapshot, cx),
+            quick_select: Self::quick_select(cx),
             auto_advance: app_state(cx).editor.read(cx).auto_advance(cx),
             unlocked: keyboard.unlocked(),
             dummy: mode != Mode::Device,

@@ -58,6 +58,8 @@ pub struct SaveRow {
     pub date: String,
     /// The save's `.vil` format; 2 can be written to files.
     pub version: Option<u32>,
+    /// The post recorded on it.
+    pub link: Option<HubLink>,
 }
 
 /// A file in the Trash.
@@ -225,6 +227,14 @@ pub enum DataEvent {
     /// A page was opened: give its content.
     Open(NavPath),
     DownloadKeyboard(String),
+    /// Something was asked of the post of the save `id` of the keyboard
+    /// `uid`, named `name`.
+    LayoutPost {
+        uid: String,
+        name: String,
+        id: String,
+        ask: PostAsk,
+    },
     /// Something was asked of the post of the saved favorite `id`.
     FavoritePost {
         kind: EntryKind,

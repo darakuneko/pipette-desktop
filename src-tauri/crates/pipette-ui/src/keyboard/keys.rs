@@ -17,6 +17,16 @@ impl KeyboardView {
         self.props.options.keyboard_access && !self.props.options.read_only
     }
 
+    /// Whether the keyboard focus ring shows around the key the cursor is on:
+    /// for a focus the keys are used with, not one a press of the pointer
+    /// gave, even once a key such as Escape follows it.
+    pub fn ringed(&self, window: &Window) -> bool {
+        self.takes_keys()
+            && self.focus.is_focused(window)
+            && window.last_input_was_keyboard()
+            && !self.pointer_focus
+    }
+
     /// The key the cursor is on: where it was put, else on the selected key,
     /// else on the first one.
     pub(super) fn cursor_at(&self) -> Option<usize> {
@@ -48,6 +58,12 @@ impl KeyboardView {
         };
         // Alt picks the inner rectangle, so it means nothing on another key.
         let activates = !modifiers.function && (masked || !modifiers.alt);
+        // Moving or acting with the keys takes over from the pointer.
+        if direction.is_some() || matches!(keystroke.key.as_str(), "home" | "end" | "enter" | "space" | "f2")
+        {
+            self.pointer_focus = false;
+            cx.notify();
+        }
         match keystroke.key.as_str() {
             _ if direction.is_some() && plain => {
                 let next = direction.and_then(|to| self.scene.neighbour(at, to));

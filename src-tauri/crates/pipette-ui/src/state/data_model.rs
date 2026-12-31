@@ -11,6 +11,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription};
+use pipette_hub::posts::{delete_post, update_post, upload_post};
 use pipette_keyboard_stores::StoreContext;
 use pipette_services::Services;
 use pipette_services::events::Event;
@@ -23,6 +24,8 @@ mod typing;
 
 use super::app_state;
 use super::hub::favorites::{FALLBACK_VIAL_PROTOCOL, FavoriteAction, ask_upload};
+use super::hub::outcome;
+use super::hub::replace::HubLink;
 use super::hub::{self, HubModel};
 use super::settings_sync::{self, SyncModel};
 use crate::data::model::{Keyboard, NavPath, Scan};
@@ -222,6 +225,49 @@ impl DataModel {
     fn favorite_link(&self, id: &str) -> Option<&hub::replace::HubLink> {
         let Content::Favorites { entries, .. } = &self.content else { return None };
         entries.iter().find(|row| row.id == id)?.link.as_ref()
+    }
+
+    /// Does what was asked of the post of the save `id` of `uid`, named
+    /// `name`. As in the shipped app, an upload records no link on the save
+    /// and a removal leaves the one it had; the outcome is only logged.
+    pub fn layout_post(
+        &mut self,
+        uid: String,
+        name: String,
+        id: String,
+        ask: PostAsk,
+        cx: &mut Context<Self>,
+    ) {
+        let Content::Saves { entries: Some(entries), .. } = &self.content else { return };
+        let post = entries.iter().find(|row| row.id == id).and_then(|row| match &row.link {
+            Some(HubLink::Public(post)) => Some(post.clone()),
+            _ => None,
+        });
+        // Update and Remove work on a public post only.
+        if ask != PostAsk::Upload && post.is_none() {
+            return;
+        }
+        let hub = self.hub.read(cx).hub();
+        let stores = self.stores.clone();
+        let work = async move {
+            let token = hub.token();
+            if ask == PostAsk::Remove {
+                return outcome(delete_post(token, post.as_deref()).await).map(drop);
+            }
+            let made = tokio::task::spawn_blocking(move || requests::layout_post(&stores, &uid, &id, &name));
+            let made = made.await.map_err(|err| err.to_string())??;
+            let answer = match post.as_deref() {
+                Some(post) if ask == PostAsk::Update => update_post(token, Some(post), made.params()).await,
+                _ => upload_post(token, made.params()).await,
+            };
+            outcome(answer).map(drop)
+        };
+        self.run(cx, work, |this, result, cx| {
+            if let Err(err) = result {
+                log::warn!("[hub] the post of a save could not be changed: {err}");
+            }
+            this.reread(cx);
+        });
     }
 
     /// Does what was asked of the post of the saved favorite `id`.

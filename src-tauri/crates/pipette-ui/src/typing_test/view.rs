@@ -166,6 +166,7 @@ impl TypingScreen {
             layer_label: self.layer_label.clone(),
             label_color: None,
             selected: None,
+            footer_extra: None,
         };
         // A click beside the keys leaves them with the test.
         let back = move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut gpui_kit::App| {

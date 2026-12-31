@@ -137,3 +137,32 @@ fn the_dialog_closes_with_the_keyboard(cx: &mut TestAppContext) {
     rig.plug.unplug();
     rig.wait(cx, "no dialog", |rig, cx| !rig.exists(cx, "editor-qmk-settings"));
 }
+
+/// The editors' modals have no frame, unlike the panels' ones, so what is in
+/// them starts right at the padding.
+#[gpui_kit::test]
+fn the_settings_modal_has_no_frame(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    open(&rig, cx, "tapDance", "tap-hold-settings-btn");
+    rig.wait(cx, "the values", |rig, cx| rig.exists(cx, "editor-qmk-settings"));
+    let panel = rig.find(cx, "qmk-settings").bounds();
+    let content = rig.find(cx, "editor-qmk-settings").bounds();
+    assert_eq!(content.left() - panel.left(), gpui_kit::px(24.));
+}
+
+/// The numbers stand at the left of their fields: a click past one puts the
+/// caret after it.
+#[gpui_kit::test]
+fn numbers_stand_at_the_left_of_their_fields(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    open(&rig, cx, "tapDance", "tap-hold-settings-btn");
+    rig.wait(cx, "the values", |rig, cx| rig.exists(cx, "editor-qmk-settings"));
+    let field = rig.find(cx, name("qmk-field-7-0")).bounds();
+    let before = rig.find(cx, name("qmk-field-7-0")).value().unwrap().to_owned();
+    let past = gpui_kit::point(field.left() + gpui_kit::px(60.), field.center().y);
+    rig.click_point(cx, past, gpui_kit::Modifiers::default());
+    rig.type_text(cx, "1");
+    assert_eq!(rig.find(cx, name("qmk-field-7-0")).value(), Some(format!("{before}1").as_str()));
+}

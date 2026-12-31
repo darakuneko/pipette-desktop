@@ -143,6 +143,8 @@ pub fn run(user_data: PathBuf) -> ExitCode {
     log::info!("Pipette starting");
     spawn_v04_cleanup(user_data.clone());
     let hid = Arc::new(HidService::new(VirtualDeviceMode::from_env()));
+    #[cfg(all(unix, feature = "dev-tools"))]
+    super::dev_virtual::listen(hid.virtual_device());
     let started = Backend::start(BackendDeps { user_data, lock, config, hid });
     let (backend, inbound) = match started {
         Ok(started) => started,

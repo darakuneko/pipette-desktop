@@ -3,21 +3,69 @@
 //! switches to the layer and previews it under the pointer, a click on the
 //! name renames it in place.
 
+use std::time::Duration;
+
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AppContext as _, Context, ElementId, Entity, EventEmitter, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, TestSupportExt as _, Window, div,
+    Animation, AnimationExt as _, AnyElement, AppContext as _, Context, ElementId, Entity, EventEmitter,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Rems, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _, Window, div,
+    ease_in_out,
 };
 
 use super::shows::Shows;
+use super::toolbar::COLUMN_WIDTH;
 use crate::assets::IconName;
-use crate::components::{IconButton, RemStyled as _, TextInput, Tooltip};
+use crate::components::{Confirmed, IconButton, NameInput, RemStyled as _, Tooltip};
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{ICON_SM, LINE_XS, RADIUS_MD, RADIUS_XL, TEXT_XS, rem, space};
 use crate::state::app_state;
 use crate::theme::{ActivePalette as _, color::with_alpha};
+
+/// How long the list takes to fold or open (`duration-200`).
+const FOLD: Duration = Duration::from_millis(200);
+
+/// The room the list takes, which slides when it is folded or opened.
+#[derive(Default)]
+pub(super) struct Fold {
+    open: Option<bool>,
+    /// How often it was folded or opened while shown.
+    turns: u64,
+}
+
+impl Fold {
+    /// `list` in the room it has this frame. The list itself is drawn at the
+    /// width it is going to.
+    pub(super) fn frame(&mut self, open: bool, list: AnyElement) -> AnyElement {
+        if self.open.replace(open).is_some_and(|was| was != open) {
+            self.turns += 1;
+        }
+        let (from, to) = if open { (COLUMN_WIDTH, WIDTH) } else { (WIDTH, COLUMN_WIDTH) };
+        let frame = div()
+            .id("layer-panel-frame")
+            .test_support()
+            .flex()
+            .flex_none()
+            .h_full()
+            .overflow_hidden()
+            .child(list);
+        if self.turns == 0 {
+            return frame.w(rem(to)).into_any_element();
+        }
+        let slide = Animation::new(FOLD).with_easing(ease_in_out);
+        frame
+            .with_animation(("layer-fold", self.turns), slide, move |frame, delta| {
+                frame.w(rem(from + (to - from) * delta))
+            })
+            .into_any_element()
+    }
+
+    /// The width the list is drawn at.
+    pub(super) fn list_width(open: bool) -> Rems {
+        rem(if open { WIDTH } else { COLUMN_WIDTH })
+    }
+}
 
 /// The longest layer name.
 const MAX_NAME_LENGTH: usize = 32;
@@ -39,6 +87,7 @@ pub(super) struct LayerPanel {
     /// What was last drawn of the session.
     shows: Shows,
     rename: Option<Rename>,
+    renamed: Confirmed<usize>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -66,7 +115,12 @@ impl LayerPanel {
             }),
             cx.observe(&editor, |_, _, cx| cx.notify()),
         ];
-        Self { rename: None, shows: Shows::default(), _subscriptions: subscriptions }
+        Self {
+            rename: None,
+            renamed: Confirmed::default(),
+            shows: Shows::default(),
+            _subscriptions: subscriptions,
+        }
     }
 
     fn start_rename(&mut self, layer: usize, name: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -99,6 +153,7 @@ impl LayerPanel {
         if name != current {
             let editor = state.editor.clone();
             editor.update(cx, |editor, cx| editor.set_layer_name(rename.layer, name, cx));
+            self.renamed.mark(rename.layer, cx);
         }
         cx.notify();
     }
@@ -181,7 +236,7 @@ impl Render for LayerPanel {
                             this.cancel(cx);
                         }
                     }))
-                    .child(TextInput::new(("layer-name-input", layer), &rename.input, label.clone())),
+                    .child(NameInput::new(("layer-name-input", layer), &rename.input, label.clone()).small()),
                 None => div()
                     .truncate()
                     .text_color(if active { palette.content } else { palette.content_secondary })
@@ -191,6 +246,7 @@ impl Render for LayerPanel {
                 .id(("layer-name", layer))
                 .test_support()
                 .aria_label(label)
+                .relative()
                 .flex_1()
                 .min_w_0()
                 .px(space(3.))
@@ -219,7 +275,8 @@ impl Render for LayerPanel {
                         cx.emit(LayerPanelEvent::HoverEnd);
                     }
                 }))
-                .child(content);
+                .child(content)
+                .children(self.renamed.frame(&layer, RADIUS_MD, cx));
             div()
                 .flex()
                 .flex_shrink_0()
@@ -239,7 +296,7 @@ impl Render for LayerPanel {
             IconButton::new(id, icon, toggle_label.clone()).size(ICON_SM).on_click(move |_, _, cx| {
                 toggle_editor.update(cx, |editor, cx| editor.set_layer_panel_open(!open, cx));
             });
-        let width = if open { rem(WIDTH) } else { rem(super::toolbar::COLUMN_WIDTH) };
+        let width = Fold::list_width(open);
         div()
             .flex_shrink_0()
             .h_full()

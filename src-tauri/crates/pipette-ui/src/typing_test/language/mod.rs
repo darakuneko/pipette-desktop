@@ -344,6 +344,10 @@ impl LanguageDialog {
         self.tab = tab;
         self.filter = Filter::default();
         self.search.update(cx, |input, cx| input.set_value("", window, cx));
+        // A catalog opens with the keys in its search field.
+        if tab != Tab::Import {
+            self.search.update(cx, |input, cx| input.focus(window, cx));
+        }
         self.scroll = UniformListScrollHandle::new();
         self.enter_tab(cx);
     }

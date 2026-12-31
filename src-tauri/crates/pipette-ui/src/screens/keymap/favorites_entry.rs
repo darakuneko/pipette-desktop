@@ -7,7 +7,7 @@ use gpui_kit::{AnyElement, Context, FontWeight, KeyDownEvent, SharedString, Test
 
 use super::favorites::FavoritesPanel;
 use super::save_tab::date;
-use crate::components::{Button, ButtonVariant, RemStyled as _, TextInput};
+use crate::components::{Button, ButtonVariant, NameInput, RemStyled as _};
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS_LG, TEXT_SM, TEXT_XS, space};
 use crate::state::favorites::Favorite;
@@ -27,7 +27,10 @@ impl FavoritesPanel {
                         cx.notify();
                     }
                 }))
-                .child(TextInput::new(part("rename-input"), &rename.input, cx.t("common.labelPlaceholder")))
+                .child(
+                    NameInput::new(part("rename-input"), &rename.input, cx.t("common.labelPlaceholder"))
+                        .bold(),
+                )
                 .into_any_element(),
             None => {
                 let label: SharedString =

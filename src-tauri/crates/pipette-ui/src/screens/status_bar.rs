@@ -2,14 +2,17 @@
 //! The bar under the connected view (AppStatusBar.tsx, StatusBar.tsx and
 //! QuickSettingsSelects.tsx): what is open and its state, the language,
 //! theme and keyboard layout, the typing view, the typing test and Record,
-//! and Disconnect. Edit turns the three selects into the buttons of their
+//! and Disconnect. The sync's state is beside the lock's. Edit turns the three selects into the buttons of their
 //! pack windows.
 
+use std::f32::consts::TAU;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::{
-    App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, Subscription, TestSupportExt as _, Window, div,
+    Animation, AnimationExt as _, AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, TestSupportExt as _, Window, div,
 };
 use pipette_js_json::Value;
 use pipette_session::{Connection, Keyboard, Mode, Snapshot};
@@ -19,9 +22,12 @@ use super::typing_record::RecordDialog;
 use crate::components::{Button, ButtonVariant, ListSide, Select, SelectKind, SelectOption, SelectOptions};
 use crate::i18n::Translate as _;
 use crate::metrics::space;
+use crate::settings::sync::SyncState;
 use crate::shell::{StatusBar, status_separator};
-use crate::state::{AnalyzeOrigin, QWERTY_LAYOUT, TypingView, analyze_model, app_state, typing_model};
-use crate::theme::ActivePalette as _;
+use crate::state::{
+    AnalyzeOrigin, QWERTY_LAYOUT, TypingView, analyze_model, app_state, settings_sync, typing_model,
+};
+use crate::theme::{ActivePalette as _, Palette};
 
 pub(super) struct Footer {
     languages: SelectOptions,
@@ -30,7 +36,41 @@ pub(super) struct Footer {
     record: Entity<RecordDialog>,
     /// The selects are replaced by the buttons of their pack windows.
     editing: bool,
-    _subscriptions: [Subscription; 7],
+    _subscriptions: [Subscription; 8],
+}
+
+/// The colour a sync state is told in, `None` where nothing is told
+/// (`SYNC_STATUS_CLASS`).
+pub(super) fn sync_color(state: SyncState, palette: &Palette) -> Option<gpui_kit::Rgba> {
+    match state {
+        SyncState::None => None,
+        SyncState::Pending => Some(palette.pending),
+        SyncState::Syncing | SyncState::Partial => Some(palette.warning),
+        SyncState::Synced => Some(palette.accent),
+        SyncState::Error => Some(palette.danger),
+    }
+}
+
+/// The sync's state, pulsing while it runs (`animate-pulse`).
+fn sync_status(cx: &App) -> Option<AnyElement> {
+    let model = settings_sync::existing(cx)?;
+    let state = model.read(cx).data(cx).state;
+    let color = sync_color(state, &cx.palette())?;
+    let text = cx.t(&format!("statusBar.sync.{}", state.id()));
+    let item = item("sync-status", text.clone())
+        .role(Role::Status)
+        .aria_label(text)
+        .test_support()
+        .text_color(color);
+    Some(if state == SyncState::Syncing {
+        let pulse = Animation::new(Duration::from_secs(2)).repeat();
+        item.with_animation("sync-pulse", pulse, |item, delta| {
+            item.opacity(0.75 + 0.25 * (delta * TAU).cos())
+        })
+        .into_any_element()
+    } else {
+        item.into_any_element()
+    })
 }
 
 /// A short text of the bar, named for the tests.
@@ -64,6 +104,7 @@ impl Footer {
             state.editor.clone(),
         );
         let layouts = state.layouts.clone();
+        let sync = settings_sync::model(cx);
         let subscriptions = [
             cx.observe(&session, |this: &mut Self, session, cx| {
                 // The next keyboard starts with the selects.
@@ -78,6 +119,7 @@ impl Footer {
             cx.observe(&editor, |_, _, cx| cx.notify()),
             cx.observe(&layouts, |_, _, cx| cx.notify()),
             cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
+            cx.observe(&sync, |_, _, cx| cx.notify()),
         ];
         let empty = || SelectOptions::new(Vec::new());
         let mut this = Self {
@@ -118,7 +160,7 @@ impl Footer {
                 let pack = labels.update(cx, |labels, _| labels.pack(&choice.id));
                 let option = SelectOption::new(choice.id, choice.name);
                 match pack {
-                    Some(pack) if pack.writable => option.tag(write.clone(), true),
+                    Some(pack) if pack.writable().is_some() => option.tag(write.clone(), true),
                     Some(_) => option.tag(view.clone(), false),
                     None => option,
                 }
@@ -197,7 +239,7 @@ impl Footer {
                 .opens(ListSide::Above)
                 .on_change(|value, _, cx| {
                     let editor = app_state(cx).editor.clone();
-                    editor.update(cx, |editor, cx| editor.set_keyboard_layout(value, cx));
+                    editor.update(cx, |editor, cx| editor.pick_layout(value, cx));
                 });
         // The closed trigger shows the stored name without "(Default)".
         if layout.as_ref() == QWERTY_LAYOUT {
@@ -289,7 +331,8 @@ fn typing_buttons(record: &Entity<RecordDialog>, recording: bool, cx: &App) -> [
 }
 
 /// Analyze, from the editor or from the typing test, which it returns to.
-/// The one under a test takes no click while it runs.
+/// The one under a test takes no click while it runs, and neither does
+/// while a Key Label is being written to the keymap.
 fn analyze_button(testing: bool, cx: &App) -> Button {
     let (id, origin) = if testing {
         ("status-view-analytics", AnalyzeOrigin::Test)
@@ -298,7 +341,7 @@ fn analyze_button(testing: bool, cx: &App) -> Button {
     };
     Button::new(id, cx.t("app.analyzeTab"))
         .variant(ButtonVariant::StatusBarInactive)
-        .disabled(testing && typing_model(cx).read(cx).running())
+        .disabled(testing && typing_model(cx).read(cx).running() || app_state(cx).editor.read(cx).applying())
         .on_click(move |_, _, cx| analyze_model(cx).update(cx, |analyze, cx| analyze.open(origin, cx)))
 }
 
@@ -362,6 +405,9 @@ impl Render for Footer {
             bar = bar.left(item("typing-test-status", text).test_support()).left(separator(cx));
         }
         bar = bar.left(self.lock_status(&snapshot, keyboard, cx));
+        if let Some(sync) = sync_status(cx) {
+            bar = bar.left(separator(cx)).left(sync);
+        }
         let recording = settings.is_some_and(|s| s.prefs.typing_record_enabled);
         if recording {
             let text = cx.t("editor.typingTest.recordingIndicator");

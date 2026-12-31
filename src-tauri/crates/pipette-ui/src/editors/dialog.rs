@@ -437,6 +437,7 @@ impl Render for EntryDialog {
 
         let close = this.clone();
         let modal = Modal::new(ElementId::Name(format!("{id}-modal").into()), title)
+            .plain()
             .width(width)
             .wide()
             .height(ModalHeight::Fraction(MODAL_HEIGHT_80VH))

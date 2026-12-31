@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Menu's Save tab (LayoutStoreContent.tsx, LayoutStoreEntry.tsx): save
 //! the keymap under a label, export it, and the saved layouts with rename,
-//! load and delete, each confirmed. Upload to Hub is offered only to a signed
-//! in user, which this build does not have; PDF export is not built yet, so
-//! its buttons take no click.
+//! load and delete, each confirmed. While the Hub is ready each saved layout
+//! shows its post.
 
 use std::time::Duration;
 
@@ -16,10 +15,11 @@ use gpui_kit::{
 use pipette_session::Mode;
 use pipette_stats::LocalZone;
 
-use crate::components::{Button, ButtonVariant, RemStyled as _, TextInput};
+use crate::components::{Button, ButtonVariant, Confirmed, RemStyled as _, TextInput};
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS_LG, TEXT_2XS, TEXT_SM, TEXT_XS, rem, space};
 use crate::screens::tracked::tracked;
+use crate::state::hub::{self, HubModel};
 use crate::state::{app_state, keeps_layouts};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
@@ -50,11 +50,15 @@ pub(super) struct SaveTab {
     overwrite: Option<String>,
     pub(super) confirm: Option<(String, Confirm)>,
     pub(super) rename: Option<Rename>,
+    pub(super) renamed: Confirmed<String>,
+    pub(super) hub: Entity<HubModel>,
+    /// The layout whose post's removal is to be confirmed.
+    pub(super) hub_confirm: Option<String>,
     saved_seen: u64,
     exported_seen: u64,
     saved_flash: Option<Task<()>>,
     exported_flash: Option<Task<()>>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 /// `savedAt` as `formatDate` writes it, in the local time zone.
@@ -75,9 +79,11 @@ impl SaveTab {
         let state = app_state(cx);
         let (layouts, session) = (state.layouts.clone(), state.session.clone());
         let (saved_seen, exported_seen) = (layouts.read(cx).saved(), layouts.read(cx).exported());
+        let hub = hub::model(cx);
         let subscriptions = [
             cx.observe_in(&layouts, window, |this, _, window, cx| this.follow(window, cx)),
             cx.observe(&session, |_, _, cx| cx.notify()),
+            cx.observe(&hub, |_, _, cx| cx.notify()),
             cx.subscribe_in(&label, window, |this, _, event: &InputEvent, window, cx| match event {
                 // Typing drops the question about the entry of that name.
                 InputEvent::Change => {
@@ -94,6 +100,9 @@ impl SaveTab {
             overwrite: None,
             confirm: None,
             rename: None,
+            renamed: Confirmed::default(),
+            hub,
+            hub_confirm: None,
             saved_seen,
             exported_seen,
             saved_flash: None,
@@ -115,6 +124,9 @@ impl SaveTab {
         }
         if self.confirm.as_ref().is_some_and(|(id, _)| gone(id)) {
             self.confirm = None;
+        }
+        if self.hub_confirm.as_deref().is_some_and(gone) {
+            self.hub_confirm = None;
         }
         if self.rename.as_ref().is_some_and(|r| gone(&r.id)) {
             self.rename = None;
@@ -204,6 +216,7 @@ impl SaveTab {
         if !name.is_empty() && name != rename.old {
             let layouts = app_state(cx).layouts.clone();
             layouts.update(cx, |layouts, cx| layouts.rename(id, &name, cx));
+            self.renamed.mark(id.to_owned(), cx);
         }
         cx.notify();
     }

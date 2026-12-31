@@ -340,8 +340,9 @@ impl KeyboardView {
             painter.drag(source, target, window);
         }
         painter.wires(window);
-        let ringed = self.takes_keys() && self.focus.is_focused(window) && window.last_input_was_keyboard();
-        if ringed && let Some(at) = self.cursor_at() {
+        if self.ringed(window)
+            && let Some(at) = self.cursor_at()
+        {
             painter.ring(at, window);
         }
     }

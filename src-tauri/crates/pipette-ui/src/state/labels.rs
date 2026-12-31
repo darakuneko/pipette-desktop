@@ -9,7 +9,7 @@ use gpui_kit::{App, AppContext as _, Context, Entity};
 use indexmap::IndexMap;
 use pipette_js_json::{JsString, Value};
 use pipette_keyboard_stores::{QWERTY_ENTRY_ID, StoreContext, get_key_label, list_key_labels};
-use pipette_keycodes::{KeycodeTable, build_keymap_rewrite_table};
+use pipette_keycodes::{KeycodeTable, KeymapRewriteTable, build_keymap_rewrite_table};
 
 use super::packs::{ListProblem, PackKind};
 use crate::picker::labels::KeyLabels;
@@ -22,9 +22,25 @@ pub const QWERTY_LAYOUT: &str = QWERTY_ENTRY_ID;
 pub struct LabelPack {
     pub name: String,
     pub labels: KeyLabels,
-    /// The pack can rewrite the keymap (`isKeymapWritable`); its legends then
-    /// show what a rewrite would type.
-    pub writable: bool,
+    /// The rewrite the map stands for, when it only exchanges QWERTY keys.
+    rewrite: Option<KeymapRewriteTable>,
+    /// The author marks the map as one to write to the keymap
+    /// (`keymapApplicable`).
+    applicable: bool,
+}
+
+impl LabelPack {
+    /// What writing the pack to the keymap changes, when it can be
+    /// (`isKeymapWritable`); its legends then show what a rewrite would type.
+    pub fn writable(&self) -> Option<&KeymapRewriteTable> {
+        self.rewrite.as_ref().filter(|table| self.applicable && !table.is_empty())
+    }
+
+    /// The legends the key picker takes: none for a map that only exchanges
+    /// keys, whose characters the picker shows already.
+    pub fn picker_labels(&self) -> Option<&KeyLabels> {
+        self.rewrite.is_none().then_some(&self.labels)
+    }
 }
 
 /// One entry of the footer's keyboard layout select.
@@ -81,11 +97,12 @@ pub(super) fn read(stores: &StoreContext, table: &KeycodeTable, id: &str) -> Opt
             .collect(),
         _ => IndexMap::new(),
     };
-    let writable = applicable && !ordered.is_empty() && build_keymap_rewrite_table(table, &ordered).is_ok();
+    let rewrite = build_keymap_rewrite_table(table, &ordered).ok();
     Some(Arc::new(LabelPack {
         name: data.get("name").and_then(Value::as_str).unwrap_or(id).to_owned(),
         labels: KeyLabels { composite: string_map(data.get("compositeLabels")), map },
-        writable,
+        rewrite,
+        applicable,
     }))
 }
 

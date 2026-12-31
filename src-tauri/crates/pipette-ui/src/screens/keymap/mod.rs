@@ -16,6 +16,7 @@ mod footers;
 mod layers;
 mod layout_panel;
 mod lighting;
+mod pack;
 mod picker_props;
 mod picker_slot;
 mod popup;
@@ -23,6 +24,7 @@ mod preview;
 mod preview_dialog;
 mod qmk_dialog;
 mod save_entry;
+mod save_hub;
 mod save_tab;
 mod shows;
 mod toolbar;
@@ -33,19 +35,22 @@ mod zoom_field;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::{
     AppContext as _, Bounds, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, Render, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window, div,
+    Pixels, Render, ScrollHandle, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
+    Subscription, Window, div,
 };
 use pipette_layout::MatrixPos;
-use pipette_session::{MatrixView, Mode, Snapshot};
+use pipette_session::{KeyboardSettings, MatrixView, Mode, Snapshot};
 
 pub(super) use watched::watched_layer;
 
-use crate::components::{Card, cached_view};
+use crate::components::{Card, cached_view, sideways};
 use crate::i18n::{Args, Translate as _};
 use crate::keyboard::{AuxButton, Flash, KeyboardEvent, KeyboardProps, KeyboardView, Part, Slot};
-use crate::metrics::{rem, space};
+use crate::metrics::space;
+use crate::picker::pack_state::PackTab;
 use crate::picker::{EntryBubble, EntrySource, KeyPopover};
 use crate::state::view_matrix::effective_cells;
 use crate::state::{Selected, app_state, drawn_slot, session_slot};
@@ -54,14 +59,13 @@ use pipette_keycodes::KeycodeTable;
 
 use board::layer_props;
 use dialogs::{Dialog, DialogRequest};
-use layers::{LayerPanel, LayerPanelEvent, layer_label};
+use layers::{Fold, LayerPanel, LayerPanelEvent, layer_label};
 use layout_panel::{LayoutPanel, LayoutPanelEvent};
 use picker_slot::PickerSlot;
 use popup::Popup;
 use preview::{Preview, Source};
 use preview_dialog::PreviewDialog;
 use shows::Shows;
-use toolbar::COLUMN_WIDTH;
 use view_matrix::ViewMatrixDialog;
 use zoom_field::ScaleField;
 
@@ -73,6 +77,8 @@ struct Drawn {
     layout: String,
     labels: u64,
     scale: f64,
+    /// Those kept by the editor, which no session change tells of.
+    settings: Option<Arc<KeyboardSettings>>,
     selected: Option<Selected>,
     multi: Vec<(u32, u32)>,
     picking: bool,
@@ -81,6 +87,8 @@ struct Drawn {
     preview: Option<(u8, Option<(Slot, u8)>)>,
     /// The matrix, while the Key Tester shows it.
     tester: Option<Arc<MatrixView>>,
+    /// The Key Label tab, and whether its dialog is open, writing or failed.
+    pack: (Option<PackTab>, bool, bool, bool),
 }
 
 /// The width of the Menu panel.
@@ -88,11 +96,15 @@ const PANEL_WIDTH: f32 = 380.;
 
 pub struct KeymapPane {
     board: Entity<KeyboardView>,
+    surface_scroll: ScrollHandle,
     layer_panel: Entity<LayerPanel>,
+    layer_fold: Fold,
     picker: Entity<PickerSlot>,
     menu: Entity<LayoutPanel>,
     menu_open: bool,
     menu_button: Bounds<Pixels>,
+    /// Where the pane was last drawn to.
+    pane_bottom: Pixels,
     scale: Entity<ScaleField>,
     preview: Preview,
     /// The preview's settings and the View Matrix, while one is open.
@@ -157,11 +169,14 @@ impl KeymapPane {
             ];
         let mut this = Self {
             board,
+            surface_scroll: ScrollHandle::new(),
             layer_panel,
+            layer_fold: Fold::default(),
             picker,
             menu,
             menu_open: false,
             menu_button: Bounds::default(),
+            pane_bottom: Pixels::ZERO,
             scale,
             preview: Preview::default(),
             preview_dialog: None,
@@ -278,6 +293,7 @@ impl KeymapPane {
             |s| s.prefs.keyboard_layout.to_string_lossy().into_owned(),
         );
         let pack = labels.update(cx, |labels, _| labels.pack(&layout));
+        editor.update(cx, |editor, cx| editor.follow_pack(&layout, pack.as_deref(), cx));
         self.follow_popup(&snapshot, &layout, pack.as_deref(), window, cx);
         self.follow_dialog(window, cx);
         self.follow_entry_bubble(&snapshot, cx);
@@ -291,12 +307,19 @@ impl KeymapPane {
             layout,
             labels: labels.read(cx).revision(),
             scale,
+            settings: editor.settings(cx),
             selected: editor.selected(),
             multi: editor.multi().map(|key| (key.row, key.col)).collect(),
             picking: editor.has_picked(),
             flash: editor.flash().cloned(),
             preview,
             tester: snapshot.matrix.tester.then(|| Arc::clone(&snapshot.matrix)),
+            pack: (
+                editor.pack_tab(),
+                editor.pending_apply().is_some(),
+                editor.applying(),
+                editor.apply_failed(),
+            ),
         };
         if self.drawn.as_ref() == Some(&drawn) {
             return;
@@ -304,10 +327,13 @@ impl KeymapPane {
         self.drawn = Some(drawn);
         let (shown, kept) = preview.unwrap_or((layer, None));
         let title = cx.t("editor.keymap.title");
-        let mut props = layer_props(keyboard, shown, kept, pack.as_deref(), scale, title);
+        // The Default tab is the keymap without the pack.
+        let legends = pack.as_deref().filter(|_| editor.pack_tab() != Some(PackTab::Base));
+        let mut props = layer_props(keyboard, shown, kept, legends, scale, title);
         // The inner rectangle of a tap/hold key starts no preview.
         props.options.hover_outer_part_only = true;
-        let prefs = snapshot.settings.as_ref().map(|s| &s.prefs);
+        let settings = editor.settings(cx);
+        let prefs = settings.as_ref().map(|s| &s.prefs);
         props.wires = prefs
             .filter(|p| p.view_matrix_wires)
             .map(|p| Arc::new(effective_cells(p.view_matrix.as_ref(), &keyboard.layout.keys)));
@@ -326,12 +352,21 @@ impl KeymapPane {
             props.marks.ever_pressed = drawn(&snapshot.matrix.ever_pressed);
         }
         props.options.drag_swap = !editor.has_picked() && !tester;
+        if editor.pack_read_only() {
+            props.options.read_only = true;
+            props.options.drag_swap = false;
+            props.wires = None;
+        }
         self.board.update(cx, |board, cx| board.set_props(props, window, cx));
         cx.notify();
     }
 
     fn event(&mut self, event: &KeyboardEvent, window: &mut Window, cx: &mut Context<Self>) {
         let editor = app_state(cx).editor.clone();
+        // A simulation takes no edit, and shows no preview or bubble.
+        if editor.read(cx).pack_read_only() {
+            return;
+        }
         match *event {
             KeyboardEvent::HoverStart { slot, bounds, .. } => {
                 self.hover(Source::Key(slot), window, cx);
@@ -417,6 +452,10 @@ impl Render for KeymapPane {
                 let name = layer_label(&names, usize::from(target.layer), cx);
                 cx.t_args("editor.keymap.layerPreview", &Args::new().with("label", name.as_ref()))
             }
+            None if editor.read(cx).pack_read_only() => {
+                let name = layer_label(&names, usize::from(layer), cx);
+                cx.t_args("editor.keymap.layerPreview", &Args::new().with("label", name.as_ref()))
+            }
             None => layer_label(&names, usize::from(layer), cx),
         };
         let selected = editor.read(cx).selected().and_then(|selected| {
@@ -429,17 +468,16 @@ impl Render for KeymapPane {
             };
             Some((place, keyboard.table.serialize(code)))
         });
-        let ring = self.layer_ring(cx);
-        let card = Card { id: "primary-pane", layer_label: label, label_color: None, selected }.render(
-            &self.board,
-            |event, _, cx| Self::deselect(event.modifiers(), cx),
-            ring,
-            window,
-            cx,
-        );
+        let ring = self.layer_ring().filter(|_| !editor.read(cx).pack_read_only());
+        let footer_extra = pack::apply_button(cx);
+        let card = Card { id: "primary-pane", layer_label: label, label_color: None, selected, footer_extra }
+            .render(&self.board, |event, _, cx| Self::deselect(event.modifiers(), cx), ring, window, cx);
         let toolbar = self.toolbar(&snapshot, cx);
         let menu_column = self.menu_column(cx);
-        let surface = div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(card);
+        // Centred where there is room, and from the left end where there is
+        // not, so that both ends can be scrolled to.
+        let row = div().flex().flex_none().items_start().mx_auto().child(card).children(pack::pack_tabs(cx));
+        let surface = sideways("keymap-surface".into(), &self.surface_scroll, row).flex_1();
         let top = div()
             .id("keymap-row")
             .flex()
@@ -457,8 +495,9 @@ impl Render for KeymapPane {
                 .is_some_and(|m| m != Mode::Device || keyboard.capabilities(m).edit_keymap);
         let layer_panel = layers.then(|| {
             let open = editor.read(cx).layer_panel_open(cx);
-            let width = if open { rem(176.) } else { rem(COLUMN_WIDTH) };
-            cached_view(&self.layer_panel, StyleRefinement::default().flex_none().w(width).h_full(), window)
+            let style = StyleRefinement::default().flex_none().w(Fold::list_width(open)).h_full();
+            let list = cached_view(&self.layer_panel, style, window).into_any_element();
+            self.layer_fold.frame(open, list)
         });
         let picker =
             cached_view(&self.picker, StyleRefinement::default().flex_1().min_w_0().h_full(), window);
@@ -468,7 +507,16 @@ impl Render for KeymapPane {
             div().absolute().child(popup.view().clone())
         });
         let bottom = div().flex().flex_1().min_h_0().gap(space(2.)).children(layer_panel).child(picker);
+        let pane = cx.entity();
         div()
+            .on_prepaint(move |bounds, _, cx| {
+                pane.update(cx, |this, cx| {
+                    if this.pane_bottom != bounds.bottom() {
+                        this.pane_bottom = bounds.bottom();
+                        cx.notify();
+                    }
+                });
+            })
             .size_full()
             .flex()
             .flex_col()
@@ -477,6 +525,7 @@ impl Render for KeymapPane {
             .child(bottom)
             .children(self.menu_popover(window, cx))
             .children(popup)
+            .children(pack::apply_dialog(cx))
             .children(self.dialog.as_ref().map(Dialog::element))
             .child(div().absolute().child(self.entry_bubble.clone()))
             .children(self.preview_dialog.as_ref().map(|(dialog, _)| dialog.clone()))

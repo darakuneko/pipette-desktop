@@ -17,7 +17,7 @@ use pipette_js_json::Value;
 use super::window::{PackWindow, message};
 use crate::assets::IconName;
 use crate::components::{
-    Button, ButtonVariant, Icon, IconButton, RemStyled as _, TextInput, focus_ring, keyed_focus,
+    Button, ButtonVariant, Icon, IconButton, NameInput, RemStyled as _, focus_ring, keyed_focus,
 };
 use crate::i18n::Translate as _;
 use crate::metrics::{
@@ -199,7 +199,7 @@ impl PackWindow {
                         cx.notify();
                     }
                 }))
-                .child(TextInput::new(id, &rename.input, cx.t("common.labelPlaceholder")))
+                .child(NameInput::new(id, &rename.input, cx.t("common.labelPlaceholder")))
                 .into_any_element();
         }
         let name = name_of(kind, row, cx);

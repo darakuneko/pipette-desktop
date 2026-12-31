@@ -4,6 +4,14 @@
 
 use super::*;
 
+/// What follows the load of a saved condition.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Then {
+    Show,
+    Export,
+    Upload,
+}
+
 impl AnalyzeScreen {
     /// The conditions of the shown view, as a saved entry and an export say
     /// them.
@@ -99,9 +107,19 @@ impl AnalyzeScreen {
             StoreEvent::Submit { label, replace } => {
                 self.save_condition(label.clone(), replace.clone(), cx);
             }
-            StoreEvent::Load(id) => self.load_condition(id.clone(), false, window, cx),
-            StoreEvent::Export(id) => self.load_condition(id.clone(), true, window, cx),
-            StoreEvent::ExportShown => self.open_export(window, cx),
+            StoreEvent::Load(id) => self.load_condition(id.clone(), Then::Show, window, cx),
+            StoreEvent::Export(id) => self.load_condition(id.clone(), Then::Export, window, cx),
+            StoreEvent::Publish(id) => self.load_condition(id.clone(), Then::Upload, window, cx),
+            StoreEvent::ExportShown => self.open_export(None, window, cx),
+            StoreEvent::Unpublish(id) => {
+                if let Some(uid) = self.state.uid.clone() {
+                    cx.emit(AnalyzeEvent::Hub(HubRequest::Remove { uid, id: id.clone() }));
+                }
+            }
+            StoreEvent::Deleted { uid, link } => {
+                let (uid, link) = (uid.clone(), link.clone());
+                cx.emit(AnalyzeEvent::Hub(HubRequest::Deleted { uid, link }));
+            }
             StoreEvent::Close => self.set_store_open(false, window, cx),
         }
     }
@@ -118,10 +136,10 @@ impl AnalyzeScreen {
     }
 
     /// Loads the condition `id` over the shown filters, onto the Summary; then
-    /// opens its export when `export` asks.
-    fn load_condition(&mut self, id: String, export: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// opens its export or upload when `then` asks.
+    fn load_condition(&mut self, id: String, then: Then, window: &mut Window, cx: &mut Context<Self>) {
         let Some(uid) = self.state.uid.clone() else { return };
-        let answer = self.ports.conditions.load(uid.clone(), id);
+        let answer = self.ports.conditions.load(uid.clone(), id.clone());
         self.store.update(cx, |store, cx| store.set_loading(true, cx));
         cx.spawn_in(window, async move |this, cx| {
             let answer = answer.await;
@@ -137,8 +155,10 @@ impl AnalyzeScreen {
                 match read {
                     Ok(payload) => {
                         this.apply_condition(&payload, window, cx);
-                        if export {
-                            this.open_export(window, cx);
+                        match then {
+                            Then::Show => {}
+                            Then::Export => this.open_export(None, window, cx),
+                            Then::Upload => this.open_export(Some(id), window, cx),
                         }
                     }
                     Err(err) => log::warn!("[analyze] a saved condition could not be loaded: {err}"),
@@ -167,16 +187,85 @@ impl AnalyzeScreen {
         self.refresh(window, cx);
     }
 
-    fn open_export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens the export of the shown conditions, or with `entry` the upload
+    /// of that condition's post.
+    fn open_export(&mut self, entry: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(context) = self.export_context() else { return };
         let services = Arc::clone(&self.ports.services);
         let format = self.format.clone();
-        let modal = cx.new(|_| ExportModal::new(services, format, context));
+        let existing = entry
+            .as_deref()
+            .and_then(|id| self.store.read(cx).entry_of(id))
+            .is_some_and(|e| e.link.is_some());
+        let hub = self.hub.clone().unwrap_or_default();
+        let modal = cx.new(|cx| {
+            let modal = ExportModal::new(services, format, context);
+            match entry {
+                Some(entry) => modal.upload(entry, existing, &hub, cx),
+                None => modal,
+            }
+        });
         self.export = modal.downgrade();
-        let events = cx.subscribe_in(&modal, window, |this, _, _: &ExportEvent, _, cx| {
-            this.modal = None;
-            cx.notify();
+        let events = cx.subscribe_in(&modal, window, |this, _, event: &ExportEvent, _, cx| match event {
+            ExportEvent::Close => {
+                this.modal = None;
+                cx.notify();
+            }
+            ExportEvent::Upload { entry, categories, targets, apps } => {
+                this.publish(entry, categories, targets.clone(), apps.clone(), cx);
+            }
         });
         self.open(modal.into(), events, cx);
+    }
+
+    /// Asks for the post of the condition `id`, from the conditions shown.
+    fn publish(
+        &mut self,
+        id: &str,
+        categories: &[Category],
+        targets: Vec<String>,
+        apps: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(context) = self.export_context() else { return };
+        let Some(entry) = self.store.read(cx).entry_of(id) else { return };
+        let (title, current) = (entry.label.clone(), entry.link.clone());
+        let Some(keyboard) =
+            self.keyboards().and_then(|kbs| kbs.iter().find(|kb| kb.uid == context.scope.uid))
+        else {
+            return;
+        };
+        let comparison = (!targets.is_empty()).then(|| ComparisonRequest {
+            from_ms: context.range.from_ms as i64,
+            to_ms: context.range.to_ms as i64,
+            source: context.filters.layout_comparison.source_layout_id.clone(),
+            targets,
+        });
+        let post = AnalyzePost {
+            title,
+            product_name: keyboard.product_name.clone(),
+            vendor_id: keyboard.vendor_id as i64,
+            product_id: keyboard.product_id as i64,
+            fingers: context.fingers.iter().map(|(pos, f)| (pos.clone(), f.as_str().to_owned())).collect(),
+            categories: categories.iter().map(|c| c.as_str().to_owned()).collect(),
+            app_data_apps: apps,
+            comparison,
+            range_label: context.conditions.range.clone(),
+            device_label: context.conditions.device.clone(),
+        };
+        let (uid, id) = (context.scope.uid.clone(), id.to_owned());
+        cx.emit(AnalyzeEvent::Hub(HubRequest::Publish { uid, id, post: Box::new(post), current }));
+    }
+
+    /// Takes what the panel and an open upload dialog show of the Hub.
+    pub fn set_hub(&mut self, hub: Option<AnalyzeRows>, cx: &mut Context<Self>) {
+        if self.hub == hub {
+            return;
+        }
+        self.hub.clone_from(&hub);
+        if let (Some(modal), Some(hub)) = (self.export.upgrade(), &hub) {
+            modal.update(cx, |modal, cx| modal.set_hub(hub, cx));
+        }
+        self.store.update(cx, |store, cx| store.set_hub(hub, cx));
     }
 }

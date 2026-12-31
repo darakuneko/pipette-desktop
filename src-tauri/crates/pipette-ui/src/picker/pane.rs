@@ -21,7 +21,7 @@ use super::labels::tooltip_text;
 use super::layouts::{CELL_GAP, CELL_PITCH};
 use super::stepped::{Stepped, clicked_inside};
 use super::view::{Picker, PickerProps};
-use crate::components::child_id;
+use crate::components::{child_id, sideways};
 use crate::i18n::{self, Translate as _};
 use crate::keyboard::{KeycodeTile, TileEvent, TileHalf, TileHandler, TileState};
 use crate::metrics::{KEY_SIZE, LINE_XS, REM_PX, TEXT_XS, rem, space};
@@ -35,6 +35,8 @@ pub(super) struct Pane {
     width: f64,
     content: Option<Rc<TabContent>>,
     scroll: ScrollHandle,
+    /// Sideways, of the drawn keyboard.
+    layout_scroll: ScrollHandle,
     keycode_bubble: Entity<KeycodeBubble>,
     entry_bubble: Entity<EntryBubble>,
     /// The L-shaped tile under the pointer.
@@ -72,6 +74,7 @@ impl Pane {
             width,
             content: None,
             scroll: ScrollHandle::new(),
+            layout_scroll: ScrollHandle::new(),
             keycode_bubble,
             entry_bubble,
             stepped_hover: None,
@@ -346,7 +349,8 @@ impl Render for Pane {
             ));
         }
         if let Some(keyboard) = &content.keyboard {
-            body = body.child(div().flex().child(self.keyboard(keyboard, &targets, &handler, cx)));
+            let layout = self.keyboard(keyboard, &targets, &handler, cx).id("picker-layout").test_support();
+            body = body.child(sideways("picker-layout-scroll".into(), &self.layout_scroll, layout));
             if !content.rows.is_empty() {
                 let rows = self.rows(&content, &targets, &handler, cx);
                 body = body.child(div().mt(space(1.)).flex().flex_col().children(rows));
@@ -359,6 +363,10 @@ impl Render for Pane {
             }
         }
 
+        // Nothing before the width is known: the tiles would be laid out
+        // another way for a frame, and one of them would take the pointer in a
+        // place no tile is at.
+        let body = if self.width > 0. { body } else { div().w_full() };
         let id = ElementId::Name(format!("picker-pane-{}", self.tab).into());
         let this = cx.entity().downgrade();
         let measure = div().w_full().child(body).on_prepaint(move |bounds, _, cx| {

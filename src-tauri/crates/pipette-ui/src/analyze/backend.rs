@@ -41,6 +41,7 @@ use super::ports::{
     AnalyzeServices, AnalyzeSettings, Answer, ConditionChange, ConditionError, Data, Filters, Query,
     SavedCondition, SavedConditions, Scope, StoredSettings,
 };
+use crate::state::hub::favorites::link_of;
 
 /// Pulls and pushes a keyboard's typing data.
 pub type Sync = Arc<dyn Fn(String) -> Answer<bool> + Send + std::marker::Sync>;
@@ -158,7 +159,7 @@ fn key_labels(stores: &StoreContext) -> Result<Vec<(String, String)>, String> {
 
 /// A layout the comparison reads: its id and what each key types under it.
 /// The built-in one changes nothing; `None` for one that is not stored.
-fn comparison_layout(stores: &StoreContext, id: &str) -> Option<Value> {
+pub(crate) fn comparison_layout(stores: &StoreContext, id: &str) -> Option<Value> {
     let map = if id == BUILTIN_QWERTY_LAYOUT_ID {
         Value::Object(Object::new())
     } else {
@@ -382,7 +383,14 @@ impl Backend {
 fn saved_condition(entry: &Entry) -> Option<SavedCondition> {
     let text = |key| entry.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
     let id = entry.get("id").and_then(Value::as_str)?.to_owned();
-    Some(SavedCondition { id, label: text("label"), summary: text("summary"), saved_at: text("savedAt") })
+    let link = link_of(entry);
+    Some(SavedCondition {
+        id,
+        label: text("label"),
+        summary: text("summary"),
+        saved_at: text("savedAt"),
+        link,
+    })
 }
 
 impl SavedConditions for Backend {

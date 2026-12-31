@@ -7,6 +7,7 @@ mod banners;
 mod connecting;
 mod device_selector;
 mod file_prompts;
+mod ja_removed;
 mod keymap;
 mod lock_confirm;
 mod mcp;

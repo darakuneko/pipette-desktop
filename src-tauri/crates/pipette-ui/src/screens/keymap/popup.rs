@@ -64,7 +64,7 @@ impl Given {
         };
         props.previous = self.previous;
         props.next = self.next;
-        props.labels = pack.map(|pack| Arc::new(pack.labels.clone()));
+        props.labels = pack.and_then(LabelPack::picker_labels).cloned().map(Arc::new);
         props
     }
 }
@@ -100,9 +100,8 @@ impl KeymapPane {
             layer,
             layer_names: Arc::new(keyboard.layer_names()),
             mask_only: target.mask_clicked && table.is_mask(&table.serialize(current)),
-            quick_select: snapshot
-                .settings
-                .as_ref()
+            quick_select: edited
+                .settings(cx)
                 .map_or_else(|| config.read(cx).flag("defaultQuickSelect"), |s| s.prefs.quick_select),
             writes_blocked: edited.writes_blocked(),
             previous: previous.map(|(_, code)| code),

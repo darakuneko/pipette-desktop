@@ -58,6 +58,6 @@ pub(super) fn layer_props(
     let mut props = KeyboardProps { keys, legends: Arc::new(legends), scale, ..KeyboardProps::default() };
     props.marks.remapped = Arc::new(remapped);
     props.options.label = label;
-    props.options.simulated = pack.is_some_and(|p| p.writable);
+    props.options.simulated = pack.is_some_and(|p| p.writable().is_some());
     props
 }

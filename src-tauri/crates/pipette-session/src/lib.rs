@@ -46,6 +46,7 @@ pub use history::{
     order_batch, still_holds,
 };
 pub use keyboard::{Capabilities, Keyboard, Mode, Slot};
+pub use pipette_vial::ProbeResult;
 pub use ports::{
     AppSettings, CloudSync, Device, DevicePort, DownloadScope, KeyboardFiles, SettingsText, SyncDone,
     SyncOutcome, TypingRecorder, WriteOutcome,

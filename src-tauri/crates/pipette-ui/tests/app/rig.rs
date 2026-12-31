@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::test::{ElementSnapshot, TestWindowExt as _};
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext as _, ElementId, Entity, Modifiers, Pixels, Point, TestAppContext,
-    Window,
+    AnyWindowHandle, App, AppContext as _, ElementId, Entity, Modifiers, Pixels, Point, ScrollDelta,
+    TestAppContext, Window, point, px, size,
 };
 use pipette_app_config::AppConfigStore;
 use pipette_drive::fake::InMemoryDrive;
@@ -278,6 +278,37 @@ impl Rig {
         let id = id.into();
         self.with(cx, |window, cx| window.click(id, cx));
         self.frame(cx);
+    }
+
+    /// Scrolls `id` sideways by `by` pixels, negative towards the right end.
+    pub fn scroll_sideways(&self, cx: &mut TestAppContext, id: impl Into<ElementId>, by: f32) {
+        let id = id.into();
+        self.with(cx, |window, cx| window.scroll(id, ScrollDelta::Pixels(point(px(by), px(0.))), cx));
+        self.frame(cx);
+    }
+
+    /// Makes the window `width` by `height`.
+    pub fn resize(&self, cx: &mut TestAppContext, width: f32, height: f32) {
+        let (window, _) = self.window.as_ref().expect("a window");
+        cx.simulate_window_resize(*window, size(px(width), px(height)));
+        self.frame(cx);
+    }
+
+    /// Moves the focus with Tab until the focus ring is around `id`.
+    pub fn tab_to(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) {
+        let id = id.into();
+        for _ in 0..200 {
+            self.press(cx, "tab");
+            if !self.exists(cx, "focus-ring") {
+                continue;
+            }
+            let ring = self.find(cx, "focus-ring").bounds();
+            let control = self.find(cx, id.clone()).bounds();
+            if ring.contains(&control.center()) && ring.size.width < control.size.width + px(8.) {
+                return;
+            }
+        }
+        panic!("Tab never showed a ring around {id}");
     }
 
     pub fn press(&self, cx: &mut TestAppContext, key: &str) {

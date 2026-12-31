@@ -4,14 +4,18 @@
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, FontWeight, IntoElement, SharedString, TestSupportExt as _, div};
+use gpui_kit::{
+    AnyElement, App, Context, FontWeight, IntoElement, SharedString, TestSupportExt as _, Window, div,
+};
 
 use super::favorites::{card, delete_buttons};
-use super::{Content, DataDialog, DataRequest, SaveFormat, SaveRow, Shown};
+use super::{Confirming, Content, DataDialog, DataEvent, DataRequest, PostAsk, SaveFormat, SaveRow, Shown};
 use crate::components::{Button, ButtonVariant, RemStyled as _};
+use crate::data::model::NavPath;
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{LINE_SM, TEXT_SM, space};
 use crate::rows::{text_sm, text_xs, with_text};
+use crate::screens::post_row::{LayoutRow, LayoutRowEvent, layout_post_row};
 use crate::theme::ActivePalette as _;
 
 type Cx<'a> = Context<'a, DataDialog>;
@@ -44,6 +48,7 @@ fn entry(this: &DataDialog, uid: &str, row: &SaveRow, cx: &mut Cx) -> AnyElement
     });
     let delete = Some(DataRequest::DeleteSave { uid: uid.to_owned(), id: row.id.clone() });
     let exports = (row.version == Some(2)).then(|| formats(this, uid, row, cx));
+    let hub = (row.version == Some(2)).then(|| hub_row(this, uid, row, cx)).flatten();
     card(cx)
         .child(
             div()
@@ -88,7 +93,48 @@ fn entry(this: &DataDialog, uid: &str, row: &SaveRow, cx: &mut Cx) -> AnyElement
                 )
                 .children(exports.map(|buttons| div().flex().gap(space(1.)).children(buttons))),
         )
+        .children(hub)
         .into_any_element()
+}
+
+/// The row of a save's post, while the Hub is ready.
+fn hub_row(this: &DataDialog, uid: &str, row: &SaveRow, cx: &mut Cx) -> Option<AnyElement> {
+    let hub = this.props.hub.as_ref()?;
+    let Some(NavPath::Keyboard { name, .. }) = &this.path else { return None };
+    let (uid, name, id, entity) = (uid.to_owned(), name.clone(), row.id.clone(), cx.entity());
+    let drawn = LayoutRow {
+        prefix: "layout-store-hub",
+        entry: &row.id,
+        link: row.link.as_ref(),
+        origin: &hub.origin,
+        writes: true,
+        orphan: None,
+        busy: None,
+        disabled: false,
+        confirming: this.page.confirming == Some(Confirming::Removal(row.id.clone())),
+        result: None,
+        needs_name: false,
+    };
+    let on = move |event: LayoutRowEvent, _: &mut Window, cx: &mut App| {
+        entity.update(cx, |this, cx| {
+            let ask =
+                |ask| DataEvent::LayoutPost { uid: uid.clone(), name: name.clone(), id: id.clone(), ask };
+            match event {
+                LayoutRowEvent::AskRemove => this.page.confirming = Some(Confirming::Removal(id.clone())),
+                LayoutRowEvent::Keep => this.page.confirming = None,
+                LayoutRowEvent::Remove => {
+                    this.page.confirming = None;
+                    cx.emit(ask(PostAsk::Remove));
+                }
+                LayoutRowEvent::Upload => cx.emit(ask(PostAsk::Upload)),
+                LayoutRowEvent::Update => cx.emit(ask(PostAsk::Update)),
+                // Not offered here.
+                LayoutRowEvent::Reupload(_) | LayoutRowEvent::DeleteOrphan(_) => {}
+            }
+            cx.notify();
+        });
+    };
+    Some(layout_post_row(drawn, on, cx))
 }
 
 /// The two-step Delete All under the saves.

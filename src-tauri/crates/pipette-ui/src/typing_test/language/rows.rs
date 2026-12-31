@@ -554,6 +554,8 @@ impl Render for LanguageDialog {
         let nothing = self.nothing(cx);
         let header_close = Rc::clone(&close);
         Modal::new("typing-language", title.clone())
+            // The catalog's lists are on the window's colour (`bg-surface`).
+            .bg(cx.palette().surface)
             .width(MODAL_LG)
             .height(ModalHeight::Fraction(0.8))
             .escape_from_input()

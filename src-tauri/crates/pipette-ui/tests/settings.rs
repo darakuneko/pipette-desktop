@@ -776,3 +776,56 @@ fn turning_the_tray_off_turns_starting_in_it_off() {
     let writes = pipette_ui::settings::model::toggle_tray_resident(&config);
     assert_eq!(writes, vec![("trayResident", false.into()), ("startInTray", false.into())]);
 }
+
+/// The box of the legal text has a scrollbar, whose thumb is dragged.
+#[gpui_kit::test]
+fn the_legal_text_of_about_is_scrolled_by_its_scrollbar(cx: &mut TestAppContext) {
+    use gpui_kit::{InputEvent as _, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent};
+
+    let ui = open(cx, props());
+    ui.change(cx, |view, _, cx| view.show_tab(SettingsTab::About, cx));
+    let content = find(&ui, cx, "about-legal-content").expect("the box").bounds();
+    let first = |cx: &mut TestAppContext| {
+        ui.with(cx, |window, _| window.find(("about-legal-section", 0usize)).bounds().origin.y)
+    };
+    let before = first(cx);
+
+    let from = point(content.right() - px(5.), content.top() + px(10.));
+    let to = point(from.x, from.y + px(80.));
+    let modifiers = Modifiers::default();
+    ui.with(cx, |window, cx| {
+        let moved = |position, pressed_button| MouseMoveEvent { position, pressed_button, modifiers };
+        window.dispatch_event(moved(from, None).to_platform_input(), cx);
+    });
+    ui.frame(cx);
+    ui.with(cx, |window, cx| {
+        let down = MouseDownEvent {
+            position: from,
+            button: MouseButton::Left,
+            modifiers,
+            click_count: 1,
+            first_mouse: false,
+        };
+        window.dispatch_event(down.to_platform_input(), cx);
+    });
+    ui.frame(cx);
+    ui.with(cx, |window, cx| {
+        let moved = MouseMoveEvent { position: to, pressed_button: Some(MouseButton::Left), modifiers };
+        window.dispatch_event(moved.to_platform_input(), cx);
+        let up = MouseUpEvent { position: to, button: MouseButton::Left, modifiers, click_count: 1 };
+        window.dispatch_event(up.to_platform_input(), cx);
+    });
+    ui.frame(cx);
+    assert!(first(cx) < before, "the text stayed at {before:?}");
+}
+
+/// The password's field has the form's height (`px-3 py-2 text-sm`).
+#[gpui_kit::test]
+fn the_password_field_has_the_forms_height(cx: &mut TestAppContext) {
+    let mut first = props();
+    first.sync.authenticated = true;
+    let ui = open(cx, first);
+    ui.change(cx, |view, _, cx| view.show_tab(SettingsTab::Data, cx));
+    let field = find(&ui, cx, "sync-password-input").expect("the field");
+    assert_eq!(field.bounds().size.height, px(38.));
+}

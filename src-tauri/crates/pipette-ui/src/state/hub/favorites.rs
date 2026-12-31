@@ -18,7 +18,7 @@ use pipette_services::hub::Hub;
 
 use super::confirm::{self, Upload, Visibility};
 use super::replace::{Entries, HubLink, Linked, Posts as _, PrivateLink, replace_link};
-use super::{HubModel, now_ms, outcome, page_address};
+use super::{HubModel, now_ms, outcome};
 use crate::state::packs::Message;
 
 /// The Vial protocol a post is written with when no keyboard is connected.
@@ -54,13 +54,6 @@ pub struct HubRows {
     pub result: Option<FavoriteResult>,
 }
 
-impl HubRows {
-    /// The Hub page of the public post `post`.
-    pub fn page(&self, post: &str) -> String {
-        page_address(&self.origin, "post", post)
-    }
-}
-
 /// The action running and the outcome of the last one.
 #[derive(Default)]
 pub(super) struct FavoritePosts {
@@ -71,12 +64,12 @@ pub(super) struct FavoritePosts {
 }
 
 /// The text of a failure: the Hub's own words, or `fallback`.
-struct Failure {
-    error: String,
-    fallback: &'static str,
+pub(super) struct Failure {
+    pub(super) error: String,
+    pub(super) fallback: &'static str,
 }
 
-type Done = Result<&'static str, Failure>;
+pub(super) type Done = Result<&'static str, Failure>;
 
 /// The post a favorite's entry links.
 pub fn link_of(entry: &pipette_entry_store::Entry) -> Option<HubLink> {

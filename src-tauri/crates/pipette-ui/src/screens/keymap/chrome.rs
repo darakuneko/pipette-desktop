@@ -2,22 +2,16 @@
 //! What is around the keymap's card: the toolbar beside it, the Menu button
 //! with its panel, and the ring shown when the layer changes.
 
-use std::time::Duration;
-
 use gpui_kit::base::ElementExt as _;
-use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, Context, IntoElement, ParentElement as _, Styled as _, Window,
-    div, px,
-};
+use gpui_kit::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, Window, div, px};
 use pipette_session::Snapshot;
 
 use super::toolbar::{COLUMN_WIDTH, ToolButton};
 use super::{KeymapPane, PANEL_WIDTH};
 use crate::assets::IconName;
-use crate::components::{Popover, PopoverAlign, PopoverSide, RemStyled as _, Side};
+use crate::components::{Popover, PopoverAlign, PopoverSide, Side};
 use crate::i18n::Translate as _;
-use crate::keyboard::{FLASH_DURATION, flash_opacity};
-use crate::metrics::{RADIUS_XL, rem, space};
+use crate::metrics::{rem, space};
 use crate::state::{MAX_SCALE, MIN_SCALE, app_state};
 use crate::theme::ActivePalette as _;
 
@@ -117,11 +111,12 @@ impl KeymapPane {
         }
         let palette = cx.palette();
         let rem_size = window.rem_size();
-        // Below its button, with its right and bottom edges on the palette's:
-        // inside the editor's padding and above the status bar.
+        // Below its button, with its right and bottom edges on the palette's,
+        // which is where the pane ends: above the status bar and above any
+        // message under the editor.
         let below = self.menu_button.bottom() + px(4.);
         let viewport = window.viewport_size();
-        let height = (viewport.height - below - rem(52.).to_pixels(rem_size)).max(px(200.));
+        let height = (self.pane_bottom - below).max(px(200.));
         let mut anchor = self.menu_button;
         anchor.size.width = viewport.width - space(4.).to_pixels(rem_size) - anchor.origin.x;
         let close = cx.listener(|this, _: &(), _, cx| {
@@ -140,29 +135,8 @@ impl KeymapPane {
         Some(popover.into_any_element())
     }
 
-    /// The accent ring shown once when the layer on screen changes.
-    pub(super) fn layer_ring(&self, cx: &gpui_kit::App) -> Option<AnyElement> {
-        if self.layer_changes == 0 {
-            return None;
-        }
-        let palette = cx.palette();
-        let ring = div()
-            .absolute()
-            .top(rem(-2.))
-            .right(rem(-2.))
-            .bottom(rem(-2.))
-            .left(rem(-2.))
-            .rounded(RADIUS_XL)
-            .border_rem(2.)
-            .border_color(palette.accent)
-            .with_animation(
-                ("layer-flash", self.layer_changes),
-                Animation::new(FLASH_DURATION),
-                |ring, delta| {
-                    let elapsed = Duration::from_secs_f32(FLASH_DURATION.as_secs_f32() * delta);
-                    ring.opacity(flash_opacity(elapsed).unwrap_or(0.))
-                },
-            );
-        Some(ring.into_any_element())
+    /// The flash of the card, shown once when the layer on screen changes.
+    pub(super) fn layer_ring(&self) -> Option<u64> {
+        (self.layer_changes > 0).then_some(self.layer_changes)
     }
 }

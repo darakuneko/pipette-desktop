@@ -63,14 +63,19 @@ fn label_error(code: &str, error: &str) -> Message {
     }
 }
 
-/// The `data` of a key label answer.
-fn label_data(answer: &str) -> Result<Option<Value>, Message> {
-    let parsed = pipette_js_json::parse(answer).map_err(|err| Message::Text(err.to_string()))?;
+/// The `data` of a key label answer, or its error code and text.
+fn label_answer(answer: &str) -> Result<Option<Value>, (String, String)> {
+    let parsed = pipette_js_json::parse(answer).map_err(|err| (String::new(), err.to_string()))?;
     let answer = parsed.as_object().cloned().unwrap_or_default();
     if answer.get("success") == Some(&Value::Bool(true)) {
         return Ok(answer.get("data").cloned());
     }
-    Err(label_error(&text(&answer, "errorCode"), &text(&answer, "error")))
+    Err((text(&answer, "errorCode"), text(&answer, "error")))
+}
+
+/// The `data` of a key label answer.
+fn label_data(answer: &str) -> Result<Option<Value>, Message> {
+    label_answer(answer).map_err(|(code, error)| label_error(&code, &error))
 }
 
 /// The failure of a pack request: the Hub's text, else `fallback`.
@@ -113,7 +118,10 @@ impl Target {
         let http = self.hub.http();
         if self.kind == PackKind::KeyLabels {
             let params = object(&[("q", value(query)), ("perPage", Value::from(50.))]);
-            let data = label_data(&key_labels::list(http, Some(&params)).await)?;
+            let answer = key_labels::list(http, Some(&params)).await;
+            // A failed search says why, in the Hub's or the network's words.
+            let data =
+                label_answer(&answer).map_err(|(_, error)| said(error, "keyLabels.errorSearchFailed"))?;
             return Ok(items(data.as_ref(), "uploader_name"));
         }
         let params = object(&[("q", value(query))]);

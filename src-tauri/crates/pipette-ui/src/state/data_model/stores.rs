@@ -106,6 +106,7 @@ fn save_row(entry: &Entry) -> Option<SaveRow> {
         label: text(entry, "label"),
         date: dates::seconds(&text(entry, "savedAt")),
         version,
+        link: link_of(entry),
     })
 }
 

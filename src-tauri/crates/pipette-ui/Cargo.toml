@@ -39,8 +39,8 @@ pipette-fs = { path = "../pipette-fs" }
 pipette-logger = { path = "../pipette-logger" }
 # Starting at sign-in.
 pipette-autostart = { path = "../pipette-autostart" }
-# The tray icon's pixels.
-image = { version = "=0.25.9", default-features = false, features = ["png"] }
+# The tray icon's pixels and the thumbnail of a PDF export.
+image = { version = "=0.25.9", default-features = false, features = ["png", "jpeg"] }
 # The services' runtime, the channels into the main thread and the signals.
 tokio = { version = "=1.53.3", features = ["rt", "rt-multi-thread", "sync", "signal", "time", "io-util"] }
 log = "=0.4.34"
@@ -64,6 +64,11 @@ pipette-pack-stores = { path = "../pipette-pack-stores" }
 # The in-app update (src/state/updates.rs).
 pipette-update = { path = "../pipette-update" }
 semver = "=1.0.28"
+# The files of a layout's Hub post.
+base64 = { version = "=0.22.1", default-features = false, features = ["alloc"] }
+# The thumbnail of a PDF export: its shapes, and the letters of its font.
+tiny-skia = "=0.12.0"
+ttf-parser = "=0.25.1"
 # The requests to the Hub.
 pipette-hub = { path = "../pipette-hub" }
 # The tools of the MCP integration (src/state/mcp.rs) and the names of what a
@@ -93,6 +98,8 @@ pipette-time = { path = "../pipette-time" }
 # The window calls GPUI does not make there.
 pipette-native = { path = "../pipette-native" }
 tray-icon = "=0.25.1"
+# The user's preferred language, which the environment does not tell there.
+sys-locale = "=0.3.2"
 
 # The named pipe of the single instance.
 [target.'cfg(target_os = "windows")'.dependencies]

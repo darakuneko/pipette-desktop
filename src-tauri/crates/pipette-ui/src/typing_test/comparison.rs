@@ -63,6 +63,15 @@ pub(super) struct ComparisonDialog {
     pool: Rc<Vec<TypingTestResult>>,
 }
 
+/// The kinds in the order they are listed, Off last.
+const SHOWN: [BaselineKind; 5] = [
+    BaselineKind::Previous,
+    BaselineKind::Best,
+    BaselineKind::Average,
+    BaselineKind::Pinned,
+    BaselineKind::Off,
+];
+
 impl ComparisonDialog {
     pub(super) fn new(
         screen: WeakEntity<TypingScreen>,
@@ -111,7 +120,7 @@ impl ComparisonDialog {
 
     fn kinds(&self, cx: &mut Context<Self>) -> Vec<gpui_kit::AnyElement> {
         let palette = cx.palette();
-        BaselineKind::ALL
+        SHOWN
             .iter()
             .map(|&kind| {
                 let chosen = self.kind == kind;

@@ -451,6 +451,19 @@ fn a_search_that_fails_is_told(cx: &mut TestAppContext) {
     assert!(rig.exists(cx, name("language-packs-hub-initial-link")));
 }
 
+/// A failed search of the key labels says why, as the Hub's answer does.
+#[gpui_kit::test]
+fn a_label_search_that_fails_says_why(cx: &mut TestAppContext) {
+    let hub = hub_with_alice();
+    hub.inject(Fault::new(500, 1).only("keyLabels.list"));
+    let rig = start_online(cx, "", &hub, ALICE);
+    open_window(&rig, cx, "key-labels");
+    click(&rig, cx, "key-labels-tab-hub");
+    wait_for(&rig, cx, "key-labels-error");
+    let told = rig.label(cx, name("key-labels-error"));
+    assert!(told.contains("500"), "{told}");
+}
+
 #[gpui_kit::test]
 fn a_label_never_installed_is_named_by_the_hub(cx: &mut TestAppContext) {
     let hub = hub_with_alice();

@@ -52,23 +52,24 @@ fn actions(this: &DataDialog, origin: &str, post: &HubPost, cx: &mut Cx) -> Vec<
 
 fn row(this: &DataDialog, origin: &str, post: &HubPost, cx: &mut Cx) -> AnyElement {
     let palette = cx.palette();
-    let title = rename_input(this, &post.id, "hub-rename-input", "hub.pipetteHub", cx).unwrap_or_else(|| {
-        let (id, before) = (post.id.clone(), post.title.clone());
-        with_text(
-            text_sm().id(SharedString::from(format!("hub-title-{}", post.id))),
-            post.title.clone().into(),
-        )
-        .test_support()
-        .truncate()
-        .cursor_pointer()
-        .text_color(palette.content)
-        .on_click(DataDialog::click(cx, move |this, window, cx| {
-            this.page.confirming = None;
-            this.page.post_error = None;
-            this.start_rename(id.clone(), before.clone(), window, cx);
-        }))
-        .into_any_element()
-    });
+    let title =
+        rename_input(this, &post.id, "hub-rename-input", "hub.pipetteHub", false, cx).unwrap_or_else(|| {
+            let (id, before) = (post.id.clone(), post.title.clone());
+            with_text(
+                text_sm().id(SharedString::from(format!("hub-title-{}", post.id))),
+                post.title.clone().into(),
+            )
+            .test_support()
+            .truncate()
+            .cursor_pointer()
+            .text_color(palette.content)
+            .on_click(DataDialog::click(cx, move |this, window, cx| {
+                this.page.confirming = None;
+                this.page.post_error = None;
+                this.start_rename(id.clone(), before.clone(), window, cx);
+            }))
+            .into_any_element()
+        });
     let about = SharedString::from(format!("{} \u{b7} {}", post.keyboard, post.date));
     let error = this.page.post_error.as_ref().filter(|(failed, _)| *failed == post.id).map(|(_, key)| {
         with_text(text_xs().id(SharedString::from(format!("hub-error-{}", post.id))), cx.t(key))

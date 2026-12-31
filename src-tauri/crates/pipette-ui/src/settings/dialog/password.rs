@@ -178,6 +178,7 @@ pub(super) fn view(this: &mut SettingsDialog, _: &mut Window, cx: &mut Cx) -> An
     }
     part = part.child(
         TextInput::new("sync-password-input", &this.password, cx.t("sync.passwordPlaceholder"))
+            .tall()
             .placeholder(cx.t("sync.passwordPlaceholder"))
             .disabled(busy || data.unavailable),
     );

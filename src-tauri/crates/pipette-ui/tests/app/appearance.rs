@@ -80,3 +80,13 @@ fn an_unknown_pack_follows_the_system(cx: &mut TestAppContext) {
         assert_eq!(cx.t("app.keyboardTab").as_ref(), "Device");
     });
 }
+
+#[gpui_kit::test]
+fn the_removed_japanese_is_told_once(cx: &mut TestAppContext) {
+    let rig = start(cx, r#"{"language": "ja"}"#);
+    rig.wait(cx, "the notice", |rig, cx| rig.exists(cx, "ja-removed-banner"));
+    rig.click(cx, "ja-removed-dismiss");
+    rig.wait(cx, "the notice gone", |rig, cx| !rig.exists(cx, "ja-removed-banner"));
+    let stored = std::fs::read_to_string(rig.dir.path().join("config.json")).unwrap();
+    assert!(!stored.contains("ja-removed"), "{stored}");
+}

@@ -23,7 +23,7 @@ impl KeymapPane {
         let source = EntrySource {
             table: Arc::new(keyboard.table.clone()),
             entries: super::picker_props::entries(keyboard, mode),
-            enabled: snapshot.settings.as_ref().is_some_and(|s| s.prefs.entry_hover_preview),
+            enabled: app_state(cx).editor.read(cx).settings(cx).is_some_and(|s| s.prefs.entry_hover_preview),
         };
         self.entry_bubble.update(cx, |bubble, cx| bubble.set_source(source, cx));
     }
