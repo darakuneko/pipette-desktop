@@ -501,6 +501,24 @@ fn entries_are_written_and_an_index_the_keyboard_lacks_is_refused() {
 }
 
 #[test]
+fn several_entries_stop_at_the_first_that_fails() {
+    let mut h = editing();
+    let entry =
+        DynamicEntry::TapDance(TapDanceEntry { on_tap: KC_A, tapping_term: 150, ..Default::default() });
+    // CMD_VIA_VIAL_PREFIX, DYNAMIC_ENTRY_OP, TAP_DANCE_SET, index 1.
+    h.rig.fail(&[0xfe, 0x0d, 0x02, 1], 0, 100);
+    h.rig.clear_log();
+
+    let ticket = h.on().set_entries(vec![(0, entry), (1, entry), (2, entry)]);
+    let done = h.answer(ticket);
+
+    assert_eq!(done.written, [0]);
+    assert!(matches!(done.error, Some(EditError::Device(_))), "{done:?}");
+    assert!(h.rig.sent(&[0xfe, 0x0d, 0x02, 2]).is_empty());
+    assert_eq!(h.keyboard().tap_dance(0).map(|e| e.on_tap), Some(KC_A));
+}
+
+#[test]
 fn layout_options_and_qmk_settings_are_written_and_read_back() {
     let mut h = editing();
     let ticket = h.on().set_layout_options(1);

@@ -7,6 +7,7 @@
 mod appearance;
 mod dialogs;
 mod keymap;
+mod layout_faults;
 mod layouts;
 mod lifecycle;
 mod os;

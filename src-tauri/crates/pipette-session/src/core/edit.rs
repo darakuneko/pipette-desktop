@@ -81,6 +81,16 @@ impl BatchResult {
     }
 }
 
+/// What writing several entries did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EntriesResult {
+    /// The indexes of the entries the keyboard took, in the order written.
+    pub written: Vec<usize>,
+    /// Why the writing stopped; the entries after the one that failed are
+    /// not written.
+    pub error: Option<EditError>,
+}
+
 /// A combo, tap dance, key override or alt repeat key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DynamicEntry {
@@ -202,6 +212,27 @@ impl Core {
             move |core: &Core| Needs::unlock_if(core.any_reset(entry.keycodes().into_iter().map(i64::from)));
         self.submit_unlocked(needs, false, move |core, gate| {
             let result = gate.and_then(|()| core.write_entry(index, entry));
+            reply.send(result);
+        });
+    }
+
+    /// Writes the entries in order, asking for one unlock for all of them,
+    /// and stops at the first that fails.
+    pub(crate) fn set_entries(&mut self, entries: Vec<(usize, DynamicEntry)>, reply: Reply<EntriesResult>) {
+        let keycodes: Vec<i64> =
+            entries.iter().flat_map(|(_, entry)| entry.keycodes()).map(i64::from).collect();
+        let needs = move |core: &Core| Needs::unlock_if(core.any_reset(keycodes.iter().copied()));
+        self.submit_unlocked(needs, false, move |core, gate| {
+            let mut result = EntriesResult { written: Vec::new(), error: gate.err() };
+            for (index, entry) in entries {
+                if result.error.is_some() {
+                    break;
+                }
+                match core.write_entry(index, entry) {
+                    Ok(()) => result.written.push(index),
+                    Err(err) => result.error = Some(err),
+                }
+            }
             reply.send(result);
         });
     }

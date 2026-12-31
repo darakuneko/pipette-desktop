@@ -1,5 +1,5 @@
 {
-  "version": "0.1.143",
+  "version": "0.1.144",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -800,7 +800,9 @@
     "importSuccess": "インポート完了",
     "uidMismatchConfirm": "このレイアウトファイルは別のキーボード用に作成されました。読み込みますか？",
     "macroTextConfirm": "次のマクロに、マクロでは入力できない文字があります: {{macros}}。その文字を除いて読み込みますか？",
-    "skippedConfirm": "ファイルの次の部分はこのキーボードに書き込めないため、キーボードの値がそのまま残ります: {{places}}。読み込みますか？"
+    "skippedConfirm": "ファイルの次の部分はこのキーボードに書き込めないため、キーボードの値がそのまま残ります: {{places}}。読み込みますか？",
+    "unknownProtocolConfirm": "ファイルにVialプロトコルの版がないため、キーコードはこのキーボードの版として読み込みます。読み込みますか？",
+    "jsonPartlyWritten": "{{error}}。失敗する前に書き込んだ項目: {{entries}}"
   },
   "statusBar": {
     "autoAdvance": "自動移動",

@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use gpui_kit::{Context, PathPromptOptions};
+use gpui_kit::{AppContext as _, Context, PathPromptOptions};
 use pipette_entry_store::sanitize_filename;
 use pipette_js_json::Value;
 use pipette_keyboard_data::file_export::{ConnectedProtocols, keymap_c_of_file, vial_gui_of_file};
@@ -14,7 +14,7 @@ use pipette_keyboard_data::{keymap_c_table_for_file, read_layout_file, vial_gui_
 use pipette_keyboard_stores::load_snapshot;
 use pipette_session::Keyboard;
 
-use super::{After, ExportAs, LayoutsModel, device_name, parse_entry};
+use super::{After, ExportAs, LayoutsModel, device_name, parse_entry, user_file};
 
 /// The suggested name of an exported file, as the Tauri app's dialog has it.
 fn file_name(name: &str, export: ExportAs) -> String {
@@ -52,15 +52,13 @@ fn export_entry_text(file: &VilFile, keyboard: &Keyboard, export: ExportAs) -> R
     }
 }
 
-/// Gives a file without QMK settings the keyboard's; returns whether it did.
-fn backfill_settings(file: &mut VilFile, keyboard: &Keyboard) -> bool {
+/// Gives a file without QMK settings the keyboard's.
+fn backfill_settings(file: &mut VilFile, keyboard: &Keyboard) {
     let empty = |value: Option<&Value>| value.and_then(Value::as_object).is_none_or(|o| o.is_empty());
     let values = &keyboard.data.qmk_settings_values;
-    if !empty(file.get("qmkSettings")) || values.is_empty() {
-        return false;
+    if empty(file.get("qmkSettings")) && !values.is_empty() {
+        file.set("qmkSettings", Value::Object(values.clone()));
     }
-    file.set("qmkSettings", Value::Object(values.clone()));
-    true
 }
 
 impl LayoutsModel {
@@ -72,20 +70,23 @@ impl LayoutsModel {
             return;
         }
         self.busy = true;
+        self.imported = false;
         self.errors.file = None;
         let generation = self.generation;
-        self.choose(cx, move |this, path, cx| {
+        let steps = self.file_watcher();
+        let work = move |path: PathBuf| {
+            steps("read");
+            let text = read_text(&path).map_err(|e| e.to_string())?;
+            steps("parse");
+            let protocol = Some(keyboard.data.vial_protocol as i32);
+            read_layout_file(&text, protocol, &keyboard.table).map_err(|e| e.to_string())
+        };
+        self.choose(cx, work, move |this, file, cx| {
             if this.generation != generation {
                 return;
             }
-            let protocol = Some(keyboard.data.vial_protocol as i32);
-            let file = path.and_then(|path| {
-                let Some(path) = path else { return Ok(None) };
-                let text = read_text(&path).map_err(|e| e.to_string())?;
-                read_layout_file(&text, protocol, &keyboard.table).map(Some).map_err(|e| e.to_string())
-            });
             match file {
-                Ok(Some(file)) => this.propose(file, After::Import, cx),
+                Ok(Some(file)) => this.propose(file, After::Import, None, cx),
                 Ok(None) => this.busy = false,
                 Err(err) => {
                     log::error!("The file could not be read: {err}");
@@ -106,22 +107,23 @@ impl LayoutsModel {
         self.busy = true;
         self.errors.sideload = None;
         let generation = self.generation;
-        self.choose(cx, move |this, path, cx| {
+        let steps = self.file_watcher();
+        // The text, or `None` when it is JSON of something else.
+        let work = move |path: PathBuf| {
+            steps("read");
+            let text = read_text(&path).map_err(|e| e.to_string())?;
+            steps("parse");
+            let value = pipette_js_json::parse(&text).map_err(|e| e.to_string())?;
+            Ok(is_keyboard_definition(&value).then_some(text))
+        };
+        self.choose(cx, work, move |this, read, cx| {
             if this.generation != generation {
                 return;
             }
             this.busy = false;
-            let text = path
-                .and_then(|path| path.map(|path| read_text(&path).map_err(|e| e.to_string())).transpose());
-            match text {
-                Ok(Some(text)) => match pipette_js_json::parse(&text) {
-                    Ok(value) if is_keyboard_definition(&value) => this.apply_definition(text, cx),
-                    Ok(_) => this.errors.sideload = Some("error.sideloadInvalidDefinition"),
-                    Err(err) => {
-                        log::error!("The definition could not be read: {err}");
-                        this.errors.sideload = Some("error.sideloadFailed");
-                    }
-                },
+            match read {
+                Ok(Some(Some(text))) => this.apply_definition(text, cx),
+                Ok(Some(None)) => this.errors.sideload = Some("error.sideloadInvalidDefinition"),
                 Ok(None) => {}
                 Err(err) => {
                     log::error!("The definition could not be read: {err}");
@@ -147,11 +149,13 @@ impl LayoutsModel {
         .detach();
     }
 
-    /// Shows an open dialog for one file; `None` when it was closed without.
-    fn choose(
+    /// Shows an open dialog for one file and runs `work` on it off the main
+    /// thread; `None` when the dialog was closed without a file.
+    fn choose<T: Send + 'static>(
         &mut self,
         cx: &mut Context<Self>,
-        done: impl FnOnce(&mut Self, Result<Option<PathBuf>, String>, &mut Context<Self>) + 'static,
+        work: impl FnOnce(PathBuf) -> Result<T, String> + Send + 'static,
+        done: impl FnOnce(&mut Self, Result<Option<T>, String>, &mut Context<Self>) + 'static,
     ) {
         let options = PathPromptOptions { files: true, directories: false, multiple: false, prompt: None };
         let chosen = cx.prompt_for_paths(options);
@@ -161,7 +165,12 @@ impl LayoutsModel {
                 Ok(Err(err)) => Err(err.to_string()),
                 Err(err) => Err(err.to_string()),
             };
-            let _ = this.update(cx, |this, cx| done(this, path, cx));
+            let read = match path {
+                Ok(Some(path)) => cx.background_spawn(async move { work(path).map(Some) }).await,
+                Ok(None) => Ok(None),
+                Err(err) => Err(err),
+            };
+            let _ = this.update(cx, |this, cx| done(this, read, cx));
         })
         .detach();
     }
@@ -170,10 +179,17 @@ impl LayoutsModel {
     fn write_chosen(&mut self, name: &str, text: String, failed: &'static str, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_new_path(&start_dir(), Some(name));
         let generation = self.generation;
+        let steps = self.file_watcher();
         cx.spawn(async move |this, cx| {
             let written = match chosen.await {
                 // The dialog has asked before a file that exists is taken.
-                Ok(Ok(Some(path))) => std::fs::write(&path, text).map(|()| true).map_err(|e| e.to_string()),
+                Ok(Ok(Some(path))) => {
+                    let write = move || {
+                        steps("write");
+                        user_file::write(&path, text.as_bytes()).map(|()| true).map_err(|e| e.to_string())
+                    };
+                    cx.background_spawn(async move { write() }).await
+                }
                 Ok(Ok(None)) => Ok(false),
                 Ok(Err(err)) => Err(err.to_string()),
                 Err(err) => Err(err.to_string()),
@@ -242,26 +258,23 @@ impl LayoutsModel {
         let label = label.filter(|l| !l.is_empty()).unwrap_or_else(|| id.to_owned());
         let name = file_name(&format!("{}_{label}", device_name(&snapshot)), export);
         let generation = self.generation;
-        let (id, read_uid) = (id.to_owned(), uid.clone());
-        let read_id = id.clone();
+        let id = id.to_owned();
+        let steps = self.file_watcher();
+        // Made from the saved layout, which stays as it is.
         self.store(
             cx,
-            move |stores| load_snapshot(stores, &read_uid, &read_id),
+            move |stores| {
+                let text = load_snapshot(stores, &uid, &id).map_err(|e| e.to_string())?;
+                steps("parse");
+                let (mut file, _) = parse_entry(&text, &keyboard).ok_or("not a saved layout")?;
+                backfill_settings(&mut file, &keyboard);
+                export_entry_text(&file, &keyboard, export)
+            },
             move |this, text, cx| {
                 if this.generation != generation {
                     return;
                 }
-                let parsed = text.ok().and_then(|text| parse_entry(&text, &keyboard));
-                let Some((mut file, mut changed)) = parsed else {
-                    log::warn!("The saved layout could not be read for its export");
-                    this.busy = false;
-                    return;
-                };
-                changed |= backfill_settings(&mut file, &keyboard);
-                if changed {
-                    this.rewrite_entry(uid, id, &file, cx);
-                }
-                match export_entry_text(&file, &keyboard, export) {
+                match text {
                     Ok(text) => this.write_chosen(&name, text, export.error(), cx),
                     Err(err) => {
                         log::warn!("The saved layout could not be exported: {err}");

@@ -6,9 +6,11 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{AnyElement, AppContext as _, Context, Entity, IntoElement, Subscription, Window};
+use gpui_kit::{
+    AnyElement, AppContext as _, Context, Entity, IntoElement, SharedString, Subscription, Window,
+};
 use pipette_keyboard_data::MacroAction;
-use pipette_session::{DynamicEntry, Keyboard, Mode, Snapshot};
+use pipette_session::{DynamicEntry, EditResult, EntriesResult, Keyboard, Mode, Snapshot, Ticket};
 
 use super::KeymapPane;
 use super::picker_props::Source;
@@ -18,6 +20,7 @@ use crate::editors::macros::draft::{MacroSet, MacroWrite};
 use crate::editors::macros::{MacroDialog, MacroDialogEvent, MacroDialogProps};
 use crate::editors::model::Entry;
 use crate::editors::{EntryDialog, EntryDialogEvent, EntryDialogProps};
+use crate::i18n::{Args, Translate as _};
 use crate::picker::PickerProps;
 use crate::picker::entries::EntryKind;
 use crate::state::app_state;
@@ -33,6 +36,12 @@ enum View {
     Entry(Entity<EntryDialog>),
     Macro(Entity<MacroDialog>),
     Json(Entity<JsonDialog>),
+}
+
+/// A JSON apply on its way.
+enum Writing {
+    Entries(Ticket<EntriesResult>),
+    Macros(Ticket<EditResult>),
 }
 
 pub(super) struct Dialog {
@@ -395,40 +404,50 @@ impl KeymapPane {
         }
     }
 
-    /// Writes the entries one after another, or the macros; the first failure
-    /// is shown in the dialog, which stays.
+    /// Writes the entries, or the macros; the first failure is shown in the
+    /// dialog, which stays.
     fn apply_json(&mut self, view: &Entity<JsonDialog>, write: JsonWrite, cx: &mut Context<Self>) {
         let session = app_state(cx).session.read(cx);
         let commands = session.commands();
-        let tickets: Vec<_> = match write {
+        let ticket = match write {
             JsonWrite::Entries(changed) => {
-                changed.into_iter().map(|(index, e)| commands.set_entry(index, dynamic(e))).collect()
+                let entries = changed.into_iter().map(|(index, e)| (index, dynamic(e))).collect();
+                Writing::Entries(commands.set_entries(entries))
             }
             JsonWrite::Macros(MacroWrite { buffer, macros }) => {
                 let macros: Option<Vec<Vec<MacroAction>>> = macros;
-                vec![commands.set_macros(buffer, macros)]
+                Writing::Macros(commands.set_macros(buffer, macros))
             }
         };
         let view = view.downgrade();
         cx.spawn(async move |this, cx| {
-            let mut failed = None;
-            for ticket in tickets {
-                if let Ok(Err(err)) = ticket.await {
-                    failed = Some(err);
-                    break;
+            // The error, and the entries written before it.
+            let failed = match ticket {
+                Writing::Entries(ticket) => {
+                    ticket.await.ok().and_then(|done| Some((done.error?, done.written)))
                 }
-            }
+                Writing::Macros(ticket) => match ticket.await {
+                    Ok(Err(err)) => Some((err, Vec::new())),
+                    _ => None,
+                },
+            };
             let _ = this.update(cx, |this, cx| {
                 if !this.shows_json(&view) {
                     return;
                 }
-                match failed {
-                    None => this.close_dialog(cx),
-                    Some(err) => {
-                        log::error!("The JSON could not be written: {err}");
-                        view.update(cx, |view, cx| view.set_error(err.to_string(), cx)).ok();
-                    }
+                let Some((err, written)) = failed else {
+                    this.close_dialog(cx);
+                    return;
+                };
+                log::error!("The JSON could not be written: {err}");
+                let mut message = SharedString::from(err.to_string());
+                if !written.is_empty() {
+                    let written: Vec<String> = written.iter().map(ToString::to_string).collect();
+                    let args =
+                        Args::new().with("error", message.to_string()).with("entries", written.join(", "));
+                    message = cx.t_args("fileIO.jsonPartlyWritten", &args);
                 }
+                view.update(cx, |view, cx| view.set_error(message.to_string(), cx)).ok();
             });
         })
         .detach();

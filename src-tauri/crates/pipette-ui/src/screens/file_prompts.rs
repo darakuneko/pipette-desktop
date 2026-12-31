@@ -71,6 +71,7 @@ fn places(skipped: &[Skipped], cx: &App) -> String {
 fn text_of(question: &Question, cx: &App) -> SharedString {
     match question {
         Question::OtherKeyboard => cx.t("fileIO.uidMismatchConfirm"),
+        Question::UnknownProtocol => cx.t("fileIO.unknownProtocolConfirm"),
         Question::MacroText(macros) => {
             let names: Vec<String> = macros.iter().map(|index| format!("M{index}")).collect();
             cx.t_args("fileIO.macroTextConfirm", &Args::new().with("macros", names.join(", ")))

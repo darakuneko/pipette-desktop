@@ -1,5 +1,5 @@
 {
-  "version": "0.1.143",
+  "version": "0.1.144",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -800,7 +800,9 @@
     "importSuccess": "インポート完了っしょ！",
     "uidMismatchConfirm": "これ他のキーボード用っぽくね？読み込んじゃう？",
     "macroTextConfirm": "このマクロ、打てない文字が入ってるっぽい: {{macros}}。その文字だけ抜いて読み込んじゃう？",
-    "skippedConfirm": "ここはキーボードに書けないから今のままになるよ: {{places}}。それでも読み込む？"
+    "skippedConfirm": "ここはキーボードに書けないから今のままになるよ: {{places}}。それでも読み込む？",
+    "unknownProtocolConfirm": "このファイル、Vialプロトコルの版が書いてないんだけど～。キーコードはこのキーボードの版ってことで読むけど、読み込んじゃう？",
+    "jsonPartlyWritten": "{{error}}。失敗する前に書けたやつ: {{entries}}"
   },
   "statusBar": {
     "autoAdvance": "自動移動☆",

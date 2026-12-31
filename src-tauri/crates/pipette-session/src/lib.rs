@@ -30,8 +30,8 @@ mod typing_run;
 
 pub use crate::core::{
     Applied, ApplyError, BatchResult, BulkWriteError, DEVICE_POLL_INTERVAL_MS, DynamicEntry, EditError,
-    EditResult, EncoderWrite, KeyWrite, LightingChange, MATRIX_POLL_INTERVAL_MS, MAX_FAILED_REQUESTS,
-    SessionDeps, SetKeysOptions, SyncReadiness,
+    EditResult, EncoderWrite, EntriesResult, KeyWrite, LightingChange, MATRIX_POLL_INTERVAL_MS,
+    MAX_FAILED_REQUESTS, SessionDeps, SetKeysOptions, SyncReadiness,
 };
 pub use apply_prompt::{Confirmed, Finished, KeymapApplyPrompt, PendingApply, QWERTY_LAYOUT_ID};
 pub use auto_advance::{

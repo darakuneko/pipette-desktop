@@ -207,25 +207,41 @@ impl PickerSlot {
         );
     }
 
-    /// Shows the keymap of `text`, with the zoom its keyboard keeps.
-    fn show_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the keymap of the text `read` gives, with the zoom its keyboard
+    /// keeps; `read` and the parse run off the main thread.
+    fn show_read(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        read: impl FnOnce(&StoreContext, &dyn Fn(&'static str)) -> Result<String, String> + Send + 'static,
+    ) {
         let Some(keyboard) = app_state(cx).session.read(cx).snapshot().keyboard.clone() else { return };
-        match preview(text, &keyboard) {
-            Ok((preview, uid)) => {
-                self.browse.loaded = Some(Loaded { preview, uid: uid.clone(), scale: None });
-                let editor = app_state(cx).editor.clone();
-                editor.update(cx, |editor, cx| editor.clear_picked(cx));
-                if let Some(uid) = uid {
-                    let stores = app_state(cx).backend().services.stores.clone();
-                    let scale = saved_scale(&stores, &uid);
-                    if let Some(loaded) = &mut self.browse.loaded {
-                        loaded.scale = scale;
+        let steps = app_state(cx).layouts.read(cx).file_watcher();
+        self.ask_stores(
+            window,
+            cx,
+            move |stores| {
+                let text = read(stores, &*steps).map_err(|err| {
+                    log::warn!("The saved layout could not be read: {err}");
+                    "error.loadFailed"
+                })?;
+                steps("parse");
+                let (preview, uid) = preview(&text, &keyboard)?;
+                let scale = uid.as_deref().and_then(|uid| saved_scale(stores, uid));
+                Ok::<_, &'static str>(Loaded { preview, uid, scale })
+            },
+            |this, shown, window, cx| {
+                match shown {
+                    Ok(loaded) => {
+                        this.browse.loaded = Some(loaded);
+                        let editor = app_state(cx).editor.clone();
+                        editor.update(cx, |editor, cx| editor.clear_picked(cx));
                     }
+                    Err(key) => this.browse.error = Some(cx.t(key)),
                 }
-            }
-            Err(key) => self.browse.error = Some(cx.t(key)),
-        }
-        self.browsed(window, cx);
+                this.browsed(window, cx);
+            },
+        );
     }
 
     fn drop_loaded(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -266,19 +282,9 @@ impl PickerSlot {
         let Some(uid) = self.browse.stored_uid.clone() else { return };
         let id = id.to_string();
         self.browse.error = None;
-        self.ask_stores(
-            window,
-            cx,
-            move |stores| load_snapshot(stores, &uid, &id),
-            |this, text, window, cx| match text {
-                Ok(text) => this.show_text(&text, window, cx),
-                Err(err) => {
-                    log::warn!("The saved layout could not be read: {err}");
-                    this.browse.error = Some(cx.t("error.loadFailed"));
-                    this.browsed(window, cx);
-                }
-            },
-        );
+        self.show_read(window, cx, move |stores, _| {
+            load_snapshot(stores, &uid, &id).map_err(|e| e.to_string())
+        });
     }
 
     pub(super) fn load_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -292,24 +298,24 @@ impl PickerSlot {
                 if this.browse.request != request {
                     return;
                 }
-                let read = match chosen {
-                    Ok(Ok(Some(paths))) => paths.into_iter().next().map(|path| {
+                let path = match chosen {
+                    Ok(Ok(paths)) => Ok(paths.and_then(|paths| paths.into_iter().next())),
+                    Ok(Err(err)) => Err(err.to_string()),
+                    Err(err) => Err(err.to_string()),
+                };
+                match path {
+                    Ok(Some(path)) => this.show_read(window, cx, move |_, steps| {
+                        steps("read");
                         std::fs::read(&path)
                             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
                             .map_err(|e| e.to_string())
                     }),
-                    Ok(Ok(None)) => None,
-                    Ok(Err(err)) => Some(Err(err.to_string())),
-                    Err(err) => Some(Err(err.to_string())),
-                };
-                match read {
-                    Some(Ok(text)) => this.show_text(&text, window, cx),
-                    Some(Err(err)) => {
-                        log::warn!("The file could not be read: {err}");
+                    Ok(None) => {}
+                    Err(err) => {
+                        log::warn!("The file could not be chosen: {err}");
                         this.browse.error = Some(cx.t("error.loadFailed"));
                         this.browsed(window, cx);
                     }
-                    None => {}
                 }
             });
         })

@@ -156,7 +156,10 @@ impl Render for RootView {
         let screen = screen_of(&snapshot.connection);
         let overlay = self.connecting_view(&snapshot, cx);
         let shell = match screen {
-            Screen::Selector => WindowShell::new(APP_TITLE).child(self.selector.clone()),
+            // What a lost keyboard may have been left with is told here too.
+            Screen::Selector => {
+                WindowShell::new(APP_TITLE).child(self.selector.clone()).children(error_banners(cx))
+            }
             Screen::Connected => WindowShell::new(APP_TITLE)
                 .status_bar(self.footer.clone())
                 .children(self.connected(&snapshot, window, cx)),

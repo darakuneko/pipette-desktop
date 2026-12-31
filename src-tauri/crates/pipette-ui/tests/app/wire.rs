@@ -48,6 +48,10 @@ pub struct Plug {
     options: AtomicBool,
     /// The keycode and keyboard value writes received.
     writes: Mutex<Vec<Report>>,
+    /// A request starting with these bytes fails, once.
+    fail_once: Mutex<Option<Vec<u8>>>,
+    /// Unplugged when this many more keycode writes were taken.
+    unplug_after: Mutex<Option<usize>>,
 }
 
 /// The virtual keyboard's definition with three layout options.
@@ -63,6 +67,8 @@ impl Plug {
             write_delay: Mutex::default(),
             options: AtomicBool::new(false),
             writes: Mutex::default(),
+            fail_once: Mutex::default(),
+            unplug_after: Mutex::default(),
         })
     }
 
@@ -92,6 +98,16 @@ impl Plug {
 
     pub fn set_delay(&self, delay: Duration) {
         *lock(&self.delay) = delay;
+    }
+
+    /// Fails the next request that starts with `prefix`.
+    pub fn fail_once(&self, prefix: &[u8]) {
+        *lock(&self.fail_once) = Some(prefix.to_vec());
+    }
+
+    /// Pulls the keyboard out at the keycode write after `writes` more.
+    pub fn unplug_after(&self, writes: usize) {
+        *lock(&self.unplug_after) = Some(writes);
     }
 
     pub fn unplug(&self) {
@@ -150,6 +166,24 @@ impl HidHandle for Handle {
         // The report id precedes the message.
         let mut request = Report::default();
         request.copy_from_slice(&data[1..]);
+        {
+            let mut fail = lock(&self.plug.fail_once);
+            if fail.as_ref().is_some_and(|prefix| request.starts_with(prefix)) {
+                *fail = None;
+                return Err(HidError::Backend("this write fails".into()));
+            }
+        }
+        if request[0] == 0x05 {
+            let mut left = lock(&self.plug.unplug_after);
+            if let Some(n) = left.as_mut() {
+                if *n == 0 {
+                    *left = None;
+                    self.plug.unplug();
+                    return Err(HidError::Backend("unplugged".into()));
+                }
+                *n -= 1;
+            }
+        }
         if matches!(request[0], 0x03 | 0x05) {
             lock(&self.plug.writes).push(request);
             std::thread::sleep(*lock(&self.plug.write_delay));

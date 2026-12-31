@@ -15,15 +15,19 @@ use pipette_keyboard_data::apply::Skipped;
 use pipette_keyboard_data::vil_file::{MigrationContext, VilFile, is_vil_file};
 use pipette_keyboard_data::{LayoutFile, VILFILE_CURRENT_VERSION};
 use pipette_keyboard_stores::{
-    KEYBOARD_META_SYNC_UNIT, MAX_SNAPSHOTS_PER_KEYBOARD, SnapshotError, StoreContext, delete_snapshot,
-    list_snapshots, load_snapshot, rename_snapshot, save_snapshot, set_snapshot_hub_post_id,
-    snapshots_sync_unit, update_snapshot,
+    KEYBOARD_META_SYNC_UNIT, SnapshotError, StoreContext, delete_snapshot, list_snapshots, load_snapshot,
+    rename_snapshot, replace_snapshot, save_snapshot, snapshots_sync_unit, update_snapshot,
 };
 use pipette_session::{Applied, ApplyError, Keyboard, Mode, Snapshot};
 
 use super::session::SessionModel;
 
 mod files;
+mod user_file;
+
+/// Called with each step of reading or writing a file, on the thread that
+/// takes it.
+pub type FileWatcher = Arc<dyn Fn(&'static str) + Send + Sync>;
 
 /// The uid of a keyboard whose firmware sets none.
 const EMPTY_UID: &str = "0x0";
@@ -88,6 +92,9 @@ pub enum Question {
     MacroText(Vec<usize>),
     /// These places of the file are not written.
     Skipped(Vec<Skipped>),
+    /// The file names no Vial protocol: its numbers are taken as this
+    /// keyboard's.
+    UnknownProtocol,
 }
 
 /// Why a file is applied.
@@ -98,10 +105,21 @@ enum After {
     Load(String),
 }
 
+/// A saved layout of the format before, to be rewritten once its load is
+/// confirmed.
+struct Migration {
+    uid: String,
+    id: String,
+    /// The text that was read.
+    from: String,
+    to: String,
+}
+
 /// A file waiting for its questions to be answered.
 struct Pending {
     file: LayoutFile,
     after: After,
+    migration: Option<Migration>,
     questions: VecDeque<Question>,
     generation: u64,
 }
@@ -136,6 +154,10 @@ pub struct LayoutsModel {
     importing: bool,
     imported: bool,
     errors: Errors,
+    /// Where it is reported that a keyboard may be partly written; it stays
+    /// when the keyboard is gone.
+    unrestored: Option<ErrorSource>,
+    files: FileWatcher,
     loaded_label: String,
     pending: Option<Pending>,
     saved: u64,
@@ -186,6 +208,8 @@ impl LayoutsModel {
                 importing: false,
                 imported: false,
                 errors: Errors::default(),
+                unrestored: None,
+                files: Arc::new(|_| {}),
                 loaded_label: String::new(),
                 pending: None,
                 saved: 0,
@@ -223,10 +247,29 @@ impl LayoutsModel {
     }
 
     pub fn errors(&self) -> Errors {
-        self.errors
+        let mut errors = self.errors;
+        let unrestored = Some("error.applyNotRolledBack");
+        match self.unrestored {
+            Some(ErrorSource::File) => errors.file = unrestored,
+            Some(ErrorSource::Store) => errors.store = unrestored,
+            Some(ErrorSource::Sideload) | None => {}
+        }
+        errors
+    }
+
+    /// Watches the steps of the files that are read and written.
+    pub fn watch_files(&mut self, watcher: FileWatcher) {
+        self.files = watcher;
+    }
+
+    pub fn file_watcher(&self) -> FileWatcher {
+        Arc::clone(&self.files)
     }
 
     pub fn dismiss(&mut self, source: ErrorSource, cx: &mut Context<Self>) {
+        if self.unrestored == Some(source) {
+            self.unrestored = None;
+        }
         match source {
             ErrorSource::File => self.errors.file = None,
             ErrorSource::Sideload => self.errors.sideload = None,
@@ -350,9 +393,6 @@ impl LayoutsModel {
         let name = device_name(&snapshot);
         let old = overwrite.as_ref().and_then(|id| self.entries.iter().find(|e| &e.id == id));
         let post = old.and_then(|e| e.hub_post_id.clone());
-        // At the limit the old entry has to go first; else it stays until the
-        // new one is written.
-        let full = self.entries.len() >= MAX_SNAPSHOTS_PER_KEYBOARD;
         let activity = snapshot.activity;
         self.saving = true;
         self.errors.store = None;
@@ -361,18 +401,21 @@ impl LayoutsModel {
         self.store(
             cx,
             move |stores| -> Result<(), SnapshotError> {
-                if let Some(old) = overwrite.as_deref().filter(|_| full) {
-                    delete_snapshot(stores, &uid, old)?;
-                }
                 let version = Some(f64::from(VILFILE_CURRENT_VERSION));
-                let entry = save_snapshot(stores, &uid, &json, &name, &label, version)?;
-                if let Some(old) = overwrite.as_deref().filter(|_| !full) {
-                    delete_snapshot(stores, &uid, old)?;
+                let saved = match overwrite.as_deref() {
+                    Some(old) => {
+                        replace_snapshot(stores, &uid, old, &json, &name, &label, version, post.as_deref())
+                    }
+                    None => save_snapshot(stores, &uid, &json, &name, &label, version),
+                };
+                match saved {
+                    // The layout is stored; only its keyboard's name is not.
+                    Err(err @ SnapshotError::Meta(_)) => {
+                        log::warn!("The keyboard's name could not be saved: {err}");
+                        Ok(())
+                    }
+                    saved => saved.map(drop),
                 }
-                if let (Some(post), Some(id)) = (post, entry.id()) {
-                    set_snapshot_hub_post_id(stores, &uid, &id.to_string_lossy(), Some(&post))?;
-                }
-                Ok(())
             },
             move |this, result, cx| {
                 this.saving = false;
@@ -444,46 +487,59 @@ impl LayoutsModel {
         self.errors.store = None;
         let (id, generation) = (id.to_owned(), self.generation);
         let (read_uid, read_id) = (uid.clone(), id.clone());
+        let steps = self.file_watcher();
         self.store(
             cx,
-            move |stores| load_snapshot(stores, &read_uid, &read_id),
-            move |this, text, cx| {
+            move |stores| {
+                let text = load_snapshot(stores, &read_uid, &read_id).ok()?;
+                steps("parse");
+                let (file, migrated) = parse_entry(&text, &keyboard)?;
+                let migration =
+                    migrated.then(|| Migration { uid, id, to: file.to_json_pretty(), from: text });
+                Some((LayoutFile::from(file), migration))
+            },
+            move |this, read, cx| {
                 if this.generation != generation {
                     return;
                 }
-                let Some((file, migrated)) = text.ok().and_then(|text| parse_entry(&text, &keyboard)) else {
+                let Some((file, migration)) = read else {
                     this.busy = false;
                     this.errors.store = Some("layoutStore.loadFailed");
                     cx.notify();
                     return;
                 };
-                if migrated {
-                    this.rewrite_entry(uid, id, &file, cx);
-                }
-                this.propose(LayoutFile::from(file), After::Load(label), cx);
+                this.propose(file, After::Load(label), migration, cx);
             },
         );
         cx.notify();
     }
 
-    /// Writes a saved layout brought to the current format over its file.
-    fn rewrite_entry(&mut self, uid: String, id: String, file: &VilFile, cx: &mut Context<Self>) {
-        let json = file.to_json_pretty();
+    /// Writes a saved layout brought to the current format over the text it
+    /// was read as, which leaves a newer one, or a deleted one, alone.
+    fn rewrite_entry(&mut self, migration: Migration, cx: &mut Context<Self>) {
+        let Migration { uid, id, from, to } = migration;
         let version = Some(f64::from(VILFILE_CURRENT_VERSION));
         self.store(
             cx,
-            move |stores| update_snapshot(stores, &uid, &id, &json, version, None),
-            |_, result, _| {
+            move |stores| update_snapshot(stores, &uid, &id, &to, version, Some(&from)),
+            |this, result, cx| {
                 if let Err(err) = result {
                     log::warn!("The layout could not be brought to the current format: {err}");
                 }
+                this.refresh(cx);
             },
         );
     }
 
     /// Asks the keyboard what the file would leave out, and applies it at once
     /// when there is nothing to confirm.
-    fn propose(&mut self, file: LayoutFile, after: After, cx: &mut Context<Self>) {
+    fn propose(
+        &mut self,
+        file: LayoutFile,
+        after: After,
+        migration: Option<Migration>,
+        cx: &mut Context<Self>,
+    ) {
         let snapshot = self.snapshot(cx);
         let ticket = self.session.read(cx).handle().on(&snapshot).preview_file(file.clone());
         let generation = self.generation;
@@ -496,7 +552,7 @@ impl LayoutsModel {
                 match preview {
                     Ok(Ok(preview)) => {
                         let questions = this.questions(&preview, &after);
-                        let pending = Pending { file, after, questions, generation };
+                        let pending = Pending { file, after, migration, questions, generation };
                         if pending.questions.is_empty() {
                             this.apply(pending, cx);
                         } else {
@@ -518,6 +574,9 @@ impl LayoutsModel {
         if matches!(after, After::Import) && preview.other_keyboard && self.uid.as_deref() != Some(EMPTY_UID)
         {
             questions.push_back(Question::OtherKeyboard);
+        }
+        if preview.unknown_protocol {
+            questions.push_back(Question::UnknownProtocol);
         }
         if !preview.text_left_out.is_empty() {
             questions.push_back(Question::MacroText(preview.text_left_out.clone()));
@@ -545,28 +604,43 @@ impl LayoutsModel {
     }
 
     fn apply(&mut self, pending: Pending, cx: &mut Context<Self>) {
-        let Pending { file, after, generation, .. } = pending;
+        let Pending { file, after, migration, generation, .. } = pending;
+        if let Some(migration) = migration {
+            self.rewrite_entry(migration, cx);
+        }
         self.importing = matches!(after, After::Import);
         let snapshot = self.snapshot(cx);
         let ticket = self.session.read(cx).handle().on(&snapshot).apply_file(file);
         cx.spawn(async move |this, cx| {
             let applied = ticket.await;
             let _ = this.update(cx, |this, cx| {
+                // Reported even when the keyboard it happened on is gone.
+                if let Ok(Err(err @ ApplyError::NotRolledBack(_))) = &applied {
+                    log::error!("The file could not be applied: {err}");
+                    this.unrestored = Some(match after {
+                        After::Import => ErrorSource::File,
+                        After::Load(_) => ErrorSource::Store,
+                    });
+                    cx.notify();
+                }
                 if this.generation != generation {
                     return;
                 }
                 this.busy = false;
                 this.importing = false;
                 match applied {
-                    Ok(Ok(_)) => match &after {
-                        After::Import => this.imported = true,
-                        After::Load(label) => {
-                            this.loaded_label = label.clone();
-                            this.imported = false;
+                    Ok(Ok(_)) => {
+                        this.unrestored = None;
+                        match &after {
+                            After::Import => this.imported = true,
+                            After::Load(label) => {
+                                this.loaded_label = label.clone();
+                                this.imported = false;
+                            }
                         }
-                    },
+                    }
+                    Ok(Err(ApplyError::NotRolledBack(_))) | Err(_) => {}
                     Ok(Err(err)) => this.failed(&after, &err),
-                    Err(_) => {}
                 }
                 cx.notify();
             });

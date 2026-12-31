@@ -37,7 +37,7 @@ use crate::shared::Shared;
 use crate::snapshot::{Connection, ConnectionError, FileView, HistoryView, RecordingView, Snapshot};
 use crate::ticket::Reply;
 
-pub use edit::{BatchResult, BulkWriteError, DynamicEntry, EditError, EditResult};
+pub use edit::{BatchResult, BulkWriteError, DynamicEntry, EditError, EditResult, EntriesResult};
 pub use keymap::{EncoderWrite, KeyWrite, RewriteRun, SetKeysOptions};
 pub use lighting::LightingChange;
 pub use matrix::MATRIX_POLL_INTERVAL_MS;

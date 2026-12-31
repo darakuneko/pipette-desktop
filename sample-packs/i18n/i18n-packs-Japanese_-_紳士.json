@@ -1,5 +1,5 @@
 {
-  "version": "0.1.143",
+  "version": "0.1.144",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -800,7 +800,9 @@
     "importSuccess": "受け入れ完了いたしました",
     "uidMismatchConfirm": "この書物は別の機材のためのもののようですが…拝見してもよろしいですか？",
     "macroTextConfirm": "次のマクロに、入力の叶わぬ文字が含まれております: {{macros}}。その文字を除いて拝読してもよろしいですか？",
-    "skippedConfirm": "次の箇所はこのキーボードには書き込めませんので、現在の内容がそのまま残ります: {{places}}。それでも読み込みますか？"
+    "skippedConfirm": "次の箇所はこのキーボードには書き込めませんので、現在の内容がそのまま残ります: {{places}}。それでも読み込みますか？",
+    "unknownProtocolConfirm": "ファイルにVialプロトコルの版の記載がないため、キーコードはこのキーボードの版として読み込みます。読み込んでもよろしいでしょうか？",
+    "jsonPartlyWritten": "{{error}}。失敗する前に書き込みを終えた項目: {{entries}}"
   },
   "statusBar": {
     "autoAdvance": "自動巡回",

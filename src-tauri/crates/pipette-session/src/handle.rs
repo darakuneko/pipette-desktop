@@ -17,7 +17,8 @@ use pipette_vial::ProbeResult;
 use crate::clock::ManualClock;
 use crate::core::{
     Applied, ApplyError, BatchResult, BulkWriteError, Core, DynamicEntry, EditError, EditResult,
-    EncoderWrite, KeyWrite, LightingChange, Msg, RewriteRun, SessionDeps, SetKeysOptions, SyncReadiness,
+    EncoderWrite, EntriesResult, KeyWrite, LightingChange, Msg, RewriteRun, SessionDeps, SetKeysOptions,
+    SyncReadiness,
 };
 use crate::history::{Direction, MaskPart};
 use crate::keyboard::Slot;
@@ -353,6 +354,13 @@ impl KeyboardCommands<'_> {
 
     pub fn set_entry(&self, index: usize, entry: DynamicEntry) -> Ticket<EditResult> {
         self.edit(move |core, reply| core.set_entry(index, entry, reply))
+    }
+
+    /// Writes the entries as one command: nothing after one that fails is
+    /// written.
+    pub fn set_entries(&self, entries: Vec<(usize, DynamicEntry)>) -> Ticket<EntriesResult> {
+        let changed = EntriesResult { written: Vec::new(), error: Some(EditError::ConnectionChanged) };
+        self.call(changed, move |core, reply| core.set_entries(entries, reply))
     }
 
     pub fn set_layer_name(&self, layer: usize, name: String) -> Ticket<EditResult> {

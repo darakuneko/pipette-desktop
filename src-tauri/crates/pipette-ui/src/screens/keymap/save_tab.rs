@@ -36,6 +36,8 @@ pub(super) enum Confirm {
 
 pub(super) struct Rename {
     pub(super) id: String,
+    /// The name the entry had when the rename started.
+    old: String,
     pub(super) input: Entity<InputState>,
     _events: Subscription,
 }
@@ -177,24 +179,29 @@ impl SaveTab {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The one being typed is replaced before it hears that it lost the
+        // focus.
+        if let Some(open) = self.rename.as_ref().map(|r| r.id.clone()) {
+            self.commit_rename(&open, cx);
+        }
         let value = label.to_owned();
         let input = cx.new(|cx| InputState::new(window, cx).default_value(value));
-        let (entry, old) = (id.to_owned(), label.to_owned());
+        let entry = id.to_owned();
         let events = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
-                this.commit_rename(&entry, &old, cx);
+                this.commit_rename(&entry, cx);
             }
         });
         input.update(cx, |input, cx| input.focus(window, cx));
-        self.rename = Some(Rename { id: id.to_owned(), input, _events: events });
+        self.rename = Some(Rename { id: id.to_owned(), old: label.to_owned(), input, _events: events });
         cx.notify();
     }
 
     /// An empty or unchanged label changes nothing.
-    fn commit_rename(&mut self, id: &str, old: &str, cx: &mut Context<Self>) {
+    fn commit_rename(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(rename) = self.rename.take_if(|r| r.id == id) else { return };
         let name: String = rename.input.read(cx).value().trim().chars().take(MAX_LABEL).collect();
-        if !name.is_empty() && name != old {
+        if !name.is_empty() && name != rename.old {
             let layouts = app_state(cx).layouts.clone();
             layouts.update(cx, |layouts, cx| layouts.rename(id, &name, cx));
         }
