@@ -153,7 +153,7 @@ export interface UseTypingTestReturn {
    *  other mode judges from `key` alone, unaffected by their presence or
    *  absence. See useInputModes.ts's capture-phase keydown handler for
    *  the call site that supplies them. */
-  processKeyEvent: (key: string, ctrlKey: boolean, altKey: boolean, metaKey: boolean, code?: string, shiftKey?: boolean) => void
+  processKeyEvent: (key: string, ctrlKey: boolean, altKey: boolean, metaKey: boolean, code?: string, shiftKey?: boolean, repeat?: boolean) => void
   processCompositionStart: () => void
   processCompositionUpdate: (data: string) => void
   processCompositionEnd: (data: string) => void

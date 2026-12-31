@@ -463,7 +463,7 @@ export function useInputModes({
       e.stopPropagation()
       // code/shiftKey are used only by kana mode's stroke resolution
       // (kana-input.ts) — see processKeyEvent's own doc comment.
-      processKeyEvent(key, e.ctrlKey, e.altKey, e.metaKey, e.code, e.shiftKey)
+      processKeyEvent(key, e.ctrlKey, e.altKey, e.metaKey, e.code, e.shiftKey, e.repeat)
     }
     document.addEventListener('keydown', handler, true)
     return () => document.removeEventListener('keydown', handler, true)
