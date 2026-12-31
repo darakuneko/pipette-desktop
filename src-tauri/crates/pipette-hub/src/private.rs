@@ -65,7 +65,10 @@ pub async fn delete_private_post(token: &HubToken, kind: &str, id: Option<&str>)
     let endpoint = Endpoint::DeletePrivatePost { kind, id };
     let result = token.with_token_retry(|jwt| send(token, &endpoint, jwt, RequestBody::None)).await;
     match result {
-        Err(err) if !err.is(StatusKind::NotFound) => answer(Err(err)),
+        Err(err) if !err.is(StatusKind::NotFound) => {
+            log::warn!("The private Hub post {id} could not be deleted: {}", err.message);
+            answer(Err(err))
+        }
         _ => answer(Ok(Vec::new())),
     }
 }

@@ -38,11 +38,13 @@ export function keepIfSame<T>(prev: T, next: T, key?: (value: T) => string): T {
 }
 
 /** `onRead` receives the file, or `null` when the first read for this uid
- *  found no file or failed (and when `uid` is null). After the first
- *  delivery, a missing file or a failed read keeps what is shown. */
+ *  found no file or failed (and when `uid` is null); `failed` tells the two
+ *  apart, for a caller that must not save over a file it has not read.
+ *  After the first delivery, a missing file or a failed read keeps what is
+ *  shown. */
 export function useKeyboardSettingsReader(
   uid: string | null,
-  onRead: (prefs: PipetteSettings | null) => void,
+  onRead: (prefs: PipetteSettings | null, failed?: boolean) => void,
   { initialRead = true }: KeyboardSettingsReaderOptions = {},
 ): KeyboardSettingsReader {
   const uidRef = useLatestRef(uid)
@@ -62,16 +64,17 @@ export function useKeyboardSettingsReader(
     }
     const gen = ++genRef.current
     readingRef.current = true
-    const settle = (prefs: PipetteSettings | null): void => {
+    const settle = (prefs: PipetteSettings | null, failed?: boolean): void => {
       if (gen !== genRef.current || uidRef.current !== readUid) return
       readingRef.current = false
       if (prefs === null && deliveredRef.current) return
       deliveredRef.current = true
-      onReadRef.current(prefs)
+      if (failed) onReadRef.current(prefs, failed)
+      else onReadRef.current(prefs)
     }
     // The executor turns a synchronous IPC throw into a failed read.
     new Promise<PipetteSettings | null>((resolve) => { resolve(window.vialAPI.pipetteSettingsGet(readUid)) })
-      .then(settle, () => settle(null))
+      .then((prefs) => settle(prefs), () => settle(null, true))
   }, [uidRef, onReadRef])
 
   const wake = useCallback((): void => {

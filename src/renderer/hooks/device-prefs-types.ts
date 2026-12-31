@@ -69,7 +69,7 @@ export interface UseDevicePrefsReturn {
   setSplitKeyMode: (mode: SplitKeyMode) => void
   setQuickSelect: (enabled: boolean) => void
   setKeymapScale: (scale: number) => void
-  setLayerNames: (names: string[]) => void
+  setLayerNames: (names: string[], uid?: string) => void
   addTypingTestResult: (result: TypingTestResult) => void
   renameTypingTestResult: (date: string, name: string) => void
   deleteTypingTestResult: (date: string) => void
@@ -91,7 +91,8 @@ export interface UseDevicePrefsReturn {
   setTypingRecordEnabled: (enabled: boolean) => void
   setViewMode: (mode: ViewMode) => void
   setKeyEditorZoom: (zoom: number) => void
-  setViewMatrix: (next: Record<string, ViewMatrixCell> | undefined) => void
+  /** `reset` tells Reset apart from the last entry taken back. */
+  setViewMatrix: (next: Record<string, ViewMatrixCell> | undefined, reset?: boolean) => void
   setViewMatrixWires: (next: boolean) => void
   setLayerHoverPreview: (enabled: boolean) => void
   /** Clamps into the setting's range before saving. */

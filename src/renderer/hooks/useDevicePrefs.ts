@@ -10,11 +10,11 @@ import { useDevicePrefsState } from './use-device-prefs-state'
 import { useDevicePrefsDefaults } from './use-device-prefs-defaults'
 import { useTypingTestPrefs } from './use-typing-test-prefs'
 import { useDevicePrefsRemap } from './use-device-prefs-remap'
-import { useDevicePrefsReload } from './use-device-prefs-reload'
+import { patched, takeWaiting, useDevicePrefsReload } from './use-device-prefs-reload'
 import type { UseDevicePrefsReturn } from './device-prefs-types'
 import type { KeyboardLayoutId } from '../data/keyboard-layouts'
 import type { BasicViewType, SplitKeyMode } from '../../shared/types/app-config'
-import type { PipetteSettings, ViewMode, ViewMatrixCell } from '../../shared/types/pipette-settings'
+import type { PipetteSettings, PipetteSettingsPatch, ViewMode, ViewMatrixCell } from '../../shared/types/pipette-settings'
 import { VIEW_ONLY_OPACITY_DEFAULT, LAYER_HOVER_PREVIEW_DELAY_MS, LAYER_HOVER_AUTO_SWITCH_MS, clampMs } from '../../shared/types/pipette-settings'
 
 export type { KeyboardLayoutId, AutoLockMinutes, BasicViewType, SplitKeyMode } from './device-prefs-types'
@@ -67,8 +67,8 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     entryHoverPreview, updateEntryHoverPreview,
     keycodeTabOrder, updateKeycodeTabOrder,
     appliedUid, setAppliedUid,
-    uidRef, applySeqRef, patchTrackerRef,
-    savePrefs,
+    uidRef, applySeqRef, unreadRef, readAgainRef, patchTrackerRef,
+    savePrefs, writePrefs,
     applyValidated,
   } = useDevicePrefsState({
     defaultLayout, defaultAutoAdvance, defaultLayerPanelOpen, defaultBasicViewType, defaultSplitKeyMode, defaultQuickSelect,
@@ -111,10 +111,13 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     savePrefs({ keymapScale: rounded })
   }, [savePrefs, updateKeymapScale])
 
-  const setLayerNames = useCallback((names: string[]) => {
+  /** `uid` is the keyboard the names are of. While the preferences are still
+   *  another keyboard's, saving would write the names under that one. */
+  const setLayerNames = useCallback((names: string[], uid?: string) => {
+    if (uid !== undefined && uid !== uidRef.current) return
     updateLayerNames(names)
     savePrefs({ layerNames: names })
-  }, [savePrefs, updateLayerNames])
+  }, [savePrefs, updateLayerNames, uidRef])
 
   const {
     addTypingTestResult,
@@ -164,8 +167,10 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
   }, [savePrefs, updateViewMode])
 
   /** `undefined` resets to physical matrix order — clears every override. */
-  const setViewMatrix = useCallback((next: Record<string, ViewMatrixCell> | undefined) => {
+  const setViewMatrix = useCallback((next: Record<string, ViewMatrixCell> | undefined, reset?: boolean) => {
     updateViewMatrix(next)
+    const unread = unreadRef.current.get(uidRef.current)
+    if (reset && unread) unread.matrixReset = true
     savePrefs({ viewMatrix: next ?? null })
   }, [savePrefs, updateViewMatrix])
 
@@ -221,6 +226,7 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
 
   const { holdSyncReload } = useDevicePrefsReload({
     uidRef, applySeqRef, appliedUid, patchTrackerRef, validate: validatePrefs, applyValidated,
+    unreadRef, readAgainRef, writePrefs,
   })
 
   const applyDevicePrefs = useCallback(async (uid: string) => {
@@ -229,14 +235,24 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     const seq = ++applySeqRef.current
 
     let prefs: ValidatedPrefs | null = null
+    let failed = false
     try {
-      const raw = await window.vialAPI.pipetteSettingsGet(uid)
-      if (applySeqRef.current !== seq) return
-      prefs = validatePrefs(raw)
+      prefs = validatePrefs(await window.vialAPI.pipetteSettingsGet(uid))
     } catch {
       // IPC failure — fall through to defaults
+      failed = true
     }
-    if (applySeqRef.current !== seq) return
+    if (applySeqRef.current !== seq) {
+      // Another keyboard is shown: what waits for this one is still saved.
+      if (!failed && uidRef.current !== uid) {
+        const changes = takeWaiting(unreadRef.current, uid, prefs)
+        if (Object.keys(changes).length > 0) writePrefs(uid, changes)
+      }
+      return
+    }
+    let changes: PipetteSettingsPatch = {}
+    if (!failed) changes = takeWaiting(unreadRef.current, uid, prefs)
+    else if (!unreadRef.current.has(uid)) unreadRef.current.set(uid, { changes: {} })
 
     const resolved: ValidatedPrefs = prefs ?? {
       keyboardLayout: defaultLayout,
@@ -268,15 +284,17 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
       layerHoverAutoSwitchMs: LAYER_HOVER_AUTO_SWITCH_MS.default,
       entryHoverPreview: true,
     }
-    applyValidated(resolved)
+    // The changes not saved yet show on top.
+    applyValidated(patched(resolved, unreadRef.current.get(uid)?.changes ?? changes))
     setAppliedUid(uid)
+    if (Object.keys(changes).length > 0) writePrefs(uid, changes)
 
     if (!prefs) {
       // Defaults stay in memory; only the keyboard's directory is created:
       // the directory alone marks the keyboard as stored here.
       void window.vialAPI.pipetteSettingsEnsureDir(uid).catch(() => {})
     }
-  }, [applyValidated, validatePrefs, defaultLayout, defaultAutoAdvance, defaultLayerPanelOpen, defaultBasicViewType, defaultSplitKeyMode, defaultQuickSelect])
+  }, [applyValidated, validatePrefs, writePrefs, defaultLayout, defaultAutoAdvance, defaultLayerPanelOpen, defaultBasicViewType, defaultSplitKeyMode, defaultQuickSelect])
 
   const {
     remapLabel,

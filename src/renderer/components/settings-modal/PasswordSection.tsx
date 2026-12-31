@@ -77,6 +77,10 @@ export function PasswordSection({
             {t('sync.changePassword')}
           </button>
         </div>
+        {/* A save that failed although a password is stored by now. */}
+        {passwordError && (
+          <div className="text-xs text-danger" data-testid="sync-password-error">{passwordError}</div>
+        )}
         {passwordMismatch && (
           <div className="space-y-2" data-testid="sync-password-mismatch">
             <div className="rounded border border-warning/30 bg-warning/10 p-2 text-xs text-warning" data-testid="sync-password-mismatch-warning">

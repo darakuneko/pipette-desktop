@@ -4,9 +4,14 @@
 //! (src/tauri-shim/api/device.ts). Only bytes cross here; the Vial protocol
 //! runs in the WebView.
 
+use std::ffi::CString;
+use std::path::Path;
 use std::sync::Arc;
 
-use pipette_hid::{DeviceInfo, DeviceType, HidError, HidService, MSG_LEN};
+use pipette_hid::{
+    DeviceInfo, DeviceType, HIDRAW_CLASS_DIR, HidError, HidService, Interface, MSG_LEN, classify_device,
+    device_place,
+};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use ts_rs::TS;
@@ -49,17 +54,45 @@ pub struct DeviceInfoDto {
     serial_number: String,
     #[serde(rename = "type")]
     device_type: DeviceTypeDto,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    path: Option<String>,
+    /// Where the device is plugged in ([`device_place`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    place: Option<String>,
 }
 
-impl From<DeviceInfo> for DeviceInfoDto {
-    fn from(d: DeviceInfo) -> Self {
+impl DeviceInfoDto {
+    /// `interface` as listed, its place read under `class_dir`
+    /// ([`HIDRAW_CLASS_DIR`]).
+    fn listed(Interface { info: d, path }: Interface, class_dir: &Path) -> Self {
         Self {
             vendor_id: d.vendor_id,
             product_id: d.product_id,
             product_name: d.product_name,
             serial_number: d.serial_number,
             device_type: d.device_type.into(),
+            place: device_place(class_dir, &path),
+            path: Some(path.to_string_lossy().into_owned()),
         }
+    }
+}
+
+/// The interface the renderer names by the ids, serial number and path of a
+/// listed device. Those are what [`HidService`] tells interfaces apart by; a
+/// path that no listing can hold matches none.
+fn interface(vendor_id: u16, product_id: u16, serial_number: Option<String>, path: String) -> Interface {
+    let serial_number = serial_number.unwrap_or_default();
+    Interface {
+        path: CString::new(path).unwrap_or_default(),
+        info: DeviceInfo {
+            vendor_id,
+            product_id,
+            product_name: String::new(),
+            device_type: classify_device(&serial_number),
+            serial_number,
+        },
     }
 }
 
@@ -97,14 +130,28 @@ where
 #[tauri::command]
 pub async fn list_devices(hid: State<'_, Hid>) -> Result<Vec<DeviceInfoDto>, CommandError> {
     blocking(&hid, |service| {
-        service.list_devices().map(|devices| devices.into_iter().map(DeviceInfoDto::from).collect())
+        let class_dir = Path::new(HIDRAW_CLASS_DIR);
+        let listed = service.list_interfaces()?;
+        Ok(listed.into_iter().map(|interface| DeviceInfoDto::listed(interface, class_dir)).collect())
     })
     .await
 }
 
+/// Opens the listed device at `path`, so keyboards of one model are not
+/// taken for each other; without a path, the first with these ids.
 #[tauri::command]
-pub async fn open_device(hid: State<'_, Hid>, vendor_id: u16, product_id: u16) -> Result<bool, CommandError> {
-    blocking(&hid, move |service| service.open_device(vendor_id, product_id)).await
+pub async fn open_device(
+    hid: State<'_, Hid>,
+    vendor_id: u16,
+    product_id: u16,
+    serial_number: Option<String>,
+    path: Option<String>,
+) -> Result<bool, CommandError> {
+    blocking(&hid, move |service| match path {
+        Some(path) => service.open_interface(&interface(vendor_id, product_id, serial_number, path)),
+        None => service.open_device(vendor_id, product_id),
+    })
+    .await
 }
 
 #[tauri::command]
@@ -139,8 +186,13 @@ pub async fn hid_probe_open(
     vendor_id: u16,
     product_id: u16,
     serial_number: Option<String>,
+    path: Option<String>,
 ) -> Result<u32, CommandError> {
-    blocking(&hid, move |service| service.probe_open(vendor_id, product_id, serial_number.as_deref())).await
+    blocking(&hid, move |service| match path {
+        Some(path) => service.probe_open_interface(&interface(vendor_id, product_id, serial_number, path)),
+        None => service.probe_open(vendor_id, product_id, serial_number.as_deref()),
+    })
+    .await
 }
 
 /// One report over the probe handle `id`, one read, no retries.
@@ -208,15 +260,25 @@ mod tests {
             serial_number: "vial:f64c2b3c".into(),
             device_type: DeviceType::Vial,
         };
-        assert_eq!(
-            serde_json::to_value(DeviceInfoDto::from(info)).unwrap(),
-            json!({
-                "vendorId": 0x5049,
-                "productId": 1,
-                "productName": "Virtual Keyboard",
-                "serialNumber": "vial:f64c2b3c",
-                "type": "vial",
-            })
-        );
+        let listed = Interface { info, path: CString::from(c"/dev/hidraw0") };
+        let class_dir = tempfile::tempdir().unwrap();
+        let mut expected = json!({
+            "vendorId": 0x5049,
+            "productId": 1,
+            "productName": "Virtual Keyboard",
+            "serialNumber": "vial:f64c2b3c",
+            "type": "vial",
+            "path": "/dev/hidraw0",
+        });
+        let serialized = |listed: &Interface| {
+            serde_json::to_value(DeviceInfoDto::listed(listed.clone(), class_dir.path())).unwrap()
+        };
+        assert_eq!(serialized(&listed), expected);
+
+        let device = class_dir.path().join("hidraw0/device");
+        std::fs::create_dir_all(&device).unwrap();
+        std::fs::write(device.join("uevent"), "HID_PHYS=usb-1/input1\n").unwrap();
+        expected["place"] = json!("usb-1/input1");
+        assert_eq!(serialized(&listed), expected);
     }
 }

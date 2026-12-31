@@ -306,3 +306,50 @@ fn a_read_error_is_not_retried_even_when_it_is_a_timeout_error() {
     assert_eq!(f.backend.handle.writes.lock().unwrap().len(), 1);
     assert_eq!(f.sleeps.load(Ordering::SeqCst), 0);
 }
+
+#[test]
+fn open_interface_opens_the_very_interface_asked_for() {
+    let f = fixture(VirtualDeviceMode::Off);
+    *f.backend.devices.lock().unwrap() = vec![raw_device("/dev/hidraw0"), raw_device("/dev/hidraw1")];
+    let listed = f.service.list_interfaces().unwrap();
+    assert_eq!(listed[0].info, listed[1].info);
+    assert!(f.service.open_interface(&listed[1]).unwrap());
+    assert_eq!(f.backend.opened_paths.lock().unwrap().last(), Some(&listed[1].path));
+
+    // Its path gone, or taken over by another keyboard: nothing is opened.
+    f.backend.devices.lock().unwrap().pop();
+    assert!(!f.service.open_interface(&listed[1]).unwrap());
+    let mut other = raw_device("/dev/hidraw1");
+    other.info.serial_number = Some("another".into());
+    f.backend.devices.lock().unwrap().push(other);
+    assert!(!f.service.open_interface(&listed[1]).unwrap());
+    assert!(!f.service.is_device_open().unwrap());
+}
+
+#[test]
+fn probe_open_interface_probes_the_very_interface_asked_for() {
+    let f = fixture(VirtualDeviceMode::Off);
+    *f.backend.devices.lock().unwrap() =
+        vec![raw_device("/dev/hidraw0"), raw_device("/dev/hidraw1"), raw_device("/dev/hidraw2")];
+    let listed = f.service.list_interfaces().unwrap();
+    assert!(f.service.open_interface(&listed[0]).unwrap());
+    f.service.probe_open_interface(&listed[2]).unwrap();
+    assert_eq!(f.backend.opened_paths.lock().unwrap().last(), Some(&listed[2].path));
+    // The open keyboard is never a probe's target.
+    assert!(matches!(f.service.probe_open_interface(&listed[0]), Err(HidError::ProbeTargetNotFound)));
+}
+
+#[test]
+fn send_receive_while_stops_retrying_when_told_to() {
+    let f = fixture(VirtualDeviceMode::Off);
+    open_real(&f);
+    let mut asked = Vec::new();
+    let result = f.service.send_receive_while(&[1], &mut |attempts| {
+        asked.push(attempts);
+        attempts < 3
+    });
+    assert!(matches!(result, Err(HidError::ReadTimeout)));
+    assert_eq!(asked, [1, 2, 3]);
+    assert_eq!(f.backend.handle.read_calls.load(Ordering::SeqCst), 3);
+    assert_eq!(f.sleeps.load(Ordering::SeqCst), 2);
+}

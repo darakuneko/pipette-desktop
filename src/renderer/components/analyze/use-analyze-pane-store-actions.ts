@@ -370,7 +370,7 @@ export function useAnalyzePaneStoreActions({
   // actually upload, not whatever live state happened to be active.
   // Bound to both "Upload" and "Update on Hub" Hub-row buttons — the
   // distinction is decided inside the modal's onConfirm handler from
-  // the loaded entry's hubPostId.
+  // the loaded entry's Hub link, public or private.
   const openHubUploadModal = useCallback(async (entryId: string): Promise<void> => {
     const ok = await handleLoadFilterSnapshot(entryId)
     if (ok) setModalState({ kind: 'upload', entryId })
@@ -383,7 +383,7 @@ export function useAnalyzePaneStoreActions({
   // Single source of truth for the panel's hub action wiring. `null`
   // hides the row entirely (no keyboard selected). Both Upload and
   // Update buttons route through the same modal opener — the modal
-  // looks at the loaded entry's hubPostId to decide which IPC to
+  // looks at the loaded entry's Hub link to decide which IPC to
   // invoke on confirm.
   const hubActions = useMemo(
     () => selected
@@ -409,7 +409,7 @@ export function useAnalyzePaneStoreActions({
   const modalUploadProps = useMemo(() => {
     if (!uploadEntryForModal) return undefined
     const entry = uploadEntryForModal
-    const isExisting = !!entry.hubPostId
+    const isExisting = !!entry.hubPostId || !!entry.hubPrivate
     return {
       isUploading: filterStore.hubUploading === entry.id,
       uploadResult: filterStore.hubUploadResult?.entryId === entry.id

@@ -17,7 +17,7 @@ use pipette_js_json::Value;
 
 /// Path → what is there: a file's bytes, a symlink's target, or a directory
 /// (the path ends in `/`).
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Node {
     File(Vec<u8>),
     Symlink(String),
@@ -124,8 +124,22 @@ fn the_scenarios_match_the_golden() {
 
         let store = h.restore();
         h.scheduler.advance();
+        // A pending file that holds no state is set aside before it is
+        // written over, which the recorded app did not do: each copy holds
+        // what a file of the starting tree held.
+        let start: Vec<Node> = tree.values().cloned().collect();
+        let without_copies = |mut got: Tree| {
+            got.retain(|path, node| {
+                if !path.contains("sync-pending.json.corrupt-") {
+                    return true;
+                }
+                assert!(start.contains(node), "{name}: {path}");
+                false
+            });
+            got
+        };
         assert_eq!(
-            recorded(h.user_data()),
+            without_copies(recorded(h.user_data())),
             tree_of(scenario.get("restored").unwrap()),
             "{name}: after the restore"
         );
@@ -160,7 +174,7 @@ fn the_scenarios_match_the_golden() {
 
         h.scheduler.advance();
         assert_eq!(
-            recorded(h.user_data()),
+            without_copies(recorded(h.user_data())),
             tree_of(scenario.get("after").unwrap()),
             "{name}: after the steps"
         );

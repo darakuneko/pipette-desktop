@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import type { HubPrivateLink } from '../../shared/types/hub-private'
 import type { useUploadConfirm } from './useUploadConfirm'
 import { linkFromResult } from '../utils/hub-private-link'
+import { replaceHubLink, type HubLink } from '../utils/hub-post-replace'
 import { hubResultErrorMessage } from '../utils/hub-result-error'
 import type { FavHubEntryResult } from '../components/editors/FavoriteHubActions'
 import type { FavoriteType, SavedFavoriteMeta } from '../../shared/types/favorite-store'
@@ -42,13 +43,13 @@ export function useHubFavoriteHandlers(options: Options) {
 
   const favHubUploadingRef = useRef(false)
 
-  const persistFavHubPostId = useCallback(async (type: FavoriteType, entryId: string, postId: string | null) => {
-    await window.vialAPI.favoriteStoreSetHubPostId(type, entryId, postId)
-  }, [])
+  const persistFavHubPostId = useCallback((type: FavoriteType, entryId: string, postId: string | null) => (
+    window.vialAPI.favoriteStoreSetHubPostId(type, entryId, postId)
+  ), [])
 
-  const persistFavHubPrivate = useCallback(async (type: FavoriteType, entryId: string, link: HubPrivateLink | null) => {
-    await window.vialAPI.favoriteStoreSetHubPrivate(type, entryId, link)
-  }, [])
+  const persistFavHubPrivate = useCallback((type: FavoriteType, entryId: string, link: HubPrivateLink | null) => (
+    window.vialAPI.favoriteStoreSetHubPrivate(type, entryId, link)
+  ), [])
 
   const runFavHubOperation = useCallback(async (
     type: FavoriteType,
@@ -135,34 +136,46 @@ export function useHubFavoriteHandlers(options: Options) {
           return
         }
 
-        // Visibility switch / private→private: delete then recreate.
-        if (currentVisibility === 'public') {
-          await window.vialAPI.hubDeletePost(entry.hubPostId!).catch(() => {})
-        } else {
-          await window.vialAPI.hubDeletePrivatePost('files', entry.hubPrivate!.id).catch(() => {})
+        // Visibility switch / private→private makes a new post. It is
+        // uploaded first, so a failed upload leaves the entry as it was.
+        const old: HubLink = currentVisibility === 'public'
+          ? { hubPostId: entry.hubPostId }
+          : { hubPrivate: entry.hubPrivate }
+        const fail = (error?: string) => {
+          setFavHubUploadResult({ kind: 'error', message: hubResultErrorMessage(error, t('hub.updateFailed'), t, markAccountDeactivated), entryId })
+        }
+        const finish = async (next: HubLink) => {
+          const linked = await replaceHubLink({
+            entryId,
+            old,
+            next,
+            link: (id, { hubPostId, hubPrivate }) => (
+              hubPrivate ? persistFavHubPrivate(type, id, hubPrivate) : persistFavHubPostId(type, id, hubPostId!)
+            ),
+            list: () => window.vialAPI.favoriteStoreList(type),
+          })
+          if (linked) setFavHubUploadResult({ kind: 'success', message: t('hub.updateSuccess'), entryId })
+          else fail()
         }
 
         if (choice.visibility === 'public') {
           const result = await window.vialAPI.hubUploadFavoritePost({
             type, entryId, title: entry.label || type, vialProtocol: favVialProtocol,
           })
-          if (result.success) {
-            if (result.postId) await persistFavHubPostId(type, entryId, result.postId)
-            setFavHubUploadResult({ kind: 'success', message: t('hub.updateSuccess'), entryId })
-          } else {
-            setFavHubUploadResult({ kind: 'error', message: hubResultErrorMessage(result.error, t('hub.updateFailed'), t, markAccountDeactivated), entryId })
-          }
+          const { postId } = result
+          if (!result.success) fail(result.error)
+          else if (postId) await finish({ hubPostId: postId })
+          else setFavHubUploadResult({ kind: 'success', message: t('hub.updateSuccess'), entryId })
           return
         }
         const result = await window.vialAPI.hubUploadPrivateFavoritePost({
           type, entryId, title: entry.label || type, vialProtocol: favVialProtocol, expiresInDays: choice.expiresInDays,
         })
-        if (result.success) {
-          await persistFavHubPrivate(type, entryId, linkFromResult(result))
-          setFavHubUploadResult({ kind: 'success', message: t('hub.updateSuccess'), entryId })
-        } else {
-          setFavHubUploadResult({ kind: 'error', message: hubResultErrorMessage(result.error, t('hub.updateFailed'), t, markAccountDeactivated), entryId })
+        if (!result.success) {
+          fail(result.error)
+          return
         }
+        await finish({ hubPrivate: linkFromResult(result) })
       } catch {
         setFavHubUploadResult({ kind: 'error', message: t('hub.updateFailed'), entryId })
       }
