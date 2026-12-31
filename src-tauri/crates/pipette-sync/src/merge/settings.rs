@@ -102,8 +102,9 @@ pub(super) fn merge_settings(
             let all = match remote_settings {
                 Some(remote) => {
                     let remote_time = time_of(remote.get("_updatedAt"));
-                    if imported_at(settings) > remote_time {
-                        settled(settings.clone(), now.max(remote_time as i64 + 1))
+                    let import_time = imported_at(settings);
+                    if import_time > remote_time {
+                        settled(settings.clone(), now.max(import_time as i64 + 1))
                     } else {
                         merged(remote, settings, &named, at, now)
                     }

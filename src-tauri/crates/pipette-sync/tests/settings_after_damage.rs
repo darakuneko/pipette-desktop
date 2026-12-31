@@ -296,3 +296,11 @@ fn adds_a_list_as_the_app_does() {
         );
     }
 }
+
+/// The merged file is newer than the export too, or the same export taken once
+/// more would replace the changes put on it.
+#[tokio::test]
+async fn an_export_from_a_later_clock_is_older_than_the_merged_file() {
+    let settings = imported_and_synced("2099-01-01T00:00:00.000Z").await;
+    assert_eq!(settings["_updatedAt"], "2099-01-01T00:00:00.001Z");
+}
