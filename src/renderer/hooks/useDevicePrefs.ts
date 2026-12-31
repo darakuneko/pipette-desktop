@@ -6,7 +6,7 @@ import { MIN_SCALE, MAX_SCALE } from '../components/editors/keymap-editor-types'
 import { DEFAULT_DISPLAY_LINES, DEFAULT_FONT_SIZE } from '../typing-test/types'
 import { clampZoomFactor } from '../../shared/types/app-config'
 import { validateIpcPrefs, type ValidatedPrefs } from './device-prefs-validate'
-import { useDevicePrefsState } from './use-device-prefs-state'
+import { unreadSettings, useDevicePrefsState } from './use-device-prefs-state'
 import { useDevicePrefsDefaults } from './use-device-prefs-defaults'
 import { useTypingTestPrefs } from './use-typing-test-prefs'
 import { useDevicePrefsRemap } from './use-device-prefs-remap'
@@ -110,14 +110,6 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     updateKeymapScale(rounded)
     savePrefs({ keymapScale: rounded })
   }, [savePrefs, updateKeymapScale])
-
-  /** `uid` is the keyboard the names are of. While the preferences are still
-   *  another keyboard's, saving would write the names under that one. */
-  const setLayerNames = useCallback((names: string[], uid?: string) => {
-    if (uid !== undefined && uid !== uidRef.current) return
-    updateLayerNames(names)
-    savePrefs({ layerNames: names })
-  }, [savePrefs, updateLayerNames, uidRef])
 
   const {
     addTypingTestResult,
@@ -229,8 +221,55 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     unreadRef, readAgainRef, writePrefs,
   })
 
-  const applyDevicePrefs = useCallback(async (uid: string) => {
+  /** What is shown while the settings of a keyboard are not held. */
+  const unheldPrefs = useCallback((): ValidatedPrefs => ({
+    keyboardLayout: defaultLayout,
+    autoAdvance: defaultAutoAdvance,
+    layerPanelOpen: defaultLayerPanelOpen,
+    basicViewType: defaultBasicViewType,
+    splitKeyMode: defaultSplitKeyMode,
+    quickSelect: defaultQuickSelect,
+    keymapScale: 1,
+    layerNames: [],
+    typingTestResults: [],
+    typingTestViewOnly: false,
+    typingTestViewOnlyAlwaysOnTop: false,
+    typingTestViewOnlyOpacity: VIEW_ONLY_OPACITY_DEFAULT,
+    typingTestDisplayLines: DEFAULT_DISPLAY_LINES,
+    typingTestFontSize: DEFAULT_FONT_SIZE,
+    typingTestHideKeymap: false,
+    typingTestHideStatsRow: false,
+    typingTestHideControls: false,
+    typingTestSaveUnnamed: true,
+    typingTestComparisonBaselines: {},
+    typingTestSettingsPanelOpen: true,
+    typingRecordEnabled: false,
+    viewMode: 'editor',
+    viewMatrixWires: false,
+    layerHoverPreview: true,
+    layerHoverPreviewDelayMs: LAYER_HOVER_PREVIEW_DELAY_MS.default,
+    layerHoverAutoSwitch: false,
+    layerHoverAutoSwitchMs: LAYER_HOVER_AUTO_SWITCH_MS.default,
+    entryHoverPreview: true,
+  }), [defaultLayout, defaultAutoAdvance, defaultLayerPanelOpen, defaultBasicViewType, defaultSplitKeyMode, defaultQuickSelect])
+
+  /** `uid` is the keyboard changes are made on from now on; '' (none, a
+   *  dummy keyboard, a file without a uid) saves nowhere. Until
+   *  `applyDevicePrefs` has read its settings, the changes wait on the
+   *  defaults, so none carries values of the keyboard before. */
+  const followKeyboard = useCallback((uid: string) => {
+    if (uid === uidRef.current) return
     uidRef.current = uid
+    applySeqRef.current++
+    setAppliedUid(null)
+    if (!uid) return
+    const unread = unreadRef.current.get(uid) ?? unreadSettings()
+    unreadRef.current.set(uid, unread)
+    applyValidated(patched(unheldPrefs(), unread.changes))
+  }, [applyValidated, unheldPrefs])
+
+  const applyDevicePrefs = useCallback(async (uid: string) => {
+    followKeyboard(uid)
     setAppliedUid(null)
     const seq = ++applySeqRef.current
 
@@ -252,38 +291,9 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     }
     let changes: PipetteSettingsPatch = {}
     if (!failed) changes = takeWaiting(unreadRef.current, uid, prefs)
-    else if (!unreadRef.current.has(uid)) unreadRef.current.set(uid, { changes: {} })
+    else if (!unreadRef.current.has(uid)) unreadRef.current.set(uid, unreadSettings())
 
-    const resolved: ValidatedPrefs = prefs ?? {
-      keyboardLayout: defaultLayout,
-      autoAdvance: defaultAutoAdvance,
-      layerPanelOpen: defaultLayerPanelOpen,
-      basicViewType: defaultBasicViewType,
-      splitKeyMode: defaultSplitKeyMode,
-      quickSelect: defaultQuickSelect,
-      keymapScale: 1,
-      layerNames: [],
-      typingTestResults: [],
-      typingTestViewOnly: false,
-      typingTestViewOnlyAlwaysOnTop: false,
-      typingTestViewOnlyOpacity: VIEW_ONLY_OPACITY_DEFAULT,
-      typingTestDisplayLines: DEFAULT_DISPLAY_LINES,
-      typingTestFontSize: DEFAULT_FONT_SIZE,
-      typingTestHideKeymap: false,
-      typingTestHideStatsRow: false,
-      typingTestHideControls: false,
-      typingTestSaveUnnamed: true,
-      typingTestComparisonBaselines: {},
-      typingTestSettingsPanelOpen: true,
-      typingRecordEnabled: false,
-      viewMode: 'editor',
-      viewMatrixWires: false,
-      layerHoverPreview: true,
-      layerHoverPreviewDelayMs: LAYER_HOVER_PREVIEW_DELAY_MS.default,
-      layerHoverAutoSwitch: false,
-      layerHoverAutoSwitchMs: LAYER_HOVER_AUTO_SWITCH_MS.default,
-      entryHoverPreview: true,
-    }
+    const resolved: ValidatedPrefs = prefs ?? unheldPrefs()
     // The changes not saved yet show on top.
     applyValidated(patched(resolved, unreadRef.current.get(uid)?.changes ?? changes))
     setAppliedUid(uid)
@@ -294,7 +304,34 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
       // the directory alone marks the keyboard as stored here.
       void window.vialAPI.pipetteSettingsEnsureDir(uid).catch(() => {})
     }
-  }, [applyValidated, validatePrefs, writePrefs, defaultLayout, defaultAutoAdvance, defaultLayerPanelOpen, defaultBasicViewType, defaultSplitKeyMode, defaultQuickSelect])
+  }, [followKeyboard, applyValidated, validatePrefs, unheldPrefs, writePrefs])
+
+  /** Saves what was changed on a keyboard that was left before its
+   *  preferences were applied; nothing is shown. */
+  const saveWaitingPrefs = useCallback(async (uid: string) => {
+    if (uidRef.current === uid || !unreadRef.current.has(uid)) return
+    try {
+      const prefs = validatePrefs(await window.vialAPI.pipetteSettingsGet(uid))
+      // Opened again meanwhile: its preferences take what waits.
+      if (uidRef.current === uid) return
+      const changes = takeWaiting(unreadRef.current, uid, prefs)
+      if (Object.keys(changes).length > 0) writePrefs(uid, changes)
+    } catch {
+      // They keep waiting for the next connect.
+    }
+  }, [validatePrefs, writePrefs])
+
+  /** `uid` is the keyboard the names are of; `edited` the layers this change
+   *  names, the others keeping a stored name not read yet. */
+  const setLayerNames = useCallback((names: string[], uid?: string, edited?: readonly number[]) => {
+    if (uid !== undefined) followKeyboard(uid)
+    const unread = unreadRef.current.get(uidRef.current)
+    if (unread) {
+      for (const layer of edited ?? names.flatMap((name, i) => (name ? [i] : []))) unread.editedLayers.add(layer)
+    }
+    updateLayerNames(names)
+    savePrefs({ layerNames: names })
+  }, [followKeyboard, savePrefs, updateLayerNames])
 
   const {
     remapLabel,
@@ -394,7 +431,9 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     setDefaultQuickSelect,
     autoLockTime,
     setAutoLockTime,
+    followKeyboard,
     applyDevicePrefs,
+    saveWaitingPrefs,
     holdSyncReload,
     remapLabel,
     isRemapped,

@@ -64,9 +64,10 @@ describe('layer rename across a keyboard switch', () => {
     expect(patch).not.toHaveBeenCalled()
 
     await act(async () => { await result.current.devicePrefs.applyDevicePrefs(UID_B) })
+    expect(patch).toHaveBeenLastCalledWith(UID_B, expect.objectContaining({ layerNames: ['Of B', ''] }))
     act(() => { result.current.keyboard.setLayerName(0, 'Of B again') })
 
-    expect(patch).toHaveBeenCalledTimes(1)
-    expect(patch).toHaveBeenCalledWith(UID_B, expect.objectContaining({ layerNames: ['Of B again', ''] }))
+    expect(patch.mock.calls.map(([uid]) => uid)).toEqual([UID_B, UID_B])
+    expect(patch).toHaveBeenLastCalledWith(UID_B, expect.objectContaining({ layerNames: ['Of B again', ''] }))
   })
 })

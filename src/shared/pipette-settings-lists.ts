@@ -15,8 +15,9 @@ export function addEntries<T extends object>(stored: T | undefined, changed: T):
   return { ...stored, ...changed }
 }
 
-/** A name replaces the stored one of its layer; a layer without one keeps it. */
-export function addLayerNames(stored: readonly string[], names: readonly string[]): string[] {
+/** A changed name replaces the stored one of its layer; the other layers keep
+ *  theirs. `edited` are the changed layers; without it, those with a name. */
+export function addLayerNames(stored: readonly string[], names: readonly string[], edited?: ReadonlySet<number>): string[] {
   const length = Math.max(names.length, stored.length)
-  return Array.from({ length }, (_, i) => names[i] || (stored[i] ?? ''))
+  return Array.from({ length }, (_, i) => ((edited ? edited.has(i) : names[i]) ? names[i] : stored[i]) ?? '')
 }
