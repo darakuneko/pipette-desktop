@@ -25,12 +25,18 @@ function useStateRef<T>(initial: T): [T, (v: T) => void, React.RefObject<T>] {
   return [value, update, ref]
 }
 
-/** The changes made to a keyboard whose settings could not be read that are
- *  not saved yet. */
+/** The changes made to a keyboard whose settings are not held, because they
+ *  are not read yet or could not be, that are not saved yet. */
 export interface UnreadSettings {
   changes: PipetteSettingsPatch
+  /** The layers whose names were changed: the others keep the stored name. */
+  editedLayers: Set<number>
   /** Reset cleared the view matrix, the stored entries with it. */
   matrixReset?: boolean
+}
+
+export function unreadSettings(): UnreadSettings {
+  return { changes: {}, editedLayers: new Set() }
 }
 
 /** Save bookkeeping shared by `savePrefs` and the sync reload. */
@@ -100,8 +106,8 @@ export function useDevicePrefsState(defaults: DevicePrefsInitialDefaults) {
 
   const uidRef = useRef('')
   const applySeqRef = useRef(0)
-  /** By uid, the keyboards whose settings could not be read. What is held for
-   *  one is not what is stored, so the file is read again before a save
+  /** By uid, the keyboards whose settings are not held. What is shown for one
+   *  is not what is stored, so changes wait for a read
    *  (`use-device-prefs-reload.ts`). An entry stays until a read of that uid
    *  takes it, over switches and connects. */
   const unreadRef = useRef(new Map<string, UnreadSettings>())

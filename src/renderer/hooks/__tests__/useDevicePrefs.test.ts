@@ -652,6 +652,31 @@ describe.each(BACKENDS)('$name', (backend) => {
           expect(result.current.typingTestResults).toEqual([NEW, OLD])
         })
       })
+      // Without the follow of App.tsx, as when a keyboard is applied at once.
+      it('does not carry the results of the keyboard before into a change made during the read', async () => {
+        setupMocks({})
+        const before: TypingTestResult = {
+          date: '2024-01-01T00:00:00.000Z', wpm: 60, accuracy: 90, wordCount: 30,
+          correctChars: 100, incorrectChars: 5, durationSeconds: 30,
+        }
+        const added = { ...before, date: '2024-03-03T00:00:00.000Z' }
+        const base = { _rev: 1 as const, keyboardLayout: 'qwerty', autoAdvance: true, layerNames: [] }
+        mockPipetteSettingsGet.mockResolvedValueOnce({ ...base, typingTestResults: [before] } as never)
+        const { result } = renderHookWithConfig(() => useDevicePrefs())
+        await act(async () => {})
+        await act(async () => { await result.current.applyDevicePrefs('0xAAAA') })
+
+        let answer!: (value: never) => void
+        mockPipetteSettingsGet.mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+        let applied!: Promise<void>
+        act(() => { applied = result.current.applyDevicePrefs('0xBBBB') })
+        act(() => { result.current.addTypingTestResult(added) })
+        await act(async () => { answer(base as never); await applied })
+
+        const sent = mockPipetteSettingsPatch.mock.calls
+        expect(sent.map(([uid]) => uid)).toEqual(['0xBBBB'])
+        expect(sent[0][1].typingTestResults).toEqual([added])
+      })
     })
 
     describe('typingTestMemory KSPC fields', () => {
