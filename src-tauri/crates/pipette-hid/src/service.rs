@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Device enumeration, connection and serialized 32-byte packet I/O.
 
+use std::ffi::CString;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -25,9 +26,28 @@ const READ_BUFFER_LEN: usize = 256;
 
 type Packet = [u8; MSG_LEN + 1];
 
+/// One listed Vial interface. Keyboards of one model can have the same ids
+/// and serial number; only the path tells them apart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Interface {
+    pub info: DeviceInfo,
+    pub path: CString,
+}
+
+impl Interface {
+    /// Whether `raw` is this interface: a path can be taken over by another
+    /// device once its own has gone.
+    fn is(&self, raw: &RawDeviceInfo) -> bool {
+        raw.path == self.path
+            && raw.vendor_id == self.info.vendor_id
+            && raw.product_id == self.info.product_id
+            && raw.serial_number.as_deref().unwrap_or_default() == self.info.serial_number
+    }
+}
+
 struct OpenDevice {
     handle: Arc<dyn HidHandle>,
-    path: std::ffi::CString,
+    path: CString,
 }
 
 /// One per process. Every method takes `&self` and blocks; call it from a
@@ -152,7 +172,35 @@ impl HidService {
         let Some(RawDeviceInfo { path, .. }) = found else {
             return Ok(false);
         };
+        self.open_found(path, vendor_id, product_id)
+    }
 
+    /// The interfaces of [`HidService::list_devices`] with their paths.
+    pub fn list_interfaces(&self) -> Result<Vec<Interface>, HidError> {
+        let listed = self.backend.enumerate()?;
+        Ok(listed
+            .into_iter()
+            .map(|raw| Interface { path: raw.path.clone(), info: DeviceInfo::from(raw) })
+            .collect())
+    }
+
+    /// [`HidService::open_device`] on exactly this interface: `Ok(false)`
+    /// when its path is gone or now belongs to a device with other ids.
+    pub fn open_interface(&self, interface: &Interface) -> Result<bool, HidError> {
+        self.close_device();
+
+        let (vendor_id, product_id) = (interface.info.vendor_id, interface.info.product_id);
+        let listed = self.backend.enumerate().inspect_err(|err| {
+            log_open_failure(vendor_id, product_id, err);
+        })?;
+        if !listed.iter().any(|raw| interface.is(raw)) {
+            return Ok(false);
+        }
+        self.open_found(interface.path.clone(), vendor_id, product_id)
+    }
+
+    /// Opens `path`, trying again on failure.
+    fn open_found(&self, path: CString, vendor_id: u16, product_id: u16) -> Result<bool, HidError> {
         let mut attempt = 0;
         loop {
             match self.backend.open_path(&path) {
@@ -187,15 +235,27 @@ impl HidService {
     /// out is retried (write included) up to HID_RETRY_COUNT times; any other
     /// error fails at once.
     pub fn send_receive(&self, data: &[u8]) -> Result<Report, HidError> {
+        self.send_receive_while(data, &mut |_| true)
+    }
+
+    /// [`HidService::send_receive`], asking `again` after each timeout, with
+    /// the attempts made so far, whether to send once more. A caller that
+    /// has stopped waiting ends the retries with `false`.
+    pub fn send_receive_while(
+        &self,
+        data: &[u8],
+        again: &mut dyn FnMut(u32) -> bool,
+    ) -> Result<Report, HidError> {
         self.exchange(data, |handle, packet| {
             for attempt in 0..HID_RETRY_COUNT {
                 if let Some(report) = write_and_read_once(handle, packet)? {
                     log_packet(self.log_packets, Direction::Rx, &report);
                     return Ok(report);
                 }
-                if attempt + 1 < HID_RETRY_COUNT {
-                    (self.timing.sleep)(Duration::from_millis(HID_RETRY_DELAY_MS));
+                if attempt + 1 == HID_RETRY_COUNT || !again(attempt + 1) {
+                    break;
                 }
+                (self.timing.sleep)(Duration::from_millis(HID_RETRY_DELAY_MS));
             }
             Err(HidError::ReadTimeout)
         })
@@ -242,21 +302,31 @@ impl HidService {
         product_id: u16,
         serial_number: Option<&str>,
     ) -> Result<u32, HidError> {
+        let serial_number = serial_number.filter(|s| !s.is_empty());
+        self.open_probe(|d| {
+            d.vendor_id == vendor_id
+                && d.product_id == product_id
+                && serial_number.is_none_or(|s| d.serial_number.as_deref().unwrap_or_default() == s)
+        })
+    }
+
+    /// [`HidService::probe_open`] on exactly this interface.
+    pub fn probe_open_interface(&self, interface: &Interface) -> Result<u32, HidError> {
+        self.open_probe(|d| interface.is(d))
+    }
+
+    /// The probe handle on the first hardware interface `wanted` takes that
+    /// is not the main connection.
+    fn open_probe(&self, wanted: impl Fn(&RawDeviceInfo) -> bool) -> Result<u32, HidError> {
         let epoch = self.probe.epoch();
         self.probe.close(None);
-        let serial_number = serial_number.filter(|s| !s.is_empty());
         let open_device = lock(&self.open_device);
         let main_path = open_device.as_ref().map(|d| &d.path);
         let hardware = self.backend.hardware();
         let target = hardware
             .enumerate()?
             .into_iter()
-            .find(|d| {
-                d.vendor_id == vendor_id
-                    && d.product_id == product_id
-                    && main_path != Some(&d.path)
-                    && serial_number.is_none_or(|s| d.serial_number.as_deref().unwrap_or_default() == s)
-            })
+            .find(|d| main_path != Some(&d.path) && wanted(d))
             .ok_or(HidError::ProbeTargetNotFound)?;
         let handle = hardware.open_path(&target.path)?;
         self.probe.replace(handle, target.path, epoch).ok_or(HidError::ProbeNotOpen)

@@ -3,12 +3,12 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 import { clearMocks } from '@tauri-apps/api/mocks'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { SettingsModal } from '../SettingsModal'
 import { SyncAuthStartError, type UseSyncReturn } from '../../hooks/useSync'
 import { HUB_ERROR_DISPLAY_NAME_CONFLICT } from '../../../shared/types/hub'
 import type { NotificationFetchResult } from '../../../shared/types/notification'
-import { DEFAULT_APP_CONFIG } from '../../../shared/types/sync'
+import { DEFAULT_APP_CONFIG, type SyncOperationResult } from '../../../shared/types/sync'
 import { notificationBackends } from '../../hooks/__tests__/notification-backends'
 
 vi.mock('react-i18next', () => ({
@@ -1505,6 +1505,77 @@ describe('SettingsModal', () => {
       expect(screen.queryByTestId('settings-theme-packs-row')).not.toBeInTheDocument()
       expect(screen.queryByTestId('sync-sign-in')).not.toBeInTheDocument()
       expect(screen.queryByTestId('hub-enable-toggle')).not.toBeInTheDocument()
+    })
+  })
+
+  // What is typed belongs to the form it was typed in, and a failed save
+  // stays in sight also where the stored password's row takes the form's place.
+  describe('sync password form (Data tab)', () => {
+    const signedIn = { authStatus: { authenticated: true } }
+    const unreadable = () => makeSyncMock({ ...signedIn, passwordStatus: 'decryptFailed' })
+    const unset = () => makeSyncMock({ ...signedIn, passwordStatus: 'noPasswordFile' })
+    const readable = () => makeSyncMock({ ...signedIn, hasPassword: true })
+
+    function renderForm(sync: UseSyncReturn) {
+      const view = renderAndSwitchToData({ sync })
+      const update = (next: UseSyncReturn) =>
+        view.rerender(<SettingsModal sync={next} {...defaultProps} onClose={onClose} />)
+      return { update }
+    }
+
+    const input = () => screen.getByTestId<HTMLInputElement>('sync-password-input')
+
+    async function type(value: string) {
+      fireEvent.change(input(), { target: { value } })
+      // The strength meter shows once the typed value is rated.
+      await waitFor(() => expect(screen.getByTestId('sync-password-save')).toBeEnabled())
+    }
+
+    function expectEmptyForm() {
+      expect(input().value).toBe('')
+      expect(screen.getByTestId('sync-password-save')).toBeDisabled()
+      expect(screen.queryByTestId('sync-password-error')).not.toBeInTheDocument()
+    }
+
+    it('starts a change empty after the stored password became readable again', async () => {
+      const { update } = renderForm(unreadable())
+      await type('an old entry')
+
+      update(readable())
+      fireEvent.click(screen.getByTestId('sync-password-change-btn'))
+
+      expectEmptyForm()
+    })
+
+    it('does not keep what was typed once the stored password row takes the field', async () => {
+      const { update } = renderForm(unreadable())
+      await type('an old entry')
+
+      update(readable())
+      update(unreadable())
+
+      expect(input().value).toBe('')
+    })
+
+    it.each([
+      { order: 'before the save answers', statusFirst: true },
+      { order: 'after the save answered', statusFirst: false },
+    ])('shows a failed save when the password turns out stored $order', async ({ statusFirst }) => {
+      let answer!: (result: SyncOperationResult) => void
+      const save = vi.fn(() => new Promise<SyncOperationResult>((resolve) => { answer = resolve }))
+      const { update } = renderForm({ ...unset(), setPassword: save })
+      await type('strong-pass')
+      fireEvent.click(screen.getByTestId('sync-password-save'))
+
+      if (statusFirst) update({ ...readable(), setPassword: save })
+      await act(async () => { answer({ success: false, error: 'sync.passwordSetFailed' }) })
+      if (!statusFirst) update({ ...readable(), setPassword: save })
+
+      expect(screen.getByTestId('sync-password-set')).toBeInTheDocument()
+      expect(screen.getByTestId('sync-password-error')).toHaveTextContent('sync.passwordSetFailed')
+
+      fireEvent.click(screen.getByTestId('sync-password-change-btn'))
+      expectEmptyForm()
     })
   })
 

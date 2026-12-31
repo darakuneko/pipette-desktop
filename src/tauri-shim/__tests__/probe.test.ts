@@ -59,6 +59,19 @@ beforeEach(() => {
 })
 
 describe('deviceApi.probeDevice', () => {
+  it('probes the interface at the path it is given', async () => {
+    backend()
+
+    await deviceApi.probeDevice(0x1234, 0x5678, '', '/dev/hidraw3')
+
+    expect(invoke).toHaveBeenNthCalledWith(1, 'hid_probe_open', {
+      vendorId: 0x1234,
+      productId: 0x5678,
+      serialNumber: '',
+      path: '/dev/hidraw3',
+    })
+  })
+
   it('runs the probe sequence over a probe handle and closes it', async () => {
     backend()
 
@@ -92,6 +105,7 @@ describe('deviceApi.probeDevice', () => {
       vendorId: 0x1234,
       productId: 0x5678,
       serialNumber: undefined,
+      path: undefined,
     })
   })
 

@@ -15,6 +15,7 @@ mod error;
 mod hid_thread;
 mod hidapi_backend;
 mod packet_log;
+mod place;
 mod probe;
 mod service;
 mod timing;
@@ -27,6 +28,7 @@ pub use error::HidError;
 pub use hidapi_backend::{HidapiBackend, is_vial_interface};
 pub use pipette_protocol::{MSG_LEN, Report};
 pub use pipette_virtual_device::{ControllerState, VirtualDeviceController, VirtualDeviceMode};
-pub use service::HidService;
+pub use place::{HIDRAW_CLASS_DIR, device_place};
+pub use service::{HidService, Interface};
 #[cfg(any(test, feature = "test-util"))]
 pub use timing::Timing;

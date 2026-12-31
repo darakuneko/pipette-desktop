@@ -33,7 +33,8 @@ function sameDeviceList(a: DeviceInfo[], b: DeviceInfo[]): boolean {
   return a.length === b.length && a.every((d, i) => {
     const o = b[i]
     return d.vendorId === o.vendorId && d.productId === o.productId &&
-      d.productName === o.productName && d.serialNumber === o.serialNumber && d.type === o.type
+      d.productName === o.productName && d.serialNumber === o.serialNumber && d.type === o.type &&
+      d.path === o.path
   })
 }
 
@@ -98,6 +99,8 @@ export function useDeviceConnection() {
       const success = await window.vialAPI.openDevice(
         device.vendorId,
         device.productId,
+        device.serialNumber,
+        device.path,
       )
       if (mountedRef.current) {
         if (success) {

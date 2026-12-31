@@ -26,8 +26,13 @@ export async function listDevices(): Promise<DeviceInfo[]> {
   return call<DeviceInfo[]>('list_devices')
 }
 
-export async function openHidDevice(vendorId: number, productId: number): Promise<boolean> {
-  const result = await call<boolean>('open_device', { vendorId, productId })
+export async function openHidDevice(
+  vendorId: number,
+  productId: number,
+  serialNumber?: string,
+  path?: string,
+): Promise<boolean> {
+  const result = await call<boolean>('open_device', { vendorId, productId, serialNumber, path })
   deviceOpen = result === true
   return deviceOpen
 }
