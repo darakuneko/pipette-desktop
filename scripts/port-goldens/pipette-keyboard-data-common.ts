@@ -37,17 +37,17 @@ export function renderHook<T>(hook: () => T): T {
 
 export const FIXED_NOW = Date.UTC(2026, 6, 31, 15, 30, 45, 123)
 
-/** Makes `new Date()` and `Date.now()` answer FIXED_NOW. */
-export function fixClock(): void {
+/** Makes `new Date()` and `Date.now()` answer `now`. */
+export function fixClock(now: number = FIXED_NOW): void {
   const RealDate = Date
   class FixedDate extends RealDate {
     constructor(...args: unknown[]) {
-      if (args.length === 0) super(FIXED_NOW)
+      if (args.length === 0) super(now)
       else super(args[0] as number)
     }
 
     static override now(): number {
-      return FIXED_NOW
+      return now
     }
   }
   globalThis.Date = FixedDate as DateConstructor

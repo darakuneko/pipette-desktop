@@ -7,22 +7,7 @@
 use pipette_js_json::{Object, Value};
 
 use crate::js;
-
-const ROMAJI_STYLES: [&str; 13] =
-    ["hepburn", "kunrei", "c", "q", "digraph", "xSmall", "lSmall", "w", "v", "f", "ye", "xn", "nApos"];
-
-/// The options of each Weak Spot Training field, in field order. A string
-/// option is the field's "no limit" value.
-const WEAK_SPOT_FIELDS: [(&str, &[f64], Option<&str>); 8] = [
-    ("missThreshold", &[1.0, 2.0, 3.0, 5.0, 10.0], None),
-    ("slownessRatio", &[1.2, 1.5, 2.0, 2.5, 3.0], None),
-    ("stallRate", &[0.1, 0.2, 0.3, 0.4, 0.5], None),
-    ("stallMultiple", &[1.5, 2.0, 2.5, 3.0, 4.0], None),
-    ("minTimingSamples", &[5.0, 10.0, 15.0, 25.0, 50.0], None),
-    ("missWindow", &[10.0, 25.0, 50.0, 100.0], Some("all")),
-    ("decayHalfLifeDays", &[7.0, 14.0, 30.0], Some("none")),
-    ("biasRatio", &[0.2, 0.4, 0.6, 0.8, 1.0], None),
-];
+use crate::pipette_settings::{ROMAJI_CASE_STYLES, ROMAJI_STYLES, WEAK_SPOT_FIELDS, weak_spot_offers};
 
 fn is_string(value: Option<&Value>, expected: &str) -> bool {
     js::string(value).is_some_and(|s| *s == *expected)
@@ -62,7 +47,7 @@ fn romaji_detail(raw: Option<&Value>) -> Option<Value> {
     let o = js::record(raw)?;
     let mut result = Object::new();
     if let Some(case) = o.get("caseStyle")
-        && ["lower", "capital", "upper"].iter().any(|c| is_string(Some(case), c))
+        && ROMAJI_CASE_STYLES.iter().any(|c| is_string(Some(case), c))
     {
         result.insert("caseStyle", case.clone());
     }
@@ -99,13 +84,9 @@ fn romaji_detail(raw: Option<&Value>) -> Option<Value> {
 fn weak_spot_detail(raw: Option<&Value>) -> Option<Value> {
     let o = js::record(raw)?;
     let mut result = Object::new();
-    for (key, options, word) in WEAK_SPOT_FIELDS {
-        if let Some(value) = o.get(key) {
-            let offered = js::number(Some(value)).is_some_and(|n| options.contains(&n))
-                || word.is_some_and(|w| is_string(Some(value), w));
-            if offered {
-                result.insert(key, value.clone());
-            }
+    for (key, ..) in WEAK_SPOT_FIELDS {
+        if let Some(value) = o.get(key).filter(|value| weak_spot_offers(key, value)) {
+            result.insert(key, value.clone());
         }
     }
     non_empty(result)

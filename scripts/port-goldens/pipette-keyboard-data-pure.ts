@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The file rules that do not read a connected keyboard: checks of a file,
 // favorites (made with the default keycode tables, as their worker does),
-// settings files, CSV and names. pipette-keyboard-data.ts runs it.
+// CSV and names. pipette-keyboard-data.ts runs it.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,10 +15,6 @@ import {
   isValidVialProtocol,
 } from '../../src/shared/favorite-data'
 import {
-  isValidPrefs, mergeDefined, newSettingsBase, parsePipetteSettings, settingsToSave,
-} from '../../src/shared/pipette-settings-normalize'
-import { validateIpcPrefs } from '../../src/renderer/hooks/device-prefs-validate'
-import {
   deriveLayerCount, hasValidKeycodes, isKeyboardDefinition, isVilFile, isVilFileV1, migrateVilFileToV2,
 } from '../../src/shared/vil-file'
 import { keycodesV5 } from '../../src/shared/keycodes/keycodes-v5'
@@ -31,7 +27,6 @@ import { resolveConnectedTappingTerm, resolveTappingTerm } from '../../src/share
 import { buildSnapshotFilename, snapshotFilenameForDisplay } from '../../src/shared/snapshot-filename'
 import settingsDefs from '../../src/shared/qmk-settings-defs.json'
 import type { FavoriteType } from '../../src/shared/types/favorite-store'
-import type { PipetteSettingsPatch } from '../../src/shared/types/pipette-settings'
 import type { VilFile } from '../../src/shared/types/protocol'
 import { attempt, FIXED_NOW, fixClock, ROOT, write } from './pipette-keyboard-data-common'
 
@@ -224,210 +219,6 @@ function importResult(raw: string): unknown {
   })
 }
 
-// --- Settings ---
-
-function settingsInputs(): unknown[] {
-  const base = { _rev: 1, keyboardLayout: 'qwerty', autoAdvance: true, layerNames: [] }
-  const analyze = {
-    fingerAssignments: { '0,0': 'left-index' }, goalDays: 10, goalKeystrokes: 1000, showBenchmark: false,
-    goalHistory: [{ days: 1, keystrokes: 2, effectiveFrom: '2026-01-01T00:00:00.000Z' }],
-    filters: {
-      deviceScopes: ['own'], appScopes: ['a'], filterDimension: 'app',
-      heatmap: { selectedLayers: [0], groups: [[0, 1]], frequentUsedN: 5, mode: 'count' },
-      wpm: { granularity: 'auto', minActiveMs: 1 }, interval: { unit: 'ms' },
-      activity: { calendar: { monthsToShow: 3, endMonthIso: '2026-12' } }, layer: { baseLayer: 0 },
-      ergonomics: { period: 'week' }, bigrams: { gram: 3 }, layoutComparison: { targetLayoutId: null },
-    },
-  }
-  const full = {
-    ...base,
-    keyboardLayout: 'dvorak', layerPanelOpen: false, basicViewType: 'keyboard', splitKeyMode: 'flat', quickSelect: true,
-    keymapScale: 1.25, keyEditorZoom: 130.4, layerNames: ['a', '日本'], typingTestLanguage: 'english',
-    typingTestResults: [
-      { date: 'd', wpm: 1, accuracy: 2, mistakes: { a: 1, b: 2 }, kspcKeystrokes: 3, kspcChars: 2, holdSumMs: 1.5, holdSamples: 1,
-        errorSubstitutions: 0, errorOmissions: 1, errorInsertions: 2, errorTargetChars: 3, weakSpotTrainingMode: true,
-        weakSpotSettings: { missThreshold: 7, slownessRatio: 1, stallRate: 1, stallMultiple: 1, minTimingSamples: 1, missWindow: 'all', decayHalfLifeDays: 'none', biasRatio: 1, more: 1 }, unknown: 'kept' },
-      { date: 'd', wpm: 1, accuracy: 2, mistakes: {}, kspcKeystrokes: 3, holdSumMs: -1, holdSamples: 0, errorTargetChars: 3, weakSpotTrainingMode: 1, weakSpotSettings: {} },
-      { date: 'd', wpm: 1, accuracy: 2, mistakes: { a: 'x' }, kspcKeystrokes: null, weakSpotTrainingMode: true, weakSpotSettings: { missThreshold: 1 } },
-      { date: 1, wpm: 1, accuracy: 2 }, null, 5,
-    ],
-    typingTestConfig: { mode: 'words', wordCount: 30, punctuation: true, numbers: false, romajiInput: true, weakSpotTrainingMode: true,
-      romaji: { caseStyle: 'upper', guideStyles: ['hepburn', 'kunrei', 'x'], disabledStyles: ['kunrei', 'hepburn', 'c'], guideWordCount: 2, lineEndEnter: false, inputMethod: 'kana' },
-      weakSpot: { missThreshold: 5, stallRate: 0.3, biasRatio: 0.55, missWindow: 'all', decayHalfLifeDays: 7 } },
-    typingTestMonkeytypeConfig: { mode: 'time', duration: 15, punctuation: false, numbers: true },
-    typingTestViewOnly: false, typingTestViewOnlyWindowSize: { width: 1, height: 2, x: 1 }, typingTestViewOnlyAlwaysOnTop: true,
-    typingTestViewOnlyOpacity: 0.1,
-    typingTestMemory: { textId: 't', currentWordIndex: 1, currentInput: '', wordResults: [{ word: 'a', typed: 'a', correct: true, extra: 1 }],
-      correctChars: 1, incorrectChars: 0, elapsedMs: 10, wpmHistory: [1, 'x', 2], totalKeystrokes: 1, confirmedChars: 1, kspcUncomputable: false, runId: 'r' },
-    typingTestDisplayLines: 11.5, typingTestFontSize: 25, typingTestHideKeymap: true, typingTestHideStatsRow: true,
-    typingTestHideControls: true, typingTestSaveUnnamed: false, typingTestComparisonBaselines: { a: { kind: 'pinned', pinnedDate: 'd' } },
-    typingTestSettingsPanelOpen: false, typingRecordEnabled: true, typingSyncSpanDays: 7, viewMode: 'typingView', analyze,
-    viewMatrix: { '0,0': { row: 1, col: 2 } }, viewMatrixWires: true, layerHoverPreview: false, layerHoverPreviewDelayMs: 2500.5,
-    layerHoverAutoSwitch: true, layerHoverAutoSwitchMs: 1, entryHoverPreview: false, keycodeTabOrder: ['a', 'b', 'a'],
-    _updatedAt: '2025-01-01T00:00:00.000Z', unknownField: 1,
-  }
-  const inputs: unknown[] = [null, 0, 'x', [], {}, base, full, { keyboardLayout: 'q', autoAdvance: false }, { keyboardLayout: '' }, { autoAdvance: 1 }]
-  for (const key of Object.keys(full)) {
-    for (const value of [null, 0, 1.5, -1, 100, '', 'x', 'list', 'editor', 'split', true, [], [1], ['a'], {}, { a: 1 }]) {
-      inputs.push({ ...base, [key]: value })
-    }
-  }
-  for (const key of Object.keys(analyze)) {
-    for (const value of [null, 0, 1, 'x', [], {}, [{}]]) inputs.push({ ...base, analyze: { [key]: value } })
-  }
-  for (const [key, section] of Object.entries(analyze.filters)) {
-    for (const value of [null, 1, 'x', [], {}, ['own', 'all'], ['all'], [{ kind: 'hash', machineHash: 'h' }], [{ kind: 'hash', machineHash: '' }], [1]]) {
-      inputs.push({ ...base, analyze: { filters: { [key]: value } } })
-    }
-    if (typeof section === 'object' && section !== null && !Array.isArray(section)) {
-      for (const field of Object.keys(section)) {
-        for (const value of [null, 0, -1, 1.5, 'x', '2026-13', [], {}]) {
-          inputs.push({ ...base, analyze: { filters: { [key]: { [field]: value } } } })
-        }
-      }
-    }
-  }
-  for (const cell of [null, [], {}, { row: -1, col: 0 }, { row: 0, col: 1.5 }]) inputs.push({ ...base, viewMatrix: { '0,0': cell } })
-  inputs.push({ ...base, viewMatrix: { x: { row: 0, col: 0 } } }, { ...base, analyze: { fingerAssignments: { x: 'left-index' } } },
-    { ...base, analyze: { goalHistory: [{ days: 1, keystrokes: 1, effectiveFrom: 'never' }] } })
-  const configs: unknown[] = [
-    null, [], {}, { mode: 'viewOnly' }, { mode: 'words' }, { mode: 'words', wordCount: 0, punctuation: true, numbers: true },
-    { mode: 'time', duration: 1.5, punctuation: true, numbers: true }, { mode: 'quote', quoteLength: 'all', romajiInput: true },
-    { mode: 'quote', quoteLength: 'x' }, { mode: 'fileImport', textId: 'a', romajiInput: false, romaji: { guideLineCount: 4 } },
-    { mode: 'fileImport', textId: '' }, { mode: 'tatoeba', language: 'ja' },
-    { mode: 'tatoeba', language: 'ja', pattern: 'time', lineCount: 0, duration: 60, romaji: { guideLineCount: 0, guideWordCount: 3 } },
-    { mode: 'words', wordCount: 1, punctuation: true, numbers: true, weakSpot: {}, romaji: { caseStyle: 'x' } },
-  ]
-  for (const config of configs) {
-    inputs.push({ ...base, typingTestConfig: config }, { ...base, typingTestMonkeytypeConfig: config })
-  }
-  for (const [key, value] of Object.entries(full.typingTestMemory)) {
-    for (const bad of [null, -1, '', [], [{}]]) {
-      inputs.push({ ...base, typingTestMemory: { ...full.typingTestMemory, [key]: bad === value ? 0 : bad } })
-    }
-  }
-  return inputs
-}
-
-/** Whether the TypeScript accepts a file that has `fields` beside the two it
- *  must have. */
-const accepts = (fields: Record<string, unknown>): boolean =>
-  isValidPrefs({ keyboardLayout: 'q', autoAdvance: true, ...fields })
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** The properties whose value the TypeScript judges property by property. */
-const SECTIONS = /^analyze(\.(filters|compareFilters)(\.(heatmap|wpm|interval|activity(\.calendar)?|layer|ergonomics|bigrams|layoutComparison))?)?$/
-
-/** The collections judged entry by entry. */
-const MAPS = ['analyze.fingerAssignments', 'viewMatrix', 'typingTestComparisonBaselines']
-const LISTS = ['analyze.goalHistory', 'keycodeTabOrder']
-
-/** What can be read of `object` at `path`: what `isValidPrefs` accepts when it
- *  is there alone, and of a section or a collection it refuses, the same for
- *  its properties or entries. A layer name that is no text reads as an empty
- *  one. */
-function readable(object: Record<string, unknown>, path: string[] = []): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(object)) {
-    const here = [...path, key]
-    const dotted = here.join('.')
-    const reads = (it: unknown): boolean =>
-      accepts(here.reduceRight<unknown>((inner, part) => ({ [part]: inner }), it) as Record<string, unknown>)
-    if (reads(value)) out[key] = value
-    else if (SECTIONS.test(dotted) && isObject(value)) out[key] = readable(value, here)
-    else if (MAPS.includes(dotted) && isObject(value)) {
-      out[key] = Object.fromEntries(Object.entries(value).filter(([k, v]) => reads({ [k]: v })))
-    } else if (LISTS.includes(dotted) && Array.isArray(value)) out[key] = value.filter((item) => reads([item]))
-    else if (dotted === 'layerNames' && Array.isArray(value)) {
-      out[key] = value.map((name) => typeof name === 'string' ? name : '')
-    }
-  }
-  return out
-}
-
-/** A file with a value this version does not know in each section, and
- *  properties it does not know at each level. */
-function oddSettings(): unknown {
-  const filters = {
-    deviceScopes: ['own', 'all'], appScopes: ['a', 1], filterDimension: 'window',
-    heatmap: { selectedLayers: [0], normalization: 'zScore', mode: 'count', later: 1 },
-    wpm: { viewMode: 'byFinger', minActiveMs: 5 }, interval: { unit: 'min' },
-    activity: { metric: 'errors', calendar: { monthsToShow: 2, endMonthIso: '2026-12', later: 2 } },
-    layer: { baseLayer: -1 }, ergonomics: { period: 'year' }, bigrams: { gram: 4, topLimit: 3 },
-    layoutComparison: { sourceLayoutId: 7 }, later: { a: [1] },
-  }
-  return {
-    _rev: 2, keyboardLayout: 'dvorak', autoAdvance: 'yes', layerPanelOpen: false, basicViewType: 'abnt',
-    splitKeyMode: 'thirds', quickSelect: 1, keymapScale: 3, keyEditorZoom: 20,
-    layerNames: ['Base', 5, 'Fn'], typingTestResults: { a: 1 }, typingTestConfig: [1],
-    typingTestViewOnlyWindowSize: { width: 'w', height: 1 }, typingSyncSpanDays: 14, viewMode: 'split',
-    analyze: {
-      fingerAssignments: { '0,0': 'sixth', '0,1': 'left-index' }, goalDays: 0, goalKeystrokes: 100,
-      goalHistory: [
-        { days: 1, keystrokes: 1, effectiveFrom: 'never' },
-        { days: 2, keystrokes: 2, effectiveFrom: '2026-01-01T00:00:00.000Z' },
-      ],
-      filters, compareFilters: { heatmap: { aggregateMode: 'word' } }, showBenchmark: 'no', later: true,
-    },
-    typingTestComparisonBaselines: { a: { kind: 'later' }, b: { kind: 'best' } },
-    viewMatrix: { x: { row: 0, col: 0 }, '0,0': { row: 1, col: 1 } }, layerHoverPreviewDelayMs: '1',
-    keycodeTabOrder: ['a', 2],
-    laterFeature: { nested: [null, 1.5] },
-    _updatedAt: '2025-01-01T00:00:00.000Z',
-  }
-}
-
-function settingsCases(): unknown {
-  const defaults = ['qwerty-default', false, false, 'jis', 'flat', true] as const
-  const inputs = settingsInputs()
-  const patches: unknown[] = [
-    {}, { keymapScale: 2 }, { typingTestMemory: null, viewMatrix: null }, { analyze: { goalDays: 3 } },
-    { analyze: {} }, { analyze: null }, { analyze: 5 }, { layerNames: ['z'] }, { newField: 1, quickSelect: false },
-    { _rev: 1, keyboardLayout: 'x', autoAdvance: false },
-  ]
-  const bases = [inputs[5], inputs[6], { keyboardLayout: 'q', autoAdvance: false }]
-  // The crate reads any object, field by field; what the TypeScript makes of
-  // the readable fields is what it must come to.
-  const prefsOf = (data: unknown): unknown => validateIpcPrefs(
-    data as never, ...(defaults as never as Parameters<typeof validateIpcPrefs> extends [unknown, ...infer R] ? R : never))
-  const inputCase = (input: unknown): Record<string, unknown> => {
-    const text = JSON.stringify(input)
-    const settings = parsePipetteSettings(text)
-    const data: unknown = JSON.parse(text)
-    const read = isObject(data) ? readable(data) : null
-    return {
-      text,
-      normalized: settings && JSON.stringify(settings),
-      saved: settings && JSON.stringify(settingsToSave(settings)),
-      readable: read && JSON.stringify(read),
-      prefs: read && prefsOf({ keyboardLayout: defaults[0], autoAdvance: defaults[1], ...read }),
-    }
-  }
-  return {
-    defaults,
-    inputs: inputs.map(inputCase),
-    odd: inputCase(oddSettings()),
-    merges: bases.flatMap((b) => patches.map((patch) => {
-      const base = JSON.stringify(b)
-      const merged = mergeDefined(parsePipetteSettings(base)!, patch as PipetteSettingsPatch)
-      return { base, patch, result: JSON.stringify(settingsToSave(merged)) }
-    })),
-    newBases: [
-      { defaultKeyboardLayout: 'jis', defaultAutoAdvance: false }, { defaultKeyboardLayout: '', defaultAutoAdvance: true },
-      {}, { defaultKeyboardLayout: 5 },
-    ].map((config) => {
-      const fresh = newSettingsBase(config as never)
-      return {
-        config,
-        result: JSON.stringify(settingsToSave(mergeDefined(fresh, { keymapScale: 1.5, autoAdvance: undefined }))),
-      }
-    }),
-    now: FIXED_NOW,
-  }
-}
-
 // --- Small formats ---
 
 function smallCases(): unknown {
@@ -478,7 +269,6 @@ function smallCases(): unknown {
 write('pure.json', {
   vil: vilChecks(),
   favorites: favoriteCases(),
-  settings: settingsCases(),
   small: smallCases(),
   // A file of the vial-gui app, as the tests of the web app read it.
   bento: readFileSync(join(ROOT, 'src/renderer/hooks/__tests__/fixtures/bento-max.vil'), 'utf8'),

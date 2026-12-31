@@ -4,24 +4,26 @@
 //! (`src/shared/pipette-settings-normalize.ts`). The store reads and writes
 //! the file as text.
 //!
-//! Any JSON object is a settings file. A field that does not follow its rule
-//! reads as its default, by itself, and keeps its stored value in the file
-//! until it is changed; so does an entry of a collection, which reads as
-//! absent. Unknown properties stay at every level.
+//! Any JSON object is a settings file, also one a newer app wrote. A value
+//! that does not follow its rule reads as absent by itself and stays in the
+//! file until the user changes it; so do unknown properties.
 
 mod analyze_filters;
+mod config_rules;
 mod rule;
 
 use indexmap::IndexMap;
 use pipette_js_json::{JsString, Object, Value};
 use pipette_layout::ergonomics::{FingerType, is_pos_key};
-use pipette_time::{date_string_ms, iso_8601_millis};
+use pipette_time::{date_string_ms, iso_8601_millis, local_date_ms, now_ms};
 
 use crate::js;
-use analyze_filters::{FILTERS, is_positive_int};
-use rule::{Rule, readable_object};
+use analyze_filters::{FILTERS, default_filters, is_positive_int};
+use config_rules::CONFIG;
+pub(crate) use config_rules::{ROMAJI_CASE_STYLES, ROMAJI_STYLES, WEAK_SPOT_FIELDS, weak_spot_offers};
+use rule::{Rule, entry, readable_object, rule_of};
 
-/// The fields of a settings file, in the order the TypeScript writes them.
+/// The fields of a settings file, in the order a write stores them.
 const FIELDS: [&str; 39] = [
     "_rev",
     "keyboardLayout",
@@ -95,10 +97,6 @@ fn object(value: &Value) -> bool {
     or_null(value, |v| v.as_object().is_some())
 }
 
-fn array(value: &Value) -> bool {
-    or_null(value, |v| matches!(v, Value::Array(_)))
-}
-
 fn in_range(value: &Value, min: f64, max: f64) -> bool {
     or_null(value, |v| js::number(Some(v)).is_some_and(|n| (min..=max).contains(&n)))
 }
@@ -136,12 +134,22 @@ fn is_comparison_baseline(value: &Value) -> bool {
     })
 }
 
+/// Whether `item` is a saved typing test result: what identifies it and what
+/// every list shows.
+fn is_typing_test_result(item: &Value) -> bool {
+    item.as_object().is_some_and(|r| {
+        r.get("date").is_some_and(is_text)
+            && js::number(r.get("wpm")).is_some()
+            && js::number(r.get("accuracy")).is_some()
+    })
+}
+
 /// Whether `value` is one comparison baseline per condition key.
 pub(crate) fn is_comparison_baselines(value: &Value) -> bool {
     value.as_object().is_some_and(|o| o.iter().all(|(_, baseline)| is_comparison_baseline(baseline)))
 }
 
-use Rule::{Field, Items, List, Map, Section};
+use Rule::{Field, Items, List, Map, Records, Section};
 
 const ANALYZE: &[(&str, Rule)] = &[
     ("fingerAssignments", Map(is_finger_assignment)),
@@ -160,9 +168,9 @@ const RULES: &[(&str, Rule)] = &[
     ("keyboardLayout", Field(is_text)),
     ("autoAdvance", Field(|v| matches!(v, Value::Bool(_)))),
     ("layerNames", Items(is_text)),
-    ("typingTestResults", Field(array)),
-    ("typingTestConfig", Field(object)),
-    ("typingTestMonkeytypeConfig", Field(object)),
+    ("typingTestResults", Records(is_typing_test_result)),
+    ("typingTestConfig", Section(CONFIG)),
+    ("typingTestMonkeytypeConfig", Section(CONFIG)),
     ("typingTestLanguage", Field(text)),
     ("layerPanelOpen", Field(boolean)),
     (
@@ -213,15 +221,6 @@ const RULES: &[(&str, Rule)] = &[
     ("keycodeTabOrder", List(is_text)),
 ];
 
-/// Whether `value` is a settings file the TypeScript reads.
-pub fn is_valid_prefs(value: &Value) -> bool {
-    value.as_object().is_some_and(|o| {
-        o.contains_key("keyboardLayout")
-            && o.contains_key("autoAdvance")
-            && RULES.iter().all(|(key, rule)| o.get(key).is_none_or(|v| rule.accepts(v)))
-    })
-}
-
 /// The fields of the object `stored` that can be read; the others are left out
 /// and take their default.
 pub fn readable_settings(stored: &Value) -> Option<Value> {
@@ -262,30 +261,14 @@ impl PipetteSettings {
     }
 }
 
-/// Where a property stands among the others of a file the TypeScript writes;
-/// `None` for one it does not write.
-fn rank(key: &JsString) -> Option<usize> {
-    if *key == *"_updatedAt" {
-        return Some(FIELDS.len());
-    }
-    FIELDS.iter().position(|&field| *key == *field)
-}
-
-/// The settings in a parsed file, or `None` when it is no object. The stored
-/// properties keep their order; a field the file does not have gets its place
-/// before the first property that follows it in the fields' order.
+/// The settings in a parsed file, or `None` when it is no object. They are laid
+/// out as a write stores them: the known fields first, in their order, then
+/// the other properties in the file's order.
 pub fn settings_of_value(parsed: &Value) -> Option<PipetteSettings> {
     let o = parsed.as_object()?;
     let mut fields: IndexMap<JsString, Option<Value>> =
-        o.iter().map(|(k, v)| (k.clone(), Some(v.clone()))).collect();
-    for (new, &field) in FIELDS.iter().enumerate() {
-        if fields.contains_key(field) {
-            continue;
-        }
-        let at = fields.keys().position(|held| rank(held).is_some_and(|held| held > new));
-        let at = at.unwrap_or(fields.len());
-        fields.shift_insert(at, field.into(), None);
-    }
+        FIELDS.iter().map(|&field| (field.into(), None)).collect();
+    fields.extend(o.iter().map(|(k, v)| (k.clone(), Some(v.clone()))));
     Some(PipetteSettings(fields))
 }
 
@@ -294,54 +277,98 @@ pub fn parse_pipette_settings(raw: &str) -> Option<PipetteSettings> {
     settings_of_value(&pipette_js_json::parse(raw).ok()?)
 }
 
-/// `base.analyze` with the fields of `patch`, so that the writers of its
-/// fields do not replace each other's.
-pub fn merge_analyze(base: Option<&Value>, patch: &Object) -> Object {
-    let mut merged = js::record(base).cloned().unwrap_or_default();
-    for (key, value) in patch.iter() {
-        merged.insert(key.clone(), value.clone());
+/// The `YYYY-MM` of `ms` in the system time zone.
+fn local_month(ms: i64) -> String {
+    let utc = iso_8601_millis(ms);
+    let number = |from: usize, to: usize| utc.get(from..to).and_then(|t| t.parse::<i64>().ok());
+    let (Some(year), Some(month)) = (number(0, 4), number(5, 7)) else { return String::new() };
+    // The local month is the UTC one or a neighbour of it.
+    let starts = |offset: i64| local_date_ms(year, month - 1 + offset, 1);
+    let offset = if starts(0).is_some_and(|start| ms < start) {
+        -1
+    } else {
+        i64::from(starts(1).is_some_and(|start| ms >= start))
+    };
+    let months = year * 12 + month - 1 + offset;
+    format!("{:04}-{:02}", months / 12, months % 12 + 1)
+}
+
+/// What the writers of `analyze` fill in for a value they did not get. A patch
+/// of a top-level field holds only what the user changed.
+fn analyze_default(name: &JsString, month: &str) -> Option<Value> {
+    match name.as_str()? {
+        "goalDays" => Some(js::num(10.0)),
+        "goalKeystrokes" => Some(js::num(1000.0)),
+        "filters" | "compareFilters" => default_filters(month),
+        _ => None,
+    }
+}
+
+/// `stored` with the fields of `patch`, so that the writers of the fields of
+/// `analyze` do not replace each other's.
+fn merge_analyze(stored: Option<&Value>, patch: &Object, month: &str) -> Object {
+    let mut merged = js::record(stored).cloned().unwrap_or_default();
+    for (name, value) in patch.iter() {
+        let value = match rule_of(ANALYZE, name) {
+            Some(rule) => {
+                let default = analyze_default(name, month);
+                rule.keep_unread(entry(&merged, name), value.clone(), default.as_ref())
+            }
+            None => value.clone(),
+        };
+        merged.insert(name.clone(), value);
+    }
+    merged
+}
+
+/// [`merge_defined`] with `month` as the current one.
+fn merge_in(base: &PipetteSettings, patch: &Object, month: &str) -> PipetteSettings {
+    let mut merged = base.clone();
+    // `_rev` stays the file's: the app sends 1 along with every patch.
+    for (key, value) in patch.iter().filter(|(key, _)| **key != *"_rev") {
+        let rule = rule_of(RULES, key);
+        let before = merged.0.get(key).and_then(Option::as_ref);
+        let next = match value {
+            Value::Null => rule.and_then(|rule| rule.cleared(before)),
+            Value::Object(analyze) if *key == *"analyze" => {
+                Some(Value::Object(merge_analyze(before, analyze, month)))
+            }
+            value => Some(match rule {
+                Some(rule) => rule.keep_unread(before, value.clone(), None),
+                None => value.clone(),
+            }),
+        };
+        match merged.0.get_mut(key) {
+            Some(slot) => *slot = next,
+            None => {
+                if next.is_some() {
+                    merged.0.insert(key.clone(), next);
+                }
+            }
+        }
     }
     merged
 }
 
 /// `base` with the fields of `patch`: a field the patch lacks stays, `null`
-/// removes one, and `analyze` merges one level deeper. A collection the patch
-/// replaces keeps the entries of `base` that cannot be read.
+/// removes one, and `analyze` merges one level deeper. What `base` holds that
+/// cannot be read stays where the patch could not have meant to remove it.
 pub fn merge_defined(base: &PipetteSettings, patch: &Object) -> PipetteSettings {
-    let mut merged = base.clone();
-    for (key, value) in patch.iter() {
-        match value {
-            Value::Null => {
-                merged.0.shift_remove(key);
-            }
-            Value::Object(analyze) if *key == *"analyze" => {
-                let analyze = merge_analyze(base.get("analyze"), analyze);
-                merged.0.insert(key.clone(), Some(Value::Object(analyze)));
-            }
-            value => {
-                merged.0.insert(key.clone(), Some(value.clone()));
-            }
-        }
-    }
-    for &(key, ref rule) in RULES {
-        if let (true, Some(before), Some(Some(after))) =
-            (patch.contains_key(key), base.get(key), merged.0.get_mut(key))
-        {
-            rule.keep_unread(before, after);
-        }
-    }
-    merged
+    merge_in(base, patch, &local_month(now_ms()))
 }
 
 /// Whether the change from `before` to `after` can be written: what it brings
 /// in follows the rules, while what was already stored may stay as it is.
 pub fn is_acceptable_change(before: &PipetteSettings, after: &PipetteSettings) -> bool {
-    let required = ["keyboardLayout", "autoAdvance"];
-    required.iter().all(|key| after.get(key).is_some() || before.get(key).is_none())
+    REQUIRED.iter().all(|key| after.get(key).is_some() || before.get(key).is_none())
         && RULES
             .iter()
             .all(|(key, rule)| after.get(key).is_none_or(|value| rule.accepts_change(before.get(key), value)))
 }
+
+/// The fields every read gives, from the app's defaults where the file has no
+/// valid one.
+const REQUIRED: [&str; 2] = ["keyboardLayout", "autoAdvance"];
 
 /// What a new settings file starts from: the app's defaults, so that the
 /// first save does not pin others. The arguments are the app config's
@@ -352,16 +379,17 @@ pub fn new_settings_base(
 ) -> PipetteSettings {
     let layout = js::string(default_layout).filter(|s| !s.is_empty()).cloned();
     let layout = Value::String(layout.unwrap_or_else(|| "qwerty".into()));
+    let auto_advance = js::boolean(default_auto_advance).unwrap_or(true);
     PipetteSettings(IndexMap::from([
         ("_rev".into(), Some(js::num(1.0))),
         ("keyboardLayout".into(), Some(layout)),
-        ("autoAdvance".into(), default_auto_advance.cloned()),
+        ("autoAdvance".into(), Some(Value::Bool(auto_advance))),
         ("layerNames".into(), Some(Value::Array(Vec::new()))),
     ]))
 }
 
-/// What a write at `now_ms` stores for `prefs`: `_updatedAt`, and `_rev` and
-/// `layerNames` when the settings have none.
+/// What a write at `now_ms` stores for `prefs`: `_updatedAt` at the end, and
+/// `_rev` and `layerNames` when the settings have none.
 pub fn settings_to_save(prefs: &PipetteSettings, now_ms: i64) -> PipetteSettings {
     let mut saved = prefs.clone();
     if saved.get("_rev").is_none() {
@@ -370,28 +398,29 @@ pub fn settings_to_save(prefs: &PipetteSettings, now_ms: i64) -> PipetteSettings
     if saved.get("layerNames").is_none() {
         saved.set("layerNames", Some(Value::Array(Vec::new())));
     }
+    saved.0.shift_remove("_updatedAt");
     saved.set("_updatedAt", Some(js::text(&iso_8601_millis(now_ms))));
     saved
 }
 
-/// The change would put a value into the file that does not follow its rule.
+/// The change would put a value into the file that does not follow its rule,
+/// or remove a field every file needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("Invalid settings")]
 pub struct InvalidSettings;
 
-/// Gives `settings` the fields the TypeScript cannot read a file without, from
-/// `defaults` where they are there. A stored value is left as it is.
+/// Gives `settings` the required fields it lacks, from `defaults`. A stored
+/// value is left as it is.
 fn fill_required(settings: &mut PipetteSettings, defaults: &PipetteSettings) {
-    let fallbacks = [("keyboardLayout", js::text("qwerty")), ("autoAdvance", Value::Bool(true))];
-    for (key, fallback) in fallbacks {
+    for key in REQUIRED {
         if settings.get(key).is_none() {
-            settings.set(key, Some(defaults.get(key).cloned().unwrap_or(fallback)));
+            settings.set(key, defaults.get(key).cloned());
         }
     }
 }
 
 /// The text to write for a change of the file that holds `content`. The change
-/// is made against the stored object, so everything else stays as it is, and a
+/// is made against the stored object, so what it does not change stays, and a
 /// required field the file lacks is filled in. `new_file` is what a missing
 /// file, or one that holds no object, starts from, and `patch` gives the
 /// fields to change for those settings.
@@ -403,8 +432,13 @@ pub fn patch_settings_text(
 ) -> Result<String, InvalidSettings> {
     let defaults = new_file();
     let base = content.and_then(parse_pipette_settings).unwrap_or_else(|| defaults.clone());
-    let mut merged = merge_defined(&base, &patch(&base));
-    if !is_acceptable_change(&base, &merged) {
+    let patch = patch(&base);
+    // What the merge does not show: a removal of a field the file lacks, and a
+    // version the file does not take.
+    let removes_required = REQUIRED.iter().any(|key| patch.get(key) == Some(&Value::Null));
+    let odd_version = patch.get("_rev").is_some_and(|rev| *rev != Value::Null && *rev != js::num(1.0));
+    let mut merged = merge_in(&base, &patch, &local_month(now_ms));
+    if removes_required || odd_version || !is_acceptable_change(&base, &merged) {
         return Err(InvalidSettings);
     }
     fill_required(&mut merged, &defaults);

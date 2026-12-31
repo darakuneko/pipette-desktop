@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Records what the TypeScript file rules read and write, for the tests of
 // src-tauri/crates/pipette-keyboard-data, and writes the QMK settings table of
-// that crate. Usage: npx tsx scripts/port-goldens/pipette-keyboard-data.ts
+// that crate. Usage:
+//
+//   npx tsx scripts/port-goldens/pipette-keyboard-data.ts [source-root]
+//
+// `source-root` is the checkout the settings file rules are imported from
+// (pipette-keyboard-data-settings.ts); the rest is read from this one.
 //
 // The keycode tables of the TypeScript are module state, so each keyboard
 // context runs in a process of its own.
@@ -54,6 +59,7 @@ mkdirSync(FIXTURES, { recursive: true })
 writeQmkTable()
 run('pipette-keyboard-data-vial-gui.ts')
 run('pipette-keyboard-data-pure.ts')
+run('pipette-keyboard-data-settings.ts', ...process.argv.slice(2, 3))
 // The files of both protocols are made first, then each is opened on both.
 for (const protocol of ['5', '6']) run('pipette-keyboard-data-files.ts', 'make', protocol)
 for (const protocol of ['5', '6']) run('pipette-keyboard-data-files.ts', 'open', protocol)

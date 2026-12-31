@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The rules of `analyze.filters` (`src/shared/types/analyze-filters.ts`).
 
-use pipette_js_json::Value;
+use pipette_js_json::{Value, parse};
 
 use super::rule::Rule;
 use crate::js;
@@ -122,3 +122,21 @@ pub(super) const FILTERS: &[(&str, Rule)] = &[
     ("bigrams", Section(BIGRAMS)),
     ("layoutComparison", Section(LAYOUT_COMPARISON)),
 ];
+
+/// The filters a pane fills in (`src/shared/analyze-filter-defaults.ts`), with
+/// `month` (`YYYY-MM`) as the calendar's last one.
+pub(super) fn default_filters(month: &str) -> Option<Value> {
+    let text = r#"{"deviceScopes":["own"],"appScopes":[],"typingTestScopes":[],"runIdScopes":[],
+        "filterDimension":"app",
+        "heatmap":{"selectedLayers":[0],"groups":[[0]],"frequentUsedN":10,"aggregateMode":"cell",
+            "normalization":"absolute","keyGroupFilter":"all","mode":"count"},
+        "wpm":{"viewMode":"timeSeries","minActiveMs":60000,"granularity":"auto"},
+        "interval":{"unit":"sec","viewMode":"timeSeries","distributionSection":"interval"},
+        "activity":{"metric":"keystrokes","view":"grid",
+            "calendar":{"normalization":"absolute","monthsToShow":6,"endMonthIso":"MONTH"}},
+        "layer":{"viewMode":"keystrokes","baseLayer":0},
+        "ergonomics":{"viewMode":"snapshot","period":"week","minSampleKeystrokes":1000},
+        "bigrams":{"topLimit":10,"slowLimit":10,"fingerLimit":20,"pairIntervalThresholdMs":0,"gram":2},
+        "layoutComparison":{"sourceLayoutId":"qwerty","targetLayoutId":null}}"#;
+    parse(&text.replace("MONTH", month)).ok()
+}
