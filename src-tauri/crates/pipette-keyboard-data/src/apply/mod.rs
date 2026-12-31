@@ -23,12 +23,13 @@ use crate::entries::{
 use crate::favorite_types::FavoriteType;
 use crate::js;
 use crate::keyboard_data::KeyboardData;
-use crate::vil_compat::uid_differs;
+use crate::vil_compat::{setting_width, uid_differs};
 use crate::vil_file::VilFile;
 use crate::vil_macros::VilDataError;
 use crate::vil_protocol::{known_protocol, vil_for_keyboard};
 
 pub use layout_file::LayoutFile;
+pub(crate) use macros::macros_with_dropped_text;
 pub use report::{Place, SkipReason, Skipped};
 
 /// One write to the keyboard, in the protocol's widths.
@@ -66,6 +67,8 @@ pub struct ApplyPlan {
     pub rollback: Vec<DeviceWrite>,
     /// What of the file is not written.
     pub skipped: Vec<Skipped>,
+    /// Macros written without the text characters a macro cannot type.
+    pub text_left_out: Vec<usize>,
     /// The state once every write succeeded.
     pub state: KeyboardData,
     /// The layer names to save, when the file has any.
@@ -261,7 +264,7 @@ impl Planner<'_> {
     }
 
     fn qmk_settings(&mut self, vil: &VilFile) -> Result<(), ApplyError> {
-        for (key, data) in js::entries(vil.get("qmkSettings")).ok_or(VilDataError::Entry)? {
+        for (key, mut data) in js::entries(vil.get("qmkSettings")).ok_or(VilDataError::Entry)? {
             let number = js::string_to_number(&key.to_string_lossy());
             if !js::is_integer(number) || !(0.0..=65535.0).contains(&number) {
                 let key = key.to_string_lossy().into_owned();
@@ -292,10 +295,19 @@ impl Planner<'_> {
                         .map(|i| js::to_byte(js::to_number(js::element(Some(value), i).as_ref())))
                         .collect()
                 };
-                let new = bytes(&data);
+                let mut new = bytes(&data);
                 if new.is_empty() {
                     self.skip(place, SkipReason::InvalidValue);
                     continue;
+                }
+                // A file can hold only as many bytes as the number needs, too
+                // few for a reader of the setting.
+                let width = setting_width(&qsid.to_string());
+                if new.len() < width {
+                    if let Value::Array(numbers) = &mut data {
+                        numbers.resize(width, js::num(0.0));
+                    }
+                    new.resize(width, 0);
                 }
                 let undo = DeviceWrite::QmkSetting { qsid, data: bytes(held) };
                 self.writes.push(DeviceWrite::QmkSetting { qsid, data: new }, undo);
@@ -333,14 +345,10 @@ pub fn plan_apply_vil_file(
     current: &KeyboardData,
     table: &KeycodeTable,
 ) -> Result<ApplyPlan, ApplyError> {
-    let dropped_text = macros::macros_with_dropped_text(&source.file, table);
     let (vil, converted) = vil_for_keyboard(&source.file, current.vial_protocol, table)?;
 
     let mut lost = source.lost.clone();
     lost.extend(converted);
-    lost.extend(
-        dropped_text.into_iter().map(|index| Skipped::new(Place::Macro { index }, SkipReason::Macro)),
-    );
     let mut excluded: HashSet<Place> = source.unmentioned.iter().cloned().collect();
     let mut skipped = Vec::new();
     for loss in lost {
@@ -407,12 +415,19 @@ pub fn plan_apply_vil_file(
     plan.qmk_settings(&vil)?;
     let layer_names = plan.layer_names(&vil);
 
+    let mut text_left_out = source.text_left_out.clone();
+    text_left_out.extend(macros::macros_with_dropped_text(&source.file, table));
+    text_left_out.sort_unstable();
+    text_left_out.dedup();
+    text_left_out.retain(|&index| !plan.excluded.contains(&Place::Macro { index }));
+
     let uid = current.uid.to_string_lossy();
     let other_keyboard = uid != "0x0" && uid_differs(&source.file.uid(), &uid).unwrap_or(true);
     Ok(ApplyPlan {
         writes: plan.writes.writes,
         rollback: plan.writes.rollback,
         skipped: plan.skipped,
+        text_left_out,
         state: plan.state,
         layer_names,
         unknown_protocol: known_protocol(&source.file).is_none(),

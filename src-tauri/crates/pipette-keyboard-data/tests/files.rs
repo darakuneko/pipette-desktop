@@ -34,11 +34,7 @@ fn files_of_a_keyboard_are_byte_for_byte() {
             let file = state.serialize(&table);
             assert_text(&file.to_json_pretty(), &text(at(recorded, "pipette")), &name);
             let vil = state.serialize_vial_gui(&table).unwrap();
-            assert_text(
-                &vil,
-                &with_unsigned_settings(&with_vial_gui_names(&text(at(recorded, "vil")), &table)),
-                &name,
-            );
+            assert_text(&vil, &with_unsigned_settings(&text(at(recorded, "vil"))), &name);
             assert_text(&state.keymap_c(&table).unwrap(), &text(at(recorded, "keymapC")), &name);
 
             // From the snapshot alone, with the tables built from it.
@@ -46,11 +42,7 @@ fn files_of_a_keyboard_are_byte_for_byte() {
             let table = vial_gui_table_for_file(&parsed, None, protocol).unwrap();
             let connected = ConnectedProtocols { vial_protocol: f64::from(protocol), via_protocol: 9.0 };
             let vil = vial_gui_of_file(&parsed, None, connected, &table).unwrap();
-            assert_text(
-                &vil,
-                &with_unsigned_settings(&with_vial_gui_names(&text(at(recorded, "snapshotVil")), &table)),
-                &name,
-            );
+            assert_text(&vil, &with_unsigned_settings(&text(at(recorded, "snapshotVil"))), &name);
             let table = keymap_c_table_for_file(&parsed, None, protocol).unwrap();
             let c = keymap_c_of_file(&parsed, None, &table).unwrap();
             assert_text(&c, &text(at(recorded, "snapshotKeymapC")), &name);
@@ -68,11 +60,7 @@ fn a_snapshot_without_protocol_or_definition_takes_the_keyboards() {
             let table = vial_gui_table_for_file(&vil, Some(definition), protocol).unwrap();
             let connected = ConnectedProtocols { vial_protocol: f64::from(protocol), via_protocol: 9.0 };
             let out = vial_gui_of_file(&vil, Some(definition), connected, &table).unwrap();
-            assert_text(
-                &out,
-                &with_unsigned_settings(&with_vial_gui_names(&text(at(case, "snapshotVil")), &table)),
-                "vil",
-            );
+            assert_text(&out, &with_unsigned_settings(&text(at(case, "snapshotVil"))), "vil");
             let table = keymap_c_table_for_file(&vil, Some(definition), protocol).unwrap();
             let c = keymap_c_of_file(&vil, Some(definition), &table).unwrap();
             assert_text(&c, &text(at(case, "snapshotKeymapC")), "keymap.c");
@@ -162,7 +150,7 @@ fn hex_text_of_older_builds_opens_as_the_same_key_and_is_written_by_name() {
             macro_actions: list(at(context, "macroActions")).to_vec(),
         };
         let written = vil_to_vial_gui_json(&vil, &export, &table).unwrap();
-        assert_text(&written, &with_vial_gui_names(&text(at(case, "vil")), &table), "vil");
+        assert_text(&written, &text(at(case, "vil")), "vil");
         assert!(written.contains("MAGIC_HOST_NKRO") && !written.contains(old));
         let record = |key: &str| vil.get(key).unwrap().as_object().unwrap().clone();
         let c = generate_keymap_c(&KeymapExportInput {

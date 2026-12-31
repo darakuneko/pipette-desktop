@@ -10,7 +10,7 @@ use pipette_layout::{KeyboardDefinition, KleError, parse_definition_layout};
 use crate::js;
 use crate::keymap_export::{KeymapExportError, KeymapExportInput, generate_keymap_c};
 use crate::load_file::{LoadFileError, layer_count_of, macro_count_of};
-use crate::macros::{deserialize_macro, split_macro_buffer, vial_gui_macro_value};
+use crate::macros::{deserialize_macro, macro_actions_to_value, split_macro_buffer};
 use crate::vil_compat::{VialGuiError, VilExportContext, vil_to_vial_gui_json};
 use crate::vil_file::VilFile;
 use crate::vil_macros::with_stored_macros;
@@ -108,7 +108,7 @@ pub fn vial_gui_of_file(
     let split = split_macro_buffer(&stored.macros(), count);
     let macro_actions = (0..count)
         .map(|i| split.get(i).map(Vec::as_slice).unwrap_or_default())
-        .map(|m| vial_gui_macro_value(&deserialize_macro(m, vial_protocol), &table))
+        .map(|m| macro_actions_to_value(&deserialize_macro(m, vial_protocol), &table))
         .collect();
     let context = VilExportContext {
         rows: shape.rows,

@@ -18,7 +18,9 @@ use pipette_keyboard_data::qmk_settings::*;
 use pipette_keyboard_data::snapshot_filename::*;
 use pipette_keyboard_data::vil_compat::*;
 use pipette_keyboard_data::vil_file::*;
-use pipette_keyboard_data::{DevicePrefsDefaults, VilFile, validate_ipc_prefs};
+use pipette_keyboard_data::{
+    DevicePrefsDefaults, InvalidSettings, VilFile, patch_settings_text, validate_ipc_prefs,
+};
 
 fn parse(text: &str) -> Value {
     pipette_js_json::parse(text).unwrap()
@@ -260,6 +262,27 @@ fn favorite_imports() {
     }
 }
 
+/// The text `saved` with the properties the TypeScript writes in its order, so
+/// that the two can be compared: the crate keeps the order of the stored file
+/// and the properties it does not know, which the TypeScript does not.
+fn as_typescript(saved: &str, typescript: &str, context: &str) -> String {
+    let (ours, theirs) = (parse(saved), parse(typescript));
+    let (ours, theirs) = (ours.as_object().unwrap(), theirs.as_object().unwrap());
+    for (key, _) in ours.iter() {
+        assert!(theirs.contains_key(&key.to_string_lossy()) || *key == *"unknownField", "{key:?}: {context}");
+    }
+    let ordered = theirs
+        .iter()
+        .filter_map(|(key, _)| ours.get(&key.to_string_lossy()).map(|v| (key.clone(), v.clone())));
+    json(&Value::Object(ordered.collect()))
+}
+
+/// `value` without the properties `keys`.
+fn without(value: &Value, keys: &[&str]) -> String {
+    let kept = value.as_object().unwrap().iter().filter(|(key, _)| !keys.iter().any(|k| **key == **k));
+    json(&Value::Object(kept.map(|(k, v)| (k.clone(), v.clone())).collect()))
+}
+
 #[test]
 fn settings_files() {
     let fixture = fixture("pure.json");
@@ -275,29 +298,58 @@ fn settings_files() {
         quick_select: flag(&d[5]),
     };
     let saved = |s: &PipetteSettings| settings_to_save(s, now).to_json();
-    let mut valid = 0;
-    for case in list(at(settings, "inputs")) {
+    let (mut valid, mut invalid) = (0, 0);
+    let odd = at(settings, "odd");
+    for case in list(at(settings, "inputs")).iter().chain([odd]) {
         let input = text(at(case, "text"));
+        let stored = parse(&input);
         let parsed = parse_pipette_settings(&input);
-        match at(case, "normalized") {
-            Value::Null => assert!(parsed.is_none(), "{input}"),
+        let prefs = validate_ipc_prefs(Some(&stored), &defaults);
+        assert_same(&prefs.map_or(Value::Null, |p| p.to_value()), at(case, "prefs"), &input);
+        assert_eq!(is_valid_prefs(&stored), *at(case, "normalized") != Value::Null, "{input}");
+
+        // Only text that is no object is no settings file.
+        if stored.as_object().is_none() {
+            assert!(parsed.is_none(), "{input}");
+            continue;
+        }
+        let parsed = parsed.unwrap_or_else(|| panic!("{input}"));
+        assert_text(&parsed.to_json(), &input, &input);
+        let readable = readable_settings(&stored).unwrap();
+        assert_text(&json(&readable), &text(at(case, "readable")), &input);
+
+        let written = saved(&parsed);
+        match at(case, "saved") {
+            // What the TypeScript refuses is written back as it was.
+            Value::Null => {
+                let added: Vec<&str> = ["_rev", "layerNames"]
+                    .into_iter()
+                    .filter(|key| has(&stored, key).is_none())
+                    .chain(["_updatedAt"])
+                    .collect();
+                assert_text(&without(&parse(&written), &added), &without(&stored, &["_updatedAt"]), &input);
+                invalid += 1;
+            }
             expected => {
-                let parsed = parsed.unwrap_or_else(|| panic!("{input}"));
-                assert_text(&parsed.to_json(), &text(expected), &input);
-                assert_text(&saved(&parsed), &text(at(case, "saved")), &input);
+                let expected = text(expected);
+                assert_text(&as_typescript(&written, &expected, &input), &expected, &input);
+                // A file the TypeScript wrote is written back byte for byte.
+                assert_text(&saved(&parse_pipette_settings(&expected).unwrap()), &expected, &input);
                 valid += 1;
             }
         }
-        let prefs = validate_ipc_prefs(Some(&parse(&input)), &defaults);
-        let actual = prefs.map_or(Value::Null, |p| p.to_value());
-        assert_same(&actual, at(case, "prefs"), &input);
     }
-    assert!(valid > 200, "{valid} valid inputs");
+    assert!(valid > 200 && invalid > 200, "{valid} valid and {invalid} invalid inputs");
     for case in list(at(settings, "merges")) {
         let base = parse_pipette_settings(&text(at(case, "base"))).unwrap();
         let patch = at(case, "patch").as_object().unwrap();
         let context = json(at(case, "patch"));
-        assert_text(&saved(&merge_defined(&base, patch)), &text(at(case, "result")), &context);
+        let expected = text(at(case, "result"));
+        assert_text(
+            &as_typescript(&saved(&merge_defined(&base, patch)), &expected, &context),
+            &expected,
+            &context,
+        );
     }
     for case in list(at(settings, "newBases")) {
         let config = at(case, "config");
@@ -306,6 +358,71 @@ fn settings_files() {
         let patch = parse(r#"{"keymapScale":1.5}"#);
         let merged = merge_defined(&fresh, patch.as_object().unwrap());
         assert_text(&saved(&merged), &text(at(case, "result")), &json(config));
+    }
+}
+
+#[test]
+fn a_patch_keeps_what_it_does_not_change() {
+    let fixture = fixture("pure.json");
+    let settings = at(&fixture, "settings");
+    let odd = at(settings, "odd");
+    assert_eq!(*at(odd, "normalized"), Value::Null, "the TypeScript reads this file");
+    let file = text(at(odd, "text"));
+    let now = number(at(settings, "now")) as i64;
+    let new_file = || new_settings_base(None, Some(&Value::Bool(true)));
+    let patched = |content: Option<&str>, patch: &str| {
+        let patch = parse(patch).as_object().unwrap().clone();
+        patch_settings_text(content, new_file, |_| patch, now)
+    };
+    let stamp = parse(&patched(Some(&file), "{}").unwrap());
+    let stamp = format!(r#""_updatedAt":"{}""#, text(at(&stamp, "_updatedAt")));
+    let old_stamp = r#""_updatedAt":"2025-01-01T00:00:00.000Z""#;
+    let expect = |from: &str, to: &str| {
+        assert_eq!(file.matches(from).count(), 1, "{from}");
+        file.replace(from, to).replace(old_stamp, &stamp)
+    };
+
+    let written = patched(Some(&file), r#"{"layerPanelOpen":true}"#).unwrap();
+    assert_text(&written, &expect(r#""layerPanelOpen":false"#, r#""layerPanelOpen":true"#), "unrelated");
+
+    // Changing an odd field replaces its value alone.
+    let written = patched(Some(&file), r#"{"splitKeyMode":"flat"}"#).unwrap();
+    assert_text(&written, &expect(r#""splitKeyMode":"thirds""#, r#""splitKeyMode":"flat""#), "odd field");
+
+    // A change of one part of the analyze settings leaves the others.
+    let written = patched(Some(&file), r#"{"analyze":{"goalKeystrokes":200}}"#).unwrap();
+    assert_text(&written, &expect(r#""goalKeystrokes":100"#, r#""goalKeystrokes":200"#), "analyze");
+
+    // A writer that lays its changes over the stored filters replaces them
+    // whole; what it did not change is accepted as it was.
+    let change = |base: &PipetteSettings| {
+        let analyze = base.get("analyze").and_then(Value::as_object).unwrap();
+        let filters = json(analyze.get("filters").unwrap());
+        let filters = parse(&filters.replace(r#""mode":"count""#, r#""mode":"speed""#));
+        let patch = object(vec![("analyze", object(vec![("filters", filters)]))]);
+        patch.as_object().unwrap().clone()
+    };
+    let written = patch_settings_text(Some(&file), new_file, change, now).unwrap();
+    assert_text(&written, &expect(r#""mode":"count""#, r#""mode":"speed""#), "filters");
+
+    // A list may keep the odd item it had, at its place.
+    let written = patched(Some(&file), r#"{"layerNames":["Base",5,"Nav"]}"#).unwrap();
+    assert_text(&written, &expect(r#"["Base",5,"Fn"]"#, r#"["Base",5,"Nav"]"#), "names");
+
+    // A change cannot bring in a value that does not follow the rules.
+    for patch in [
+        r#"{"splitKeyMode":"halves"}"#,
+        r#"{"layerNames":[5,"Base"]}"#,
+        r#"{"analyze":{"filters":{"heatmap":{"normalization":"rank"}}}}"#,
+        r#"{"analyze":{"goalDays":-1}}"#,
+    ] {
+        assert_eq!(patched(Some(&file), patch), Err(InvalidSettings), "{patch}");
+    }
+
+    // Without an object there is nothing to keep.
+    let fresh = patched(None, r#"{"keymapScale":1.5}"#).unwrap();
+    for content in ["", "{", "[1]", "null", r#""text""#] {
+        assert_text(&patched(Some(content), r#"{"keymapScale":1.5}"#).unwrap(), &fresh, content);
     }
 }
 

@@ -6,6 +6,7 @@ use pipette_js_json::{JsString, Object, Value};
 use pipette_keycodes::KeycodeTable;
 
 use crate::js;
+use crate::vial_gui_dialect::vial_gui_macro;
 use crate::vial_gui_names::vial_gui_name;
 use crate::vil_file::VilFile;
 use crate::vil_macros::{VilDataError, numbers};
@@ -222,8 +223,8 @@ fn qmk_settings_to_vial_gui(settings: Option<&Value>) -> Result<Value, VilDataEr
 }
 
 /// The text of the vial-gui form of `vil`, with its keycodes named by
-/// `table` ([`vial_gui_name`]). `context.macro_actions` are written as they
-/// are ([`crate::macros::vial_gui_macro_value`] makes them).
+/// `table`, those of `context.macro_actions` too: a name vial-gui does not
+/// know is written in hexadecimal ([`vial_gui_name`]).
 pub fn vil_to_vial_gui_json(
     vil: &VilFile,
     context: &VilExportContext,
@@ -269,7 +270,10 @@ pub fn vil_to_vial_gui_json(
         ("layout", Some(keymap_to_layout(&record("keymap")?, context, table)?)),
         ("encoder_layout", Some(encoder_to_vial_gui(&record("encoderLayout")?, context, table)?)),
         ("layout_options", vil.get("layoutOptions").cloned()),
-        ("macro", Some(Value::Array(context.macro_actions.clone()))),
+        (
+            "macro",
+            Some(Value::Array(context.macro_actions.iter().map(|m| vial_gui_macro(m, table)).collect())),
+        ),
         ("vial_protocol", Some(js::num(context.vial_protocol))),
         ("via_protocol", Some(js::num(context.via_protocol))),
         ("tap_dance", Some(tap_dance)),
@@ -380,44 +384,23 @@ fn split_options(object: &mut Object, entry: &Value, bit: i32) {
     object.insert("enabled", Value::Bool(raw & bit != 0));
 }
 
-/// The number a setting of a vial-gui file stands for. A 4-byte value with its
-/// top bit set can be written as the negative number of the same bits.
-pub(crate) fn vial_gui_setting(qsid: &str, value: &Value) -> Value {
-    let id = js::to_uint32(js::string_to_number(qsid)) as u16;
-    match js::number(Some(value)) {
-        Some(n)
-            if pipette_vial::qmk_setting_width(id) == 4
-                && js::is_integer(n)
-                && (f64::from(i32::MIN)..0.0).contains(&n) =>
-        {
-            js::num(f64::from(js::to_uint32(n)))
-        }
-        _ => value.clone(),
-    }
+/// The bytes a QMK setting takes on the keyboard, by the id a file names it
+/// with.
+pub(crate) fn setting_width(qsid: &str) -> usize {
+    let id = js::string_to_number(qsid);
+    let known = js::is_integer(id) && (0.0..=f64::from(u16::MAX)).contains(&id);
+    if known { pipette_vial::qmk_setting_width(id as u16) } else { MAX_SETTING_WIDTH }
 }
 
+/// The settings as the keyboard returns them: each with all the bytes it has,
+/// not only as many as the number needs.
 fn vial_gui_to_qmk_settings(settings: Option<&Value>) -> Value {
     let mut result = Object::new();
     for (qsid, value) in js::entries(settings).unwrap_or_default() {
-        let value = vial_gui_setting(&qsid.to_string_lossy(), &value);
-        let bytes = if value == js::num(0.0) {
-            vec![0.0]
-        } else {
-            let mut v = js::to_number(Some(&value));
-            let mut bytes = Vec::new();
-            while v > 0.0 {
-                bytes.push(f64::from(js::to_int32(v) & 0xff));
-                v = f64::from(js::to_uint32(v) >> 8);
-            }
-            bytes
-        };
-        // A value takes every byte of its setting, the zeros included.
-        let mut bytes = bytes;
-        if !bytes.is_empty() {
-            let id = js::string_to_number(&qsid.to_string_lossy());
-            let width = pipette_vial::qmk_setting_width(js::to_uint32(id) as u16);
-            bytes.resize(bytes.len().max(width), 0.0);
-        }
+        let number = js::to_uint32(js::to_number(Some(&value)));
+        let bytes: Vec<f64> = (0..setting_width(&qsid.to_string_lossy()))
+            .map(|i| f64::from((number >> (8 * i)) & 0xff))
+            .collect();
         result.insert(qsid, numbers(&bytes));
     }
     Value::Object(result)

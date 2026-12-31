@@ -11,15 +11,16 @@ use pipette_keycodes::KeycodeTable;
 use crate::js;
 use crate::keyboard_data::KeyboardData;
 use crate::macros::{buffer_to_bytes, macro_actions_from_value, serialize_macro, split_macro_buffer};
+use crate::vial_gui_dialect::without_invalid_macro_text;
 use crate::vil_file::VilFile;
 
 use super::report::{Place, SkipReason, Skipped};
 use super::{ApplyError, DeviceWrite, Writes};
 
 /// The macros of `file` whose text outside printable ASCII is not in its
-/// bytes: the editor saved it, and the buffer cannot hold it. Bytes read from
-/// a keyboard hold such text and lose nothing.
-pub(super) fn macros_with_dropped_text(file: &VilFile, table: &KeycodeTable) -> Vec<usize> {
+/// bytes: the editor saved it, and the buffer holds the macro without it.
+/// Bytes read from a keyboard hold such text and lose nothing.
+pub(crate) fn macros_with_dropped_text(file: &VilFile, table: &KeycodeTable) -> Vec<usize> {
     let Some(named) = file.macro_json() else { return Vec::new() };
     let protocol = file.vial_protocol().unwrap_or(6.0);
     let segments = split_macro_buffer(&file.macros(), usize::MAX);
@@ -102,7 +103,11 @@ pub(super) fn plan_macros(
         if kept.is_empty() {
             state.macro_buffer = bytes;
             state.parsed_macros = vil.macro_json().map(|list| {
-                list.iter().map(|m| macro_actions_from_value(m, table).unwrap_or_default()).collect()
+                let parsed = list.iter().map(|m| {
+                    let typed = without_invalid_macro_text(m).0;
+                    macro_actions_from_value(&typed, table).unwrap_or_default()
+                });
+                parsed.collect()
             });
         } else {
             let own = split_macro_buffer(&current.macro_buffer, usize::MAX);

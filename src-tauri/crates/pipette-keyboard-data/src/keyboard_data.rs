@@ -10,9 +10,7 @@ use pipette_vial::LoadedKeyboard;
 use crate::entries::{alt_repeat_key_value, combo_value, key_override_value, tap_dance_value};
 use crate::js;
 use crate::keymap_export::{KeymapExportError, KeymapExportInput, generate_keymap_c};
-use crate::macros::{
-    MacroAction, buffer_from_bytes, deserialize_all_macros, macro_actions_to_value, vial_gui_macro_value,
-};
+use crate::macros::{MacroAction, buffer_from_bytes, deserialize_all_macros, macro_actions_to_value};
 use crate::vil_compat::{VialGuiError, VilExportContext, vil_to_vial_gui_json};
 use crate::vil_file::{VILFILE_CURRENT_VERSION, VilFile};
 use crate::vil_macros::numbers;
@@ -202,7 +200,7 @@ impl KeyboardData {
             encoder_count: f64::from(self.encoder_count),
             vial_protocol: self.vial_protocol,
             via_protocol: self.via_protocol,
-            macro_actions: self.macro_json(table, vial_gui_macro_value),
+            macro_actions: self.macro_json(table, macro_actions_to_value),
         };
         vil_to_vial_gui_json(&self.serialize(table), &context, table)
     }

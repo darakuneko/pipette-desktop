@@ -15,7 +15,7 @@ import {
   isValidVialProtocol,
 } from '../../src/shared/favorite-data'
 import {
-  mergeDefined, newSettingsBase, parsePipetteSettings, settingsToSave,
+  isValidPrefs, mergeDefined, newSettingsBase, parsePipetteSettings, settingsToSave,
 } from '../../src/shared/pipette-settings-normalize'
 import { validateIpcPrefs } from '../../src/renderer/hooks/device-prefs-validate'
 import {
@@ -309,6 +309,61 @@ function settingsInputs(): unknown[] {
   return inputs
 }
 
+/** Whether the TypeScript accepts a file that has `fields` beside the two it
+ *  must have. */
+const accepts = (fields: Record<string, unknown>): boolean =>
+  isValidPrefs({ keyboardLayout: 'q', autoAdvance: true, ...fields })
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The properties whose value the TypeScript judges property by property. */
+const SECTIONS = /^analyze(\.(filters|compareFilters)(\.(heatmap|wpm|interval|activity(\.calendar)?|layer|ergonomics|bigrams|layoutComparison))?)?$/
+
+/** What can be read of `object` at `path`: what `isValidPrefs` accepts when it
+ *  is there alone, and of a section it refuses, the same for its properties. A
+ *  layer name that is no text reads as an empty one. */
+function readable(object: Record<string, unknown>, path: string[] = []): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(object)) {
+    const here = [...path, key]
+    const alone = here.reduceRight<unknown>((inner, part) => ({ [part]: inner }), value) as Record<string, unknown>
+    if (accepts(alone)) out[key] = value
+    else if (SECTIONS.test(here.join('.')) && isObject(value)) out[key] = readable(value, here)
+    else if (here.join('.') === 'layerNames' && Array.isArray(value)) {
+      out[key] = value.map((name) => typeof name === 'string' ? name : '')
+    }
+  }
+  return out
+}
+
+/** A file with a value this version does not know in each section, and
+ *  properties it does not know at each level. */
+function oddSettings(): unknown {
+  const filters = {
+    deviceScopes: ['own', 'all'], appScopes: ['a', 1], filterDimension: 'window',
+    heatmap: { selectedLayers: [0], normalization: 'zScore', mode: 'count', later: 1 },
+    wpm: { viewMode: 'byFinger', minActiveMs: 5 }, interval: { unit: 'min' },
+    activity: { metric: 'errors', calendar: { monthsToShow: 2, endMonthIso: '2026-12', later: 2 } },
+    layer: { baseLayer: -1 }, ergonomics: { period: 'year' }, bigrams: { gram: 4, topLimit: 3 },
+    layoutComparison: { sourceLayoutId: 7 }, later: { a: [1] },
+  }
+  return {
+    _rev: 2, keyboardLayout: 'dvorak', autoAdvance: 'yes', layerPanelOpen: false, basicViewType: 'abnt',
+    splitKeyMode: 'thirds', quickSelect: 1, keymapScale: 3, keyEditorZoom: 20,
+    layerNames: ['Base', 5, 'Fn'], typingTestResults: { a: 1 }, typingTestConfig: [1],
+    typingTestViewOnlyWindowSize: { width: 'w', height: 1 }, typingSyncSpanDays: 14, viewMode: 'split',
+    analyze: {
+      fingerAssignments: { '0,0': 'sixth' }, goalDays: 0, goalKeystrokes: 100,
+      goalHistory: [{ days: 1, keystrokes: 1, effectiveFrom: 'never' }],
+      filters, compareFilters: { heatmap: { aggregateMode: 'word' } }, showBenchmark: 'no', later: true,
+    },
+    viewMatrix: { x: { row: 0, col: 0 } }, layerHoverPreviewDelayMs: '1', keycodeTabOrder: ['a', 2],
+    laterFeature: { nested: [null, 1.5] },
+    _updatedAt: '2025-01-01T00:00:00.000Z',
+  }
+}
+
 function settingsCases(): unknown {
   const defaults = ['qwerty-default', false, false, 'jis', 'flat', true] as const
   const inputs = settingsInputs()
@@ -318,18 +373,27 @@ function settingsCases(): unknown {
     { _rev: 1, keyboardLayout: 'x', autoAdvance: false },
   ]
   const bases = [inputs[5], inputs[6], { keyboardLayout: 'q', autoAdvance: false }]
+  // The crate reads any object, field by field; what the TypeScript makes of
+  // the readable fields is what it must come to.
+  const prefsOf = (data: unknown): unknown => validateIpcPrefs(
+    data as never, ...(defaults as never as Parameters<typeof validateIpcPrefs> extends [unknown, ...infer R] ? R : never))
+  const inputCase = (input: unknown): Record<string, unknown> => {
+    const text = JSON.stringify(input)
+    const settings = parsePipetteSettings(text)
+    const data: unknown = JSON.parse(text)
+    const read = isObject(data) ? readable(data) : null
+    return {
+      text,
+      normalized: settings && JSON.stringify(settings),
+      saved: settings && JSON.stringify(settingsToSave(settings)),
+      readable: read && JSON.stringify(read),
+      prefs: read && prefsOf({ keyboardLayout: defaults[0], autoAdvance: defaults[1], ...read }),
+    }
+  }
   return {
     defaults,
-    inputs: inputs.map((input) => {
-      const text = JSON.stringify(input)
-      const settings = parsePipetteSettings(text)
-      return {
-        text,
-        normalized: settings && JSON.stringify(settings),
-        saved: settings && JSON.stringify(settingsToSave(settings)),
-        prefs: validateIpcPrefs(JSON.parse(text) as never, ...(defaults as never as Parameters<typeof validateIpcPrefs> extends [unknown, ...infer R] ? R : never)),
-      }
-    }),
+    inputs: inputs.map(inputCase),
+    odd: inputCase(oddSettings()),
     merges: bases.flatMap((b) => patches.map((patch) => {
       const base = JSON.stringify(b)
       const merged = mergeDefined(parsePipetteSettings(base)!, patch as PipetteSettingsPatch)

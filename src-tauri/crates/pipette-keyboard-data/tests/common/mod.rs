@@ -8,7 +8,6 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use pipette_js_json::{JsString, Object, Value};
-use pipette_keyboard_data::vial_gui_names::vial_gui_name;
 use pipette_keyboard_data::{KeyboardData, MacroAction};
 use pipette_keycodes::{CustomKeycode, KeyboardContext, KeycodeTable};
 
@@ -257,56 +256,6 @@ pub fn assert_text(actual: &str, expected: &str, context: &str) {
 }
 
 // --- Stated differences from the recordings ---
-
-/// A `.vil` text of the TypeScript as this build writes it: a name vial-gui
-/// does not read back is written in hexadecimal, where the TypeScript writes
-/// the name and vial-gui reads KC_NO.
-pub fn with_vial_gui_names(recorded: &str, table: &KeycodeTable) -> String {
-    let hex: std::collections::HashMap<String, String> = (0..=0xffff)
-        .map(|code| (table.serialize(code), vial_gui_name(code, table)))
-        .filter(|(name, written)| name != written)
-        .collect();
-    let mut out = String::new();
-    // The texts between quotes; a quote behind a backslash is not one.
-    let (mut from, mut open, mut escaped) = (0, None, false);
-    for (at, c) in recorded.char_indices() {
-        match (c, open) {
-            _ if escaped => escaped = false,
-            ('\\', Some(_)) => escaped = true,
-            ('"', None) => open = Some(at + 1),
-            ('"', Some(start)) => {
-                if let Some(written) = hex.get(&recorded[start..at]) {
-                    out.push_str(&recorded[from..start]);
-                    out.push_str(written);
-                    from = at;
-                }
-                open = None;
-            }
-            _ => {}
-        }
-    }
-    out.push_str(&recorded[from..]);
-    out
-}
-
-/// The `qmkSettings` of a vial-gui file as this build reads them: every value
-/// has the bytes of its setting, where the TypeScript drops the zeros above
-/// the last bit set and writes fewer bytes than the setting has.
-pub fn with_padded_settings(file: &Value) -> Value {
-    let mut file = file.as_object().unwrap().clone();
-    let settings = file.get("qmkSettings").and_then(Value::as_object).cloned().unwrap_or_default();
-    let padded = settings.iter().map(|(qsid, value)| {
-        let mut bytes = list(value).to_vec();
-        if !bytes.is_empty() {
-            let id: f64 = qsid.to_string_lossy().parse().unwrap_or(f64::NAN);
-            let width = pipette_vial::qmk_setting_width(id as u16);
-            bytes.resize(bytes.len().max(width), Value::Number(0.0));
-        }
-        (qsid.clone(), Value::Array(bytes))
-    });
-    file.insert("qmkSettings", Value::Object(padded.collect()));
-    Value::Object(file)
-}
 
 /// A `.vil` text of the TypeScript as this build writes it: a 4-byte setting
 /// with its top bit set is written unsigned, where the TypeScript writes the

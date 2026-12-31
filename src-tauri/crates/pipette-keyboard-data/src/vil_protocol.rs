@@ -31,7 +31,7 @@ pub fn table_for_file(vil: &VilFile, table: &KeycodeTable) -> KeycodeTable {
 
 /// The number of `code` of protocol `from` in protocol `to`, or `None` when
 /// `to` lacks the key.
-fn converted(code: i64, from: i32, to: i32) -> Option<i64> {
+pub(crate) fn converted(code: i64, from: i32, to: i32) -> Option<i64> {
     let new = convert_keycode(code, from, to);
     (new != 0 || code == 0).then_some(new)
 }

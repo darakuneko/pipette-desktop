@@ -13,11 +13,14 @@ pub struct LayoutFile {
     pub lost: Vec<Skipped>,
     /// Places the file does not mention although `file` holds a value there.
     pub unmentioned: Vec<Place>,
+    /// Macros taken without the text characters a macro cannot type. The user
+    /// is to confirm these before the file is applied.
+    pub text_left_out: Vec<usize>,
 }
 
 impl From<VilFile> for LayoutFile {
     /// A file taken as it is: a snapshot or a backup.
     fn from(file: VilFile) -> Self {
-        Self { file, lost: Vec::new(), unmentioned: Vec::new() }
+        Self { file, lost: Vec::new(), unmentioned: Vec::new(), text_left_out: Vec::new() }
     }
 }

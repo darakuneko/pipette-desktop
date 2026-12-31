@@ -24,7 +24,8 @@ import { serializeForCExport } from '../../src/shared/keycodes/keycodes'
 import { isKnownVialProtocol } from '../../src/shared/keycodes/convert-keycode'
 import { generateKeymapC } from '../../src/shared/keymap-export'
 import { deserializeMacro, macroActionsToJson, splitMacroBuffer } from '../../src/shared/macro'
-import { vilToVialGuiJson } from '../../src/shared/vil-compat'
+import { isVialGuiFile, vilToVialGuiJson } from '../../src/shared/vil-compat'
+import { withoutInvalidMacroText } from '../../src/shared/vial-gui-dialect'
 import { deriveLayerCount, isVilFile, isVilFileV1 } from '../../src/shared/vil-file'
 import { withKeycodesOf } from '../../src/shared/vil-protocol'
 import type { KeyboardDefinition, VilFile } from '../../src/shared/types/protocol'
@@ -252,6 +253,27 @@ interface Made {
   states: { name: string; pipette: string; vil: string }[]
 }
 
+/** A vial-gui file of a `vialProtocol` keyboard that names keys by their
+ *  numbers: MO(1), a macro key, a plain key and a fourth one, which for
+ *  protocol 6 is QK_REPEAT_KEY, a key protocol 5 lacks. */
+function hexFiles(vialProtocol: number, name: string): Record<string, unknown> {
+  const [layerKey, macroKey, plain, onlyHere] = vialProtocol === 6
+    ? ['0x5221', '0x7700', '0x4', '0x7c79']
+    : ['0x5101', '0x5f12', '0x04', '0x5c02']
+  return {
+    [name]: {
+      version: 1, uid: 1, vial_protocol: vialProtocol, via_protocol: 9,
+      layout: [[[layerKey, macroKey, plain, onlyHere, 'KC_B', -1]]],
+      encoder_layout: [[[layerKey, onlyHere]]],
+      tap_dance: [[layerKey, plain, macroKey, 'KC_A', 200], [onlyHere, plain, plain, plain, 150]],
+      combo: [[plain, layerKey, 'KC_NO', 'KC_NO', macroKey]],
+      key_override: [{ trigger: layerKey, replacement: plain, layers: 1, trigger_mods: 0, negative_mod_mask: 0, suppressed_mods: 0, options: 128 }],
+      alt_repeat_key: [{ keycode: plain, alt_keycode: layerKey, allowed_mods: 0, options: 8 }],
+      macro: [[['tap', layerKey, plain], ['text', 'x']], [['down', onlyHere]], [['up', macroKey]]],
+    },
+  }
+}
+
 /** A file of an older build, or a broken one. */
 function otherFiles(): { name: string; text: string }[] {
   const state = virtualState()
@@ -307,10 +329,22 @@ function otherFiles(): { name: string; text: string }[] {
     guiBadKeycode: { version: 1, uid: 1, layout: [[[70000]]] },
     guiShortTapDance: { version: 1, uid: 1, layout: [], tap_dance: [['KC_A']] },
     guiNoVersion: { uid: 1, layout: [] },
+    ...hexFiles(PROTOCOL === 6 ? 5 : 6, 'guiHexOther'),
+    ...hexFiles(PROTOCOL, 'guiHexSame'),
+    guiMacroTyped: {
+      version: 1, uid: 1, layout: [], vial_protocol: PROTOCOL,
+      macro: [[['text', 'é!'], ['tap', 'KC_A']], [['text', 'あ😀']], [['text', 'ok']], [['text', 'a\tb'], ['delay', 5], ['text', '']]],
+    },
+    guiSettingValues: {
+      version: 1, uid: 1, layout: [],
+      settings: { 1: -1, 2: 1.5, 5: 'x', 6: 300, 7: 150, 9: 70000, 21: -2147483648 },
+    },
   }
   const gpk = readFileSync(join(ROOT, 'src/renderer/hooks/__tests__/fixtures/bento-max.vil'), 'utf8')
   const pretty = JSON.stringify(good, null, 2)
   return [
+    // Snapshots exist that hold only as many bytes as a number needs.
+    { name: 'v2ShortSettings', text: JSON.stringify({ ...v2, qmkSettings: { 7: [150], 2: [200, 0], 21: [1], 99: [3] } }) },
     ...Object.entries({ ...files, ...vialGui }).map(([name, v]) => ({ name, text: JSON.stringify(v) })),
     { name: 'bento', text: gpk },
     { name: 'empty', text: '' },
@@ -320,6 +354,18 @@ function otherFiles(): { name: string; text: string }[] {
     { name: 'bom', text: `\ufeff${pretty}` },
     { name: 'trailing', text: `${pretty}x` },
   ]
+}
+
+/** The macros the import of a vial-gui file asks about: those with text a
+ *  macro cannot type. */
+function askedMacros(text: string): number[] | undefined {
+  try {
+    const data = JSON.parse(text) as Record<string, unknown>
+    if (isVilFile(data) || !isVialGuiFile(data)) return undefined
+    return withoutInvalidMacroText((data.macro as unknown[][]) ?? []).changed
+  } catch {
+    return undefined
+  }
 }
 
 async function load(text: string): Promise<VilFile | null> {
@@ -403,6 +449,7 @@ async function open(): Promise<unknown> {
       // The text of a made file is in its files fixture.
       ...(file.from ? { from: file.from, state: file.state, field: file.field } : { text: file.text }),
       loaded: vil ? JSON.stringify(vil) : null,
+      asked: (vil && askedMacros(file.text)) ?? [],
     }
     if (vil) entry.apply = await apply(vil, current)
     if (file.field !== 'vil') toOpen.push({ entry, text: file.text })

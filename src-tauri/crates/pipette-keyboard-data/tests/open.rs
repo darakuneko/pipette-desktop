@@ -6,20 +6,20 @@
 // The recordings are what the TypeScript does. Where this build differs on
 // purpose, the difference is stated here:
 //
-// - The state starts from the keyboard's and takes from the file only what the
-//   keyboard has. The TypeScript replaces whole parts of the state with the
-//   file's.
-// - A place listed in `stated_skips` is not written; the TypeScript writes it.
-// - -1 and a vial-gui file without `layout_options` mean the file does not say,
-//   where the TypeScript writes 0xffff or 0.
-// - The macro buffer written is the whole buffer, the file's macros first and
-//   empty ones after them; the TypeScript writes the file's numbers. A buffer
-//   without its final 0 leaves the macros out; the TypeScript writes it.
-// - A negative 4-byte setting of a `.vil` file is the value of its bits; the
-//   TypeScript reads it as nothing.
+// - A place listed in `stated_skips` is left out and reported. The TypeScript
+//   writes KC_NO or the number as it is there, or writes nothing and says
+//   nothing.
+// - Layout options of -1, and a vial-gui file without `layout_options`, mean
+//   the file does not say; the TypeScript writes 0xffff or 0.
+// - A macro buffer that is full without its final 0 leaves the macros out; the
+//   TypeScript refuses the file.
+// - A QMK setting that is no list of bytes is left out; the TypeScript gives up
+//   on the file.
 // - A rollback writes back only the places written (tested against the virtual
 //   keyboard in device.rs); the TypeScript writes its whole state.
 // - `guiWideMacro` is read, its macro left out; the TypeScript refuses it.
+// - The macros of a `.pipette` file written without the text they cannot type
+//   are named for a confirmation; the TypeScript asks for a vial-gui file only.
 
 #![allow(clippy::unwrap_used)]
 
@@ -34,7 +34,7 @@ use pipette_js_json::Value;
 use pipette_keyboard_data::macros::split_macro_buffer;
 use pipette_keyboard_data::vil_compat::uid_differs;
 use pipette_keyboard_data::{
-    ApplyPlan, DeviceWrite, KeyboardData, LayoutFile, Place, SkipReason, VilFile, load_pipette_file,
+    ApplyPlan, DeviceWrite, KeyboardData, LayoutFile, Place, SkipReason, Skipped, VilFile, load_pipette_file,
     needs_unlock, plan_apply_vil_file, read_layout_file,
 };
 use pipette_keycodes::KeycodeTable;
@@ -52,65 +52,34 @@ fn resolve_state(pool: &[Value], places: &Value) -> Value {
     Value::Object(state.collect())
 }
 
-/// The place a recorded call writes, and whether it is one the file does not
-/// name: it writes -1, or its position is no number (`null` as recorded), where
-/// the TypeScript writes position 0.
-fn place_of(call: &Value) -> (Place, bool) {
+/// The place a recorded call writes.
+fn place_of(call: &Value) -> Place {
     let args = list(at(call, "args"));
     let n = |i: usize| number(&args[i]) as u32;
-    let nameless = matches!(text(at(call, "method")).as_str(), "setKeycode" | "setEncoder")
-        && args[..3].contains(&Value::Null);
-    if nameless {
-        return (Place::LayoutOptions, true);
-    }
     let index = |i: usize| number(&args[i]) as usize;
-    let absent = |i: usize| args[i] == Value::Number(-1.0);
     match text(at(call, "method")).as_str() {
-        "setKeycode" => (Place::Key { layer: n(0), row: n(1), col: n(2) }, absent(3)),
-        "setEncoder" => (Place::Encoder { layer: n(0), index: n(1), direction: n(2) }, absent(3)),
-        "setMacroBuffer" => (Place::MacroBuffer, false),
-        "setLayoutOptions" => (Place::LayoutOptions, false),
-        "setTapDance" => (Place::TapDance { index: index(0) }, false),
-        "setCombo" => (Place::Combo { index: index(0) }, false),
-        "setKeyOverride" => (Place::KeyOverride { index: index(0) }, false),
-        "setAltRepeatKey" => (Place::AltRepeatKey { index: index(0) }, false),
-        "qmkSettingsSet" => (Place::QmkSetting { qsid: number(&args[0]) as u16 }, false),
+        "setKeycode" => Place::Key { layer: n(0), row: n(1), col: n(2) },
+        "setEncoder" => Place::Encoder { layer: n(0), index: n(1), direction: n(2) },
+        "setMacroBuffer" => Place::MacroBuffer,
+        "setLayoutOptions" => Place::LayoutOptions,
+        "setTapDance" => Place::TapDance { index: index(0) },
+        "setCombo" => Place::Combo { index: index(0) },
+        "setKeyOverride" => Place::KeyOverride { index: index(0) },
+        "setAltRepeatKey" => Place::AltRepeatKey { index: index(0) },
+        "qmkSettingsSet" => Place::QmkSetting { qsid: number(&args[0]) as u16 },
         other => panic!("{other}"),
     }
 }
 
-/// The settings a vial-gui file holds as negative numbers, with the bytes of
-/// their bits.
-fn negative_settings(source: &str) -> Vec<(u16, Vec<u8>)> {
-    let Ok(file) = pipette_js_json::parse(source) else { return Vec::new() };
-    let settings = has(&file, "settings").and_then(Value::as_object).cloned().unwrap_or_default();
-    settings
-        .iter()
-        .filter_map(|(qsid, value)| match value {
-            Value::Number(n) if *n < 0.0 && has(&file, "layout").is_some() => {
-                let bytes = (*n as i32).to_le_bytes().to_vec();
-                Some((qsid.to_string_lossy().parse().unwrap(), bytes))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
 /// The reports of the recorded calls this build makes too.
-fn recorded_packets(calls: &[Value], left_out: &[Place], negative: &[(u16, Vec<u8>)]) -> Vec<String> {
+fn recorded_packets(calls: &[Value], left_out: &[Place]) -> Vec<String> {
     calls
         .iter()
         .filter(|call| {
-            let (place, absent) = place_of(call);
-            !absent && place != Place::MacroBuffer && !left_out.contains(&place)
+            let place = place_of(call);
+            place != Place::MacroBuffer && !left_out.contains(&place)
         })
-        .flat_map(|call| {
-            let own = negative.iter().find(|(qsid, _)| place_of(call).0 == Place::QmkSetting { qsid: *qsid });
-            match own {
-                Some((qsid, data)) => packets(&[DeviceWrite::QmkSetting { qsid: *qsid, data: data.clone() }]),
-                None => list(at(call, "packets")).iter().map(text).collect(),
-            }
-        })
+        .flat_map(|call| list(at(call, "packets")).iter().map(text))
         .collect()
 }
 
@@ -212,16 +181,9 @@ fn merged(current: &KeyboardData, theirs: &Value, left_out: &[Place], plan: &App
     Value::Object(state)
 }
 
-/// `value` with the bytes of `negative` in its settings property `key`.
-fn with_settings(value: Value, key: &str, negative: &[(u16, Vec<u8>)]) -> Value {
-    let mut settings = at(&value, key).as_object().unwrap().clone();
-    for (qsid, bytes) in negative {
-        let bytes: Vec<f64> = bytes.iter().map(|&b| f64::from(b)).collect();
-        settings.insert(qsid.to_string(), numbers(&bytes));
-    }
-    let mut whole = value.as_object().unwrap().clone();
-    whole.insert(key, Value::Object(settings));
-    Value::Object(whole)
+/// Whether the TypeScript refused the file for the size of its macros.
+fn too_large(result: &Value) -> bool {
+    has(result, "ok").and_then(|ok| has(ok, "reason")).is_some_and(|r| *r == js_text("macrosTooLarge"))
 }
 
 struct Checked {
@@ -236,21 +198,25 @@ fn check_apply(
     pool: &[Value],
     recorded: &Value,
     context: &str,
-    // For a vial-gui file, the settings it holds as negative numbers.
-    vial_gui: Option<&[(u16, Vec<u8>)]>,
 ) -> Checked {
-    let negative = vial_gui.unwrap_or_default();
     let result = at(recorded, "result");
     let calls: Vec<Value> = list(at(recorded, "calls")).iter().map(|c| resolve(pool, c).clone()).collect();
     assert_eq!(needs_unlock(current), flag(at(recorded, "needsUnlock")), "{context}: unlock");
     let plan = match plan_apply_vil_file(source, current, table) {
         Ok(plan) => plan,
         Err(error) => {
-            assert!(has(result, "error").is_some(), "{context}: {error}");
+            assert!(has(result, "error").is_some() || too_large(result), "{context}: {error}");
             assert!(calls.is_empty(), "{context}");
             return Checked { skipped: Vec::new() };
         }
     };
+    if has(result, "error").is_some() {
+        // The TypeScript gives up on a QMK setting that is no list of bytes;
+        // here only that setting stays as it is.
+        assert!(context.starts_with("qmkNotArray "), "{context}");
+        let skipped = plan.skipped.into_iter().map(|s| (s.place, s.reason)).collect();
+        return Checked { skipped };
+    }
     let ok = at(result, "ok");
     let mut left_out: Vec<Place> = plan.skipped.iter().map(|s| s.place.clone()).collect();
     left_out.extend(source.unmentioned.iter().cloned());
@@ -264,14 +230,20 @@ fn check_apply(
     assert_eq!(plan.layer_names.is_some(), named, "{context}: layer names");
     assert_eq!(plan.writes.len(), plan.rollback.len(), "{context}");
 
-    if !flag(at(ok, "ok")) {
+    if too_large(result) {
+        // The TypeScript refuses a buffer that is full without a final 0;
+        // here only the macros stay as they are.
+        assert!(calls.is_empty(), "{context}");
+        let unterminated = Skipped::new(Place::MacroBuffer, SkipReason::Unterminated);
+        assert!(plan.skipped.contains(&unterminated), "{context}: {:?}", plan.skipped);
+    } else if !flag(at(ok, "ok")) {
         // The TypeScript stopped at the failed call.
         let failed = calls.iter().position(|c| has(c, "failed").is_some()).unwrap();
-        let sent = recorded_packets(&calls[..failed], &left_out, negative);
+        let sent = recorded_packets(&calls[..failed], &left_out);
         assert_eq!(packets(&plan.writes)[..sent.len()], sent, "{context}: writes");
     } else {
-        assert_eq!(packets(&plan.writes), recorded_packets(&calls, &left_out, negative), "{context}: writes");
-        let macros = calls.iter().find(|c| place_of(c).0 == Place::MacroBuffer);
+        assert_eq!(packets(&plan.writes), recorded_packets(&calls, &left_out), "{context}: writes");
+        let macros = calls.iter().find(|c| place_of(c) == Place::MacroBuffer);
         if left_out.contains(&Place::MacroBuffer) {
             assert_eq!(macro_bytes(&plan.writes), None, "{context}: macros");
         } else if let Some(call) = macros {
@@ -279,18 +251,7 @@ fn check_apply(
             let expected = whole_buffer(&numbers, current, &left_out);
             assert_eq!(macro_bytes(&plan.writes), Some(&expected), "{context}: macros");
         }
-        let mut theirs = resolve_state(pool, at(recorded, "state"));
-        if vial_gui.is_some() {
-            // Stated difference: vial-gui's settings keep their width.
-            let settings = object(vec![("qmkSettings", at(&theirs, "qmkSettingsValues").clone())]);
-            let padded = at(&with_padded_settings(&settings), "qmkSettings").clone();
-            let mut whole = theirs.as_object().unwrap().clone();
-            whole.insert("qmkSettingsValues", padded);
-            theirs = Value::Object(whole);
-        }
-        if !negative.is_empty() {
-            theirs = with_settings(theirs, "qmkSettingsValues", negative);
-        }
+        let theirs = resolve_state(pool, at(recorded, "state"));
         let expected = merged(current, &theirs, &left_out, &plan);
         assert_same(&state_value(&plan.state), &expected, context);
     }
@@ -309,6 +270,7 @@ fn files_are_read_applied_and_opened_as_recorded() {
         let mut opened = 0;
         let mut applied = 0;
         let mut skips = Vec::new();
+        let mut typed = Vec::new();
         for case in list(at(&recorded, "cases")) {
             let file_name = text(at(case, "name"));
             let name = format!("{file_name} on {protocol}");
@@ -327,20 +289,19 @@ fn files_are_read_applied_and_opened_as_recorded() {
                 expected => {
                     let read = read.unwrap_or_else(|e| panic!("{name}: {e}"));
                     let expected = pipette_js_json::parse(&text(expected)).unwrap();
-                    // Stated difference: vial-gui's settings keep their width.
-                    let expected = if vial_gui { with_padded_settings(&expected) } else { expected };
-                    let negative = negative_settings(&source);
-                    let expected = with_settings(expected, "qmkSettings", &negative);
                     assert_text(&json(&read.file.to_value()), &json(&expected), &name);
-                    let checked = check_apply(
-                        &read,
-                        &current,
-                        &table,
-                        pool,
-                        at(case, "apply"),
-                        &name,
-                        vial_gui.then_some(&negative[..]),
-                    );
+                    let asked: Vec<usize> =
+                        list(at(case, "asked")).iter().map(|i| number(i) as usize).collect();
+                    // A macro that is left out whole is not one to confirm.
+                    let asked: Vec<usize> = asked
+                        .into_iter()
+                        .filter(|&index| read.lost.iter().all(|l| l.place != Place::Macro { index }))
+                        .collect();
+                    if vial_gui {
+                        assert_eq!(read.text_left_out, asked, "{name}: to confirm");
+                    }
+                    typed.extend(read.text_left_out.iter().map(|&index| (file_name.clone(), index)));
+                    let checked = check_apply(&read, &current, &table, pool, at(case, "apply"), &name);
                     skips.extend(checked.skipped.into_iter().map(|s| (file_name.clone(), s.0, s.1)));
                     applied += 1;
                 }
@@ -363,6 +324,7 @@ fn files_are_read_applied_and_opened_as_recorded() {
             }
         }
         assert!(applied > 30 && opened > 15, "{applied} applied, {opened} opened");
+        println!("to confirm on {protocol}: {typed:?}");
         let expected = stated_skips(protocol);
         for skip in &skips {
             if !expected.contains(skip) {
@@ -376,7 +338,7 @@ fn files_are_read_applied_and_opened_as_recorded() {
             let name = format!("{} on {protocol}", text(at(case, "name")));
             let current = state_from(at(case, "current"));
             let vil = VilFile::parse(&text(at(case, "vil"))).unwrap();
-            check_apply(&vil.into(), &current, &table, pool, at(case, "apply"), &name, None);
+            check_apply(&vil.into(), &current, &table, pool, at(case, "apply"), &name);
         }
     }
 }
@@ -390,31 +352,26 @@ fn stated_skips(protocol: i32) -> Vec<(String, Place, SkipReason)> {
     for name in ["rich-5", "rich-6", "parsed-5", "parsed-6"] {
         let (pipette, vil) = (format!("{name}.pipette"), format!("{name}.vil"));
         let (pipette, vil): (&str, &str) = (pipette.leak(), vil.leak());
-        // Text outside ASCII that only the editor's macros hold.
-        if name.starts_with("parsed") {
-            skips.push((vil, macros(0), Macro));
-        }
         if protocol == 5 {
-            // PDF(1) and SH_T(KC_A) have no number in protocol 5; a protocol
-            // 6 file converted to 5 keeps SH_T's.
-            skips.push((vil, key(1, 1, 3), NoSuchKeycode));
+            // PDF(1) has no number in protocol 5. A protocol 5 file names
+            // SH_MOFF by a stand-in; a protocol 6 file holds its number,
+            // which the firmware of every protocol shares.
             skips.push((vil, key(1, 1, 6), NoSuchKeycode));
             skips.push((pipette, key(1, 1, 6), NoSuchKeycode));
             if name.ends_with('5') {
+                skips.push((vil, key(1, 1, 3), NoSuchKeycode));
                 skips.push((pipette, key(1, 1, 3), NoSuchKeycode));
             }
         }
     }
-    // Macros with bytes outside ASCII, when the file is read by name or
-    // converted to the other protocol.
-    for name in ["full-5.vil", "full-6.vil"] {
-        skips.extend([(name, macros(0), Macro), (name, macros(3), Macro)]);
-    }
+    // Macros with bytes outside ASCII, when the file is converted to the other
+    // protocol.
     if protocol == 5 {
         skips.extend([("full-6.pipette", macros(0), Macro), ("full-6.pipette", macros(3), Macro)]);
     } else {
         // Macro 1 has a number that is no key of protocol 6.
         skips.extend([0, 1, 3].map(|i| ("full-5.pipette", macros(i), Macro)));
+        skips.push(("full-5.vil", macros(1), Macro));
     }
     // The buffer of the full files has no final 0 on the protocol they were
     // made on.
@@ -441,7 +398,26 @@ fn stated_skips(protocol: i32) -> Vec<(String, Place, SkipReason)> {
         ("v5StandIns", encoder(0), NotOnKeyboard),
         ("v5StandIns", encoder(1), NotOnKeyboard),
         ("guiPlain", macros(1), Macro),
+        ("v2ShortSettings", Place::QmkSetting { qsid: 99 }, NotOnKeyboard),
+        ("guiHexOther", encoder(0), NotOnKeyboard),
+        ("guiHexSame", encoder(0), NotOnKeyboard),
+        ("guiHexSame", encoder(1), NotOnKeyboard),
     ]);
+    // QK_REPEAT_KEY, written by number, has no number in protocol 5.
+    if protocol == 5 {
+        skips.extend([
+            ("guiHexOther", key(0, 0, 3), NoSuchKeycode),
+            ("guiHexOther", encoder(1), NoSuchKeycode),
+            ("guiHexOther", Place::TapDance { index: 1 }, NoSuchKeycode),
+            ("guiHexOther", macros(1), Macro),
+        ]);
+    } else {
+        skips.push(("guiHexOther", encoder(1), NotOnKeyboard));
+    }
+    // Values their setting cannot hold.
+    for qsid in [1, 2, 5, 9] {
+        skips.push(("guiSettingValues", Place::QmkSetting { qsid }, InvalidValue));
+    }
     if protocol == 5 {
         skips.push(("v5StandIns", key(0, 0, 0), NoSuchKeycode));
         skips.push(("v5StandIns", Place::TapDance { index: 0 }, NoSuchKeycode));

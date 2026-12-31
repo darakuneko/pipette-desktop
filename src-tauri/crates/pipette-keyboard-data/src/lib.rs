@@ -18,7 +18,6 @@
 //!
 //! [`KeycodeTable`]: pipette_keycodes::KeycodeTable
 
-pub mod analyze_filters;
 pub mod apply;
 pub mod csv_export;
 pub mod device_prefs;
@@ -37,6 +36,7 @@ pub mod pipette_settings;
 pub mod qmk_settings;
 pub mod read_layout;
 pub mod snapshot_filename;
+mod vial_gui_dialect;
 pub mod vial_gui_names;
 pub mod vil_compat;
 pub mod vil_file;
@@ -54,6 +54,6 @@ pub use load_file::{
     LoadFileError, LoadedFile, keymap_c_table_for_file, load_pipette_file, vial_gui_table_for_file,
 };
 pub use macros::MacroAction;
-pub use pipette_settings::PipetteSettings;
+pub use pipette_settings::{InvalidSettings, PipetteSettings, patch_settings_text};
 pub use read_layout::{LayoutFileError, read_layout_file};
 pub use vil_file::{VILFILE_CURRENT_VERSION, VilFile, VilParseError};

@@ -285,7 +285,7 @@ fn vial_gui_files() {
                 None => assert!(result.is_err(), "{context}"),
                 Some(expected) => {
                     let result = result.unwrap_or_else(|e| panic!("{context}: {e}"));
-                    let expected = with_padded_settings(&parse_lossy(&text(expected)));
+                    let expected = parse_lossy(&text(expected));
                     assert_text(&json(&result.to_value()), &json(&expected), &context);
                 }
             }
@@ -306,17 +306,10 @@ fn vial_gui_files() {
             let result = vil_to_vial_gui_json(&file_of(&vil), &export, &table);
             let expected = at(case, "result");
             match has(expected, "ok") {
-                // The TypeScript writes a made-up name for a keycode field
-                // that is missing; here the export fails.
-                Some(expected) if text(expected).contains("LM0(") => assert!(result.is_err(), "{vil}"),
                 Some(expected) => {
                     let result = result.unwrap_or_else(|e| panic!("{vil}: {e}"));
                     // The recorded macros are those the context gives.
-                    assert_text(
-                        &result,
-                        &with_unsigned_settings(&with_vial_gui_names(&text(expected), &table)),
-                        &vil,
-                    );
+                    assert_text(&result, &with_unsigned_settings(&text(expected)), &vil);
                 }
                 None => assert!(result.is_err(), "{vil}"),
             }

@@ -10,7 +10,6 @@ use pipette_js_json::{JsString, Value};
 use pipette_keycodes::{KeycodeTable, is_macro_keycode_number};
 
 use crate::js;
-use crate::vial_gui_names::vial_gui_name;
 
 const SS_QMK_PREFIX: f64 = 1.0;
 const SS_TAP_CODE: f64 = 1.0;
@@ -357,11 +356,6 @@ fn actions_value(actions: &[MacroAction], name: impl Fn(i64) -> String) -> Value
 /// The actions as macro JSON with the keycode names of `table`.
 pub fn macro_actions_to_value(actions: &[MacroAction], table: &KeycodeTable) -> Value {
     actions_value(actions, |code| table.serialize(code))
-}
-
-/// The actions as a vial-gui file holds them, with names vial-gui reads.
-pub fn vial_gui_macro_value(actions: &[MacroAction], table: &KeycodeTable) -> Value {
-    actions_value(actions, |code| vial_gui_name(code, table))
 }
 
 /// The compact JSON text of [`macro_actions_to_value`].

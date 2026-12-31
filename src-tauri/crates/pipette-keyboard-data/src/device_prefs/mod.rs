@@ -8,7 +8,7 @@ mod typing_test;
 use pipette_js_json::{JsString, Object, Value};
 
 use crate::js;
-use crate::pipette_settings::{VIEW_MODES, is_comparison_baselines};
+use crate::pipette_settings::{VIEW_MODES, is_comparison_baselines, readable_settings};
 
 /// The app-wide values a keyboard without its own setting takes.
 #[derive(Clone, Debug, PartialEq)]
@@ -55,7 +55,6 @@ pub struct ValidatedPrefs {
     pub typing_record_enabled: bool,
     pub view_mode: &'static str,
     pub key_editor_zoom: Option<f64>,
-    /// As the file has it; the store's rules check it.
     pub view_matrix: Option<Value>,
     pub view_matrix_wires: bool,
     pub layer_hover_preview: bool,
@@ -147,16 +146,14 @@ fn window_size(raw: Option<&Value>) -> Option<(f64, f64)> {
 }
 
 /// The settings of a keyboard from its file's object, or `None` when there is
-/// none with a layout or an auto advance value.
+/// no object. A field the file does not have, or one that does not follow its
+/// rule, takes its default.
 pub fn validate_ipc_prefs(data: Option<&Value>, defaults: &DevicePrefsDefaults) -> Option<ValidatedPrefs> {
-    let data = data.filter(|d| d.is_truthy())?;
-    let get = |key: &str| js::property(Some(data), key);
+    let data = readable_settings(data?)?;
+    let get = |key: &str| js::property(Some(&data), key);
     let boolean = |key: &str| js::boolean(get(key));
     let layout = js::string(get("keyboardLayout")).filter(|s| !s.is_empty()).cloned();
     let auto_advance = boolean("autoAdvance");
-    if layout.is_none() && auto_advance.is_none() {
-        return None;
-    }
 
     let one_of = |key: &str, options: &[&str]| {
         js::string(get(key)).and_then(|s| s.as_str()).filter(|s| options.contains(s)).map(str::to_owned)
