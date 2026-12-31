@@ -365,7 +365,7 @@ jobs:
       - name: Check what the programs need to start
         if: runner.os == 'Windows'
         run: >-
-          npx tsx scripts/pe-imports/cli.ts src-tauri/target/release/pipette.exe
+          pnpm exec tsx scripts/pe-imports/cli.ts src-tauri/target/release/pipette.exe
           src-tauri/target/release/pipette-mcp.exe
 
   # The status check the main branch requires. It runs whatever the jobs it

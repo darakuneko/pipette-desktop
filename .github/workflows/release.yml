@@ -273,7 +273,7 @@ jobs:
       - name: Check what the programs need to start
         if: runner.os == 'Windows'
         run: >-
-          npx tsx scripts/pe-imports/cli.ts "$CARGO_TARGET_DIR/release/pipette.exe"
+          pnpm exec tsx scripts/pe-imports/cli.ts "$CARGO_TARGET_DIR/release/pipette.exe"
           "$CARGO_TARGET_DIR/release/pipette-mcp.exe"
 
       # The list of the third-party software in the packages, which each
@@ -283,7 +283,7 @@ jobs:
       - name: List the third-party licences
         run: |
           (cd src-tauri && cargo fetch --locked)
-          npx tsx scripts/third-party-licenses/cli.ts
+          pnpm exec tsx scripts/third-party-licenses/cli.ts
 
       - name: Require the updater key
         if: startsWith(github.ref, 'refs/tags/')

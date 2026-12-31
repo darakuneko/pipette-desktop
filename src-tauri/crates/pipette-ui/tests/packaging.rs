@@ -75,7 +75,7 @@ fn the_windows_programs_link_the_c_runtime_and_are_checked_for_it() {
         assert!(
             build.contains("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static")
         );
-        let checked = build.find("npx tsx scripts/pe-imports/cli.ts").unwrap();
+        let checked = build.find("pnpm exec tsx scripts/pe-imports/cli.ts").unwrap();
         for program in ["release/pipette.exe", "release/pipette-mcp.exe"] {
             assert!(build[checked..].contains(program), "{program}");
         }
@@ -85,7 +85,7 @@ fn the_windows_programs_link_the_c_runtime_and_are_checked_for_it() {
 #[test]
 fn the_release_writes_the_list_before_it_packs() {
     let build = job(RELEASE, "build", "build-tauri");
-    let listed = build.find("npx tsx scripts/third-party-licenses/cli.ts").unwrap();
+    let listed = build.find("pnpm exec tsx scripts/third-party-licenses/cli.ts").unwrap();
     for packs in ["pnpm exec tauri bundle --ci", "run: bash scripts/package-appimage.sh"] {
         assert!(listed < build.find(packs).unwrap(), "{packs}");
     }
