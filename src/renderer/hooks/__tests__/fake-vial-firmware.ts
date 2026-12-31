@@ -26,6 +26,8 @@ const LAYERS = 2
 export class FakeFirmware {
   unlocked = false
   inProgress = false
+  /** Pulled out: every report then fails. */
+  gone = false
   /** Whether the unlock keys are held. */
   holdingKeys = false
   private counter = UNLOCK_COUNTER_MAX
@@ -38,6 +40,7 @@ export class FakeFirmware {
   }
 
   exchange(report: Uint8Array): Uint8Array {
+    if (this.gone) throw new Error('HID device is not open')
     const [command, sub] = report
     const answer = new Uint8Array(32)
     if (this.inProgress && !(command === VIAL_PREFIX && IN_SEQUENCE_COMMANDS.includes(sub))) {

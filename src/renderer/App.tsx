@@ -205,6 +205,7 @@ export function App() {
     restoreEnabled: appConfig.config.restoreLastSession === true,
     devices: device.devices,
     connectedDevice: device.connectedDevice,
+    connecting: device.connecting,
     lastDevice: appConfig.config.lastDevice ?? null,
     connect: lifecycle.handleConnect,
   })

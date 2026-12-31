@@ -61,8 +61,11 @@ function openDialog() {
     missingKeyLabel: { missingName: null },
     decodedLayoutOptions: new Map(),
   } as unknown as ComponentProps<typeof AppModals>
-  render(<AppModals {...props} />)
-  return { setShowUnlockDialog }
+  const view = render(<AppModals {...props} />)
+  const closeFromOutside = () => view.rerender(
+    <AppModals {...props} editorUI={{ ...props.editorUI, showUnlockDialog: false }} />,
+  )
+  return { setShowUnlockDialog, setPollSuspended: props.device.setPollSuspended, closeFromOutside, view }
 }
 
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
@@ -92,4 +95,20 @@ describe('AppModals unlock dialog', () => {
     expect(firmware.keycode(0, 0)).toBe(KC_D)
     expect(firmware.inProgress).toBe(false)
   })
+
+  // A disconnect resets the UI or takes this view away without either of the
+  // dialog's own ways out; the device polls must start again then too.
+  it.each(['closed from outside', 'taken away with the view'] as const)(
+    'releases the device polls when the dialog is %s',
+    async (how) => {
+      const { setPollSuspended, closeFromOutside, view } = openDialog()
+      await advance(500)
+      expect(setPollSuspended).toHaveBeenLastCalledWith(true)
+
+      if (how === 'closed from outside') closeFromOutside()
+      else view.unmount()
+
+      expect(setPollSuspended).toHaveBeenLastCalledWith(false)
+    },
+  )
 })

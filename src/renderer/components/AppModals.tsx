@@ -69,6 +69,11 @@ export function AppModals({
     rejectPendingUnlock()
   }, [setPollSuspended, setShowUnlockDialog, setUnlockMacroWarning, rejectPendingUnlock])
 
+  // The dialog stops the device polls. However it closes, also when a
+  // disconnect resets the UI or takes this view away, they start again.
+  const unlockShown = editorUI.showUnlockDialog && !device.isDummy
+  useEffect(() => (unlockShown ? () => setPollSuspended(false) : undefined), [unlockShown, setPollSuspended])
+
   useEffect(() => {
     window.addEventListener(MCP_UNLOCK_CLOSE_EVENT, closeUnlockDialog)
     return () => window.removeEventListener(MCP_UNLOCK_CLOSE_EVENT, closeUnlockDialog)
@@ -76,8 +81,8 @@ export function AppModals({
 
   return (
     <>
-      <McpApprovalModal unlockDialogOpen={editorUI.showUnlockDialog && !device.isDummy} />
-      {editorUI.showUnlockDialog && !device.isDummy && (
+      <McpApprovalModal unlockDialogOpen={unlockShown} />
+      {unlockShown && (
         <UnlockDialog
           keys={keyboard.layout?.keys ?? []}
           unlockKeys={keyboard.unlockStatus.keys}

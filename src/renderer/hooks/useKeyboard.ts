@@ -81,14 +81,7 @@ export function useKeyboard() {
    *  reaches `stateRef` with the render that shows it. */
   const readKeymap = useCallback((): LiveKeymap => stateRef.current, [])
 
-  /** The unlock a connect has to wait for. */
-  const finishUnlock = useCallback((): Promise<void> => {
-    const unlocked = waitForUnlock()
-    requestUnlock()
-    return unlocked
-  }, [waitForUnlock, requestUnlock])
-
-  const { reload } = useKeyboardReload(setState, refs, finishUnlock)
+  const { reload, cancelReload } = useKeyboardReload(setState, refs, requestUnlock)
   const { loadDummy, loadPipetteFile } = useKeyboardLoaders(setState, refs)
   const {
     setKey, setKeysBulk, setEncoder, setLayoutOptions, setMacroBuffer, pendingMacroWrites,
@@ -107,18 +100,18 @@ export function useKeyboard() {
     pipetteFileQmkSettingsGet, pipetteFileQmkSettingsSet, pipetteFileQmkSettingsReset,
   } = useKeyboardPersistence(setState, refs, bumpActivity, bootGuardRef, waitForUnlock)
 
-  // What waits for the unlock belongs to the keyboard being reset.
   const reset = useCallback(() => {
-    rejectPendingUnlock()
+    cancelReload()
     resetState()
-  }, [rejectPendingUnlock, resetState])
+  }, [cancelReload, resetState])
 
   // Layer names of a dummy keyboard or of an open `.pipette` file stay with
   // it: saving them would write the settings of the real keyboard that has
-  // its uid.
-  const setLiveSaveLayerNamesCallback = useCallback((save: (names: string[]) => void) => {
+  // its uid. `save` gets the uid of the keyboard the names are of.
+  const setLiveSaveLayerNamesCallback = useCallback((save: (names: string[], uid: string) => void) => {
     setSaveLayerNamesCallback((names) => {
-      if (!stateRef.current.isDummy) save(names)
+      const { isDummy, uid } = stateRef.current
+      if (!isDummy) save(names, uid)
     })
   }, [setSaveLayerNamesCallback])
 

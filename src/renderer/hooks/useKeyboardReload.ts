@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   VIAL_PROTOCOL_DYNAMIC,
   VIAL_PROTOCOL_QMK_SETTINGS,
@@ -19,15 +19,24 @@ import { emptyState, isEchoDetected } from './keyboard-types'
 import type { SetState, KeyboardRefs, ReloadResult } from './keyboard-types'
 import { parseDefinitionLayout } from '../../shared/kle/definition-layout'
 
+/** How often a waiting reload asks whether the unlock sequence is over. */
+const SEQUENCE_CHECK_MS = 500
+
 export function useKeyboardReload(
   setState: SetState,
   refs: Pick<KeyboardRefs, 'qmkSettingsBaselineRef'>,
-  /** Shows the unlock dialog and resolves once the keyboard is unlocked. */
-  finishUnlock: () => Promise<void>,
-): { reload: () => Promise<ReloadResult> } {
+  /** Shows the unlock dialog; nothing happens when it is shown already. */
+  requestUnlock: () => void,
+): { reload: () => Promise<ReloadResult>; cancelReload: () => void } {
   const { qmkSettingsBaselineRef } = refs
+  // Raised by each reload, by a reset and on unmount: a reload that waits for
+  // the user gives up when it is no longer the latest.
+  const generationRef = useRef(0)
+  const cancelReload = useCallback(() => { generationRef.current++ }, [])
+  useEffect(() => cancelReload, [cancelReload])
 
   const reload: () => Promise<ReloadResult> = useCallback(async (): Promise<ReloadResult> => {
+    const generation = ++generationRef.current
     let currentPhase = ''
     const progress = (key: string) => {
       currentPhase = key
@@ -123,7 +132,17 @@ export function useKeyboardReload(
           // Locked until then, as far as writes go.
           unlockStatus: { ...newState.unlockStatus, unlocked: false },
         })
-        await finishUnlock()
+        // The dialog only shows the keys. Whether the sequence is over is
+        // asked of the keyboard, so that nothing that closes the dialog
+        // leaves this waiting: it is shown again, and a keyboard that is gone
+        // fails the read.
+        let inSequence = true
+        while (inSequence) {
+          requestUnlock()
+          await new Promise((resolve) => setTimeout(resolve, SEQUENCE_CHECK_MS))
+          if (generation !== generationRef.current) return { ok: false, reason: 'cancelled' }
+          inSequence = (await api.getUnlockStatus()).inProgress
+        }
         return await reload()
       }
 
@@ -340,7 +359,7 @@ export function useKeyboardReload(
     } catch (err) {
       return fail('loadFailed', err)
     }
-  }, [setState, qmkSettingsBaselineRef, finishUnlock])
+  }, [setState, qmkSettingsBaselineRef, requestUnlock])
 
-  return { reload }
+  return { reload, cancelReload }
 }

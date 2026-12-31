@@ -85,27 +85,65 @@ describe('useKeyboard reload of a keyboard left in an unlock sequence', () => {
 
     expect(result.current.layers).toBe(2)
     expect(result.current.keymap.size).toBe(4)
-    expect(prompts).toHaveBeenCalledTimes(1)
+    expect(prompts).toHaveBeenCalled()
     expect(outcome.result?.ok).toBe(true)
     expect(result.current.loading).toBe(false)
     expect(result.current.unlockStatus.unlocked).toBe(true)
   })
 
-  it.each([
-    { how: 'the dialog gives up', leave: 'rejectPendingUnlock' as const },
-    { how: 'the keyboard is reset', leave: 'reset' as const },
-  ])('fails the reload when $how', async ({ leave }) => {
+  // Whatever closes the dialog, the connect goes on, asks again or fails.
+  it('goes on when a status read after the dialog still says locked', async () => {
     firmware.inProgress = true
-    const { result, outcome, reloading } = await startReload()
-    expect(outcome.result).toBeNull()
+    const { result, outcome } = await startReload()
 
     await act(async () => {
-      result.current[leave]()
-      await reloading
+      await finishSequence(async () => {
+        firmware.unlocked = false
+        await result.current.refreshUnlockStatus()
+      })
     })
+    await settle()
+
+    expect(outcome.result?.ok).toBe(true)
+    expect(result.current.keymap.size).toBe(4)
+    expect(result.current.unlockStatus.unlocked).toBe(false)
+  })
+
+  it('asks for the dialog again while the sequence is not over', async () => {
+    firmware.inProgress = true
+    const { prompts, outcome } = await startReload()
+    const asked = prompts.mock.calls.length
+
+    await settle()
+
+    expect(prompts.mock.calls.length).toBeGreaterThan(asked)
+    expect(outcome.result).toBeNull()
+    firmware.gone = true
+    await settle()
+  })
+
+  it('fails the reload when the keyboard is gone', async () => {
+    firmware.inProgress = true
+    const { result, outcome } = await startReload()
+
+    firmware.gone = true
+    await settle()
 
     expect(outcome.result).toEqual({ ok: false, reason: 'loadFailed' })
     expect(result.current.loading).toBe(false)
+  })
+
+  it('gives up, without a failure to report, when the keyboard is reset', async () => {
+    firmware.inProgress = true
+    const { result, outcome, prompts } = await startReload()
+
+    act(() => { result.current.reset() })
+    await settle()
+
+    expect(outcome.result).toEqual({ ok: false, reason: 'cancelled' })
+    const asked = prompts.mock.calls.length
+    await settle()
+    expect(prompts.mock.calls.length).toBe(asked)
     expect(result.current.keymap.size).toBe(0)
   })
 

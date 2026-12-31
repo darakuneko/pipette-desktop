@@ -39,6 +39,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [wrongSerial, rightSerial],
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }))
@@ -57,6 +58,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }))
@@ -75,6 +77,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices,
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { devices: [device] } })
@@ -97,6 +100,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices,
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { devices: [] as DeviceInfo[] } })
@@ -119,6 +123,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices,
       connectedDevice,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { connectedDevice: userDevice as DeviceInfo | null, devices: [] as DeviceInfo[] } })
@@ -138,6 +143,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: false,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: { vendorId: 0x1234, productId: 0x5678 },
       connect,
     }))
@@ -154,6 +160,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: null,
       connect,
     }))
@@ -173,6 +180,7 @@ describe('useSessionRestore', () => {
       restoreEnabled,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { restoreEnabled: false } })
@@ -199,6 +207,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice,
       connect,
     }), { initialProps: { lastDevice: null as LastDeviceInfo | null } })
@@ -223,6 +232,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { configLoaded: false } })
@@ -243,7 +253,7 @@ describe('useSessionRestore with two keyboards of one model', () => {
   function restore(stored: LastDeviceInfo, devices: DeviceInfo[]) {
     const connect = vi.fn()
     renderHook(() => useSessionRestore({
-      configLoaded: true, restoreEnabled: true, devices, connectedDevice: null, lastDevice: stored, connect,
+      configLoaded: true, restoreEnabled: true, devices, connectedDevice: null, connecting: false, lastDevice: stored, connect,
     }))
     return connect
   }
@@ -262,7 +272,8 @@ describe('useSessionRestore with two keyboards of one model', () => {
     expect(restore(stored, [left, right])).not.toHaveBeenCalled()
   })
 
-  it('connects the only one of the model whatever its path', () => {
+  // A path changes with the port the keyboard is in.
+  it('opens the only one of the model although it is at another path', () => {
     const connect = restore({ ...remembered, path: '/dev/hidraw9' }, [left])
     expect(connect).toHaveBeenCalledWith(left)
   })
@@ -274,5 +285,28 @@ describe('toLastDevice', () => {
       vendorId: 0x1234, productId: 0x5678, serialNumber: 'SN001', path: '/dev/hidraw0',
     })
     expect(toLastDevice(makeDevice({ serialNumber: '' }))).toEqual({ vendorId: 0x1234, productId: 0x5678 })
+  })
+})
+
+describe('useSessionRestore while the user is connecting', () => {
+  it('leaves the choice to the user, also when their keyboard fails to open', () => {
+    const connect = vi.fn()
+    const chosen = makeDevice({ productId: 0x9999 })
+    const remembered = makeDevice()
+    const lastDevice: LastDeviceInfo = { vendorId: 0x1234, productId: 0x5678, serialNumber: 'SN001' }
+    const { rerender } = renderHook(
+      ({ devices, connecting }) => useSessionRestore({
+        configLoaded: true, restoreEnabled: true, devices, connectedDevice: null, connecting, lastDevice, connect,
+      }),
+      { initialProps: { devices: [chosen], connecting: false } },
+    )
+
+    // The open of the chosen one is under way when the remembered one appears.
+    rerender({ devices: [chosen], connecting: true })
+    rerender({ devices: [chosen, remembered], connecting: true })
+    expect(connect).not.toHaveBeenCalled()
+
+    rerender({ devices: [chosen, remembered], connecting: false })
+    expect(connect).not.toHaveBeenCalled()
   })
 })

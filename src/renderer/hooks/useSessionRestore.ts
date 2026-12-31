@@ -22,6 +22,8 @@ interface UseSessionRestoreOptions {
   restoreEnabled: boolean
   devices: DeviceInfo[]
   connectedDevice: DeviceInfo | null
+  /** A device is being opened; `connectedDevice` is set only once it is. */
+  connecting: boolean
   /** Same latching rule as restoreEnabled: only the snapshot present at
    * the moment configLoaded first becomes true is used. */
   lastDevice: LastDeviceInfo | null
@@ -74,7 +76,7 @@ function findLastDeviceMatch(devices: DeviceInfo[], lastDevice: LastDeviceInfo):
  * real HID devices from `listDevices()`, and connectDummy()/
  * connectPipetteFile() never add entries to it.
  */
-export function useSessionRestore({ configLoaded, restoreEnabled, devices, connectedDevice, lastDevice, connect }: UseSessionRestoreOptions): void {
+export function useSessionRestore({ configLoaded, restoreEnabled, devices, connectedDevice, connecting, lastDevice, connect }: UseSessionRestoreOptions): void {
   const attemptedRef = useRef(false)
   const armedRef = useRef(false)
   const latchedRef = useRef(false)
@@ -106,8 +108,8 @@ export function useSessionRestore({ configLoaded, restoreEnabled, devices, conne
   useEffect(() => {
     if (!armedRef.current || attemptedRef.current) return
 
-    if (connectedDevice) {
-      // The user connected something themselves before a match was found.
+    if (connectedDevice || connecting) {
+      // The user chose something themselves before a match was found.
       attemptedRef.current = true
       return
     }
@@ -120,5 +122,5 @@ export function useSessionRestore({ configLoaded, restoreEnabled, devices, conne
 
     attemptedRef.current = true
     void connectRef.current(match)
-  }, [configLoaded, devices, connectedDevice])
+  }, [configLoaded, devices, connectedDevice, connecting])
 }
