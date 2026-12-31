@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! A settings file written in place of one that held no JSON object carries
-//! the names of the fields changed since in [`MARKER`], an `analyze` field as
-//! `analyze.<name>`, and no `_updatedAt`: everything else in it is a default,
-//! so it must not outrank Drive's copy until the two have been merged. Drive's
-//! settings are then the base, with the named fields on top; a list or a map
-//! is added to Drive's (src/shared/pipette-settings-lists.ts has the same
-//! rules).
+//! the names of the fields changed since, an `analyze` field as
+//! `analyze.<name>`, and the time of the last change in [`MARKER`], and no
+//! `_updatedAt`: everything else in it is a default, so it must not outrank
+//! another copy until the two have been merged. That copy is then the base,
+//! with the named fields on top; a list or a map is added to the base's
+//! (src/shared/pipette-settings-lists.ts has the same rules), and a single
+//! value of a base changed after the last change here stays. A named field is
+//! taken whole, so the defaults a filter object or the untouched half of the
+//! goal holds go with it.
+//!
+//! The marker counts only without `_updatedAt`: a version that does not know
+//! it writes a time and keeps it. It never leaves this computer.
 
 use std::collections::HashSet;
 
 use pipette_js_json::{Object, Value};
-use pipette_time::iso_8601_millis;
+use pipette_time::{date_value_ms, iso_8601_millis};
 
-/// The field names of a file not merged yet.
+/// The fields and the time of a file not merged yet.
 pub(super) const MARKER: &str = "_afterDamage";
 
 /// The results a keyboard keeps (src/renderer/typing-test/types.ts).
@@ -130,23 +136,59 @@ fn put(target: &mut Object, key: &str, name: &str, changed: &Object) {
     }
 }
 
-/// `file` as the stored settings from `now_ms` on: without the marker, and
-/// with that time.
-pub(super) fn settled(mut file: Object, now_ms: i64) -> Object {
+/// The time of `value` in ms, 0 for a missing, falsy or invalid one.
+pub(super) fn time_of(value: Option<&Value>) -> f64 {
+    value.filter(|v| v.is_truthy()).and_then(date_value_ms).unwrap_or(0.0)
+}
+
+/// The named fields and the time of the last change of `settings`, when they
+/// are those of a file not merged yet.
+pub(crate) fn unmerged(settings: &Object) -> Option<(Vec<Value>, f64)> {
+    if settings.contains_key("_updatedAt") {
+        return None;
+    }
+    let Some(Value::Object(marker)) = settings.get(MARKER) else { return None };
+    let Some(Value::Array(fields)) = marker.get("fields") else { return None };
+    Some((fields.clone(), time_of(marker.get("at"))))
+}
+
+/// `file` as the stored settings from `ms` on: without the marker, and with
+/// that time.
+pub(super) fn settled(mut file: Object, ms: i64) -> Object {
     file.remove(MARKER);
     file.remove("_updatedAt");
-    file.insert("_updatedAt", iso_8601_millis(now_ms).into());
+    file.insert("_updatedAt", iso_8601_millis(ms).into());
     file
 }
 
-/// `base` with the fields `named` by the marker of `local` put on it.
-pub(super) fn merged(base: Object, local: &Object, named: &[Value], now_ms: i64) -> Object {
+/// `settings` as they go into a bundle or come out of one: without the marker,
+/// a file not merged yet with the time of its last change.
+pub(crate) fn for_others(mut settings: Object, now_ms: i64) -> Object {
+    match unmerged(&settings) {
+        Some((_, at)) => settled(settings, if at > 0.0 { at as i64 } else { now_ms }),
+        None => {
+            settings.remove(MARKER);
+            settings
+        }
+    }
+}
+
+/// `base` with the fields `named` of `local`, last changed at `at`, put on it.
+/// The result is newer than `base`, whatever this clock says.
+pub(crate) fn merged(base: Object, local: &Object, named: &[Value], at: f64, now_ms: i64) -> Object {
+    let base_time = time_of(base.get("_updatedAt"));
+    // Changed elsewhere after the last change here.
+    let base_is_newer = base_time > at;
     let base_analyze = analyze_of(&base);
     let local_analyze = analyze_of(local);
     let mut merged = base;
     let mut analyze = base_analyze.clone();
     let mut analyze_named = false;
     for name in named.iter().filter_map(Value::as_str) {
+        // The goal history goes with the goal, a single value.
+        if base_is_newer && (!is_added_to(name) || name == "analyze.goalHistory") {
+            continue;
+        }
         match name.strip_prefix("analyze.") {
             Some("goalHistory") => {
                 analyze_named = true;
@@ -164,5 +206,5 @@ pub(super) fn merged(base: Object, local: &Object, named: &[Value], now_ms: i64)
     if analyze_named {
         merged.insert("analyze", Value::Object(analyze));
     }
-    settled(merged, now_ms)
+    settled(merged, now_ms.max(base_time as i64 + 1))
 }

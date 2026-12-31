@@ -19,6 +19,7 @@ import type { PipetteSettings, PipetteSettingsPatch, PooledTypingTestResult } fr
 import type { TypingKeyboardSummary } from '../../shared/types/typing-analytics'
 import type { VialAPI } from '../../shared/types/vial-api'
 import {
+  isUnmerged,
   isValidPatch,
   needsDefaults,
   newSettingsBase,
@@ -26,6 +27,7 @@ import {
   parseSettingsObject,
   patchedSettings,
 } from '../../shared/pipette-settings-normalize'
+import { addPatchLists } from '../../shared/pipette-settings-lists'
 import { isSafePathSegment } from '../../shared/utils/safe-filename'
 import { call } from '../ipc'
 import { readAppConfigAfterSets } from './app-config'
@@ -84,6 +86,9 @@ async function patchSettings(uid: string, partial: PipetteSettingsPatch): Promis
     // none), and once: the defaults as they are after the sets made before
     // this patch.
     let config: AppConfig | undefined
+    // Set once an attempt read a file without the stored settings, a damaged
+    // or an unmerged one: the lists of this patch were made without them.
+    let withoutStored = false
     for (let attempt = 1; attempt <= MAX_PATCH_ATTEMPTS; attempt++) {
       const { content, etag } = await readSettingsFile(uid)
       if (!isValidPatch(partial)) throw new Error('Invalid prefs')
@@ -92,7 +97,12 @@ async function patchSettings(uid: string, partial: PipetteSettingsPatch): Promis
         ? undefined
         : newSettingsBase((config ??= await readAppConfigAfterSets()))
       // There is a file, and it holds no settings.
-      const next = patchedSettings(stored, partial, defaults, content !== null && stored === null)
+      const damaged = content !== null && stored === null
+      const unmerged = damaged || (stored !== null && isUnmerged(stored))
+      // The merge has landed since: the lists are added to what it brought.
+      const change = withoutStored && stored && !unmerged ? addPatchLists(stored, partial) : partial
+      withoutStored ||= unmerged
+      const next = patchedSettings(stored, change, defaults, damaged)
       if ((await writeSettingsFile(uid, JSON.stringify(next), etag)) === 'written') {
         return { success: true }
       }

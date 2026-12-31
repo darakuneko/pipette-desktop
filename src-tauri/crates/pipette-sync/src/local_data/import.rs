@@ -36,6 +36,8 @@ use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_stores::StoreContext;
 use pipette_time::date_value_ms;
 
+use crate::merge::{for_others, merge_after_damage, unmerged};
+
 /// Why an import failed.
 #[derive(Debug, thiserror::Error)]
 pub enum LocalDataImportError {
@@ -328,10 +330,12 @@ fn updated_at_ms(settings: &Value) -> Option<f64> {
 /// Plans the writes of one keyboard's settings bundle: the file's settings
 /// when they are newer by `_updatedAt` than the local ones, or the local
 /// file holds no JSON object, which is then copied aside first; none when
-/// the bundle has no settings or they are not newer. Settings that are not
+/// the bundle has no settings or they are not newer. A local file not merged
+/// since it replaced a damaged one has the file's settings put under it
+/// whatever their time (merge/after_damage.rs). Settings that are not
 /// JSON fail the import before anything is written; so does a local file
 /// that exists but cannot be read, or is too deeply nested to compare.
-fn plan_settings_bundle(dir: &Path, bundle: &Value) -> Result<Vec<PlannedWrite>> {
+fn plan_settings_bundle(dir: &Path, bundle: &Value, now_ms: i64) -> Result<Vec<PlannedWrite>> {
     let bundle = as_record(Some(bundle)).ok_or(LocalDataImportError::InvalidFormat)?;
     let files = match bundle.get("files") {
         None => None,
@@ -344,12 +348,31 @@ fn plan_settings_bundle(dir: &Path, bundle: &Value) -> Result<Vec<PlannedWrite>>
         Some(_) => return Err(LocalDataImportError::InvalidFormat),
     };
     let remote = pipette_js_json::parse(&remote_content).map_err(|_| LocalDataImportError::InvalidFormat)?;
+    // A marker is of the computer that wrote it.
+    let remote_content = match &remote {
+        Value::Object(settings) if settings.contains_key("_afterDamage") => {
+            pipette_js_json::stringify(&Value::Object(for_others(settings.clone(), now_ms)))
+        }
+        _ => remote_content,
+    };
 
     let path = dir.join("pipette_settings.json");
     let local = read_existing(&path)?;
     let mut writes = Vec::new();
     if let Some(bytes) = &local {
         match pipette_js_json::parse(&lossy(bytes)) {
+            Ok(Value::Object(local)) if unmerged(&local).is_some() => {
+                // The file has no time, which must not let any import replace
+                // what was changed since the damage: that is put on it.
+                if let Some((named, at)) = unmerged(&local)
+                    && let Value::Object(base) = remote
+                {
+                    let merged = merge_after_damage(base, &local, &named, at, now_ms);
+                    let content = pipette_js_json::stringify(&Value::Object(merged));
+                    writes.push(PlannedWrite::new(path, content, Some(bytes.clone())));
+                }
+                return Ok(writes);
+            }
             Ok(local @ Value::Object(_)) => {
                 let newer = updated_at_ms(&local).zip(updated_at_ms(&remote)).is_none_or(|(l, r)| r > l);
                 if !newer {
@@ -408,7 +431,7 @@ fn build_plan(ctx: &StoreContext, data: &Object) -> Result<Plan> {
         }
     }
     for (uid, bundle) in bundles(data, "settings") {
-        let writes = plan_settings_bundle(&keyboards.join(uid), bundle)?;
+        let writes = plan_settings_bundle(&keyboards.join(uid), bundle, now_ms)?;
         if !writes.is_empty() {
             plan.writes.extend(writes);
             plan.changed_units.push(format!("keyboards/{uid}/settings"));

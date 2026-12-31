@@ -194,6 +194,16 @@ function cleared(rule: Rule | undefined, stored: unknown): unknown {
 
 const AFTER_DAMAGE = '_afterDamage'
 
+/** Whether `stored` was written in place of a damaged file and not merged
+ *  yet. The marker does not count beside a time: a version that does not know
+ *  it writes one and keeps the marker. */
+export function isUnmerged(
+  stored: StoredSettings,
+): stored is StoredSettings & { _afterDamage: { fields: unknown[] } } {
+  const marker = stored[AFTER_DAMAGE]
+  return stored._updatedAt === undefined && isRecord(marker) && Array.isArray(marker.fields)
+}
+
 /** The fields a patch changes, a sub-field of `analyze` as `analyze.<name>`. */
 function changedNames(patch: PipetteSettingsPatch): string[] {
   return Object.entries(patch).flatMap(([name, value]) => {
@@ -231,13 +241,16 @@ export function patchedSettings(
   for (const [name, value] of Object.entries(missing)) {
     if (merged.get(name) === undefined) merged.set(name, value)
   }
-  merged.delete('_updatedAt')
   // A file written in place of one that held no settings holds defaults apart
-  // from what was changed since. It names those fields and has no time until
-  // the sync merge has put them on Drive's settings (pipette-sync).
-  const named = damaged ? [] : stored?.[AFTER_DAMAGE]
-  if (Array.isArray(named)) merged.set(AFTER_DAMAGE, [...new Set([...named, ...changedNames(patch)])])
-  else merged.set('_updatedAt', new Date().toISOString())
+  // from what was changed since. It names those fields and the time of the
+  // last change, and has no time of its own until the sync merge has put them
+  // on Drive's settings (pipette-sync).
+  const named = damaged ? [] : stored && isUnmerged(stored) ? stored._afterDamage.fields : undefined
+  const now = new Date().toISOString()
+  merged.delete(AFTER_DAMAGE)
+  merged.delete('_updatedAt')
+  if (named) merged.set(AFTER_DAMAGE, { fields: [...new Set([...named, ...changedNames(patch)])], at: now })
+  else merged.set('_updatedAt', now)
   return Object.fromEntries(merged)
 }
 

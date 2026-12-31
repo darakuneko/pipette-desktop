@@ -13,16 +13,9 @@ use std::path::Path;
 use pipette_entry_store::{IndexFile, read_index_file, set_aside_invalid_index};
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::StoreContext;
-use pipette_time::date_value_ms;
 
-use super::after_damage::{MARKER, merged, settled};
+use super::after_damage::{MARKER, merged, settled, time_of, unmerged};
 use super::{MergeEnv, MergeError, prop};
-
-/// The time of `value` in ms, 0 for a missing, falsy or invalid one, so a
-/// corrupt time always loses.
-fn safe_timestamp(value: Option<&Value>) -> f64 {
-    value.filter(|v| v.is_truthy()).and_then(date_value_ms).unwrap_or(0.0)
-}
 
 /// What `fs.writeFile` writes for a value that is not a string: an array is
 /// an iterable whose items are written one after another, a string item as
@@ -51,7 +44,7 @@ fn write_settings(path: &Path, settings: Object) -> io::Result<()> {
 pub(crate) fn settle(ctx: &StoreContext, uid: &str) -> io::Result<()> {
     let path = ctx.sync_dir().join("keyboards").join(uid).join("pipette_settings.json");
     ctx.locks().with_write_lock(uid, || match read_index_file(&path, |_| true) {
-        Ok(IndexFile::Index(settings)) if matches!(settings.get(MARKER), Some(Value::Array(_))) => {
+        Ok(IndexFile::Index(settings)) if unmerged(&settings).is_some() => {
             write_settings(&path, settled(settings, ctx.now_ms()))
         }
         // One that cannot be read fails when it is sent.
@@ -103,21 +96,36 @@ pub(super) fn merge_settings(
             Err(err) => return Err(MergeError::Type(format!("SyntaxError: {err}"))),
         };
         if let IndexFile::Index(settings) = &found
-            && let Some(Value::Array(named)) = settings.get(MARKER)
+            && let Some((named, at)) = unmerged(settings)
         {
             let now = env.ctx.now_ms();
             let all = match remote_settings {
-                Some(remote) => merged(remote, settings, named, now),
+                Some(remote) => merged(remote, settings, &named, at, now),
                 None => settled(settings.clone(), now),
             };
             write_settings(&path, all)?;
             env.events.unit_applied(unit);
             return Ok(true);
         }
+        // A marker that does not count is dropped, and one on Drive is not
+        // taken over.
+        if let IndexFile::Index(settings) = &found {
+            let mut settings = settings.clone();
+            if settings.remove(MARKER).is_some() {
+                write_settings(&path, settings)?;
+            }
+        }
         let remote_is_object = remote_settings.is_some();
-        let remote = remote_settings.map_or(0.0, |settings| safe_timestamp(settings.get("_updatedAt")));
+        let remote = remote_settings.as_ref().map_or(0.0, |settings| time_of(settings.get("_updatedAt")));
+        let bytes = match remote_settings {
+            Some(mut settings) if settings.contains_key(MARKER) => {
+                settings.remove(MARKER);
+                Ok(pipette_js_json::stringify(&Value::Object(settings)).into_bytes())
+            }
+            _ => bytes,
+        };
         let (local, damaged) = match found {
-            IndexFile::Index(settings) => (safe_timestamp(settings.get("_updatedAt")), false),
+            IndexFile::Index(settings) => (time_of(settings.get("_updatedAt")), false),
             IndexFile::Invalid => (0.0, true),
             IndexFile::Missing => (0.0, false),
         };
