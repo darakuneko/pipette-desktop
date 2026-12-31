@@ -765,6 +765,26 @@
       ]
     },
     {
+      "name": "final word: tatoeba time mode has none either",
+      "config": {"mode":"tatoeba","language":"japanese_hiragana","pattern":"time","lineCount":5,"duration":60},
+      "words": ["かわ","ほん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["kawa","hon"],
+      "keys": ["k","a","w","a","h","o","n","k"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+      "steps": [
+        {"key":"k","wordIndex":0,"input":"k","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":0,"input":"ka","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":0,"input":"kaw","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":0,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":1,"input":"","correct":4,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false,"keystroke":{"wordIndex":0,"expected":"a","mistakeKey":"wa"}},
+        {"key":"h","wordIndex":1,"input":"h","correct":5,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":1,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":1,"input":"ho","correct":6,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":1,"input":"hon","correct":7,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"k","wordIndex":1,"input":"hon","correct":7,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":1,"mistakeKey":"n"}}
+      ]
+    },
+    {
       "name": "line end with Enter: only Enter commits",
       "config": {"mode":"fileImport","textId":"t"},
       "words": ["ほん","かわ"],
@@ -1044,6 +1064,28 @@
         {"key":"a","wordIndex":1,"input":"kya","correct":6,"incorrect":1,"mistakes":{"kya":1},"guide":{"typed":"kya","remaining":"ku"},"expected":"k","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"kya"}},
         {"key":"k","wordIndex":1,"input":"kyak","correct":7,"incorrect":1,"mistakes":{"kya":1},"guide":{"typed":"kyak","remaining":"u"},"expected":"u","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ku"}},
         {"key":"u","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"kya":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"u","mistakeKey":"ku"}}
+      ]
+    },
+    {
+      "name": "mistake: a disabled family splits the next word's first kana",
+      "config": {"mode":"words","wordCount":10,"punctuation":false,"numbers":false,"romaji":{"disabledStyles":["f"]}},
+      "words": ["ほん","ふぁん"],
+      "lineBreaks": [],
+      "refillWord": "ほん",
+      "guideWords": ["hon","fuxan"],
+      "keys": ["h","o","n","j","f","u","x","a","n","n"],
+      "start": {"wordIndex":0,"input":"","correct":0,"incorrect":0,"mistakes":{},"guide":{"typed":"","remaining":"hon"},"expected":"h","finished":false},
+      "steps": [
+        {"key":"h","wordIndex":0,"input":"h","correct":1,"incorrect":0,"mistakes":{},"guide":{"typed":"h","remaining":"on"},"expected":"o","finished":false,"keystroke":{"wordIndex":0,"expected":"h","mistakeKey":"ho"}},
+        {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
+        {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"f","finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
+        {"key":"j","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":"","nextWordDue":true},"expected":"f","finished":false,"keystroke":{"wordIndex":0,"expected":"f","mistakeKey":"fu"}},
+        {"key":"f","wordIndex":1,"input":"f","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"f","remaining":"uxan"},"expected":"u","finished":false,"keystroke":{"wordIndex":1,"expected":"f","mistakeKey":"fu"}},
+        {"key":"u","wordIndex":1,"input":"fu","correct":5,"incorrect":1,"mistakes":{"fu":1},"guide":{"typed":"fu","remaining":"xan"},"expected":"x","finished":false,"keystroke":{"wordIndex":1,"expected":"u","mistakeKey":"fu"}},
+        {"key":"x","wordIndex":1,"input":"fux","correct":6,"incorrect":1,"mistakes":{"fu":1},"guide":{"typed":"fux","remaining":"an"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"x","mistakeKey":"xa"}},
+        {"key":"a","wordIndex":1,"input":"fuxa","correct":7,"incorrect":1,"mistakes":{"fu":1},"guide":{"typed":"fuxa","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"xa"}},
+        {"key":"n","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"fu":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"n","mistakeKey":"n"}},
+        {"key":"n","wordIndex":2,"input":"","correct":8,"incorrect":1,"mistakes":{"fu":1},"guide":null,"finished":true}
       ]
     },
     {
