@@ -250,7 +250,7 @@ fn activity_calculations_match() {
 
 #[test]
 fn streak_and_weekly_calculations_match() {
-    replay(&["analyze-streak-goal", "analyze-weekly-report"], |call| {
+    replay(&["analyze-streak-goal", "analyze-filter-defaults", "analyze-weekly-report"], |call| {
         let zone = &call.zone;
         let a = |i| call.arg(i);
         Some(match call.function.as_str() {

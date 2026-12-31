@@ -23,6 +23,7 @@ const WRAPPED = [
     'analyze-weekly-report', 'analyze-wpm', 'clamp-range', 'filter-labels', 'finger-colors',
     'key-heatmap-helpers', 'keymap-snapshot-builder',
   ].map((name) => `${ANALYZE}/${name}.ts`),
+  'src/shared/analyze-filter-defaults.ts',
   'src/shared/types/analyze-filters.ts',
   'src/renderer/utils/chart-palette.ts',
 ]

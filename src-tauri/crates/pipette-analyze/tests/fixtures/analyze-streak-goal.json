@@ -910,11 +910,5 @@
 {"module":"analyze-streak-goal","fn":"toLocalDate","tz":"Asia/Tokyo","protocol":6,"keyboard":null,"args":[1797001200000],"result":"2026-12-12"},
 {"module":"analyze-streak-goal","fn":"toLocalDate","tz":"Asia/Tokyo","protocol":6,"keyboard":null,"args":[1830351600000],"result":"2028-01-02"},
 {"module":"analyze-streak-goal","fn":"toLocalDate","tz":"Asia/Tokyo","protocol":6,"keyboard":null,"args":[1830438000000],"result":"2028-01-03"},
-{"module":"analyze-streak-goal","fn":"toLocalDate","tz":"Asia/Tokyo","protocol":6,"keyboard":null,"args":[1830524400000],"result":"2028-01-04"},
-{"module":"analyze-streak-goal","fn":"toLocalMonth","tz":"America/New_York","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"},
-{"module":"analyze-streak-goal","fn":"toLocalMonth","tz":"America/Santiago","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"},
-{"module":"analyze-streak-goal","fn":"toLocalMonth","tz":"Asia/Tokyo","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"},
-{"module":"analyze-streak-goal","fn":"toLocalMonth","tz":"Asia/Tokyo","protocol":6,"keyboard":{"vialProtocol":6,"layers":4,"macroCount":16,"tapDanceCount":4,"customKeycodes":null,"midi":"","supportedFeatures":{"$set":[]}},"args":[1773543600000],"result":"2026-03"},
-{"module":"analyze-streak-goal","fn":"toLocalMonth","tz":"Australia/Lord_Howe","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"},
-{"module":"analyze-streak-goal","fn":"toLocalMonth","tz":"UTC","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"}
+{"module":"analyze-streak-goal","fn":"toLocalDate","tz":"Asia/Tokyo","protocol":6,"keyboard":null,"args":[1830524400000],"result":"2028-01-04"}
 ]
