@@ -96,6 +96,7 @@ pub const APP_COMMANDS: &[&str] = &[
     // src/store_commands/snapshots.rs
     "snapshot_store_list",
     "snapshot_store_save",
+    "snapshot_store_replace",
     "snapshot_store_load",
     "snapshot_store_update",
     "snapshot_store_rename",

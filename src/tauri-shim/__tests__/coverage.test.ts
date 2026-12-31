@@ -49,6 +49,7 @@ const KEYBOARD_MEMBERS = [
   'sideloadJson',
   'snapshotStoreList',
   'snapshotStoreSave',
+  'snapshotStoreReplace',
   'snapshotStoreLoad',
   'snapshotStoreUpdate',
   'snapshotStoreRename',
@@ -376,7 +377,7 @@ describe('shim coverage', () => {
   })
 
   it('backs every keyboard member with backend commands', () => {
-    expect(new Set(KEYBOARD_MEMBERS).size).toBe(36)
+    expect(new Set(KEYBOARD_MEMBERS).size).toBe(37)
     expect(KEYBOARD_MEMBERS.filter((name) => !(name in real))).toEqual([])
     expect(KEYBOARD_MEMBERS.filter((name) => name in fakes)).toEqual([])
   })

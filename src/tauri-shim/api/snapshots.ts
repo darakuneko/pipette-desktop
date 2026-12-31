@@ -28,6 +28,18 @@ export const snapshotsApi = {
         vilVersion,
       }),
     ),
+  snapshotStoreReplace: (uid, entryId, json, deviceName, label, vilVersion, hubPostId) =>
+    enqueue(uid, () =>
+      call<{ success: boolean; entry?: SnapshotMeta; error?: string }>('snapshot_store_replace', {
+        uid,
+        entryId,
+        json,
+        deviceName,
+        label,
+        vilVersion,
+        hubPostId,
+      }),
+    ),
   snapshotStoreLoad: (uid, entryId) =>
     call<{ success: boolean; data?: string; error?: string }>('snapshot_store_load', { uid, entryId }),
   snapshotStoreUpdate: (uid, entryId, json, vilVersion, options) => {

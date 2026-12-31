@@ -99,6 +99,7 @@ export const VIAL_API_MEMBER_KINDS = {
   // Snapshot Store (internal save/load)
   snapshotStoreList: 'request',
   snapshotStoreSave: 'request',
+  snapshotStoreReplace: 'request',
   snapshotStoreLoad: 'request',
   snapshotStoreUpdate: 'request',
   snapshotStoreRename: 'request',

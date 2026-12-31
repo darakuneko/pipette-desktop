@@ -99,8 +99,8 @@ pub use snapshot_filename::{
 };
 pub use snapshots::{
     MAX_SNAPSHOTS_PER_KEYBOARD, SnapshotError, delete_snapshot, list_snapshots, load_snapshot,
-    rename_snapshot, save_snapshot, set_snapshot_hub_post_id, set_snapshot_hub_private, snapshots_sync_unit,
-    update_snapshot,
+    rename_snapshot, replace_snapshot, save_snapshot, set_snapshot_hub_post_id, set_snapshot_hub_private,
+    snapshots_sync_unit, update_snapshot,
 };
 pub use stored_keyboards::{StoredKeyboard, list_stored_keyboards, stored_keyboards_json};
 pub use typing_texts::{
