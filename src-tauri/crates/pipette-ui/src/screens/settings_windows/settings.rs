@@ -7,6 +7,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscription, Window};
 
 use super::{Closed, next_origin};
+use crate::i18n::Translate as _;
+use crate::screens;
 use crate::settings::model::{Features, ToolsConfig};
 use crate::settings::notices::{self, UpdateCheck};
 use crate::settings::{Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
@@ -18,9 +20,9 @@ const ENGLISH: &str = "English";
 const THEMES: [&str; 3] = ["system", "light", "dark"];
 const PACK_PREFIX: &str = "pack:";
 
-/// What this build has of the settings: the MCP bridge, the pack windows and
-/// the update check are not built.
-const FEATURES: Features = Features { mcp: false, pack_windows: false, update_check: false };
+/// What this build has of the settings: the MCP bridge and the update check are
+/// not built.
+const FEATURES: Features = Features { mcp: false, pack_windows: true, update_check: false };
 
 pub(in crate::screens) struct SettingsHost {
     origin: u64,
@@ -45,7 +47,9 @@ fn props(sync: &Entity<SyncModel>, notices: Notices, cx: &App) -> SettingsProps 
     let (theme, theme_pack_name) = match stored_theme.strip_prefix(PACK_PREFIX) {
         Some(id) => {
             let pack = appearance.themes().iter().find(|choice| choice.value == stored_theme);
-            (id.to_owned(), pack.map(|choice| choice.name.clone()))
+            // Over a list that cannot be used, the theme in effect is named.
+            let shown = || appearance.theme_problem().exists().then(|| cx.t("theme.system").to_string());
+            (id.to_owned(), pack.map(|choice| choice.name.clone()).or_else(shown))
         }
         None if THEMES.contains(&stored_theme) => (stored_theme.to_owned(), None),
         None => ("system".to_owned(), None),
@@ -142,11 +146,11 @@ impl SettingsHost {
                     config.update(cx, |config, cx| config.set(key, value.clone(), cx));
                 }
             }
-            // Their buttons are off while the features are not built.
-            SettingsEvent::OpenLanguagePacks
-            | SettingsEvent::OpenKeyLabels
-            | SettingsEvent::OpenThemePacks
-            | SettingsEvent::InstallMcpCommand => {}
+            SettingsEvent::OpenLanguagePacks => screens::open_language_packs(window, cx),
+            SettingsEvent::OpenKeyLabels => screens::open_key_labels(window, cx),
+            SettingsEvent::OpenThemePacks => screens::open_theme_packs(window, cx),
+            // Its button is off while the bridge is not built.
+            SettingsEvent::InstallMcpCommand => {}
             SettingsEvent::Sync(request) => {
                 let (origin, request) = (self.origin, request.clone());
                 self.sync.update(cx, |sync, cx| sync.request(origin, request, cx));

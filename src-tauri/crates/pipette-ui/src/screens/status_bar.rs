@@ -158,12 +158,36 @@ impl Footer {
             .map(|s| s.prefs.keyboard_layout.to_string_lossy().into_owned())
             .unwrap_or_else(|| app_state(cx).editor.read(cx).local_layout().to_owned())
             .into();
-        let language =
+        // In place of a stored id no list names, a select shows what is in
+        // effect.
+        let state = app_state(cx);
+        let (appearance, labels) = (state.appearance.read(cx), state.labels.read(cx));
+        let unnamed =
+            |known: bool, unusable: bool, shown: SharedString| (!known && unusable).then_some(shown);
+        // A language the list does not name is kept as chosen and read as
+        // English.
+        let language_shown = unnamed(
+            appearance.languages().iter().any(|choice| language == choice.value.as_str()),
+            true,
+            "English".into(),
+        );
+        let theme_shown = unnamed(
+            ["system", "light", "dark"].contains(&theme.as_ref())
+                || appearance.themes().iter().any(|choice| theme == choice.value.as_str()),
+            appearance.theme_problem().exists(),
+            cx.t("theme.system"),
+        );
+        let layout_shown = unnamed(
+            labels.choices().iter().any(|choice| layout == choice.id.as_str()),
+            labels.problem().exists(),
+            "QWERTY".into(),
+        );
+        let mut language =
             Select::new("language-select", cx.t("i18n.modalTitle"), self.languages.clone(), language)
                 .kind(SelectKind::Footer)
                 .opens(ListSide::Above)
                 .on_change(|value, _, cx| set_config("language", value, cx));
-        let theme = Select::new("theme-select", cx.t("themePacks.title"), self.themes.clone(), theme)
+        let mut theme = Select::new("theme-select", cx.t("themePacks.title"), self.themes.clone(), theme)
             .kind(SelectKind::Footer)
             .opens(ListSide::Above)
             .on_change(|value, _, cx| set_config("theme", value, cx));
@@ -177,9 +201,17 @@ impl Footer {
                 });
         // The closed trigger shows the stored name without "(Default)".
         if layout.as_ref() == QWERTY_LAYOUT {
-            let labels = app_state(cx).labels.read(cx);
             let name = labels.choices().iter().find(|c| c.id == QWERTY_LAYOUT).map(|c| c.name.clone());
             select = select.trigger_name(name.unwrap_or_else(|| "QWERTY".to_owned()));
+        }
+        if let Some(name) = language_shown {
+            language = language.trigger_name(name);
+        }
+        if let Some(name) = theme_shown {
+            theme = theme.trigger_name(name);
+        }
+        if let Some(name) = layout_shown {
+            select = select.trigger_name(name);
         }
         vec![language.into_any_element(), theme.into_any_element(), select.into_any_element()]
     }

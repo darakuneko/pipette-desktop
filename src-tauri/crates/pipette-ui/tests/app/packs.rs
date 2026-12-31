@@ -212,26 +212,29 @@ fn a_damaged_pack_in_use_leaves_english(cx: &mut TestAppContext) {
     wait_for(&rig, cx, &format!("language-packs-result-{id}"));
 }
 
-#[gpui_kit::test]
-fn a_language_deleted_elsewhere_leaves_english_chosen(cx: &mut TestAppContext) {
-    // Chosen and gone before the start.
-    let rig = start(cx, r#"{"language": "pack:gone"}"#);
-    assert_eq!(config(cx, "language"), "builtin:en");
-    let stores = stores(cx);
+fn packs_changed(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        let appearance = app_state(cx).appearance.clone();
+        appearance.update(cx, |appearance, cx| appearance.packs_changed(cx));
+    });
+    cx.run_until_parked();
+}
+
+/// Saves the sample Japanese pack and gives its id.
+fn install_japanese(stores: &StoreContext) -> String {
     let pack = std::fs::read_to_string(sample("i18n/i18n-packs-Japanese.json")).unwrap();
     let input = language_packs::SavePackInput {
         pack: Some(pipette_js_json::parse(&pack).unwrap()),
         ..Default::default()
     };
-    let meta = language_packs::save_pack(&stores, input).unwrap();
-    let id = meta.id().unwrap().to_string_lossy().into_owned();
-    let packs_changed = |cx: &mut TestAppContext| {
-        cx.update(|cx| {
-            let appearance = app_state(cx).appearance.clone();
-            appearance.update(cx, |appearance, cx| appearance.packs_changed(cx));
-        });
-        cx.run_until_parked();
-    };
+    language_packs::save_pack(stores, input).unwrap().id().unwrap().to_string_lossy().into_owned()
+}
+
+#[gpui_kit::test]
+fn a_language_deleted_elsewhere_leaves_english_chosen(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    let stores = stores(cx);
+    let id = install_japanese(&stores);
     packs_changed(cx);
     cx.update(|cx| {
         let config = app_state(cx).config.clone();
@@ -240,11 +243,172 @@ fn a_language_deleted_elsewhere_leaves_english_chosen(cx: &mut TestAppContext) {
     });
     rig.connect(cx);
     assert_eq!(rig.label(cx, "disconnect-button"), "切断");
-    language_packs::delete_pack(&stores, meta.id().unwrap()).unwrap();
+    language_packs::delete_pack(&stores, &id.as_str().into()).unwrap();
     packs_changed(cx);
     rig.frame(cx);
     assert_eq!(config(cx, "language"), "builtin:en");
     assert_eq!(rig.label(cx, "disconnect-button"), "Disconnect");
+}
+
+#[gpui_kit::test]
+fn a_language_deleted_while_the_app_was_closed_leaves_english_chosen(cx: &mut TestAppContext) {
+    let dir = tempfile::TempDir::new().unwrap();
+    let stores = pipette_services::stores::context(dir.path(), Arc::new(|_| {}));
+    let id = install_japanese(&stores);
+    language_packs::delete_pack(&stores, &id.as_str().into()).unwrap();
+    let chosen = format!(r#"{{"language": "pack:{id}"}}"#);
+    std::fs::write(dir.path().join("config.json"), chosen).unwrap();
+    let _rig = crate::rig::start_in(cx, dir, crate::wire::Plug::new());
+    assert_eq!(config(cx, "language"), "builtin:en");
+}
+
+#[gpui_kit::test]
+fn a_language_no_list_names_stays_chosen_and_reads_as_english(cx: &mut TestAppContext) {
+    let rig = start(cx, r#"{"language": "pack:elsewhere"}"#);
+    rig.connect(cx);
+    assert_eq!(config(cx, "language"), "pack:elsewhere");
+    assert_eq!(rig.find(cx, "language-select").value(), Some("English"));
+}
+
+/// The three lists, by the folder of each.
+const LISTS: [&str; 3] = ["sync/i18n", "sync/themes", "sync/key-labels"];
+
+/// How a list is made unusable: written over with what is no list, or
+/// replaced by what cannot be read as a file.
+#[derive(Clone, Copy, Debug)]
+enum Unusable {
+    Damaged,
+    Unreadable,
+}
+
+fn spoil(root: &Path, how: Unusable) {
+    for folder in LISTS {
+        let index = root.join(folder).join("index.json");
+        match how {
+            Unusable::Damaged => std::fs::write(index, "not json").unwrap(),
+            Unusable::Unreadable => {
+                std::fs::remove_file(&index).unwrap();
+                std::fs::create_dir(&index).unwrap();
+            }
+        }
+    }
+}
+
+/// The names of the files of a list's folder, besides its packs.
+fn files_of(root: &Path, folder: &str) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(root.join(folder))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("index.json"))
+        .collect();
+    names.sort();
+    names
+}
+
+/// Starts on three unusable lists with a language and a theme of them chosen,
+/// and checks that nothing is chosen anew or written, and that it is said.
+fn start_over_unusable_lists(cx: &mut TestAppContext, how: Unusable) {
+    let dir = tempfile::TempDir::new().unwrap();
+    let stores = pipette_services::stores::context(dir.path(), Arc::new(|_| {}));
+    let language = install_japanese(&stores);
+    let wave = std::fs::read_to_string(sample("themes/kanagawa-wave.json")).unwrap();
+    let input = theme_packs::SaveThemeInput {
+        pack: Some(pipette_js_json::parse(&wave).unwrap()),
+        ..Default::default()
+    };
+    let theme_id =
+        theme_packs::save_pack(&stores, input).unwrap().id().unwrap().to_string_lossy().into_owned();
+    pipette_keyboard_stores::import_key_label_files(&stores, &[sample("key-labels/onishi.json")]);
+    let layout = named(&list_key_labels(&stores, false).unwrap())
+        .into_iter()
+        .find(|(_, n)| n.starts_with("Onishi"))
+        .unwrap()
+        .0;
+    let chosen = format!(r#"{{"language": "pack:{language}", "theme": "pack:{theme_id}"}}"#);
+    std::fs::write(dir.path().join("config.json"), chosen).unwrap();
+    spoil(dir.path(), how);
+    let rig = crate::rig::start_in(cx, dir, crate::wire::Plug::new());
+    rig.connect(cx);
+    cx.update(|cx| {
+        let editor = app_state(cx).editor.clone();
+        editor.update(cx, |editor, cx| editor.set_keyboard_layout(&layout, cx));
+    });
+    rig.frame(cx);
+
+    let kept = |cx: &mut TestAppContext| {
+        assert_eq!(config(cx, "language"), format!("pack:{language}"), "{how:?}");
+        assert_eq!(config(cx, "theme"), format!("pack:{theme_id}"), "{how:?}");
+    };
+    kept(cx);
+    // What is in effect is what the selects name.
+    assert_eq!(rig.label(cx, "disconnect-button"), "Disconnect");
+    for (select, shown) in [("language-select", "English"), ("layout-select", "QWERTY")] {
+        assert_eq!(rig.find(cx, select).value(), Some(shown), "{how:?} {select}");
+    }
+    let system = translated(cx, "theme.system");
+    assert_eq!(rig.find(cx, "theme-select").value(), Some(system.as_str()), "{how:?}");
+    for (banner, folder) in
+        ["list-error-language", "list-error-theme", "list-error-key-labels"].into_iter().zip(LISTS)
+    {
+        let text = rig.label(cx, banner);
+        assert!(text.contains(folder) && text.starts_with("Error: "), "{how:?} {text}");
+    }
+    let close = ElementId::NamedChild(Arc::new(name("list-error-theme")), "close".into());
+    rig.click(cx, close);
+    assert!(!rig.exists(cx, "list-error-theme") && rig.exists(cx, "list-error-language"));
+
+    for (button, window, row) in [
+        ("quick-settings-language", "language-packs", Some("language-packs-row-builtin:en")),
+        ("quick-settings-theme", "theme-packs", None),
+        ("quick-settings-key-labels", "key-labels", Some("key-labels-row-qwerty")),
+    ] {
+        rig.click(cx, "quick-edit-button");
+        rig.click(cx, name(button));
+        wait_for(&rig, cx, &format!("{window}-unreadable"));
+        if let Some(row) = row {
+            wait_for(&rig, cx, row);
+        }
+        // An order written from such a list would replace it.
+        let sort = rig.find(cx, name(&format!("{window}-sort-button")));
+        assert_eq!(sort.disabled(), Some(true), "{how:?} {window}");
+        rig.press(cx, "escape");
+        rig.click(cx, "quick-edit-button");
+    }
+    kept(cx);
+    for folder in LISTS {
+        assert_eq!(files_of(rig.user_data(), folder), ["index.json"], "{how:?} {folder}");
+    }
+
+    // An import over a damaged list keeps a copy of it and starts a new one;
+    // over one that cannot be read it saves nothing and says so.
+    open(&rig, cx, "quick-settings-language", "language-packs");
+    let pack = sample("i18n/i18n-packs-Japanese_-_京言葉.json");
+    import(&rig, cx, "language-packs", vec![pack]);
+    match how {
+        Unusable::Damaged => {
+            rig.wait(cx, "the new list", |rig, cx| !rig.exists(cx, "language-packs-unreadable"));
+            let files = files_of(rig.user_data(), "sync/i18n");
+            assert!(files.len() == 2 && files[1].starts_with("index.json.corrupt-"), "{files:?}");
+            assert!(!rig.exists(cx, "list-error-language"));
+        }
+        Unusable::Unreadable => {
+            wait_for(&rig, cx, "language-packs-error");
+            assert!(rig.exists(cx, "language-packs-unreadable"));
+            assert_eq!(files_of(rig.user_data(), "sync/i18n"), ["index.json"]);
+            // The one imported now was chosen by nothing.
+            kept(cx);
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn damaged_lists_keep_what_is_chosen_and_are_told(cx: &mut TestAppContext) {
+    start_over_unusable_lists(cx, Unusable::Damaged);
+}
+
+#[gpui_kit::test]
+fn unreadable_lists_keep_what_is_chosen_and_are_told(cx: &mut TestAppContext) {
+    start_over_unusable_lists(cx, Unusable::Unreadable);
 }
 
 #[gpui_kit::test]
@@ -402,4 +566,90 @@ fn a_window_opens_from_anywhere_and_pull_says_why_not(cx: &mut TestAppContext) {
     });
     rig.wait(cx, "the keymap", |rig, cx| rig.exists(cx, "primary-pane"));
     assert!(!rig.exists(cx, "language-packs-modal"));
+}
+
+#[gpui_kit::test]
+fn the_settings_window_opens_the_pack_windows_over_it(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    wait_for(&rig, cx, "settings-button");
+    rig.click(cx, "settings-button");
+    for (button, window) in [
+        ("settings-language-packs-button", "language-packs"),
+        ("settings-key-labels-button", "key-labels"),
+        ("settings-theme-packs-button", "theme-packs"),
+    ] {
+        wait_for(&rig, cx, button);
+        rig.click(cx, name(button));
+        wait_for(&rig, cx, &format!("{window}-list"));
+        rig.press(cx, "escape");
+        assert!(!rig.exists(cx, name(&format!("{window}-list"))), "{window}");
+        // The Settings window is still under it.
+        assert!(rig.exists(cx, "settings-close"), "{window}");
+    }
+}
+
+/// Gives the virtual keyboard's settings the layout `id`.
+fn choose_layout(cx: &mut TestAppContext, id: &str) {
+    let id = id.to_owned();
+    cx.update(|cx| {
+        let editor = app_state(cx).editor.clone();
+        editor.update(cx, |editor, cx| editor.set_keyboard_layout(&id, cx));
+    });
+    cx.run_until_parked();
+}
+
+fn layout(rig: &Rig, cx: &mut TestAppContext) -> String {
+    let settings = rig.snapshot(cx).settings.clone().expect("the keyboard's settings");
+    settings.prefs.keyboard_layout.to_string_lossy().into_owned()
+}
+
+fn disconnect(rig: &Rig, cx: &mut TestAppContext) {
+    rig.click(cx, "disconnect-button");
+    rig.wait(cx, "the device list", |rig, cx| rig.exists(cx, ("device-button", 0usize)));
+}
+
+#[gpui_kit::test]
+fn a_label_that_is_not_installed_is_told_once_on_connect(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    let stores = stores(cx);
+    pipette_keyboard_stores::import_key_label_files(&stores, &[sample("key-labels/onishi.json")]);
+    let onishi = labels(cx).into_iter().find(|(_, n)| n.starts_with("Onishi")).unwrap().0;
+    choose_layout(cx, &onishi);
+    rig.wait(cx, "the layout", |rig, cx| layout(rig, cx) == onishi);
+    // Installed: nothing is said.
+    disconnect(&rig, cx);
+    rig.connect(cx);
+    assert!(!rig.exists(cx, "missing-key-label-dialog"));
+
+    pipette_keyboard_stores::delete_key_label(&stores, &onishi.as_str().into()).unwrap();
+    disconnect(&rig, cx);
+    rig.connect(cx);
+    wait_for(&rig, cx, "missing-key-label-dialog");
+    // The deleted entry still says what it was called.
+    assert_eq!(layout(&rig, cx), onishi);
+    rig.click(cx, "missing-key-label-close-button");
+    assert!(!rig.exists(cx, "missing-key-label-dialog"));
+    rig.wait(cx, "QWERTY", |rig, cx| layout(rig, cx) == "qwerty");
+
+    // Chosen again, it is not told twice in one run.
+    choose_layout(cx, &onishi);
+    disconnect(&rig, cx);
+    rig.connect(cx);
+    assert!(!rig.exists(cx, "missing-key-label-dialog"));
+    assert_eq!(layout(&rig, cx), onishi);
+}
+
+#[gpui_kit::test]
+fn a_label_list_that_cannot_be_used_says_nothing_about_the_label(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    choose_layout(cx, "not-installed");
+    rig.wait(cx, "the layout", |rig, cx| layout(rig, cx) == "not-installed");
+    disconnect(&rig, cx);
+    let index = rig.user_data().join("sync/key-labels/index.json");
+    std::fs::write(index, "not json").unwrap();
+    rig.connect(cx);
+    assert!(!rig.exists(cx, "missing-key-label-dialog"));
+    assert_eq!(layout(&rig, cx), "not-installed");
 }

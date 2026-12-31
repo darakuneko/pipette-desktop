@@ -338,6 +338,8 @@ impl PackWindow {
         let model = self.model.read(cx);
         let kind = model.kind();
         let importing = model.importing();
+        // Nor is a list that cannot be used put in an order.
+        let fixed = importing || model.unusable().is_some();
         let busy = importing || model.pending() == Some(row.id.as_str());
         let prefix = Self::prefix(kind);
         let key = key_of(kind, row).to_owned();
@@ -452,7 +454,7 @@ impl PackWindow {
             .border(rem(1.))
             .border_color(border)
             .bg(palette.surface)
-            .when(!importing && !renaming, |this| {
+            .when(!fixed && !renaming, |this| {
                 this.on_drag(dragged, |dragged, _, _, cx| {
                     let dragged = dragged.clone();
                     cx.new(|_| dragged)

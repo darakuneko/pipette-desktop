@@ -4,8 +4,9 @@
 //! picks it: `layout` (a keyboard with layout options), `protocol` (firmware
 //! that is too old), `error` (a keyboard that cannot be opened),
 //! `connecting` (one that answers slowly), `tester` (keys held, for the Key
-//! Tester), `unrestored` (a keyboard pulled out while a layout is loaded) or
-//! `packs` (installed packs of every kind). It needs
+//! Tester), `unrestored` (a keyboard pulled out while a layout is loaded),
+//! `packs` (installed packs of every kind) or `lists` (the same with lists
+//! that are damaged). It needs
 //! `PIPETTE_USER_DATA_DIR`, as the program does.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -70,6 +71,13 @@ fn main() {
     let lock = UserDataLock::take(&user_data).expect("the directory is free");
     if scene == "packs" {
         install_packs(&user_data);
+    }
+    if scene == "lists" {
+        install_packs(&user_data);
+        for folder in ["i18n", "themes", "key-labels"] {
+            let index = user_data.join("sync").join(folder).join("index.json");
+            std::fs::write(index, "not json").expect("the list is damaged");
+        }
     }
     let config = Arc::new(AppConfigStore::open(&user_data));
     let plug = wire::Plug::new();

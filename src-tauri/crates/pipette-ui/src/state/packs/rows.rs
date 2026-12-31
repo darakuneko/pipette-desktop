@@ -4,11 +4,12 @@
 
 use std::sync::LazyLock;
 
-use pipette_js_json::Value;
+use pipette_entry_store::{INDEX_FILE_NAME, IndexFile, read_index_file};
+use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::{QWERTY_ENTRY_ID, StoreContext, list_key_labels};
 use pipette_keycodes::KeycodeTable;
-use pipette_pack_stores::i18n::{self as language_packs, BUILTIN_ENGLISH_PACK_ID};
-use pipette_pack_stores::theme as theme_packs;
+use pipette_pack_stores::i18n::{self as language_packs, BUILTIN_ENGLISH_PACK_ID, I18N_PACKS};
+use pipette_pack_stores::theme::{self as theme_packs, THEME_PACKS};
 
 use super::{Message, PackKind};
 use crate::data::model::by_name;
@@ -131,6 +132,26 @@ fn key_labels(stores: &StoreContext) -> Result<Vec<PackRow>, Message> {
             Some(PackRow { builtin, writable, ..found })
         })
         .collect())
+}
+
+fn holds(key: &'static str) -> impl FnOnce(&Object) -> bool {
+    move |root| matches!(root.get(key), Some(Value::Array(_)))
+}
+
+/// Why the list of `kind` cannot be used, when it cannot: a file that is no
+/// list or cannot be read is listed by the stores as if it were empty.
+pub(crate) fn problem(stores: &StoreContext, kind: PackKind) -> Option<String> {
+    let (path, key) = match kind {
+        PackKind::Language => (I18N_PACKS.index_path(stores), "metas"),
+        PackKind::Theme => (THEME_PACKS.index_path(stores), "metas"),
+        PackKind::KeyLabels => (stores.sync_dir().join("key-labels").join(INDEX_FILE_NAME), "entries"),
+    };
+    let why = match read_index_file(&path, holds(key)) {
+        Ok(IndexFile::Missing | IndexFile::Index(_)) => return None,
+        Ok(IndexFile::Invalid) => "it is damaged".to_owned(),
+        Err(err) => err.to_string(),
+    };
+    Some(format!("Error: the saved list {} cannot be used: {why}", path.display()))
 }
 
 /// The installed packs of `kind`, in the store's order.

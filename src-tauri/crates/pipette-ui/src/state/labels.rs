@@ -11,6 +11,7 @@ use pipette_js_json::{JsString, Value};
 use pipette_keyboard_stores::{QWERTY_ENTRY_ID, StoreContext, get_key_label, list_key_labels};
 use pipette_keycodes::{KeycodeTable, build_keymap_rewrite_table};
 
+use super::packs::{ListProblem, PackKind};
 use crate::picker::labels::KeyLabels;
 
 /// The layout whose legends are the keycodes' own.
@@ -36,6 +37,8 @@ pub struct LayoutChoice {
 pub struct LabelsModel {
     stores: StoreContext,
     choices: Vec<LayoutChoice>,
+    /// The list cannot be used.
+    problem: ListProblem,
     /// `None` for an id that has no pack.
     packs: HashMap<String, Option<Arc<LabelPack>>>,
     revision: u64,
@@ -90,8 +93,19 @@ impl LabelsModel {
     pub fn new(stores: StoreContext, cx: &mut App) -> Entity<Self> {
         cx.new(|_| {
             let choices = list(&stores);
-            Self { stores, choices, packs: HashMap::new(), revision: 0 }
+            let problem = ListProblem::of(&stores, PackKind::KeyLabels);
+            Self { stores, choices, problem, packs: HashMap::new(), revision: 0 }
         })
+    }
+
+    pub fn problem(&self) -> &ListProblem {
+        &self.problem
+    }
+
+    /// The user has read what is said about the list.
+    pub fn dismiss_problem(&mut self, cx: &mut Context<Self>) {
+        self.problem.dismiss();
+        cx.notify();
     }
 
     /// The layouts the select offers, in the store's order.
@@ -118,6 +132,7 @@ impl LabelsModel {
     /// The store changed.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.choices = list(&self.stores);
+        self.problem.follow(&self.stores, PackKind::KeyLabels);
         self.packs.clear();
         self.revision += 1;
         cx.notify();

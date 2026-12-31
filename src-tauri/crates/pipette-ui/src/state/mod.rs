@@ -16,6 +16,7 @@ mod labels;
 mod layouts;
 mod lifecycle;
 pub mod lighting_writer;
+pub mod missing_label;
 pub mod os;
 pub mod packs;
 pub mod qmk_form;

@@ -8,6 +8,7 @@ mod device_selector;
 mod file_prompts;
 mod keymap;
 mod lock_confirm;
+mod missing_label;
 mod pack_windows;
 mod quitting;
 mod root;

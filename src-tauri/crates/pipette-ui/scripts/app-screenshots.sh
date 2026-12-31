@@ -11,7 +11,8 @@
 # on the keyboards of examples/scenes: a dummy keyboard with layout options,
 # the warning of an old firmware, the error of a keyboard that cannot be
 # opened, the connecting view, the Key Tester, the report of a keyboard left
-# partly written and the windows of the installed packs.
+# partly written, the windows of the installed packs, the notice of a label
+# that is not installed and what damaged lists are told with.
 #
 #   app-screenshots.sh [output directory]
 #
@@ -60,7 +61,7 @@ fi
 (cd "$workspace" && ${CARGO:-cargo} build -p pipette-ui --example scenes --features driver --target-dir "$target")
 # Names of their own, so that a later build does not swap the programs out.
 program="$target/debug/pipette-ui-screenshots"
-ln -f "$target/debug/pipette-ui" "$program"
+ln -f "$target/debug/pipette" "$program"
 scenes="$target/debug/pipette-ui-scenes"
 ln -f "$target/debug/examples/scenes" "$scenes"
 
@@ -417,4 +418,33 @@ drive "click id:quick-settings-key-labels" >/dev/null
 await key-labels-list
 shot 38-key-labels
 drive "click id:key-labels-modal-close" >/dev/null
+drive "click id:quick-edit-button" >/dev/null
+# The second layout of the footer's select, which is then deleted.
+drive "click id:layout-select" >/dev/null
+drive "key down" >/dev/null
+drive "key enter" >/dev/null
+drive "click id:quick-edit-button" >/dev/null
+drive "click id:quick-settings-key-labels" >/dev/null
+await key-labels-list
+label="$(python3 -I - "$data" <<'PY'
+import json, sys
+
+with open(sys.argv[1] + "/sync/key-labels/index.json") as file:
+    entries = json.load(file)["entries"]
+print(next(entry["id"] for entry in entries if entry["name"].startswith("Onishi")))
+PY
+)"
+drive "click id:key-labels-delete-$label" >/dev/null
+drive "click id:key-labels-confirm-delete-$label" >/dev/null
+drive "click id:key-labels-modal-close" >/dev/null
+drive "click id:disconnect-button" >/dev/null
+await device-button-0
+drive "click id:device-button-0" >/dev/null
+await missing-key-label-dialog
+shot 39-missing-label
+quit
+
+scene lists
+await device-button-0
+shot 40-damaged-lists
 quit

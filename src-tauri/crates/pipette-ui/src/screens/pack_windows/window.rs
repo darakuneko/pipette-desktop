@@ -218,6 +218,7 @@ impl PackWindow {
         let id = |part: &str| SharedString::from(format!("{prefix}-{part}"));
         let model = self.model.read(cx);
         let (sort, sorting) = (model.sort(), model.sorting());
+        let unusable = model.unusable().is_some();
         let (importing, pulling) = (model.importing(), model.pulling());
         let feedback = if importing {
             Some(cx.t("common.importing"))
@@ -248,7 +249,7 @@ impl PackWindow {
             .variant(ButtonVariant::PackToolbar)
             .aria_label(name)
             .pressed(sort != SortDirection::Free)
-            .disabled(sorting || importing)
+            .disabled(sorting || importing || unusable)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |model, cx| model.toggle_sort(cx));
             }));
@@ -331,6 +332,13 @@ impl PackWindow {
         )
     }
 
+    /// That the stored list cannot be used, for as long as it cannot.
+    fn unusable(&self, kind: PackKind, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let text = self.model.read(cx).unusable()?.to_owned();
+        let id = SharedString::from(format!("{}-unreadable", Self::prefix(kind)));
+        Some(div().flex_shrink_0().child(Banner::new(id, BannerTone::Error, text)).into_any_element())
+    }
+
     fn list(&self, kind: PackKind, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.palette();
         let prefix = Self::prefix(kind);
@@ -394,6 +402,7 @@ impl Render for PackWindow {
             })
             .child(self.header(kind, cx))
             .child(self.toolbar(kind, cx))
+            .children(self.unusable(kind, cx))
             .children(self.error(kind, cx))
             .child(self.list(kind, window, cx));
         // The missing keys are drawn over the packs, on a layer of their own.

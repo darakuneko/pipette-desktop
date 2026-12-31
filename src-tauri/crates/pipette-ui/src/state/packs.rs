@@ -22,6 +22,41 @@ use pipette_pack_stores::{PackError, i18n as language_packs, theme as theme_pack
 pub use files::MissingKeys;
 pub use rows::{PackRow, SortDirection};
 
+/// A stored list that cannot be used, until the user has read so.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ListProblem {
+    text: Option<String>,
+    dismissed: bool,
+}
+
+impl ListProblem {
+    pub(super) fn of(stores: &StoreContext, kind: PackKind) -> Self {
+        Self { text: rows::problem(stores, kind), dismissed: false }
+    }
+
+    /// Looks again; a problem that is still the same stays read.
+    pub(super) fn follow(&mut self, stores: &StoreContext, kind: PackKind) {
+        let text = rows::problem(stores, kind);
+        if text != self.text {
+            *self = Self { text, dismissed: false };
+        }
+    }
+
+    pub(super) fn dismiss(&mut self) {
+        self.dismissed = true;
+    }
+
+    /// Whether the list cannot be used.
+    pub fn exists(&self) -> bool {
+        self.text.is_some()
+    }
+
+    /// What to tell the user, while they have not closed it.
+    pub fn unread(&self) -> Option<&str> {
+        self.text.as_deref().filter(|_| !self.dismissed)
+    }
+}
+
 use super::{BUILTIN_LANGUAGE, FileWatcher, app_state};
 
 /// How long the toolbar says what was imported.
@@ -106,6 +141,8 @@ pub struct PacksModel {
     stores: StoreContext,
     files: FileWatcher,
     rows: Vec<PackRow>,
+    /// Why the stored list cannot be used.
+    unusable: Option<String>,
     loaded: bool,
     /// Decided by the list as it was first read, then by what was done.
     sort: SortDirection,
@@ -189,6 +226,7 @@ impl PacksModel {
                 stores,
                 files: layouts.read(cx).file_watcher(),
                 rows: Vec::new(),
+                unusable: None,
                 loaded: false,
                 sort: SortDirection::Free,
                 sorting: false,
@@ -218,6 +256,10 @@ impl PacksModel {
 
     pub fn rows(&self) -> &[PackRow] {
         &self.rows
+    }
+
+    pub fn unusable(&self) -> Option<&str> {
+        self.unusable.as_deref()
     }
 
     pub fn loaded(&self) -> bool {
@@ -270,13 +312,15 @@ impl PacksModel {
             let listed = cx
                 .background_spawn(async move {
                     files("list");
-                    rows::list(&stores, kind)
+                    (rows::list(&stores, kind), rows::problem(&stores, kind))
                 })
                 .await;
+            let (listed, unusable) = listed;
             let _ = this.update(cx, |this, cx| {
                 if this.asked != asked {
                     return;
                 }
+                this.unusable = unusable;
                 match listed {
                     Ok(rows) => {
                         if !this.loaded {
@@ -349,7 +393,8 @@ impl PacksModel {
 
     /// Applies the next Name sort: ascending first, then the other way round.
     pub fn toggle_sort(&mut self, cx: &mut Context<Self>) {
-        if self.sorting || self.importing {
+        // An order written from a list that cannot be used would replace it.
+        if self.sorting || self.importing || self.unusable.is_some() {
             return;
         }
         self.sort = match self.sort {
@@ -374,6 +419,9 @@ impl PacksModel {
 
     /// Stores the order the rows were dragged into.
     pub fn reorder(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
+        if self.unusable.is_some() {
+            return;
+        }
         // Shown at once, so the rows do not jump back while it is written.
         let before = self.rows.clone();
         self.rows.sort_by_key(|row| ids.iter().position(|id| *id == row.id).unwrap_or(ids.len()));

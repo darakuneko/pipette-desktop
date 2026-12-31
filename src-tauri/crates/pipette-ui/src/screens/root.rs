@@ -18,6 +18,7 @@ use super::device_selector::DeviceSelector;
 use super::file_prompts::{error_banners, file_question};
 use super::keymap::KeymapPane;
 use super::lock_confirm::lock_confirm;
+use super::missing_label::missing_label_dialog;
 use super::quitting::quitting;
 use super::status_bar::Footer;
 use super::typing::TypingPane;
@@ -65,6 +66,8 @@ impl RootView {
         let state = app_state(cx);
         let (session, editor) = (state.session.clone(), state.editor.clone());
         let layouts = state.layouts.clone();
+        let (appearance, labels) = (state.appearance.clone(), state.labels.clone());
+        let missing = crate::state::missing_label::model(cx);
         let selector = cx.new(|cx| DeviceSelector::new(window, cx));
         let keymap = cx.new(|cx| KeymapPane::new(window, cx));
         let typing = cx.new(|cx| TypingPane::new(window, cx));
@@ -77,6 +80,10 @@ impl RootView {
             cx.observe(&session, |_, _, cx| cx.notify()),
             cx.observe(&editor, |_, _, cx| cx.notify()),
             cx.observe(&layouts, |_, _, cx| cx.notify()),
+            // What their lists are told of goes with the errors.
+            cx.observe(&appearance, |_, _, cx| cx.notify()),
+            cx.observe(&labels, |_, _, cx| cx.notify()),
+            cx.observe(&missing, |_, _, cx| cx.notify()),
             cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
             cx.observe_global::<Quitting>(|_, cx| cx.notify()),
             cx.observe_window_bounds(window, |_, window, cx| remember(window, cx)),
@@ -217,6 +224,7 @@ impl Render for RootView {
             .child(super::settings_windows::overlay(window, cx))
             .child(super::pack_windows::overlay(screen == Screen::Connected, window, cx))
             .children(lock_confirm(cx))
+            .children(missing_label_dialog(&crate::state::missing_label::model(cx), cx))
             .children(file_question(cx))
     }
 }

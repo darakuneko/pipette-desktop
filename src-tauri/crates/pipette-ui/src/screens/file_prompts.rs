@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What files and saved layouts show outside the Menu: the errors under the
 //! editor (AppErrorBanner.tsx), each closed on its own, and the questions
-//! before a file is applied.
+//! before a file is applied. A stored list of packs or labels that cannot be
+//! used is told with them.
 
 use gpui_kit::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,
@@ -11,11 +12,38 @@ use pipette_keyboard_data::apply::{Place, Skipped};
 use crate::components::{Banner, BannerTone, Button, ButtonVariant, ERROR_DISMISS, Modal};
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{LINE_SM, MODAL_SM, TEXT_SM, space};
+use crate::state::packs::PackKind;
 use crate::state::{ErrorSource, Question, app_state};
 use crate::theme::ActivePalette as _;
 
 /// The places a question names before it ends with an ellipsis.
 const NAMED_PLACES: usize = 10;
+
+/// The stored lists that cannot be used, each until it is closed.
+fn list_banners(cx: &App) -> impl Iterator<Item = AnyElement> {
+    let state = app_state(cx);
+    let (appearance, labels) = (state.appearance.read(cx), state.labels.read(cx));
+    [
+        ("list-error-language", PackKind::Language, appearance.language_problem()),
+        ("list-error-theme", PackKind::Theme, appearance.theme_problem()),
+        ("list-error-key-labels", PackKind::KeyLabels, labels.problem()),
+    ]
+    .into_iter()
+    .filter_map(|(id, kind, problem)| {
+        let text = problem.unread()?.to_owned();
+        let banner = Banner::new(id, BannerTone::Error, text).on_dismiss(move |_, cx| {
+            let state = app_state(cx);
+            let (appearance, labels) = (state.appearance.clone(), state.labels.clone());
+            match kind {
+                PackKind::KeyLabels => labels.update(cx, |labels, cx| labels.dismiss_problem(cx)),
+                PackKind::Language | PackKind::Theme => {
+                    appearance.update(cx, |appearance, cx| appearance.dismiss_problem(kind, cx));
+                }
+            }
+        });
+        Some(banner.into_any_element())
+    })
+}
 
 pub(super) fn error_banners(cx: &App) -> Vec<AnyElement> {
     let errors = app_state(cx).layouts.read(cx).errors();
@@ -34,6 +62,7 @@ pub(super) fn error_banners(cx: &App) -> Vec<AnyElement> {
         );
         Some(banner.into_any_element())
     })
+    .chain(list_banners(cx))
     .collect()
 }
 
