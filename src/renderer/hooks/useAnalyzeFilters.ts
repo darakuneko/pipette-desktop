@@ -12,7 +12,6 @@ import {
   normalizeAppScopes,
   normalizeDeviceScopes,
   parseFilterDimension,
-  type ActivityCalendarFilters,
   type ActivityFilters,
   type AnalyzeFilterSettings,
   type BigramFilters,
@@ -26,9 +25,10 @@ import {
   type WpmFilters,
 } from '../../shared/types/analyze-filters'
 import type { AnalysisTabKey } from '../components/analyze/analyze-types'
-import { toLocalMonth } from '../components/analyze/analyze-streak-goal'
-import { DEFAULT_LEARNING_MIN_SAMPLE } from '../components/analyze/analyze-ergonomics-curve'
+import { DEFAULT_ANALYZE_FILTERS, type AnalyzeFiltersState } from '../../shared/analyze-filter-defaults'
 import { keepIfSame, useKeyboardSettingsReader } from './use-keyboard-settings-reader'
+
+export { DEFAULT_ANALYZE_FILTERS, type AnalyzeFiltersState }
 
 const DEBOUNCE_MS = 300
 
@@ -36,105 +36,6 @@ const DEBOUNCE_MS = 300
  * constant reference across renders — chart effect deps compare by
  * identity and would otherwise re-fire every render. */
 const EMPTY_SCOPES: string[] = []
-
-export interface AnalyzeFiltersState {
-  /** Single-select Device filter — held as an array so the persisted
-   * filter shape and `normalizeDeviceScopes` invariants stay stable.
-   * Always pre-normalized: dedupe + `'all'` exclusivity + length cap
-   * (`MAX_DEVICE_SCOPES = 1`) are handled inside the setter so
-   * consumers can rely on the canonical shape without re-running the
-   * normalizer themselves. */
-  deviceScopes: DeviceScope[]
-  /** Per-app filter restricting all charts to minutes tagged with
-   * one of these application names. Empty array = "no app filter"
-   * (every minute, including mixed/unknown). The dropdown's option
-   * list is fetched from the analyze range; stale persisted names
-   * are silently dropped on next load via `normalizeAppScopes`. */
-  appScopes: string[]
-  /** Selected typing-test labels (custom = text name, normal =
-   * `mode (language)`). Empty = no filter. Same semantics as appScopes. */
-  typingTestScopes: string[]
-  /** Selected run ids — second-level filter under `typingTestScopes`.
-   * Only applies while the typingTest dimension is active; zeroed in the
-   * effective filters otherwise. Empty = no run filter. */
-  runIdScopes: string[]
-  /** Which of `appScopes` / `typingTestScopes` is active. The inactive
-   * one is preserved here but zeroed in the effective filters the hook
-   * returns, so toggling back restores the prior selection. */
-  filterDimension: FilterDimension
-  heatmap: Required<HeatmapFilters>
-  wpm: Required<WpmFilters>
-  interval: Required<IntervalFilters>
-  // Activity carries a nested `calendar` object — `Required<ActivityFilters>`
-  // alone would only force the outer fields, leaving every calendar field
-  // optional. Make the calendar shape explicitly required so consumers
-  // can read `state.activity.calendar.valueMetric` without a guard.
-  activity: Required<Omit<ActivityFilters, 'calendar'>> & { calendar: Required<ActivityCalendarFilters> }
-  layer: Required<LayerFilters>
-  ergonomics: Required<ErgonomicsFilters>
-  bigrams: Required<BigramFilters>
-  layoutComparison: Required<LayoutComparisonFilters>
-}
-
-export const DEFAULT_ANALYZE_FILTERS: AnalyzeFiltersState = {
-  deviceScopes: ['own'],
-  appScopes: [],
-  typingTestScopes: [],
-  runIdScopes: [],
-  filterDimension: 'app',
-  heatmap: {
-    selectedLayers: [0],
-    groups: [[0]],
-    frequentUsedN: 10,
-    aggregateMode: 'cell',
-    normalization: 'absolute',
-    keyGroupFilter: 'all',
-    mode: 'count',
-  },
-  wpm: {
-    viewMode: 'timeSeries',
-    minActiveMs: 60_000,
-    granularity: 'auto',
-  },
-  interval: {
-    unit: 'sec',
-    viewMode: 'timeSeries',
-    distributionSection: 'interval',
-  },
-  activity: {
-    metric: 'keystrokes',
-    view: 'grid',
-    // `endMonthIso` snapshots the current local wall-clock month at
-    // module load. A static default would freeze the calendar's window
-    // at "the month this build shipped"; restoreFilters re-applies this
-    // default on every load so the seed stays current across launches.
-    calendar: {
-      normalization: 'absolute',
-      monthsToShow: 6,
-      endMonthIso: toLocalMonth(Date.now()),
-    },
-  },
-  layer: {
-    viewMode: 'keystrokes',
-    baseLayer: 0,
-  },
-  ergonomics: {
-    viewMode: 'snapshot',
-    period: 'week',
-    minSampleKeystrokes: DEFAULT_LEARNING_MIN_SAMPLE,
-  },
-  bigrams: {
-    topLimit: 10,
-    slowLimit: 10,
-    fingerLimit: 20,
-    pairIntervalThresholdMs: 0,
-    gram: 2,
-  },
-  layoutComparison: {
-    sourceLayoutId: 'qwerty',
-    targetLayoutId: null,
-  },
-}
 
 function restoreFilters(saved: AnalyzeFilterSettings | undefined): AnalyzeFiltersState {
   if (!saved) return DEFAULT_ANALYZE_FILTERS
@@ -154,9 +55,8 @@ function restoreFilters(saved: AnalyzeFilterSettings | undefined): AnalyzeFilter
     // Activity is the only filter shape with a nested object (`calendar`),
     // so the shallow `{ ...DEFAULT, ...saved }` would drop calendar defaults
     // whenever the user only persisted a subset of the calendar fields.
-    // Pick known calendar fields explicitly (instead of spreading) so any
-    // legacy keys from older builds (e.g. `selectedYear`) get dropped at
-    // load time and don't leak into subsequent writes.
+    // Only the known calendar fields are picked; the file keeps any other
+    // key it holds there (pipette-settings-normalize.ts).
     activity: {
       ...DEFAULT_ANALYZE_FILTERS.activity,
       ...saved.activity,

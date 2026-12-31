@@ -3,21 +3,19 @@
 import type { KeyboardLayoutId } from '../data/keyboard-layouts'
 import { MIN_SCALE, MAX_SCALE } from '../components/editors/keymap-editor-types'
 import type { TypingTestResult, ViewMode, TypingTestMemory, TypingTestMemoryWord, TypingTestComparisonBaselines, ViewMatrixCell } from '../../shared/types/pipette-settings'
-import { VIEW_MODES, clampViewOnlyOpacity, isTypingTestComparisonBaselines, clampMs, LAYER_HOVER_PREVIEW_DELAY_MS, LAYER_HOVER_AUTO_SWITCH_MS } from '../../shared/types/pipette-settings'
-import { isNonNegInt, isValidTypingTestResult, sanitizeTypingTestResult } from '../typing-test/typing-test-result-sanitize'
+import { VIEW_MODES, clampViewOnlyOpacity, isTypingTestComparisonBaselines, isValidTypingTestResult, clampMs, LAYER_HOVER_PREVIEW_DELAY_MS, LAYER_HOVER_AUTO_SWITCH_MS } from '../../shared/types/pipette-settings'
+import { isNonNegInt, sanitizeTypingTestResult } from '../typing-test/typing-test-result-sanitize'
 import type { TypingTestConfig, RomajiDetailSettings, RomajiCaseStyle, WeakSpotDetailSettings } from '../typing-test/types'
 import { DEFAULT_DISPLAY_LINES, DEFAULT_FONT_SIZE, clampDisplayLines, clampFontSize } from '../typing-test/types'
 import type { RomajiStyle } from '../typing-test/romaji-engine'
 import { WEAK_SPOT_FIELD_SPECS, WEAK_SPOT_FIELD_KEYS } from '../typing-test/weak-spot-settings'
 import type { BasicViewType, SplitKeyMode } from '../../shared/types/app-config'
+import { ROMAJI_CASE_STYLES, ROMAJI_STYLES } from '../../shared/typing-test-config-rules'
 import { clampZoomFactor } from '../../shared/types/app-config'
 
 const VALID_QUOTE_LENGTHS: ReadonlySet<string> = new Set(['short', 'medium', 'long', 'all'])
-const VALID_ROMAJI_STYLES: ReadonlySet<string> = new Set([
-  'hepburn', 'kunrei',
-  'c', 'q', 'digraph', 'xSmall', 'lSmall', 'w', 'v', 'f', 'ye', 'xn', 'nApos',
-])
-const VALID_ROMAJI_CASE_STYLES: ReadonlySet<string> = new Set(['lower', 'capital', 'upper'])
+const VALID_ROMAJI_STYLES: ReadonlySet<string> = new Set(ROMAJI_STYLES)
+const VALID_ROMAJI_CASE_STYLES: ReadonlySet<string> = new Set(ROMAJI_CASE_STYLES)
 
 function isFinitePositiveInt(n: unknown): n is number {
   return typeof n === 'number' && Number.isFinite(n) && n > 0 && Number.isInteger(n)
@@ -377,9 +375,8 @@ export function validateIpcPrefs(
     typingRecordEnabled: typeof data.typingRecordEnabled === 'boolean' ? data.typingRecordEnabled : false,
     viewMode,
     keyEditorZoom: typeof data.keyEditorZoom === 'number' ? clampZoomFactor(data.keyEditorZoom) : undefined,
-    // Trusted as-is: the main process (pipette-settings-store's
-    // isValidViewMatrix) is the single validator for this shape, same as
-    // the other store-validated per-keyboard fields.
+    // Trusted as-is: a read of the settings file leaves invalid entries out
+    // (`pipette-settings-normalize.ts`).
     viewMatrix: data.viewMatrix,
     viewMatrixWires: typeof data.viewMatrixWires === 'boolean' ? data.viewMatrixWires : false,
     layerHoverPreview: typeof data.layerHoverPreview === 'boolean' ? data.layerHoverPreview : true,

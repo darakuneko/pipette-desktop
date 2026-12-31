@@ -147,6 +147,15 @@ export interface TypingTestResult {
   errorTargetChars?: number
 }
 
+/** Whether a stored item is a result: what identifies it and what every list
+ *  shows. The renderer sanitizes the optional fields
+ *  (`typing-test-result-sanitize.ts`). */
+export function isValidTypingTestResult(item: unknown): item is TypingTestResult {
+  if (typeof item !== 'object' || item === null) return false
+  const r = item as Record<string, unknown>
+  return typeof r.date === 'string' && typeof r.wpm === 'number' && typeof r.accuracy === 'number'
+}
+
 /** A saved result tagged with the keyboard it belongs to. Returned by the
  *  cross-keyboard pool so the comparison picker can show a Keyboard column. */
 export interface PooledTypingTestResult extends TypingTestResult {
@@ -301,8 +310,8 @@ export interface ViewMatrixCell {
  * keyboard, no prior write). Consumers spread their own `analyze` /
  * other-field edits onto this base so a first-time edit can create
  * the file instead of silently dropping the write. `_rev` / keyboard
- * layout / `autoAdvance` / `layerNames` are the fields the
- * main-process validator requires. */
+ * layout / `autoAdvance` / `layerNames` are the fields every read
+ * gives. */
 export const DEFAULT_PIPETTE_SETTINGS: PipetteSettings = {
   _rev: 1,
   keyboardLayout: 'qwerty',

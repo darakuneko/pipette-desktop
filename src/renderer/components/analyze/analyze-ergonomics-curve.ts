@@ -31,14 +31,11 @@ import {
   zeroHandCounts,
   zeroRowCounts,
 } from './analyze-ergonomics'
+import { DEFAULT_LEARNING_MIN_SAMPLE } from '../../../shared/analyze-filter-defaults'
+
+export { DEFAULT_LEARNING_MIN_SAMPLE }
 
 export type LearningCurvePeriod = 'week' | 'month'
-
-/** Default minimum keystrokes required for a bucket to count toward
- * trend summaries. Buckets below this stay visible (so empty-week
- * gaps don't create misleading jumps) but are flagged
- * `qualified = false` so the chart can dim or annotate them. */
-export const DEFAULT_LEARNING_MIN_SAMPLE = 1000
 
 /** Fixed weights for the composite `overall` score. Heuristic — not
  * derived from a formal study; the UI surfaces a "relative trend
