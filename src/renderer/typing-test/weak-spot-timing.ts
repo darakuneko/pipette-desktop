@@ -23,7 +23,7 @@
  *
  *  A word whose actual keystroke count doesn't match that structurally-
  *  expected count — a reject-and-retry (kana/romaji), a Backspace, or any
- *  other correction — is EXCLUDED IN FULL (see `isCleanWord`) rather than
+ *  other correction — is EXCLUDED IN FULL (see `cleanKeystrokes`) rather than
  *  partially salvaged: this is the "ambiguous mistakeKey attribution"
  *  exclusion the plan calls for, applied conservatively at word
  *  granularity instead of trying to replay reject/backspace semantics
@@ -40,15 +40,15 @@
  *  word going the other way (ん typed "nn" instead of canonical "n"),
  *  leaving the WORD's total untouched while every token boundary after
  *  the drift point silently shifts — misattributing a within-token
- *  composition gap as a cross-token interval. `romajiSpellingMatchesKeystrokes`
- *  catches this the same conservative way, by comparing each consumed
- *  keystroke's `expectedChar` against its token's own canonical spelling
- *  and excluding the whole word on any mismatch. */
+ *  composition gap as a cross-token interval. `spelling` catches
+ *  this the same conservative way, by comparing each consumed keystroke's
+ *  `expectedChar` against its token's own canonical spelling and excluding
+ *  the whole word on any mismatch. */
 
 import type { RunKeystrokeLog, RunKeystroke, RunWord } from '../../shared/types/typing-run-log'
 import { toHiragana } from './kana-script'
 import { canonicalRomajiSegments } from './romaji-engine'
-import { kanaUnitsForWord } from './kana-input'
+import { kanaUnitsForWord, kanaNextExpectedChar } from './kana-input'
 import type { WeakSpotInputMethod } from './word-generator/weak-spot-weighting'
 
 /** The longest gap between two keystrokes that still counts as a valid
@@ -95,8 +95,13 @@ function expectedTokensForWord(display: string, inputMethod: WeakSpotInputMethod
   }
 }
 
-/** True when every keystroke in `keystrokes` received a real correctness
- *  verdict — i.e. none of them is a Backspace (or other non-char event
+/** The keystrokes that typed `word`, when they are exactly the ones its
+ *  tokens need, each with a verdict; null otherwise. The key that submitted
+ *  the word is not part of it. `last` is for the last word of the run, which
+ *  may lack the press that ended the run: the matrix poll often sees it only
+ *  after the run is over.
+ *
+ *  "A verdict" means that none of them is a Backspace (or other non-char event
  *  that reached the buffer): `applyCharVerdict` (run-log-recorder.ts)
  *  always sets `expectedChar` at push time but returns before ever
  *  setting `correct` for a Backspace specifically, so `expectedChar
@@ -104,44 +109,55 @@ function expectedTokensForWord(display: string, inputMethod: WeakSpotInputMethod
  *  exactly that signature. A keystroke with `expectedChar === undefined`
  *  (no char-context annotation reached it at all) is equally excluded —
  *  never a clean, attributable char attempt. */
-function isCleanWord(word: RunWord, expected: readonly ExpectedToken[]): boolean {
-  if (word.partial) return false
-  const expectedKeystrokeCount = expected.reduce((sum, t) => sum + t.strokeCount, 0)
-  if (word.keystrokes.length !== expectedKeystrokeCount) return false
-  for (const k of word.keystrokes) {
-    if (k.expectedChar === undefined) return false
-    if (k.correct === undefined) return false
+function cleanKeystrokes(
+  word: RunWord, inputMethod: WeakSpotInputMethod, expected: readonly ExpectedToken[], last: boolean,
+): readonly RunKeystroke[] | null {
+  if (word.partial) return null
+  const needed = expected.reduce((sum, t) => sum + t.strokeCount, 0)
+  let keystrokes: readonly RunKeystroke[] = word.keystrokes
+  // The key that submitted the word expects no character.
+  if (keystrokes.length === needed + 1 && keystrokes[needed].expectedChar === undefined) {
+    keystrokes = keystrokes.slice(0, needed)
   }
-  return true
+  const short = last && word.correct && keystrokes.length === needed - 1
+  if (keystrokes.length !== needed && !short) return null
+  if (keystrokes.some((k) => k.expectedChar === undefined || k.correct !== true)) return null
+  if (inputMethod !== 'romaji' && !short) return keystrokes
+  // Romaji may have been spelled another way, and a word a keystroke short
+  // must be missing its last one.
+  const spelled = spelling(word.display, inputMethod, expected)
+  if (!keystrokes.every((k, i) => k.expectedChar === spelled[i])) return null
+  if (!short) return keystrokes
+  // Which press of a run of one character ending the word is the missing one
+  // is not known.
+  let run = needed - 1
+  while (run > 0 && spelled[run - 1] === spelled[needed - 1]) run--
+  return run < needed - 1 ? keystrokes.slice(0, run) : keystrokes
 }
 
-/** Romaji-only: true when every consumed keystroke's `expectedChar`
- *  matches the corresponding character of its own token's canonical
- *  spelling (`key`, which for a romaji token IS that canonical spelling —
- *  see `expectedTokensForWord`'s romaji branch). Guards against an
- *  accepted ALTERNATE spelling whose own keystroke count differs from its
- *  canonical form's (し typed "si" instead of canonical "shi") — the
- *  word's TOTAL keystroke count can still coincidentally match the
- *  canonical total (another token elsewhere absorbing the opposite delta,
- *  e.g. ん typed "nn" instead of canonical "n"), which `isCleanWord`
- *  alone can't catch, while every token's onset boundary after the drift
- *  point silently shifts — misattributing a within-token composition gap
- *  as a cross-token interval. `key` is always ASCII romaji, so per-char
- *  indexing is safe. Only called after `isCleanWord` has already
- *  confirmed the total keystroke count matches, so every `strokeIndex +
- *  i` below is in bounds by construction. Direct/kana tokens never call
- *  this (see `collectWordIntervals`) — their single-char keys can't drift
- *  this way, kana's own `strokeCount` already accounting for a
- *  dakuten/handakuten unit's 2 physical strokes. */
-function romajiSpellingMatchesKeystrokes(word: RunWord, expected: readonly ExpectedToken[]): boolean {
-  let strokeIndex = 0
-  for (const token of expected) {
-    for (let i = 0; i < token.strokeCount; i++) {
-      if (word.keystrokes[strokeIndex + i].expectedChar !== token.key[i]) return false
+/** The characters the keystrokes of the word should have expected, in order.
+ *  For romaji, comparing with them guards against an accepted ALTERNATE
+ *  spelling whose own keystroke count differs from its canonical form's (し
+ *  typed "si" instead of canonical "shi"): the word's TOTAL keystroke count
+ *  can still coincidentally match the canonical total (another token
+ *  elsewhere absorbing the opposite delta, e.g. ん typed "nn" instead of
+ *  canonical "n"), while every token's onset boundary after the drift point
+ *  silently shifts — misattributing a within-token composition gap as a
+ *  cross-token interval. */
+function spelling(
+  display: string, inputMethod: WeakSpotInputMethod, expected: readonly ExpectedToken[],
+): (string | undefined)[] {
+  return expected.flatMap((token, index) => {
+    switch (inputMethod) {
+      case 'direct':
+        return [token.key]
+      case 'romaji':
+        // `key` is always ASCII romaji, so per-char indexing is safe.
+        return [...token.key]
+      case 'kana':
+        return Array.from({ length: token.strokeCount }, (_, stroke) => kanaNextExpectedChar(display, index, stroke > 0))
     }
-    strokeIndex += token.strokeCount
-  }
-  return true
+  })
 }
 
 /** Per-word interval extraction — appends `[token, intervalMs]` pairs
@@ -153,19 +169,21 @@ function romajiSpellingMatchesKeystrokes(word: RunWord, expected: readonly Expec
  *  also transparently excludes the run's very first keystroke ever (the
  *  first word's first token is word-initial too, so it's never measured,
  *  with no separate "is this the run's first keystroke" check needed). */
-function collectWordIntervals(word: RunWord, inputMethod: WeakSpotInputMethod, sink: Map<string, number[]>): void {
+function collectWordIntervals(
+  word: RunWord, inputMethod: WeakSpotInputMethod, last: boolean, sink: Map<string, number[]>,
+): void {
   const expected = expectedTokensForWord(word.display, inputMethod)
   if (expected.length === 0) return
-  if (!isCleanWord(word, expected)) return
-  if (inputMethod === 'romaji' && !romajiSpellingMatchesKeystrokes(word, expected)) return
+  const keystrokes = cleanKeystrokes(word, inputMethod, expected, last)
+  if (!keystrokes) return
 
-  const keystrokes: readonly RunKeystroke[] = word.keystrokes
   let strokeIndex = 0
   for (let tokenIndex = 0; tokenIndex < expected.length; tokenIndex++) {
     const { key, strokeCount } = expected[tokenIndex]
     const onsetIndex = strokeIndex
     strokeIndex += strokeCount
-    if (tokenIndex === 0) continue // word-initial — never measured
+    // word-initial is never measured; a last token may lack its press.
+    if (tokenIndex === 0 || onsetIndex >= keystrokes.length) continue
     const onsetMs = keystrokes[onsetIndex].pressMs
     const prevMs = keystrokes[onsetIndex - 1].pressMs
     const interval = onsetMs - prevMs
@@ -189,9 +207,7 @@ function collectWordIntervals(word: RunWord, inputMethod: WeakSpotInputMethod, s
 export function extractTokenIntervals(log: RunKeystrokeLog, inputMethod: WeakSpotInputMethod): Map<string, number[]> {
   const result = new Map<string, number[]>()
   if (log.charCorrelationUnavailable) return result
-  for (const word of log.words) {
-    collectWordIntervals(word, inputMethod, result)
-  }
+  log.words.forEach((word, i) => collectWordIntervals(word, inputMethod, i === log.words.length - 1, result))
   return result
 }
 

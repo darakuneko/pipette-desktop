@@ -157,6 +157,14 @@ export interface RegistrationAnnotation {
  *  awaiting their char) and `pendingChars` (chars awaiting their press). */
 export const MAX_PENDING_CHAR_CONFIRMATIONS = 3
 
+/** How far apart the two halves of a keystroke (its char and its matrix
+ *  press) are seen: a few polls of the matrix. What waits longer is the half
+ *  of a keystroke whose other half was not seen. */
+export const PAIRING_WINDOW_MS = 60
+
+/** A character seen this long after the release of its key was sent by it. */
+export const RELEASE_SLACK_MS = 30
+
 /** Bound on how many `matrix-release` events may sit parked awaiting
  *  their own press to register — see `recordMatrixRelease`'s doc
  *  comment. Deliberately small: this only ever holds entries for a
@@ -185,6 +193,8 @@ interface ParkedRelease {
  *  registering press's OWN registration-time snapshot instead of
  *  overriding it. */
 interface PendingChar {
+  /** When the char event arrived. */
+  ts: number
   key: string
   wordIndex: number | null
   expectedChar: string | undefined
@@ -197,6 +207,14 @@ interface PendingChar {
   correctOverride: boolean | undefined
 }
 
+/** A press waiting for its char. */
+interface AwaitingChar {
+  keystroke: BufferedKeystroke
+  /** When the keyboard can have sent the character: the press itself, or for
+   *  a press held back behind a tap-hold key, when it was shipped. */
+  sentMs: number
+}
+
 export interface RunLogBuffer {
   runId: string
   registrations: Map<string, RegistrationAnnotation>
@@ -207,7 +225,7 @@ export interface RunLogBuffer {
    *  release for the SAME key overwriting an earlier still-unclaimed one
    *  in a keyed map. */
   parkedReleases: ParkedRelease[]
-  awaitingChar: BufferedKeystroke[]
+  awaitingChar: AwaitingChar[]
   /** FIFO, oldest first — see the module doc comment's char-correlation
    *  note. */
   pendingChars: PendingChar[]

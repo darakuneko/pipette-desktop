@@ -50,7 +50,7 @@ export interface UseRunLogRecorderOptions {
 }
 
 export interface UseRunLogRecorderReturn {
-  record: (tag: Pick<RunLogRecordContext, 'typingTestLabel' | 'runId' | 'windowFocused' | 'kanaInput'>, payload: TypingAnalyticsEventPayload) => void
+  record: (tag: Pick<RunLogRecordContext, 'typingTestLabel' | 'runId' | 'windowFocused' | 'kanaInput'>, payload: TypingAnalyticsEventPayload, sentMs?: number) => void
   noteRegistration: (
     runId: string, row: number, col: number, ts: number, wordIndex: number,
     getExpectedChar: () => string | undefined, getMistakeKey: () => string | undefined, windowFocused: boolean,
@@ -106,8 +106,8 @@ export function useRunLogRecorder({
     return () => recorder.discard()
   }, [keyboardUid])
 
-  const record = useCallback((tag: Pick<RunLogRecordContext, 'typingTestLabel' | 'runId' | 'windowFocused'>, payload: TypingAnalyticsEventPayload) => {
-    recorderRef.current.record({ ...tag, consentAccepted: consentRef.current }, payload)
+  const record = useCallback((tag: Pick<RunLogRecordContext, 'typingTestLabel' | 'runId' | 'windowFocused'>, payload: TypingAnalyticsEventPayload, sentMs?: number) => {
+    recorderRef.current.record({ ...tag, consentAccepted: consentRef.current }, payload, sentMs)
   }, [])
 
   const noteRegistration = useCallback((
