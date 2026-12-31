@@ -6,7 +6,8 @@
 //!
 //! Any JSON object is a settings file. A field that does not follow its rule
 //! reads as its default, by itself, and keeps its stored value in the file
-//! until it is changed; unknown properties stay at every level.
+//! until it is changed; so does an entry of a collection, which reads as
+//! absent. Unknown properties stay at every level.
 
 mod analyze_filters;
 mod rule;
@@ -106,12 +107,8 @@ fn is_finger_type(value: &Value) -> bool {
     js::string(Some(value)).and_then(|s| s.as_str()).and_then(FingerType::from_name).is_some()
 }
 
-fn is_finger_assignments(value: &Value) -> bool {
-    or_null(value, |v| {
-        v.as_object().is_some_and(|o| {
-            o.iter().all(|(key, finger)| is_pos_key(&key.to_string_lossy()) && is_finger_type(finger))
-        })
-    })
+fn is_finger_assignment(position: &JsString, finger: &Value) -> bool {
+    is_pos_key(&position.to_string_lossy()) && is_finger_type(finger)
 }
 
 fn is_iso_timestamp(value: Option<&Value>) -> bool {
@@ -126,41 +123,31 @@ fn is_goal_history_entry(value: &Value) -> bool {
     })
 }
 
-fn is_valid_view_matrix(value: &Value) -> bool {
+fn is_view_matrix_cell(position: &JsString, cell: &Value) -> bool {
     let index = |v: Option<&Value>| js::number(v).is_some_and(|n| js::is_integer(n) && n >= 0.0);
-    or_null(value, |v| {
-        v.as_object().is_some_and(|o| {
-            o.iter().all(|(key, cell)| {
-                is_pos_key(&key.to_string_lossy())
-                    && cell.as_object().is_some_and(|c| index(c.get("row")) && index(c.get("col")))
-            })
-        })
+    is_pos_key(&position.to_string_lossy())
+        && cell.as_object().is_some_and(|c| index(c.get("row")) && index(c.get("col")))
+}
+
+fn is_comparison_baseline(value: &Value) -> bool {
+    value.as_object().is_some_and(|b| {
+        b.get("kind").is_some_and(|k| is_string_in(k, &["previous", "best", "average", "pinned", "off"]))
+            && b.get("pinnedDate").is_none_or(text)
     })
 }
 
 /// Whether `value` is one comparison baseline per condition key.
 pub(crate) fn is_comparison_baselines(value: &Value) -> bool {
-    value.as_object().is_some_and(|o| {
-        o.iter().all(|(_, baseline)| {
-            baseline.as_object().is_some_and(|b| {
-                b.get("kind")
-                    .is_some_and(|k| is_string_in(k, &["previous", "best", "average", "pinned", "off"]))
-                    && b.get("pinnedDate").is_none_or(text)
-            })
-        })
-    })
+    value.as_object().is_some_and(|o| o.iter().all(|(_, baseline)| is_comparison_baseline(baseline)))
 }
 
-use Rule::{Field, Items, Section};
+use Rule::{Field, Items, List, Map, Section};
 
 const ANALYZE: &[(&str, Rule)] = &[
-    ("fingerAssignments", Field(is_finger_assignments)),
+    ("fingerAssignments", Map(is_finger_assignment)),
     ("goalDays", Field(|v| or_null(v, is_positive_int))),
     ("goalKeystrokes", Field(|v| or_null(v, is_positive_int))),
-    (
-        "goalHistory",
-        Field(|v| or_null(v, |v| matches!(v, Value::Array(a) if a.iter().all(is_goal_history_entry)))),
-    ),
+    ("goalHistory", List(is_goal_history_entry)),
     ("filters", Section(FILTERS)),
     ("compareFilters", Section(FILTERS)),
     ("showBenchmark", Field(boolean)),
@@ -206,7 +193,7 @@ const RULES: &[(&str, Rule)] = &[
     ("typingTestHideStatsRow", Field(boolean)),
     ("typingTestHideControls", Field(boolean)),
     ("typingTestSaveUnnamed", Field(boolean)),
-    ("typingTestComparisonBaselines", Field(|v| or_null(v, is_comparison_baselines))),
+    ("typingTestComparisonBaselines", Map(|_, baseline| is_comparison_baseline(baseline))),
     ("typingTestSettingsPanelOpen", Field(boolean)),
     ("typingRecordEnabled", Field(boolean)),
     (
@@ -215,7 +202,7 @@ const RULES: &[(&str, Rule)] = &[
     ),
     ("viewMode", Field(|v| or_null(v, |v| is_string_in(v, &VIEW_MODES)))),
     ("analyze", Section(ANALYZE)),
-    ("viewMatrix", Field(is_valid_view_matrix)),
+    ("viewMatrix", Map(is_view_matrix_cell)),
     ("viewMatrixWires", Field(boolean)),
     ("layerHoverPreview", Field(boolean)),
     // Type only: the app clamps a value out of range.
@@ -223,7 +210,7 @@ const RULES: &[(&str, Rule)] = &[
     ("layerHoverAutoSwitch", Field(boolean)),
     ("layerHoverAutoSwitchMs", Field(number)),
     ("entryHoverPreview", Field(boolean)),
-    ("keycodeTabOrder", Field(|v| or_null(v, |v| matches!(v, Value::Array(a) if a.iter().all(is_text))))),
+    ("keycodeTabOrder", List(is_text)),
 ];
 
 /// Whether `value` is a settings file the TypeScript reads.
@@ -318,7 +305,8 @@ pub fn merge_analyze(base: Option<&Value>, patch: &Object) -> Object {
 }
 
 /// `base` with the fields of `patch`: a field the patch lacks stays, `null`
-/// removes one, and `analyze` merges one level deeper.
+/// removes one, and `analyze` merges one level deeper. A collection the patch
+/// replaces keeps the entries of `base` that cannot be read.
 pub fn merge_defined(base: &PipetteSettings, patch: &Object) -> PipetteSettings {
     let mut merged = base.clone();
     for (key, value) in patch.iter() {
@@ -333,6 +321,13 @@ pub fn merge_defined(base: &PipetteSettings, patch: &Object) -> PipetteSettings 
             value => {
                 merged.0.insert(key.clone(), Some(value.clone()));
             }
+        }
+    }
+    for &(key, ref rule) in RULES {
+        if let (true, Some(before), Some(Some(after))) =
+            (patch.contains_key(key), base.get(key), merged.0.get_mut(key))
+        {
+            rule.keep_unread(before, after);
         }
     }
     merged
@@ -384,20 +379,34 @@ pub fn settings_to_save(prefs: &PipetteSettings, now_ms: i64) -> PipetteSettings
 #[error("Invalid settings")]
 pub struct InvalidSettings;
 
+/// Gives `settings` the fields the TypeScript cannot read a file without, from
+/// `defaults` where they are there. A stored value is left as it is.
+fn fill_required(settings: &mut PipetteSettings, defaults: &PipetteSettings) {
+    let fallbacks = [("keyboardLayout", js::text("qwerty")), ("autoAdvance", Value::Bool(true))];
+    for (key, fallback) in fallbacks {
+        if settings.get(key).is_none() {
+            settings.set(key, Some(defaults.get(key).cloned().unwrap_or(fallback)));
+        }
+    }
+}
+
 /// The text to write for a change of the file that holds `content`. The change
-/// is made against the stored object, so everything else stays as it is.
-/// `new_file` is what a missing file, or one that holds no object, starts
-/// from, and `patch` gives the fields to change for those settings.
+/// is made against the stored object, so everything else stays as it is, and a
+/// required field the file lacks is filled in. `new_file` is what a missing
+/// file, or one that holds no object, starts from, and `patch` gives the
+/// fields to change for those settings.
 pub fn patch_settings_text(
     content: Option<&str>,
     new_file: impl FnOnce() -> PipetteSettings,
     patch: impl FnOnce(&PipetteSettings) -> Object,
     now_ms: i64,
 ) -> Result<String, InvalidSettings> {
-    let base = content.and_then(parse_pipette_settings).unwrap_or_else(new_file);
-    let merged = merge_defined(&base, &patch(&base));
+    let defaults = new_file();
+    let base = content.and_then(parse_pipette_settings).unwrap_or_else(|| defaults.clone());
+    let mut merged = merge_defined(&base, &patch(&base));
     if !is_acceptable_change(&base, &merged) {
         return Err(InvalidSettings);
     }
+    fill_required(&mut merged, &defaults);
     Ok(settings_to_save(&merged, now_ms).to_json())
 }

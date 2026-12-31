@@ -427,6 +427,98 @@ fn a_patch_keeps_what_it_does_not_change() {
 }
 
 #[test]
+fn an_entry_of_a_collection_is_judged_by_itself() {
+    let fixture = fixture("pure.json");
+    let settings = at(&fixture, "settings");
+    let file = text(at(at(settings, "odd"), "text"));
+    let now = number(at(settings, "now")) as i64;
+    let patched = |patch: &str| {
+        let patch = parse(patch).as_object().unwrap().clone();
+        patch_settings_text(Some(&file), || new_settings_base(None, None), |_| patch, now)
+    };
+    let stamp = parse(&patched("{}").unwrap());
+    let stamp = format!(r#""_updatedAt":"{}""#, text(at(&stamp, "_updatedAt")));
+    let expect = |from: &str, to: &str| {
+        assert_eq!(file.matches(from).count(), 1, "{from}");
+        file.replace(from, to).replace(r#""_updatedAt":"2025-01-01T00:00:00.000Z""#, &stamp)
+    };
+
+    // A writer gives what it read, which lacks the odd entry, or what is
+    // stored, which has it. Either way the odd entry stays where it is.
+    let finger = r#""0,1":"left-index""#;
+    let more = r#""0,1":"left-index","0,2":"right-index""#;
+    let entries = r#"{"days":2,"keystrokes":2,"effectiveFrom":"2026-01-01T00:00:00.000Z"}"#;
+    let entry = r#"{"days":3,"keystrokes":3,"effectiveFrom":"2026-02-01T00:00:00.000Z"}"#;
+    let odd_entry = r#"{"days":1,"keystrokes":1,"effectiveFrom":"never"}"#;
+    let cell = r#""0,0":{"row":1,"col":1}"#;
+    let cells = r#""0,0":{"row":1,"col":1},"0,1":{"row":2,"col":2}"#;
+    let baseline = r#""b":{"kind":"best"}"#;
+    let baselines = r#""b":{"kind":"best"},"c":{"kind":"off"}"#;
+    let goals = |list: &str| format!(r#"{{"analyze":{{"goalHistory":[{list}]}}}}"#);
+    let added = [
+        (format!(r#"{{"analyze":{{"fingerAssignments":{{{more}}}}}}}"#), finger, more),
+        (format!(r#"{{"analyze":{{"fingerAssignments":{{"0,0":"sixth",{more}}}}}}}"#), finger, more),
+        (goals(&format!("{entries},{entry}")), entries, &format!("{entries},{entry}")),
+        (goals(&format!("{odd_entry},{entries},{entry}")), entries, &format!("{entries},{entry}")),
+        (format!(r#"{{"viewMatrix":{{{cells}}}}}"#), cell, cells),
+        (format!(r#"{{"typingTestComparisonBaselines":{{{baselines}}}}}"#), baseline, baselines),
+        (r#"{"keycodeTabOrder":["a","b"]}"#.to_owned(), r#"["a",2]"#, r#"["a",2,"b"]"#),
+    ];
+    for (patch, from, to) in &added {
+        assert_text(&patched(patch).unwrap(), &expect(from, to), patch);
+    }
+
+    for patch in [
+        r#"{"analyze":{"fingerAssignments":{"0,2":"sixth"}}}"#,
+        r#"{"analyze":{"fingerAssignments":{"0,0":"seventh"}}}"#,
+        r#"{"analyze":{"goalHistory":[{"days":0,"keystrokes":1,"effectiveFrom":"never"}]}}"#,
+        r#"{"viewMatrix":{"y":{"row":0,"col":0}}}"#,
+        r#"{"typingTestComparisonBaselines":{"c":{"kind":"later"}}}"#,
+        r#"{"keycodeTabOrder":["a",3]}"#,
+        r#"{"keycodeTabOrder":["a",2,2]}"#,
+    ] {
+        assert_eq!(patched(patch), Err(InvalidSettings), "{patch}");
+    }
+
+    // Removing the field removes all of it.
+    let written = parse(&patched(r#"{"viewMatrix":null}"#).unwrap());
+    assert_eq!(has(&written, "viewMatrix"), None);
+}
+
+#[test]
+fn a_written_file_has_the_fields_the_typescript_needs() {
+    let fixture = fixture("pure.json");
+    let now = number(at(at(&fixture, "settings"), "now")) as i64;
+    let stamp = |written: &str| text(at(&parse(written), "_updatedAt"));
+    let patch = |_: &PipetteSettings| parse(r#"{"keymapScale":1.5}"#).as_object().unwrap().clone();
+    let patched = |content: &str, layout: &str, auto_advance: Option<bool>| {
+        let new_file = || {
+            let layout = Value::from(layout);
+            new_settings_base(Some(&layout), auto_advance.map(Value::Bool).as_ref())
+        };
+        patch_settings_text(Some(content), new_file, patch, now).unwrap()
+    };
+
+    let lacking = r#"{"_rev":1,"layerNames":["a"],"viewMode":"split"}"#;
+    let written = patched(lacking, "dvorak", Some(false));
+    let expected = format!(
+        r#"{{"_rev":1,"keyboardLayout":"dvorak","autoAdvance":false,"keymapScale":1.5,"layerNames":["a"],"viewMode":"split","_updatedAt":"{}"}}"#,
+        stamp(&written)
+    );
+    assert_text(&written, &expected, lacking);
+    // The odd value kept in the file is what the TypeScript still refuses.
+    let without_odd = written.replace(r#""viewMode":"split","#, "");
+    assert!(!is_valid_prefs(&parse(&written)) && is_valid_prefs(&parse(&without_odd)));
+
+    // An app config without a default, and a stored value that is odd.
+    let written = patched("{}", "qwerty", None);
+    assert_eq!(at(&parse(&written), "autoAdvance"), &Value::Bool(true));
+    assert!(is_valid_prefs(&parse(&written)), "{written}");
+    let odd = patched(r#"{"keyboardLayout":null,"autoAdvance":"yes"}"#, "dvorak", Some(false));
+    assert!(odd.starts_with(r#"{"_rev":1,"keyboardLayout":null,"autoAdvance":"yes","#), "{odd}");
+}
+
+#[test]
 fn csv_keymap_c_and_names() {
     let fixture = fixture("pure.json");
     let small = at(&fixture, "small");

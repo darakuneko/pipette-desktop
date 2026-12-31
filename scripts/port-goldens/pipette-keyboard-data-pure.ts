@@ -320,17 +320,27 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** The properties whose value the TypeScript judges property by property. */
 const SECTIONS = /^analyze(\.(filters|compareFilters)(\.(heatmap|wpm|interval|activity(\.calendar)?|layer|ergonomics|bigrams|layoutComparison))?)?$/
 
+/** The collections judged entry by entry. */
+const MAPS = ['analyze.fingerAssignments', 'viewMatrix', 'typingTestComparisonBaselines']
+const LISTS = ['analyze.goalHistory', 'keycodeTabOrder']
+
 /** What can be read of `object` at `path`: what `isValidPrefs` accepts when it
- *  is there alone, and of a section it refuses, the same for its properties. A
- *  layer name that is no text reads as an empty one. */
+ *  is there alone, and of a section or a collection it refuses, the same for
+ *  its properties or entries. A layer name that is no text reads as an empty
+ *  one. */
 function readable(object: Record<string, unknown>, path: string[] = []): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(object)) {
     const here = [...path, key]
-    const alone = here.reduceRight<unknown>((inner, part) => ({ [part]: inner }), value) as Record<string, unknown>
-    if (accepts(alone)) out[key] = value
-    else if (SECTIONS.test(here.join('.')) && isObject(value)) out[key] = readable(value, here)
-    else if (here.join('.') === 'layerNames' && Array.isArray(value)) {
+    const dotted = here.join('.')
+    const reads = (it: unknown): boolean =>
+      accepts(here.reduceRight<unknown>((inner, part) => ({ [part]: inner }), it) as Record<string, unknown>)
+    if (reads(value)) out[key] = value
+    else if (SECTIONS.test(dotted) && isObject(value)) out[key] = readable(value, here)
+    else if (MAPS.includes(dotted) && isObject(value)) {
+      out[key] = Object.fromEntries(Object.entries(value).filter(([k, v]) => reads({ [k]: v })))
+    } else if (LISTS.includes(dotted) && Array.isArray(value)) out[key] = value.filter((item) => reads([item]))
+    else if (dotted === 'layerNames' && Array.isArray(value)) {
       out[key] = value.map((name) => typeof name === 'string' ? name : '')
     }
   }
@@ -354,11 +364,16 @@ function oddSettings(): unknown {
     layerNames: ['Base', 5, 'Fn'], typingTestResults: { a: 1 }, typingTestConfig: [1],
     typingTestViewOnlyWindowSize: { width: 'w', height: 1 }, typingSyncSpanDays: 14, viewMode: 'split',
     analyze: {
-      fingerAssignments: { '0,0': 'sixth' }, goalDays: 0, goalKeystrokes: 100,
-      goalHistory: [{ days: 1, keystrokes: 1, effectiveFrom: 'never' }],
+      fingerAssignments: { '0,0': 'sixth', '0,1': 'left-index' }, goalDays: 0, goalKeystrokes: 100,
+      goalHistory: [
+        { days: 1, keystrokes: 1, effectiveFrom: 'never' },
+        { days: 2, keystrokes: 2, effectiveFrom: '2026-01-01T00:00:00.000Z' },
+      ],
       filters, compareFilters: { heatmap: { aggregateMode: 'word' } }, showBenchmark: 'no', later: true,
     },
-    viewMatrix: { x: { row: 0, col: 0 } }, layerHoverPreviewDelayMs: '1', keycodeTabOrder: ['a', 2],
+    typingTestComparisonBaselines: { a: { kind: 'later' }, b: { kind: 'best' } },
+    viewMatrix: { x: { row: 0, col: 0 }, '0,0': { row: 1, col: 1 } }, layerHoverPreviewDelayMs: '1',
+    keycodeTabOrder: ['a', 2],
     laterFeature: { nested: [null, 1.5] },
     _updatedAt: '2025-01-01T00:00:00.000Z',
   }
