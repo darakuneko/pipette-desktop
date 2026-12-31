@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use super::super::super::test_bus::TestBus;
 use super::*;
 
@@ -43,6 +45,47 @@ fn a_second_claim_hands_over_to_the_first() {
     // The name is free again once the instance ends.
     drop(instance);
     let _next = first(claim(&bus_of(&daemon)));
+}
+
+struct SetOnDrop<'a>(&'a AtomicBool);
+
+impl Drop for SetOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// An update starts the app again right after giving the name up: a start that
+/// still found it taken would hand over to the ending app, and end too. A
+/// program being started meanwhile holds a copy of the connection until it
+/// runs, so that closing it is not enough.
+#[test]
+fn the_bus_has_the_name_back_once_the_instance_is_given_up() {
+    let daemon = TestBus::start();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let asking = runtime.block_on(async {
+        let connection = Builder::address(daemon.address.as_str()).build().await.unwrap();
+        zbus::fdo::DBusProxy::new(&connection).await.unwrap()
+    });
+    let done = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        // Also on a panic, or the scope would wait for ever.
+        let _done = SetOnDrop(&done);
+        for _ in 0..4 {
+            scope.spawn(|| {
+                while !done.load(Ordering::Relaxed) {
+                    let _ = std::process::Command::new("true").status();
+                }
+            });
+        }
+        let taken = (0..100)
+            .filter(|_| {
+                drop(first(claim(&bus_of(&daemon))));
+                runtime.block_on(asking.name_has_owner(NAME.try_into().unwrap())).unwrap()
+            })
+            .count();
+        assert_eq!(taken, 0, "the bus still had an owner of the name");
+    });
 }
 
 #[test]

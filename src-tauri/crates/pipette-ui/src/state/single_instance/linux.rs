@@ -17,6 +17,8 @@ const PATH: &str = "/app/pipette/desktop/SingleInstance";
 const INTERFACE: &str = "org.SingleInstance.DBus";
 /// How long the bus, and then the running instance, have to answer a start.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long the end of the app waits for the bus to take the name back.
+const RELEASE_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// The bus to claim the name on.
 pub enum Bus {
@@ -27,8 +29,22 @@ pub enum Bus {
 /// The hold on the name, kept while the app runs.
 pub struct SingleInstance {
     /// Declared first: the connection closes while its runtime still runs.
-    _connection: Connection,
-    _runtime: Runtime,
+    connection: Connection,
+    runtime: Runtime,
+}
+
+impl Drop for SingleInstance {
+    /// Waits until the bus has taken the name back: closing the connection
+    /// alone leaves it taken for a moment, in which the app an update starts
+    /// again would take this ending one for the running instance.
+    fn drop(&mut self) {
+        let released = self.runtime.block_on(async {
+            tokio::time::timeout(RELEASE_TIMEOUT, self.connection.release_name(NAME)).await
+        });
+        if !matches!(released, Ok(Ok(true))) {
+            log::warn!("[single-instance] the name could not be given up: {released:?}");
+        }
+    }
 }
 
 struct Launches(UnboundedSender<()>);
@@ -58,9 +74,7 @@ pub fn claim(bus: &Bus) -> Claim {
     let connected =
         runtime.block_on(async { tokio::time::timeout(ANSWER_TIMEOUT, connect(bus, sender)).await });
     match connected {
-        Ok(Ok(connection)) => {
-            Claim::First(SingleInstance { _connection: connection, _runtime: runtime }, launches)
-        }
+        Ok(Ok(connection)) => Claim::First(SingleInstance { connection, runtime }, launches),
         Ok(Err(zbus::Error::NameTaken)) => match runtime.block_on(hand_over(bus)) {
             Ok(()) => Claim::Second,
             Err(err) => Claim::Unanswered(err),
