@@ -1,5 +1,5 @@
 {
-  "version": "0.1.140",
+  "version": "0.1.141",
   "name": "English",
   "common": {
     "save": "Save",
@@ -192,7 +192,8 @@
       "unlockClickAgain": "After unlocking, click the macro key again to open the editor.",
       "unlockWarning": "Do not store passwords or sensitive information in macros, as they may be replayed or shared.",
       "invalidMacroEntry": "Invalid macro at index {{index}}",
-      "textLayoutNote": "Text is typed with the firmware's keyboard layout (usually US). If your OS layout differs, some characters may come out different."
+      "textLayoutNote": "Text is typed with the firmware's keyboard layout (usually US). If your OS layout differs, some characters may come out different.",
+      "unshownContent": "This macro holds data that cannot be shown: {{bytes}}. It is kept as it is; only Clear removes it."
     },
     "lighting": {
       "title": "Lighting",

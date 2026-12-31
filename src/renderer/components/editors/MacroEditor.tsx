@@ -9,7 +9,7 @@ import { TabbedKeycodes } from '../keycodes/TabbedKeycodes'
 import { KeyPopover } from '../keycodes/KeyPopover'
 import {
   type MacroAction,
-  serializeAllMacros,
+  serializeMacrosOver,
   macroActionsToJson,
   parseMacroInput,
   isValidMacroText,
@@ -22,6 +22,7 @@ import { useFavoriteStore } from '../../hooks/useFavoriteStore'
 import { useMacroKeycodeSelection } from '../../hooks/useMacroKeycodeSelection'
 import { parseMacroBuffer, isKeycodeAction, normalizeMacros, normalizeMacroActions } from './macro-editor-utils'
 import type { Props } from './macro-editor-types'
+import { useHeldMacros } from './use-held-macros'
 import { MacroEditorFooter } from './MacroEditorFooter'
 import { MacroFavoritesPanel } from './MacroFavoritesPanel'
 
@@ -76,12 +77,17 @@ export function MacroEditor({
   const currentActions = macros[activeMacro] ?? []
   const hasTextAction = currentActions.some((a) => a.type === 'text')
 
+  const { cleared, clearHeld, restoreHeld, unshown, hasInvalidText } = useHeldMacros({
+    macroBuffer, macroCount, macros, activeMacro, vialProtocol,
+  })
+  const locked = unshown !== null
+
   const favStore = useFavoriteStore({
     favoriteType: 'macro',
     serialize: () => JSON.parse(macroActionsToJson(normalizeMacroActions(currentActions))),
     apply: (data) => {
       const loaded = parseMacroInput(JSON.stringify(data), vialProtocol)
-      if (!loaded) throw new Error('Invalid macro data')
+      if (!loaded || locked) throw new Error('Invalid macro data')
       updateActions(loaded)
     },
     enabled: !isDummy,
@@ -122,6 +128,7 @@ export function MacroEditor({
     beginAddAction,
     hasPendingEdit,
     isExistingEdit,
+    refused,
   } = useMacroKeycodeSelection({
     currentActions,
     activeMacro,
@@ -133,6 +140,7 @@ export function MacroEditor({
     deserializedMacros,
     quickSelect,
     autoAdvance,
+    vialProtocol,
   })
 
   // Guarded so MacroModal's ESC handler takes over outside edit mode and during recording.
@@ -236,24 +244,26 @@ export function MacroEditor({
   const handleSave = useCallback(async () => {
     await guardAll(async () => {
       const current = normalizeMacros(macrosRef.current)
-      const buffer = serializeAllMacros(current, vialProtocol)
+      const buffer = serializeMacrosOver(macroBuffer, current, vialProtocol, cleared)
       await onSaveMacros(buffer, current)
       setDirty(false)
       onClose?.()
     })
-  }, [vialProtocol, onSaveMacros, guardAll, onClose])
+  }, [macroBuffer, vialProtocol, cleared, onSaveMacros, guardAll, onClose])
 
   const clearAction = useConfirmAction(useCallback(() => {
     updateActions([])
-  }, [updateActions]))
+    clearHeld()
+  }, [updateActions, clearHeld]))
 
   const revertAction = useConfirmAction(useCallback(() => {
     clearPending()
     setSelectedKey(null)
     setPopoverState(null)
     setMacros(parseMacroBuffer(macroBuffer, vialProtocol, macroCount))
+    restoreHeld()
     setDirty(false)
-  }, [macroBuffer, vialProtocol, macroCount, clearPending, setSelectedKey, setPopoverState]))
+  }, [macroBuffer, vialProtocol, macroCount, clearPending, setSelectedKey, setPopoverState, restoreHeld]))
 
   // Edit-mode Revert (per-slot) — confirms like the list-level Revert
   // button in MacroEditorFooter.tsx but only rolls back the in-flight
@@ -279,17 +289,10 @@ export function MacroEditor({
 
   // The bytes Save writes, each macro's terminator included.
   const memoryUsed = useMemo(
-    () => serializeAllMacros(normalizeMacros(macros), vialProtocol).length,
-    [macros, vialProtocol],
+    () => serializeMacrosOver(macroBuffer, normalizeMacros(macros), vialProtocol, cleared).length,
+    [macroBuffer, macros, vialProtocol, cleared],
   )
   const isTooLarge = macroSizeKnown && memoryUsed > macroBufferSize
-
-  const hasInvalidText = useMemo(
-    () => macros.some((macro) =>
-      macro.some((a) => a.type === 'text' && !isValidMacroText(a.text)),
-    ),
-    [macros],
-  )
 
   const isRawCodeAllowed = useCallback(
     (code: number) => isMacroKeycodeValue(code, vialProtocol),
@@ -321,7 +324,7 @@ export function MacroEditor({
               data-testid="macro-add-action"
               className="rounded border border-transparent bg-surface-dim px-2.5 py-1 text-xs hover:bg-surface-raised disabled:opacity-50 focus:border-accent focus:outline-none"
               value=""
-              disabled={isRecording}
+              disabled={isRecording || locked}
               onChange={(e) => {
                 if (e.target.value) handleAddActionType(e.target.value as ActionType)
                 e.target.value = ''
@@ -334,12 +337,12 @@ export function MacroEditor({
               <option value="up">{t('editor.macro.up')}</option>
               <option value="delay">{t('editor.macro.delay')}</option>
             </select>
-            <MacroRecorder onRecordComplete={handleRecordComplete} onRecordingChange={setIsRecording} />
+            <MacroRecorder onRecordComplete={handleRecordComplete} onRecordingChange={setIsRecording} disabled={locked} />
             <button
               type="button"
               data-testid="macro-text-editor-btn"
               className="rounded border border-transparent bg-surface-dim px-2.5 py-1 text-xs hover:bg-surface-raised disabled:opacity-50 focus:border-accent focus:outline-none"
-              disabled={isRecording}
+              disabled={isRecording || locked}
               onClick={() => setShowTextEditor(true)}
             >
               {t('editor.macro.textEditor')}
@@ -350,6 +353,12 @@ export function MacroEditor({
         {hasTextAction && (
           <p className={`shrink-0 px-6 pb-2 text-xs text-content-muted ${isEditing ? 'pt-2' : ''}`} data-testid="macro-text-layout-note">
             {t('editor.macro.textLayoutNote')}
+          </p>
+        )}
+
+        {unshown !== null && (
+          <p className="shrink-0 px-6 pb-2 text-xs text-content-muted" data-testid="macro-unshown-note">
+            {t('editor.macro.unshownContent', { bytes: unshown })}
           </p>
         )}
 
@@ -382,11 +391,16 @@ export function MacroEditor({
                   onMaskPartClick={(ki, part) => handleMaskPartClick(i, ki, part)}
                   focusMode={isEditing}
                   onCloseEdit={isEditing ? revertAndDeselect : undefined}
-                  disabled={isRecording}
+                  disabled={isRecording || locked}
                 />
               )
             })}
           </div>
+          {refused && (
+            <p className="mt-1 text-xs text-danger" role="status" data-testid="macro-refused-note">
+              {t('editor.keymap.keyPopover.macroCodeUnsupported')}
+            </p>
+          )}
         </div>
 
         {/* Picker: shrink to content in edit mode so MacroEditorFooter sits
@@ -454,7 +468,7 @@ export function MacroEditor({
           isRecording={isRecording}
           favStore={favStore}
           currentActions={currentActions}
-          hasInvalidText={hasInvalidText}
+          hasInvalidText={currentActions.some((a) => a.type === 'text' && !isValidMacroText(a.text))}
           hubOrigin={hubOrigin}
           hubNeedsDisplayName={hubNeedsDisplayName}
           hubUploading={hubUploading}

@@ -6,7 +6,7 @@ import {
   VIAL_PROTOCOL_KEY_OVERRIDE,
 } from '../../shared/constants/protocol'
 import { recordToMap, deriveLayerCount } from '../../shared/vil-file'
-import { splitMacroBuffer, jsonToMacroActions } from '../../shared/macro'
+import { splitMacroBuffer, macrosOfFile } from '../../shared/macro'
 import { withStoredMacros } from '../../shared/vil-macros'
 import { recreateKeyboardKeycodes } from '../../shared/keycodes/keycodes'
 import { emptyState } from './keyboard-types'
@@ -181,9 +181,7 @@ export function useKeyboardLoaders(
     const { macros, macroJson } = withStoredMacros(vil, newState.vialProtocol)
     newState.macroBuffer = macros
     newState.macroBufferSize = macros.length > 0 ? macros.length : 900
-    newState.parsedMacros = macroJson
-      ? macroJson.map((m) => jsonToMacroActions(JSON.stringify(m)) ?? [])
-      : null
+    newState.parsedMacros = macroJson ? macrosOfFile(macroJson, macros, newState.vialProtocol) : null
 
     setState(newState)
   }, [setState, qmkSettingsBaselineRef])

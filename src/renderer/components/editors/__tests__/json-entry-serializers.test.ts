@@ -6,11 +6,13 @@ import {
   comboToJson,
   isValidKeycode,
   keyOverrideToJson,
+  macroToJson,
   parseAltRepeatKey,
   parseCombo,
   parseKeyOverride,
   parseMacro,
 } from '../json-entry-serializers'
+import type { MacroAction } from '../../../../shared/macro'
 import { getProtocol, recreateKeycodes, setProtocol } from '../../../../shared/keycodes/keycodes'
 
 const t = (key: string, opts?: Record<string, unknown>): string => `${key}:${JSON.stringify(opts ?? {})}`
@@ -52,14 +54,14 @@ describe('JSON editors on a v5 keyboard', () => {
     recreateKeycodes()
   })
 
-  it('round-trips SH_TOGG, whose v5 value is above 16 bits', () => {
+  it('round-trips SH_TOGG on protocol 5', () => {
     setProtocol(5)
     recreateKeycodes()
 
     const combo = JSON.stringify([['SH_TOGG', 'KC_NO', 'KC_NO', 'KC_NO', 'SH_TOGG']])
     const parsedCombo = parseCombo(combo, 1, t)
     expect(parsedCombo.error).toBeNull()
-    expect(parsedCombo.value![0].key1).toBeGreaterThan(0xffff)
+    expect(parsedCombo.value![0].key1).toBe(0x56f0)
     expect(JSON.parse(comboToJson(parsedCombo.value!))).toEqual(JSON.parse(combo))
 
     const override = [{
@@ -85,5 +87,19 @@ describe('parseMacro', () => {
     const json = JSON.stringify([[['tap', '0x7e45']]])
     expect(parseMacro(json, 1, t, 1).error).toBe('editor.macro.invalidMacroEntry:{"index":0}')
     expect(parseMacro(json, 1, t, 6).value).toEqual([[{ type: 'tap', keycodes: [0x7e45] }]])
+  })
+})
+
+describe('parseMacro with macros as they are held', () => {
+  const held: MacroAction[][] = [[{ type: 'text', text: 'a\n' }], [{ type: 'text', text: 'b' }]]
+
+  it('takes an unchanged macro that it would refuse as input', () => {
+    const json = macroToJson([held[0], [{ type: 'text', text: 'c' }]])
+    expect(parseMacro(json, 2, t, 6, held).value).toEqual([held[0], [{ type: 'text', text: 'c' }]])
+  })
+
+  it('refuses it once changed', () => {
+    const json = macroToJson([[{ type: 'text', text: 'x\n' }], held[1]])
+    expect(parseMacro(json, 2, t, 6, held).error).toBe('editor.macro.invalidMacroEntry:{"index":0}')
   })
 })

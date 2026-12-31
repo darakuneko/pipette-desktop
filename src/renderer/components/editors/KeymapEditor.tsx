@@ -198,7 +198,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
     comboEntries, onSetComboEntry,
     keyOverrideEntries, onSetKeyOverrideEntry,
     altRepeatKeyEntries, onSetAltRepeatKeyEntry,
-    onSaveMacros, macroBufferSize, vialProtocol,
+    onSaveMacros, macroBuffer, macroBufferSize, macroSizeKnown, vialProtocol,
     tapHoldSupported, mouseKeysSupported, magicSupported, graveEscapeSupported,
     autoShiftSupported, oneShotKeysSupported, comboSettingsSupported,
   })
