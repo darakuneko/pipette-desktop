@@ -86,7 +86,9 @@ impl<T: Transport> Protocol<T> {
             .filter(|pair| pair[0] != UNUSED_SLOT && pair[1] != UNUSED_SLOT)
             .map(|pair| (pair[0], pair[1]))
             .collect();
-        Ok(UnlockStatus { unlocked: response[0] == 1, in_progress: response[1] != 0, keys })
+        // Exactly 1 for in progress: a keyboard without this command sends it
+        // back, whose second byte is the subcommand.
+        Ok(UnlockStatus { unlocked: response[0] == 1, in_progress: response[1] == 1, keys })
     }
 
     pub fn unlock_start(&self) -> Result<(), ProtocolError> {

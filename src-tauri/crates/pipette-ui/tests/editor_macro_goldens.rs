@@ -295,3 +295,131 @@ fn the_macros_of_a_file_may_grow_and_are_not_cut() {
     let buffer = set.write().map(|write| write.buffer);
     assert_eq!(buffer, Some(vec![97, 98, 99, 0, 0]));
 }
+
+/// A key going down (its id and the name a browser gives it) or up, time
+/// passing (ms), or the window losing the focus.
+enum Step {
+    Down(&'static str, &'static str),
+    Up(&'static str),
+    Wait(u64),
+    Blur,
+}
+
+use Step::{Blur, Down, Up, Wait};
+
+/// A key whose id is its name.
+fn down(name: &'static str) -> Step {
+    Down(name, name)
+}
+
+/// What the recorder makes of `steps`, as short text: `down X`, `up X`,
+/// `tap X` and `text …`.
+fn play(steps: &[Step]) -> Vec<String> {
+    let table = table(6);
+    let mut recorder = Recorder::default();
+    let mut now = Instant::now();
+    for step in steps {
+        match *step {
+            Down(id, name) => recorder.down(id, name.to_owned(), now),
+            Up(id) => recorder.up(id, &table, now),
+            Wait(ms) => now += Duration::from_millis(ms),
+            Blur => recorder.release_all(now),
+        }
+    }
+    let actions = recorder.finish(&table, now);
+    let made: Value = serde_json::from_str(&macro_actions_to_json(&actions, &table)).expect("macro JSON");
+    made.as_array()
+        .expect("actions")
+        .iter()
+        .map(|action| {
+            let parts = action.as_array().expect("an action");
+            parts.iter().map(|part| part.as_str().expect("a word")).collect::<Vec<_>>().join(" ")
+        })
+        .collect()
+}
+
+#[test]
+fn a_modifier_is_written_around_the_keys_pressed_while_it_is_held() {
+    let ctrl_c = ["down KC_LCTRL", "tap KC_C", "up KC_LCTRL"];
+    for releases in [[Up("c"), Up("Control")], [Up("Control"), Up("c")]] {
+        let [first, second] = releases;
+        let steps = [down("Control"), Wait(60), down("c"), Wait(60), first, second];
+        assert_eq!(play(&steps), ctrl_c);
+    }
+    let steps = [down("Shift"), Wait(40), Down("a", "A"), Wait(40), Up("Shift"), Up("a")];
+    assert_eq!(play(&steps), ["down KC_LSHIFT", "text a", "up KC_LSHIFT"]);
+    let steps = [down("Shift"), down("h"), Up("h"), down("i"), Up("i"), Up("Shift"), down("x"), Up("x")];
+    assert_eq!(play(&steps), ["down KC_LSHIFT", "text hi", "up KC_LSHIFT", "text x"]);
+    let steps = [down("Control"), down("Alt"), down("Delete"), Up("Delete"), Up("Alt"), Up("Control")];
+    let nested = ["down KC_LCTRL", "down KC_LALT", "tap KC_DELETE", "up KC_LALT", "up KC_LCTRL"];
+    assert_eq!(play(&steps), nested);
+}
+
+#[test]
+fn keys_typed_fast_over_each_other_are_one_text_and_a_key_held_long_is_around_them() {
+    let steps = [down("a"), Wait(80), down("b"), Up("a"), Up("b")];
+    assert_eq!(play(&steps), ["text ab"]);
+    let steps = [down("a"), Wait(80), down("b"), Up("b"), Wait(250), Up("a")];
+    assert_eq!(play(&steps), ["text ab"]);
+    let steps = [down("w"), Wait(300), down(" "), Up(" "), Up("w")];
+    assert_eq!(play(&steps), ["down KC_W", "tap KC_SPACE", "up KC_W"]);
+}
+
+#[test]
+fn a_key_pressed_alone_is_written_by_how_long_it_was_held() {
+    assert_eq!(play(&[down("Control"), Up("Control")]), ["tap KC_LCTRL"]);
+    let held = [down("Control"), Wait(300), Up("Control")];
+    assert_eq!(play(&held), ["down KC_LCTRL", "up KC_LCTRL"]);
+    let letters = [down("a"), Up("a"), Wait(300), down("b"), Up("b")];
+    assert_eq!(play(&letters), ["text ab"]);
+}
+
+#[test]
+fn keys_still_held_are_closed_the_last_pressed_first() {
+    let steps = [down("Control"), down("Shift"), down("t"), Up("t")];
+    let closed = ["down KC_LCTRL", "down KC_LSHIFT", "tap KC_T", "up KC_LSHIFT", "up KC_LCTRL"];
+    assert_eq!(play(&steps), closed);
+    // The releases of keys held when the focus goes are never reported.
+    let steps = [down("Alt"), down("Tab"), Blur, Wait(1000), down("a"), Up("a")];
+    assert_eq!(play(&steps), ["down KC_LALT", "tap KC_TAB", "up KC_LALT", "text a"]);
+    // macOS does not report a release while Command is held.
+    let steps = [down("Meta"), down("c"), Up("Meta"), Wait(1000), down("a"), Up("a")];
+    assert_eq!(play(&steps), ["down KC_LGUI", "tap KC_C", "up KC_LGUI", "text a"]);
+}
+
+#[test]
+fn keys_are_known_by_the_names_a_browser_gives_them() {
+    let names = [
+        (" ", "KC_SPACE"),
+        ("ArrowUp", "KC_UP"),
+        ("ArrowDown", "KC_DOWN"),
+        ("ArrowLeft", "KC_LEFT"),
+        ("ArrowRight", "KC_RIGHT"),
+        ("Control", "KC_LCTRL"),
+        ("escape", "KC_ESCAPE"),
+        ("pageup", "KC_PGUP"),
+        ("pagedown", "KC_PGDOWN"),
+        ("ScrollLock", "KC_SCROLLLOCK"),
+        ("menu", "KC_APPLICATION"),
+        ("Meta", "KC_LGUI"),
+        ("enter", "KC_ENTER"),
+        ("shift", "KC_LSHIFT"),
+        ("alt", "KC_LALT"),
+        ("f5", "KC_F5"),
+    ];
+    for (name, keycode) in names {
+        assert_eq!(play(&[down(name), Up(name)]), [format!("tap {keycode}")], "{name}");
+    }
+    // A shifted symbol is no key of its own, so Shift stands alone.
+    let steps = [down("Shift"), Down("!", "!"), Up("!"), Up("Shift")];
+    assert_eq!(play(&steps), ["tap KC_LSHIFT"]);
+}
+
+/// Without the physical key, a symbol released after Shift changed has another
+/// id than it went down with.
+#[test]
+fn a_symbol_released_under_another_name_is_still_released() {
+    let steps = [down("1"), down("Shift"), Up("!"), Wait(300), down("a"), Up("a"), Up("Shift")];
+    let alone = play(&[down("1"), down("Shift"), Up("1"), Wait(300), down("a"), Up("a"), Up("Shift")]);
+    assert_eq!(play(&steps), alone);
+}

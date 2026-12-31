@@ -10,8 +10,9 @@ use pipette_keycodes::KeycodeTable;
 
 use crate::js;
 use crate::keyboard_data::KeyboardData;
-use crate::macros::{buffer_to_bytes, macro_actions_from_value, serialize_macro, split_macro_buffer};
-use crate::vial_gui_dialect::without_invalid_macro_text;
+use crate::macros::{
+    buffer_to_bytes, macro_actions_from_value, macros_of_file, serialize_macro, split_macro_buffer,
+};
 use crate::vil_file::VilFile;
 
 use super::report::{Place, SkipReason, Skipped};
@@ -101,14 +102,9 @@ pub(super) fn plan_macros(
 
     if current.is_dummy {
         if kept.is_empty() {
+            state.parsed_macros =
+                vil.macro_json().map(|list| macros_of_file(list, &bytes, current.vial_protocol, table));
             state.macro_buffer = bytes;
-            state.parsed_macros = vil.macro_json().map(|list| {
-                let parsed = list.iter().map(|m| {
-                    let typed = without_invalid_macro_text(m).0;
-                    macro_actions_from_value(&typed, table).unwrap_or_default()
-                });
-                parsed.collect()
-            });
         } else {
             let own = split_macro_buffer(&current.macro_buffer, usize::MAX);
             keep_current(&mut segments, &own, &kept);

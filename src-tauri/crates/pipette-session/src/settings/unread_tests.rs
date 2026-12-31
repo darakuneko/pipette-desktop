@@ -19,6 +19,7 @@ use crate::services_adapter::StoreFiles;
 use crate::ticket::ticket;
 
 const UID: &str = "0xA1";
+#[cfg(unix)]
 const STORED: &str = r#"{"_rev":1,"keyboardLayout":"german","autoAdvance":false,"layerNames":["Base","Nav"],
 "viewMatrix":{"0,0":{"row":3,"col":3}},"typingTestComparisonBaselines":{"words|30":{"kind":"best"}},
 "typingTestResults":[{"date":"2026-01-01T00:00:00.000Z","wpm":60,"accuracy":90,"wordCount":30,
@@ -36,6 +37,8 @@ impl AppSettings for NoApp {
     }
 }
 
+// Where a file cannot be made unreadable, the tests that read them are left out.
+#[cfg_attr(not(unix), allow(dead_code))]
 struct Rig {
     dir: TempDir,
     book: SettingsBook,

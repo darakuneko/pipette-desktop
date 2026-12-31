@@ -376,49 +376,9 @@ struct Differences {
     /// takes the newest of the history, which is another run's until the
     /// history is read again.
     own_result: usize,
-    /// Run logs that join characters to presses otherwise: a character whose
-    /// press was not seen is dropped instead of going to a later press.
-    pairing: usize,
     /// An IME commit is ignored in kana input, as in romaji input, so it
     /// neither becomes input nor stays as composition text.
     kana_ime: usize,
-    /// A resumed imported text keeps its Japanese input settings; the
-    /// TypeScript goes back to the defaults. Its keys are then judged
-    /// otherwise, so such a run is compared only up to the resume.
-    resumed: usize,
-}
-
-/// Whether the recorded config is ours without the Japanese input settings.
-fn lost_japanese_input(want: &Value, got: &Value) -> bool {
-    let Value::Object(got) = got else { return false };
-    let kept = got.iter().filter(|(key, _)| !matches!(key.as_str(), Some("romajiInput" | "romaji")));
-    let bare = Value::Object(kept.map(|(k, v)| (k.clone(), v.clone())).collect());
-    *want == bare && bare != Value::Object(got.clone())
-}
-
-/// A run log without what joining characters to presses decides, the
-/// keystrokes of all words together.
-fn log_without_pairing(log: &str) -> (Value, Vec<String>) {
-    let mut log = pipette_js_json::parse(log).expect("log");
-    let mut keystrokes = Vec::new();
-    let Value::Object(object) = &mut log else { panic!("not a log") };
-    let words = array(object.get("words").expect("words")).to_vec();
-    let words = words.into_iter().map(|word| {
-        for stroke in array(get(&word, "keystrokes")) {
-            let fields = ["pressMs", "releaseMs", "keycode", "row", "col", "overlapped"];
-            keystrokes.push(fields.map(|f| pipette_js_json::stringify(get(stroke, f))).join(" "));
-        }
-        let kept = word.as_object().into_iter().flat_map(Object::iter);
-        Value::Object(
-            kept.filter(|(k, _)| k.as_str() != Some("keystrokes"))
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect(),
-        )
-    });
-    let words = Value::Array(words.collect());
-    object.insert("words", words);
-    keystrokes.sort();
-    (log, keystrokes)
 }
 
 impl Differences {
@@ -441,17 +401,6 @@ impl Differences {
                 let renamed = array(got).iter().map(|r| array(r)[0].as_str());
                 assert!(renamed.eq([date]), "{}", shown());
                 self.own_result += 1;
-            }
-            "logs" => {
-                let logs = |v: &Value| {
-                    let entries = array(v).iter().map(|e| {
-                        let log = log_without_pairing(text(&array(e)[1]));
-                        (text(&array(e)[0]).to_owned(), log)
-                    });
-                    entries.collect::<Vec<_>>()
-                };
-                assert!(logs(want) == logs(got), "{}", shown());
-                self.pairing += 1;
             }
             "state.currentInput" if kana => {
                 assert_eq!(got.as_str(), Some(""), "{}", shown());
@@ -589,11 +538,6 @@ fn replay(data: &Value, scenario: &Value, coverage: &mut Coverage) {
         let actual = run.observe(now);
         let op = pipette_js_json::stringify(get(step, "op"));
         let at = format!("{name} step {index} {op}");
-        let config = |values: &Flat| values.get("config").cloned().unwrap_or(Value::Null);
-        if op == "\"restore\"" && lost_japanese_input(&config(&expected), &config(&actual)) {
-            coverage.differences.resumed += 1;
-            return;
-        }
         let keys: BTreeSet<&String> = expected.keys().chain(actual.keys()).collect();
         for key in keys {
             let (want, got) = (expected.get(key).unwrap_or(&NULL), actual.get(key).unwrap_or(&NULL));
@@ -632,8 +576,8 @@ fn whole_runs_match_the_typescript_hooks() {
         replay(&data, scenario, &mut coverage);
     }
     println!("{:?}", coverage.differences);
-    let Differences { own_result, pairing, kana_ime, resumed } = coverage.differences;
-    let shown = [own_result, pairing, kana_ime, resumed];
+    let Differences { own_result, kana_ime } = coverage.differences;
+    let shown = [own_result, kana_ime];
     assert!(shown.iter().all(|&n| n > 0), "every stated difference shows: {shown:?}");
     println!(
         "{} events, {} finished runs, {} results, {} run logs with {} keystrokes, {} analytics events, statuses {:?}",
@@ -650,9 +594,9 @@ fn whole_runs_match_the_typescript_hooks() {
     assert_eq!(coverage.statuses.len(), 5, "every status is reached");
 }
 
-/// Every submitted word of direct input ends in the key that submitted it,
-/// which the TypeScript counts against the word, and the press that ends the
-/// run is seen after it: from such logs it takes nothing.
+/// The intervals the TypeScript takes from the run's log are taken here. Each
+/// submitted word of direct input ends in the key that submitted it, and the
+/// press that ends the run is seen after it.
 #[test]
 fn recorded_logs_of_direct_input_give_intervals() {
     let data = fixture(include_bytes!("fixtures/runs.json.gz"));
@@ -660,7 +604,6 @@ fn recorded_logs_of_direct_input_give_intervals() {
         .iter()
         .find(|s| text(get(s, "name")) == "direct-timing")
         .expect("the run typed for it");
-    assert_eq!(*get(scenario, "intervals"), Value::Array(vec![Value::Array(Vec::new())]));
     let saved = array(get(scenario, "steps")).iter().flat_map(|s| array(get(get(s, "out"), "logs")));
     let logs: Vec<RunKeystrokeLog> = saved
         .map(|entry| {
@@ -670,10 +613,10 @@ fn recorded_logs_of_direct_input_give_intervals() {
         .collect();
     let [log] = logs.as_slice() else { panic!("one run") };
     let found = extract_token_intervals(log, WeakSpotInputMethod::Direct);
-    // Each word gives a gap before each logged letter but its first.
-    let letters = log.words.iter().map(|w| w.keystrokes.iter().filter(|k| k.expected_char.is_some()).count());
-    let gaps: usize = letters.map(|n| n - 1).sum();
-    assert_eq!(found.values().map(Vec::len).sum::<usize>(), gaps);
-    assert_eq!(gaps, 24);
-    assert_eq!(found.get(&JsString::from("r")).and_then(|v| v.first()), Some(&180.0));
+    let as_recorded = found.iter().map(|(token, gaps)| {
+        let gaps = gaps.iter().copied().map(Value::Number).collect();
+        Value::Array(vec![Value::String(token.clone()), Value::Array(gaps)])
+    });
+    assert_eq!(*get(scenario, "intervals"), Value::Array(vec![Value::Array(as_recorded.collect())]));
+    assert_eq!(found.values().map(Vec::len).sum::<usize>(), 24);
 }

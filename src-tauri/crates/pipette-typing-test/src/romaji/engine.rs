@@ -247,8 +247,9 @@ fn representative_at<'a>(
     disabled: StyleSet,
     guide: StyleSet,
     double_final_n: bool,
+    shown: bool,
 ) -> Option<FlatPattern<'a>> {
-    let skip_single_n = skips_single_n(kana, index, double_final_n);
+    let skip_single_n = skips_single_n(kana, index, double_final_n, shown);
     let mut alive = flat_patterns(kana, index, disabled);
     alive.retain(|f| f.pattern.starts_with(buffer) && !(skip_single_n && f.pattern == "n"));
     pick_guide_winner(&alive, guide)
@@ -263,7 +264,9 @@ fn canonical_segments_from(
 ) -> Vec<String> {
     let mut segments = Vec::new();
     while index < kana.len() {
-        let Some(winner) = representative_at(kana, index, "", disabled, guide, false) else { break };
+        let Some(winner) = representative_at(kana, index, "", disabled, guide, false, false) else {
+            break;
+        };
         segments.push(winner.pattern.into_owned());
         index += winner.length;
     }
@@ -350,10 +353,12 @@ struct Chain {
     offsets: Vec<Option<usize>>,
 }
 
-/// Whether the guide leaves out the single "n" at `index`: it does for a
-/// word-final ん that no following keystroke could confirm.
-fn skips_single_n(kana: &[String], index: usize, double_final_n: bool) -> bool {
-    double_final_n && index + 1 == kana.len() && kana.get(index).is_some_and(|k| k == "ん")
+/// Whether the single "n" at `index` is left out: for a word-final ん that no
+/// following keystroke could confirm, and in a `shown` spelling before another
+/// ん, whose "n" would complete this one's into one ん.
+fn skips_single_n(kana: &[String], index: usize, double_final_n: bool, shown: bool) -> bool {
+    let is_n = |i: usize| kana.get(i).is_some_and(|k| k == "ん");
+    is_n(index) && ((double_final_n && index + 1 == kana.len()) || (shown && is_n(index + 1)))
 }
 
 /// The matcher of one word.
@@ -441,14 +446,14 @@ impl RomajiMatcher {
         format!("{}{}", self.typed, self.buffer)
     }
 
-    fn winner(&self, double_final_n: bool) -> Option<FlatPattern<'_>> {
+    fn winner(&self, double_final_n: bool, shown: bool) -> Option<FlatPattern<'_>> {
         let (disabled, guide) = (self.disabled, self.guide);
-        representative_at(&self.kana, self.position, &self.buffer, disabled, guide, double_final_n)
+        representative_at(&self.kana, self.position, &self.buffer, disabled, guide, double_final_n, shown)
     }
 
     /// The winning spelling at `index`, with nothing of it typed.
     fn guide_at(&self, index: usize, double_final_n: bool) -> Option<FlatPattern<'_>> {
-        representative_at(&self.kana, index, "", self.disabled, self.guide, double_final_n)
+        representative_at(&self.kana, index, "", self.disabled, self.guide, double_final_n, true)
     }
 
     /// The spelling of the rest of the word, going on with what is typed.
@@ -458,7 +463,7 @@ impl RomajiMatcher {
         if self.position >= self.kana.len() {
             return String::new();
         }
-        let Some(winner) = self.winner(double_final_n) else { return String::new() };
+        let Some(winner) = self.winner(double_final_n, true) else { return String::new() };
         let mut out = winner.pattern.get(self.buffer.len()..).unwrap_or_default().to_owned();
         self.push_spelling_from(self.position + winner.length, double_final_n, &mut out);
         out
@@ -499,13 +504,19 @@ impl RomajiMatcher {
         if self.position >= self.kana.len() {
             return None;
         }
-        let winner = self.winner(double_final_n)?;
+        let winner = self.winner(double_final_n, true)?;
         let rest = winner.pattern.get(self.buffer.len()..).unwrap_or_default();
         if !rest.is_empty() {
             return js::char_at(&rest.into(), 0);
         }
         let following = self.guide_at(self.position + winner.length, double_final_n)?;
         js::char_at(&following.pattern.into_owned().into(), 0)
+    }
+
+    /// Whether a single "n" has been typed for an ん that a second one can
+    /// still follow.
+    pub fn is_pending_n(&self) -> bool {
+        self.buffer == "n" && self.kana.get(self.position).is_some_and(|k| k == "ん")
     }
 
     /// Whether the word's final kana is ん with a single "n" typed for it:
@@ -538,7 +549,7 @@ impl RomajiMatcher {
         if self.position >= self.kana.len() {
             return None;
         }
-        let winner = self.winner(false)?;
+        let winner = self.winner(false, false)?;
         let segment = js::slice(&self.word, self.position, self.position + winner.length);
         Some(canonical_romaji(&segment))
     }

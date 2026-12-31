@@ -9,7 +9,7 @@
 
 use pipette_keyboard_data::MacroAction;
 use pipette_keyboard_data::macros::{
-    buffer_to_bytes, deserialize_macro, is_valid_macro_text, pad_macro_buffer, serialize_action,
+    buffer_to_bytes, deserialize_macro, is_valid_macro_text, macro_shows_all, pad_macro_buffer,
     serialize_macro, split_macro_buffer,
 };
 
@@ -27,23 +27,10 @@ struct Slot {
     locked: bool,
 }
 
-/// Whether `actions` stand for every byte of `bytes`.
-fn shows_all(bytes: &[f64], actions: &[MacroAction], protocol: f64) -> bool {
-    let written: Vec<f64> = actions
-        .iter()
-        .flat_map(|action| match action {
-            // Text is read one byte to a UTF-16 unit.
-            MacroAction::Text(text) => text.utf16_units().into_iter().map(f64::from).collect(),
-            _ => serialize_action(action, protocol),
-        })
-        .collect();
-    written == bytes
-}
-
 impl Slot {
     fn new(saved: Vec<f64>, protocol: f64) -> Self {
         let parsed = deserialize_macro(&saved, protocol);
-        let locked = !shows_all(&saved, &parsed, protocol);
+        let locked = !macro_shows_all(&saved, protocol);
         Self { saved, actions: parsed.clone(), parsed, touched: false, locked }
     }
 

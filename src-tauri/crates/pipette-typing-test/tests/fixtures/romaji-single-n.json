@@ -798,11 +798,11 @@
         {"key":"o","wordIndex":0,"input":"ho","correct":2,"incorrect":0,"mistakes":{},"guide":{"typed":"ho","remaining":"n"},"expected":"n","finished":false,"keystroke":{"wordIndex":0,"expected":"o","mistakeKey":"ho"}},
         {"key":"n","wordIndex":0,"input":"hon","correct":3,"incorrect":0,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"expected":"n","mistakeKey":"n"}},
         {"key":"k","wordIndex":0,"input":"hon","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"hon","remaining":""},"finished":false,"keystroke":{"wordIndex":0,"mistakeKey":"n"}},
-        {"key":"Enter","wordIndex":1,"input":"","correct":3,"incorrect":1,"mistakes":{},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
-        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
-        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
-        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
-        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
+        {"key":"Enter","wordIndex":1,"input":"","correct":3,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"","remaining":"kawa"},"expected":"k","finished":false},
+        {"key":"k","wordIndex":1,"input":"k","correct":4,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"k","remaining":"awa"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"k","mistakeKey":"ka"}},
+        {"key":"a","wordIndex":1,"input":"ka","correct":5,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"ka","remaining":"wa"},"expected":"w","finished":false,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"ka"}},
+        {"key":"w","wordIndex":1,"input":"kaw","correct":6,"incorrect":1,"mistakes":{"n":1},"guide":{"typed":"kaw","remaining":"a"},"expected":"a","finished":false,"keystroke":{"wordIndex":1,"expected":"w","mistakeKey":"wa"}},
+        {"key":"a","wordIndex":2,"input":"","correct":7,"incorrect":1,"mistakes":{"n":1},"guide":null,"finished":true,"keystroke":{"wordIndex":1,"expected":"a","mistakeKey":"wa"}}
       ]
     },
     {

@@ -15,7 +15,7 @@ use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_data::{DevicePrefsDefaults, validate_ipc_prefs};
 use pipette_keyboard_stores::{StoreContext, typing_text_response};
 use pipette_services::Services;
-use pipette_session::{AnalyzeUpdate, SessionHandle, SettingsChange, SystemClock};
+use pipette_session::{AnalyzeUpdate, SessionHandle, SettingsChange};
 use pipette_typing_analytics::Recorder;
 use pipette_typing_analytics::queries::{Context, Query};
 use pipette_typing_test::config::MAX_TYPING_TEST_RESULTS;
@@ -41,12 +41,13 @@ pub(crate) fn ports(cx: &App) -> TypingPorts {
         stores: services.stores.clone(),
         config: Arc::clone(&backend.config),
     };
+    let clock = session.clock();
     TypingPorts {
         store: Arc::new(store),
         settings: Arc::new(session.clone()),
         services: Arc::new(AppServices { services }),
         recorder: backend.recorder(),
-        clock: Arc::new(SystemClock::default()),
+        clock,
         entropy: Box::new(SystemEntropy::default()),
         session: Some(session),
     }

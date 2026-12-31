@@ -161,6 +161,10 @@ fn read_contents<T: Transport>(
     enter: &mut dyn FnMut(LoadPhase),
 ) -> Result<(), LoadCause> {
     apply_geometry(geometry, keyboard)?;
+    match protocol.get_unlock_status() {
+        Ok(status) => keyboard.unlock_status = Some(status),
+        Err(_) => warn_partial(keyboard),
+    }
     if read_lighting(protocol, keyboard).is_err() {
         warn_partial(keyboard);
     }
@@ -196,10 +200,6 @@ fn read_contents<T: Transport>(
     enter(LoadPhase::Settings);
     if vial_protocol >= VIAL_PROTOCOL_QMK_SETTINGS {
         read_qmk_settings(protocol, keyboard);
-    }
-    match protocol.get_unlock_status() {
-        Ok(status) => keyboard.unlock_status = Some(status),
-        Err(_) => warn_partial(keyboard),
     }
     Ok(())
 }

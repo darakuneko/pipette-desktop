@@ -44,7 +44,9 @@ fn event(v: &Value) -> AnalyticsEvent {
         _ => None,
     };
     match text(get(v, "kind")) {
-        "char" => AnalyticsEvent::Char { key: js(get(v, "key")), ts: n("ts"), repeat: false },
+        "char" => {
+            AnalyticsEvent::Char { key: js(get(v, "key")), ts: n("ts"), repeat: flag("repeat") == Some(true) }
+        }
         "matrix" => AnalyticsEvent::Matrix(MatrixPress {
             row: n("row") as u32,
             col: n("col") as u32,
@@ -101,7 +103,12 @@ fn recorder_call(
             Value::Null
         }
         "record" => {
-            recorder.record(&context(&a(0)), &event(&a(1)), table);
+            let mut recorded = event(&a(1));
+            // When the event was sent, for a press held back.
+            if let (AnalyticsEvent::Matrix(press), Some(sent)) = (&mut recorded, opt_number(&a(2))) {
+                press.typed_ts = sent;
+            }
+            recorder.record(&context(&a(0)), &recorded, table);
             Value::Null
         }
         "discard" => {

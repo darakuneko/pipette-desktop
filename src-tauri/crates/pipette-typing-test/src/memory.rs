@@ -111,14 +111,13 @@ pub fn build_memory_snapshot(
 }
 
 /// The state of a snapshot with the text loaded again: running when
-/// `resume`, else paused with the time frozen. `now_ms` is monotonic. `text`
-/// must have words.
+/// `resume`, else paused with the time frozen. `text` must have words.
 /// `new_run_id` is used for a snapshot without a run id.
 pub fn build_restored_state(
     memory: &TypingTestMemory,
     resume: bool,
     text: WordsForConfig,
-    now_ms: f64,
+    now: Now,
     new_run_id: impl FnOnce() -> String,
 ) -> TypingTestState {
     let index = memory.current_word_index.min(text.words.len().saturating_sub(1));
@@ -129,8 +128,8 @@ pub fn build_restored_state(
     state.current_input = memory.current_input.clone();
     state.romaji_keystrokes = memory.romaji_keystrokes.clone();
     state.word_results = memory.word_results.clone();
-    state.start_time = Some(now_ms - crate::js::max(0.0, memory.elapsed_ms));
-    state.end_time = (!resume).then_some(now_ms);
+    state.start_clock(now, crate::js::max(0.0, memory.elapsed_ms));
+    state.end_time = (!resume).then_some(now.monotonic_ms);
     state.correct_chars = memory.correct_chars;
     state.incorrect_chars = memory.incorrect_chars;
     state.total_keystrokes = memory.total_keystrokes.unwrap_or(0.0);

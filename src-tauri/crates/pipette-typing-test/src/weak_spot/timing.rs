@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The time before each token, from a run's keystroke log. Tokens are the
-//! ones mistakes are counted under. A word whose keystrokes do not match the
-//! ones its tokens need exactly (a correction, a rejected key, another
-//! spelling) is left out as a whole. The key that submitted the word is not
+//! ones mistakes are counted under. A word not typed without a mistake, or
+//! whose keystrokes do not match the ones its tokens need exactly (a
+//! correction, another spelling), is left out as a whole. The key that submitted the word is not
 //! part of it, and the last word of a run may lack the press that ended the
 //! run, which the matrix poll often sees only after the run is over.
 
@@ -79,7 +79,7 @@ fn spelled_strokes(
 }
 
 /// The keystrokes that typed the word, when they are exactly the ones needed,
-/// each with a verdict. `last` is for the last word of the run.
+/// each right. `last` is for the last word of the run.
 fn clean_keystrokes<'a>(
     word: &'a RunWord,
     method: WeakSpotInputMethod,
@@ -100,19 +100,30 @@ fn clean_keystrokes<'a>(
     }
     let short = last && word.correct && strokes.len() + 1 == needed;
     if (strokes.len() != needed && !short)
-        || !strokes.iter().all(|k| k.expected_char.is_some() && k.correct.is_some())
+        || !strokes.iter().all(|k| k.expected_char.is_some() && k.correct == Some(true))
     {
         return None;
     }
     // Romaji may have been spelled another way, and a word one keystroke
     // short must be missing its last one.
-    if method == WeakSpotInputMethod::Romaji || short {
-        let spelled = spelled_strokes(&word.display, method, expected);
-        if !strokes.iter().zip(&spelled).all(|(k, c)| k.expected_char.as_ref() == Some(c)) {
-            return None;
-        }
+    if method != WeakSpotInputMethod::Romaji && !short {
+        return Some(strokes);
     }
-    Some(strokes)
+    let spelled = spelled_strokes(&word.display, method, expected);
+    if !strokes.iter().zip(&spelled).all(|(k, c)| k.expected_char.as_ref() == Some(c)) {
+        return None;
+    }
+    if !short {
+        return Some(strokes);
+    }
+    // Which press of a run of one character ending the word is the missing one
+    // is not known.
+    let last_char = spelled.get(needed - 1);
+    let mut run = needed - 1;
+    while run > 0 && spelled.get(run - 1) == last_char {
+        run -= 1;
+    }
+    if run + 1 < needed { strokes.get(..run) } else { Some(strokes) }
 }
 
 fn collect_word_intervals(

@@ -21,7 +21,6 @@ use pipette_typing_test::run_state::RunStatus;
 use pipette_typing_test::view_model::{char_progress, display_seconds};
 
 use super::comparison::delta;
-use super::ports::now;
 use super::screen::TypingScreen;
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_LG, LINE_SM, LINE_XS, TEXT_LG, TEXT_SM, TEXT_XS, rem, space};
@@ -114,11 +113,8 @@ impl TypingScreen {
         {
             return last.stats;
         }
-        // The results are dated on the wall clock, the run's start is not.
-        let before = state.start_time.map(|start| {
-            let now = now(self.clock.as_ref());
-            now.wall_ms - (now.monotonic_ms - start)
-        });
+        // The results are dated on the wall clock.
+        let before = state.started_at_ms;
         let stats = compute_comparison(results, host.config(), host.language(), &baseline, before, active);
         self.compared = Some(Compared { condition, baseline, start, results: seen, stats });
         stats

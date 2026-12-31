@@ -412,6 +412,23 @@ fn a_file_written_in_place_of_a_damaged_one_names_what_was_changed_and_has_no_ti
     assert!(!stored.contains("_updatedAt"), "{stored}");
 }
 
+/// The marker may hold more than the names and the time, as an import leaves
+/// the time of the settings it brought.
+#[test]
+fn a_patch_keeps_what_else_the_marker_holds() {
+    let mut h = Harness::new();
+    h.files.put(
+        UID,
+        &file(r#","_afterDamage":{"fields":["autoAdvance"],"at":"x","base":"2026-01-01T00:00:00.000Z"}"#),
+    );
+    h.connect();
+    h.patch("keymapScale", number(1.5)).unwrap();
+
+    let stored = h.files.content(UID).unwrap();
+    assert!(stored.contains(r#""fields":["autoAdvance","keymapScale"]"#), "{stored}");
+    assert!(stored.contains(r#""base":"2026-01-01T00:00:00.000Z""#), "{stored}");
+}
+
 /// A version that does not know the marker writes a time and keeps it.
 #[test]
 fn a_marker_beside_a_time_is_dropped() {

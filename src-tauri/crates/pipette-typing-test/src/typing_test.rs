@@ -238,8 +238,9 @@ impl<P: Clone> TypingTest<P> {
         metrics(&self.state, &self.config, now_ms)
     }
 
-    pub fn tick(&mut self, now_ms: f64) {
-        tick(&mut self.state, &self.config, now_ms);
+    pub fn tick(&mut self, now: Now) {
+        self.state.take_out_gap(&self.config, now);
+        tick(&mut self.state, &self.config, now.monotonic_ms);
     }
 
     pub fn finish_countdown(&mut self) {
@@ -427,9 +428,8 @@ impl<P: Clone> TypingTest<P> {
                         result = Load::Failed;
                     } else {
                         let entropy = &mut *env.run.entropy;
-                        let now_ms = env.run.now.monotonic_ms;
-                        self.state =
-                            build_restored_state(&memory, resume, words, now_ms, || entropy.run_id());
+                        let now = env.run.now;
+                        self.state = build_restored_state(&memory, resume, words, now, || entropy.run_id());
                     }
                 }
             }
@@ -444,14 +444,17 @@ impl<P: Clone> TypingTest<P> {
 
     /// The snapshot to persist for an imported text's test.
     pub fn capture_memory(&self, now: Now) -> Option<TypingTestMemory> {
-        build_memory_snapshot(&self.state, &self.config, now)
+        let mut state = self.state.clone();
+        state.take_out_gap(&self.config, now);
+        build_memory_snapshot(&state, &self.config, now)
     }
 
     /// Stops input and freezes the time of a running test.
-    pub fn pause(&mut self, now_ms: f64) {
+    pub fn pause(&mut self, now: Now) {
         if self.state.status == RunStatus::Running {
+            self.state.take_out_gap(&self.config, now);
             self.state.status = RunStatus::Paused;
-            self.state.end_time = Some(now_ms);
+            self.state.end_time = Some(now.monotonic_ms);
         }
     }
 
@@ -473,13 +476,10 @@ impl<P: Clone> TypingTest<P> {
         }
         let key = event.key.as_str();
         let single = key.encode_utf16().count() == 1;
-        // AltGr is Ctrl and Alt and types a character, as Option does on
-        // macOS; other combinations are shortcuts.
-        let option = self.option_types && event.alt && !event.ctrl;
-        if ((event.ctrl || event.alt) && !single)
-            || (event.ctrl != event.alt && !option)
-            || matches!(key, "Dead" | "Unidentified")
-        {
+        // Modifier combinations are shortcuts, but AltGr (Ctrl+Alt) types
+        // characters, as Option does on macOS, which has no AltGr.
+        let types = event.alt && event.ctrl != self.option_types;
+        if ((event.ctrl || event.alt) && !(single && types)) || matches!(key, "Dead" | "Unidentified") {
             return;
         }
         let counts_as_keystroke = single || key == "Backspace";
@@ -498,6 +498,7 @@ impl<P: Clone> TypingTest<P> {
         if !self.accepts_input() {
             return;
         }
+        self.state.take_out_gap(&self.config, env.run.now);
         let state = &mut self.state;
         // A rejected key counts too: it is retyping cost.
         if counts_as_keystroke {
@@ -530,10 +531,10 @@ impl<P: Clone> TypingTest<P> {
         });
     }
 
-    fn start_typing(&mut self, now_ms: f64) {
+    fn start_typing(&mut self, now: Now) {
         if self.state.status == RunStatus::Waiting {
             self.state.status = RunStatus::Running;
-            self.state.start_time = Some(now_ms);
+            self.state.start_clock(now, 0.0);
         }
     }
 
@@ -542,7 +543,7 @@ impl<P: Clone> TypingTest<P> {
         // nothing.
         if is_submit_key(key) || key == "Enter" {
             if self.state.status == RunStatus::Waiting {
-                self.start_typing(env.run.now.monotonic_ms);
+                self.start_typing(env.run.now);
                 return;
             }
             let expects_enter = self.state.line_breaks.contains(&self.state.current_word_index);
@@ -554,7 +555,7 @@ impl<P: Clone> TypingTest<P> {
                 self.state.handle_backspace();
             }
         } else if key.encode_utf16().count() == 1 {
-            self.start_typing(env.run.now.monotonic_ms);
+            self.start_typing(env.run.now);
             self.state.handle_char(&key.into());
             if !self.config.is_time_bounded() {
                 self.state.try_finish_last_word(env.run.now.monotonic_ms);
@@ -585,6 +586,7 @@ impl<P: Clone> TypingTest<P> {
         if !self.accepts_input() {
             return;
         }
+        self.state.take_out_gap(&self.config, env.run.now);
         self.state.kspc_uncomputable = true;
         let capable = Some(self.state.romaji_capable);
         if is_romaji_input_active(&self.config, &self.language, capable) {
@@ -598,7 +600,7 @@ impl<P: Clone> TypingTest<P> {
             self.state.composition_text = "".into();
             return;
         }
-        self.start_typing(env.run.now.monotonic_ms);
+        self.start_typing(env.run.now);
         self.state.current_input = js::concat(&self.state.current_input, data);
         self.state.composition_text = "".into();
         if !self.config.is_time_bounded() {

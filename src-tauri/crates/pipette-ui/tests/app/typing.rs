@@ -3,6 +3,7 @@
 //! status bar, fed by the virtual keyboard's matrix, kept across a restart.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use gpui_kit::{Keystroke, TestAppContext};
 use pipette_js_json::{Object, Value};
@@ -511,4 +512,106 @@ fn the_typing_view_makes_the_window_compact_until_the_keyboard_goes(cx: &mut Tes
     rig.plug.unplug();
 
     rig.wait(cx, "the window as it was", |rig, cx| window_size(rig, cx) == before);
+}
+
+/// A timed run is ended by a poll of the matrix, on the session's thread, so
+/// the stored settings can come back before the screen hears of the result.
+#[gpui_kit::test]
+fn a_timed_run_is_once_in_the_history(cx: &mut TestAppContext) {
+    let rig = start(cx, CONSENTED);
+    rig.connect(cx);
+    let uid = uid(&rig, cx);
+    let config = r#"{"mode":"time","duration":1,"punctuation":false,"numbers":false}"#;
+    patch(&rig, cx, &uid, &[("typingTestConfig", config)]);
+    enter_test(&rig, cx);
+
+    for round in 1..=3 {
+        wait_words(&rig, cx);
+        let first = words(&rig, cx)[0].chars().next().unwrap();
+        type_char(&rig, cx, first);
+        rig.wait(cx, "the end of the run", |rig, cx| status(rig, cx) == RunStatus::Finished);
+        rig.wait(cx, "the stored result", |rig, _| results(rig, &uid) == round);
+        rig.settled(cx);
+        assert_eq!(run(&rig, cx, |host| host.history().len()), round, "run {round}");
+        rig.click(cx, "typing-start");
+    }
+}
+
+/// Types the first letter of a new run and returns how many keys it has.
+fn type_first(rig: &Rig, cx: &mut TestAppContext) -> f64 {
+    wait_words(rig, cx);
+    let first = words(rig, cx)[0].chars().next().unwrap();
+    type_char(rig, cx, first);
+    rig.settled(cx);
+    assert_eq!(status(rig, cx), RunStatus::Running);
+    run(rig, cx, |host| host.state().total_keystrokes)
+}
+
+fn exit_and_enter(rig: &Rig, cx: &mut TestAppContext) {
+    rig.click(cx, "typing-test-button");
+    rig.wait(cx, "the editor", |rig, cx| typing_mode(rig, cx).is_none() && rig.exists(cx, "primary-pane"));
+    rig.click(cx, "typing-test-button");
+    wait_test(rig, cx);
+}
+
+/// The screen's keys and the session's matrix polls time a run on one clock,
+/// however long after the start of the app the screen is made.
+#[gpui_kit::test]
+fn a_timed_run_goes_on_after_the_test_is_entered_again(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    let uid = uid(&rig, cx);
+    let config = r#"{"mode":"time","duration":3,"punctuation":false,"numbers":false}"#;
+    patch(&rig, cx, &uid, &[("typingTestConfig", config)]);
+    // A screen made later than the run is long.
+    std::thread::sleep(Duration::from_secs(4));
+
+    enter_test(&rig, cx);
+    assert_eq!(type_first(&rig, cx), 1.0);
+    exit_and_enter(&rig, cx);
+    assert_eq!(type_first(&rig, cx), 1.0);
+    assert_eq!(results(&rig, &uid), 0);
+
+    // Another screen, for the keyboard plugged in again.
+    rig.plug.unplug();
+    rig.wait(cx, "the loss", |rig, cx| rig.exists(cx, "no-device-message"));
+    rig.plug.plug_in();
+    rig.plug.lock_keyboard();
+    restore(&rig, cx);
+    wait_test(&rig, cx);
+    assert_eq!(type_first(&rig, cx), 1.0);
+    assert_eq!(results(&rig, &uid), 0);
+}
+
+#[gpui_kit::test]
+fn words_and_a_paused_run_go_on_after_the_test_is_entered_again(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    let uid = uid(&rig, cx);
+    patch(&rig, cx, &uid, &[("typingTestConfig", ONE_WORD)]);
+    std::thread::sleep(Duration::from_secs(2));
+    enter_test(&rig, cx);
+    exit_and_enter(&rig, cx);
+    wait_words(&rig, cx);
+    type_run(&rig, cx);
+    rig.wait(cx, "the result", |rig, _| results(rig, &uid) == 1);
+
+    choose_imported_text(&rig, cx, &uid);
+    rig.wait(cx, "the text", |rig, cx| {
+        status(rig, cx) == RunStatus::Waiting && words(rig, cx).first().is_some_and(|w| w == "alpha")
+    });
+    pause_a_run(&rig, cx);
+    exit_and_enter(&rig, cx);
+    assert_paused(&rig, cx);
+    rig.click(cx, "typing-resume");
+    rig.click(cx, "typing-resume-resume");
+    type_char(&rig, cx, 'p');
+    rig.settled(cx);
+    assert_eq!(status(&rig, cx), RunStatus::Running);
+    assert_eq!(current(&rig, cx), (0, "alp".to_owned()));
+    let elapsed = run(&rig, cx, |host| {
+        let state = host.state();
+        state.seen_at_ms.zip(state.start_time).map(|(seen, start)| seen - start)
+    });
+    assert!(elapsed.is_some_and(|ms| (0.0..60_000.0).contains(&ms)), "{elapsed:?}");
 }

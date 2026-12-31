@@ -336,3 +336,51 @@ fn every_declared_tool_is_answered() {
     assert_eq!(rig.run("no_such_tool", json!({})), Err("unknown tool no_such_tool".into()));
     assert_eq!(rig.run("ping", Value::Null), Ok(json!({ "pong": true, "appVersion": "1.2.3" })));
 }
+
+/// Unlocks the keyboard and writes `start` as the beginning of its macro
+/// memory.
+fn holding_macros(rig: &Rig, start: &[u8]) {
+    let snapshot = rig.snap();
+    rig.session.on(&snapshot).request_unlock(false);
+    rig.session.flushed().wait().unwrap();
+    rig.hold_unlock_keys();
+    let mut buffer = vec![0; snapshot.keyboard.as_ref().unwrap().data.macro_buffer_size];
+    buffer[..start.len()].copy_from_slice(start);
+    rig.session.on(&rig.snap()).set_macros(buffer, None).wait().unwrap().unwrap();
+}
+
+fn macro_memory(rig: &Rig, length: usize) -> Vec<f64> {
+    rig.snap().keyboard.as_ref().unwrap().data.macro_buffer[..length].to_vec()
+}
+
+#[test]
+fn a_macro_that_holds_data_that_cannot_be_shown_takes_only_an_empty_list() {
+    // Macro 0 is `a` and a control sequence, macro 1 only the sequence.
+    let start = [0x61, 1, 8, 0, 1, 8, 0];
+    for (index, cleared) in [(0, [0.0, 1.0, 8.0, 0.0, 0.0]), (1, [97.0, 1.0, 8.0, 0.0, 0.0])] {
+        let rig = Rig::connected();
+        holding_macros(&rig, &start);
+        let new = json!({ "index": index, "actions": [["text", "x"]] });
+
+        let error = rig.run("set_macro", new).unwrap_err();
+
+        assert!(error.contains("Clear in the macro editor"), "{error}");
+        assert!(rig.app.requests().is_empty());
+        let none = json!({ "index": index, "actions": [] });
+        assert_eq!(rig.run("set_macro", none).unwrap()["changed"], true);
+        assert_eq!(rig.app.requests().len(), 1);
+        assert_eq!(macro_memory(&rig, 5), cleared, "macro {index}");
+    }
+}
+
+#[test]
+fn the_macros_not_given_are_written_back_byte_for_byte() {
+    // A line feed, which the firmware types, and a control sequence that no
+    // action stands for.
+    let rig = Rig::connected();
+    holding_macros(&rig, &[0x61, 0x0a, 1, 8, 0, 0]);
+
+    rig.run("set_macro", json!({ "index": 1, "actions": [["text", "x"]] })).unwrap();
+
+    assert_eq!(macro_memory(&rig, 7), [97.0, 10.0, 1.0, 8.0, 0.0, 120.0, 0.0]);
+}

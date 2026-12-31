@@ -276,7 +276,7 @@ impl TypingTestHost {
         // A run whose time ran out ends before anything else reaches it, as
         // after the computer slept.
         if is_time_up(self.test.state(), self.test.config(), now.monotonic_ms) {
-            self.test.tick(now.monotonic_ms);
+            self.test.tick(now);
             self.after_change(now, &mut outcome);
         }
         self.apply(event, now, &mut outcome);
@@ -293,7 +293,7 @@ impl TypingTestHost {
             Event::InsertedText(text) => {
                 self.test.process_inserted_text(&text, &mut self.sink, env!(self, now));
             }
-            Event::Tick => self.test.tick(now.monotonic_ms),
+            Event::Tick => self.test.tick(now),
             Event::CountdownDone => self.test.finish_countdown(),
             Event::Matrix(poll) => self.poll(&poll, now),
             Event::MatrixExpire => self.test.expire_matrix_deadlines(now.monotonic_ms, &mut self.sink),
@@ -367,7 +367,7 @@ impl TypingTestHost {
             return;
         }
         let Some(memory) = self.test.capture_memory(now) else { return };
-        self.test.pause(now.monotonic_ms);
+        self.test.pause(now);
         // The pause breaks the run's timeline, so its log is not kept.
         self.sink.recorder().discard_run(&self.test.state().run_id);
         outcome.save_memory = Some(memory);
@@ -389,6 +389,11 @@ impl TypingTestHost {
     /// What follows every change: the tags of the next keystroke, the saving
     /// of a finished run, and the events collected.
     fn after_change(&mut self, now: Now, outcome: &mut Outcome) {
+        // The log of a run that had a gap taken out is dropped, as on a pause.
+        let state = self.test.state();
+        if state.gapped {
+            self.sink.recorder().discard_run(&state.run_id);
+        }
         self.update_tags();
         let input = SaveInput {
             view_only: self.options.view_only,

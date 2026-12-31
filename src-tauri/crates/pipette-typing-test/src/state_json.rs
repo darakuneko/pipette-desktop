@@ -59,6 +59,10 @@ impl TypingTestState {
             .set("wordResults", Value::Array(word_results))
             .set("startTime", self.start_time.map_or(Value::Null, Value::Number))
             .set("endTime", self.end_time.map_or(Value::Null, Value::Number))
+            .opt_number("startedAt", self.started_at_ms)
+            .opt_number("seenAt", self.seen_at_ms)
+            .opt_number("seenWallAt", self.seen_wall_ms)
+            .opt("gapped", self.gapped.then_some(true))
             .number("correctChars", self.correct_chars)
             .number("incorrectChars", self.incorrect_chars)
             .number("totalKeystrokes", self.total_keystrokes)
@@ -99,6 +103,10 @@ impl TypingTestState {
             word_results: array("wordResults")?.iter().filter_map(WordResult::from_value).collect(),
             start_time: number("startTime"),
             end_time: number("endTime"),
+            started_at_ms: number("startedAt"),
+            seen_at_ms: number("seenAt"),
+            seen_wall_ms: number("seenWallAt"),
+            gapped: value::get_bool(v, "gapped").unwrap_or(false),
             correct_chars: number("correctChars")?,
             incorrect_chars: number("incorrectChars")?,
             total_keystrokes: number("totalKeystrokes")?,

@@ -14,18 +14,25 @@ use common::*;
 use pipette_js_json::{Object, Value};
 use pipette_keycodes::KeycodeTable;
 use pipette_stats::LocalZone;
+use pipette_typing_test::run_state::Now;
 
 /// What a dispatcher gets besides the arguments.
 pub struct Call<'a> {
     pub args: &'a [Value],
     pub result: &'a Value,
     pub now: f64,
+    /// The monotonic clock; `now` for a recording without it.
+    pub mono: f64,
     pub entropy: Replay,
     pub table: &'a KeycodeTable,
     pub zone: LocalZone,
 }
 
 impl Call<'_> {
+    pub fn clocks(&self) -> Now {
+        Now { monotonic_ms: self.mono, wall_ms: self.now }
+    }
+
     pub fn arg(&self, i: usize) -> &Value {
         self.args.get(i).unwrap_or(&NULL)
     }
@@ -63,16 +70,6 @@ pub fn map(entries: impl IntoIterator<Item = (Value, Value)>) -> Value {
 pub fn map_entries(value: &Value) -> impl Iterator<Item = (&Value, &Value)> {
     array(get(value, "$map")).iter().map(|e| (&array(e)[0], &array(e)[1]))
 }
-
-/// The recorded calls answered differently on purpose: the call, the answer
-/// here, and why.
-const DIFFERENCES: [(&str, usize, &str, &str); 1] = [(
-    "extractTokenIntervals",
-    19,
-    r#"{"$map":[["a",[200]]]}"#,
-    "the last word of a run may lack the press that ended the run, which the matrix poll often sees \
-     only after the run is over, so its other intervals count",
-)];
 
 /// The value without the properties that are null, and with the recorder's
 /// non-finite numbers as numbers: a missing property and an undefined one
@@ -118,6 +115,10 @@ fn recorded_calls_match() {
                 args: array(get(record, "args")),
                 result: get(record, "result"),
                 now: number(get(record, "now")),
+                mono: record
+                    .as_object()
+                    .and_then(|r| r.get("mono"))
+                    .map_or_else(|| number(get(record, "now")), number),
                 entropy: Replay { context: format!("{name} #{index}"), ..Replay::default() },
                 table: &tables[usize::from(number(get(record, "protocol")) >= 6.0)],
                 zone: zone.clone(),
@@ -134,15 +135,7 @@ fn recorded_calls_match() {
             }
             assert!(call.entropy.random.is_empty(), "{name} #{index}: draws unused");
             checked += 1;
-            let stated = DIFFERENCES.iter().find(|&&(n, i, ..)| n == name && i == index);
-            let (want, got) = match stated {
-                Some(&(_, _, here, why)) => {
-                    let here = pipette_js_json::parse(here).expect("stated answer");
-                    assert!(normalize(call.result) != normalize(&here), "{name} #{index} agrees: {why}");
-                    (normalize(&here), normalize(&actual))
-                }
-                None => (normalize(call.result), normalize(&actual)),
-            };
+            let (want, got) = (normalize(call.result), normalize(&actual));
             if want != got {
                 failures.push(format!(
                     "{name} #{index}\n  args {}\n  want {}\n  got  {}",

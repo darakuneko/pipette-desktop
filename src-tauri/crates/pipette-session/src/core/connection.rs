@@ -141,7 +141,7 @@ impl Core {
         self.error = Some(error);
     }
 
-    /// The keyboard, and whether its status, read last, leaves a sequence
+    /// The keyboard, and whether the status it gave leaves a sequence
     /// possible.
     fn load(&mut self, device: &Device) -> Result<(Keyboard, bool), ConnectionError> {
         let protocol = protocol_of(&self.deps, &self.shared, Policy::Read);

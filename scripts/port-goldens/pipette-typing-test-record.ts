@@ -11,6 +11,8 @@ export interface Call {
   args: unknown
   result: unknown
   now: number
+  /** performance.now() during the call. */
+  mono: number
   random: number[]
   protocol: number
 }
@@ -64,24 +66,28 @@ export function encode(value: unknown, depth = 0): unknown {
   return out
 }
 
-/** Runs `run` with a fixed Date.now and collects its random draws, those of
- *  a test's own mock included. */
-function collect<T>(run: () => T): { result: T; now: number; random: number[] } {
+/** Runs `run` with both clocks fixed and collects its random draws, those of
+ *  a test's own mocks included. */
+function collect<T>(run: () => T): { result: T; now: number; mono: number; random: number[] } {
   const now = Date.now()
+  const mono = performance.now()
   const originalNow = Date.now
+  const originalPerformanceNow = performance.now
   const originalRandom = Math.random
   const random: number[] = []
   Date.now = () => now
+  performance.now = () => mono
   Math.random = () => {
     const value = originalRandom()
     random.push(value)
     return value
   }
   try {
-    return { result: run(), now, random }
+    return { result: run(), now, mono, random }
   } finally {
     Math.random = originalRandom
     Date.now = originalNow
+    performance.now = originalPerformanceNow
   }
 }
 
@@ -102,7 +108,8 @@ export function rec<F extends Fn>(name: string, fn: F): F {
     const translated = args.map((a) => (typeof a === 'function' && /Label|Chips/.test(name) ? (key: string) => `<${key}>` : a))
     const run = collect(() => (fn as unknown as (...a: unknown[]) => unknown)(...translated))
     if (!(run.result instanceof Promise)) {
-      add(name, { args: before, result: encode(run.result), now: run.now, random: run.random, protocol: getProtocol() })
+      const { now, mono, random } = run
+      add(name, { args: before, result: encode(run.result), now, mono, random, protocol: getProtocol() })
     }
     if (translated.some((a, i) => a !== args[i])) return (fn as unknown as (...a: unknown[]) => unknown)(...args)
     return run.result

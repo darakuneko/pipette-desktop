@@ -10819,12 +10819,89 @@
   ]
  },
  {
+  "name": "unlock status echoed",
+  "fn": "getUnlockStatus",
+  "args": [],
+  "ok": {
+   "unlocked": false,
+   "inProgress": false,
+   "keys": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ]
+  },
+  "exchanges": [
+   {
+    "request": "fe05000000000000000000000000000000000000000000000000000000000000",
+    "response": "fe05000000000000000000000000000000000000000000000000000000000000"
+   }
+  ]
+ },
+ {
   "name": "unlock status half unused pair",
   "fn": "getUnlockStatus",
   "args": [],
   "ok": {
    "unlocked": false,
-   "inProgress": true,
+   "inProgress": false,
    "keys": [
     [
      0,

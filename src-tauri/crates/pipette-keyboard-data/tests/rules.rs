@@ -253,7 +253,7 @@ fn a_protocol_5_backup_keeps_its_stand_in_keys_in_macros() {
 
     // By name: only the macro with a number above 16 bits is left out.
     let raw = r#"{"version":1,"uid":1,"layout":[],"macro":[[["tap","RM_OFF","QK_REBOOT"]],
-        [["tap","SH_T(KC_A)"]],[["tap","QK_CAPS_WORD_TOGGLE","QK_LAYER_LOCK"]]]}"#;
+        [["tap","SQ_ON"]],[["tap","QK_CAPS_WORD_TOGGLE","QK_LAYER_LOCK"]]]}"#;
     let read = read_layout_file(raw, Some(5), &table).unwrap();
     assert_eq!(read.lost, [skipped(Place::Macro { index: 1 }, SkipReason::Macro)]);
     let plan = plan_apply_vil_file(&read, &data, &table).unwrap();

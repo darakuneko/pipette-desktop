@@ -450,6 +450,8 @@ export class Driver {
 async function runScenario(s: Scenario): Promise<unknown> {
   vi.useFakeTimers()
   vi.setSystemTime(START)
+  // Runs are timed on this clock; the replay reads both from one.
+  vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
   const setIntervalFake = globalThis.setInterval
   globalThis.setInterval = ((fn: () => void, ms?: number) =>
     setIntervalFake(() => { ticks.push(Date.now()); fn() }, ms)) as typeof setInterval

@@ -12,6 +12,15 @@ const V6: i32 = 6;
 const SWAP_HANDS: i64 = 0x5600;
 const SWAP_HANDS_KEYS: i64 = 0xf0;
 
+/// `code`, with the stand-in that stored files can hold for SH_TOGG to SH_OS
+/// (0x999d1 to 0x999d7) as the number of the key.
+pub(crate) fn swap_hands_from_stand_in(code: i64) -> i64 {
+    match code {
+        0x999d1..=0x999d7 => SWAP_HANDS + SWAP_HANDS_KEYS + code - 0x999d1,
+        _ => code,
+    }
+}
+
 /// Whether `protocol` is a Vial protocol a keyboard reports. A stored file can
 /// also hold -1 or 9, which do not say how its keycodes are numbered.
 pub fn is_known_vial_protocol(protocol: Option<i32>) -> bool {
@@ -74,12 +83,15 @@ pub fn convert_keycode(code: impl Into<i64>, from: i32, to: i32) -> i64 {
     if !keycodes_differ(Some(from), to) {
         return code;
     }
+    if from != V6 && swap_hands_from_stand_in(code) != code {
+        return swap_hands_from_stand_in(code);
+    }
     let (source, target) = (numbers(from), numbers(to));
     let inner = i64::from(int32(code) & 0xff);
     let outer = code - inner;
 
-    // SH_T(kc) and, from 0xf0, the SH_ keys have the same numbers in the
-    // firmware of every protocol, although the protocol 5 table has stand-ins.
+    // SH_T(kc) and, from 0xf0, the SH_ keys have the same numbers in every
+    // protocol; the key inside SH_T(kc) may not.
     if outer == SWAP_HANDS {
         if inner >= SWAP_HANDS_KEYS {
             return code;

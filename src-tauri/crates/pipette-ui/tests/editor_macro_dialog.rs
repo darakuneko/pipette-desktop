@@ -244,7 +244,10 @@ fn recording_takes_every_key_until_stopped(cx: &mut TestAppContext) {
     assert_eq!(asked(cx, &ui), []);
     assert_eq!(actions(cx, &ui), []);
     ui.press_id(cx, "macro-record");
-    assert_eq!(actions(cx, &ui), [MacroAction::Text("a".into()), MacroAction::Tap(vec![0x28])]);
+    assert_eq!(
+        actions(cx, &ui),
+        [MacroAction::Text("a".into()), MacroAction::Tap(vec![0x29]), MacroAction::Tap(vec![0x28])]
+    );
     // Keys are the dialog's own again.
     key(cx, &ui, "escape", true);
     assert_eq!(asked(cx, &ui), [MacroDialogEvent::Close]);
@@ -262,15 +265,21 @@ fn a_long_press_is_recorded_as_down_and_up(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn recording_stops_when_the_window_loses_the_focus(cx: &mut TestAppContext) {
+fn keys_held_when_the_window_loses_the_focus_are_closed(cx: &mut TestAppContext) {
     let ui = open!(cx, empty());
     ui.press_id(cx, "macro-record");
     key(cx, &ui, "a", true);
     gpui_kit::VisualTestContext::from_window(ui.window.into(), cx).deactivate_window();
     ui.frame(cx);
     let view = ui.view(cx);
-    assert!(!ui.with(cx, |_, cx| view.read(cx).recording()));
-    assert_eq!(actions(cx, &ui), [MacroAction::Text("a".into())]);
+    assert!(ui.with(cx, |_, cx| view.read(cx).recording()));
+    // Its release went elsewhere, so the next press is a new one.
+    ui.with(cx, |window, _| window.activate_window());
+    ui.frame(cx);
+    key(cx, &ui, "a", true);
+    key(cx, &ui, "a", false);
+    ui.press_id(cx, "macro-record");
+    assert_eq!(actions(cx, &ui), [MacroAction::Text("aa".into())]);
 }
 
 #[gpui_kit::test]

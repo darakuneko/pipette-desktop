@@ -6,6 +6,8 @@
 //! written with a delay above the format's maximum, which hold the overflowed
 //! number as it is.
 
+use std::collections::HashSet;
+
 use pipette_js_json::{JsString, Value};
 use pipette_keycodes::{KeycodeTable, is_macro_keycode_number};
 
@@ -143,6 +145,29 @@ pub fn macro_keycodes_fit(actions: &[MacroAction], vial_protocol: i32) -> bool {
 }
 
 // --- Deserialization ---
+
+/// Whether `value` names a keycode that `table` does not know and so reads as
+/// KC_NO.
+fn has_unknown_keycode_name(value: &Value, table: &KeycodeTable) -> bool {
+    let stands_for_no_key = |name: &str| {
+        let zeros = |digits: &str| !digits.is_empty() && digits.bytes().all(|b| b == b'0');
+        name == "KC_NO" || zeros(name) || name.strip_prefix("0x").is_some_and(zeros)
+    };
+    let Value::Array(items) = value else { return false };
+    items.iter().any(|item| {
+        let Value::Array(parts) = item else { return false };
+        let is_press =
+            matches!(js::string(parts.first()).and_then(|t| t.as_str()), Some("tap" | "down" | "up"));
+        is_press
+            && parts[1..].iter().any(|name| match name {
+                Value::String(name) => {
+                    let name = name.to_string_lossy();
+                    table.deserialize(&name) == 0 && !stands_for_no_key(&name)
+                }
+                _ => false,
+            })
+    })
+}
 
 /// Splits a NUL-separated buffer into the bytes of each macro, stopping at
 /// `macro_count` so that trailing padding is not read as empty macros.
@@ -334,6 +359,84 @@ pub fn serialize_all_macros(macros: &[Vec<MacroAction>], vial_protocol: f64) -> 
     buffer
 }
 
+/// `actions` without the text, tap, down and up actions that are empty.
+fn without_empty_actions(actions: &[MacroAction]) -> Vec<MacroAction> {
+    let empty = |action: &MacroAction| match action {
+        MacroAction::Text(text) => text.is_empty(),
+        MacroAction::Delay(_) => false,
+        MacroAction::Tap(k) | MacroAction::Down(k) | MacroAction::Up(k) => k.is_empty(),
+    };
+    actions.iter().filter(|action| !empty(action)).cloned().collect()
+}
+
+/// Whether the actions that `bytes` read as stand for every one of them. A
+/// macro with more, such as an unknown control sequence, cannot be edited
+/// without losing it.
+pub fn macro_shows_all(bytes: &[f64], vial_protocol: f64) -> bool {
+    let written: Vec<f64> = deserialize_macro(bytes, vial_protocol)
+        .iter()
+        .flat_map(|action| match action {
+            // Text is read one byte to a UTF-16 unit.
+            MacroAction::Text(text) => text.utf16_units().into_iter().map(f64::from).collect(),
+            _ => serialize_action(action, vial_protocol),
+        })
+        .collect();
+    written == bytes
+}
+
+/// Whether the macro bytes `bytes` read as `actions`, empty actions aside.
+pub(crate) fn macro_reads_as(bytes: &[f64], actions: &[MacroAction], vial_protocol: f64) -> bool {
+    without_empty_actions(&deserialize_macro(bytes, vial_protocol)) == without_empty_actions(actions)
+}
+
+/// `macros` as a NUL-separated buffer to replace `stored`. A macro whose bytes
+/// in `stored` read as its actions keeps those bytes: they can hold what no
+/// action stands for, such as an unknown control sequence, and text that
+/// [`storable_macro`] leaves out. A macro in `cleared` keeps none, though bytes
+/// that no action stands for read as no actions.
+pub fn serialize_macros_over(
+    stored: &[f64],
+    macros: &[Vec<MacroAction>],
+    vial_protocol: f64,
+    cleared: &HashSet<usize>,
+) -> Vec<f64> {
+    let old = split_macro_buffer(stored, macros.len());
+    let mut buffer = Vec::new();
+    for (index, actions) in macros.iter().enumerate() {
+        match old.get(index) {
+            Some(bytes) if !cleared.contains(&index) && macro_reads_as(bytes, actions, vial_protocol) => {
+                buffer.extend_from_slice(bytes);
+            }
+            _ => buffer.extend(serialize_macro(actions, vial_protocol)),
+        }
+        buffer.push(0.0);
+    }
+    buffer
+}
+
+/// `macros` as the buffer `written` holds them: the actions that a macro's
+/// bytes read as, and [`storable_macro`] of the others.
+pub fn held_macros(
+    written: &[f64],
+    macros: &[Vec<MacroAction>],
+    vial_protocol: f64,
+) -> Vec<Vec<MacroAction>> {
+    let split = split_macro_buffer(written, macros.len());
+    macros
+        .iter()
+        .enumerate()
+        .map(|(index, actions)| {
+            let content = without_empty_actions(actions);
+            let bytes = split.get(index).map(Vec::as_slice).unwrap_or_default();
+            if macro_reads_as(bytes, &content, vial_protocol) {
+                content
+            } else {
+                storable_macro(actions, vial_protocol)
+            }
+        })
+        .collect()
+}
+
 // --- JSON ---
 
 /// The actions as `[["text","Hello"],["tap","KC_A"],["delay",500]]`, with
@@ -412,10 +515,39 @@ pub fn json_to_macro_actions(json: &str, table: &KeycodeTable) -> Option<Vec<Mac
     macro_actions_from_value(&pipette_js_json::parse(json).ok()?, table)
 }
 
+/// The actions of each macro of a stored file. `macro_json` names them; a macro
+/// that cannot be read from it in full, such as one with an unknown keycode
+/// name or a control character in its text, is read from the file's bytes
+/// `macros` where the file has them.
+pub fn macros_of_file(
+    macro_json: &[Value],
+    macros: &[f64],
+    vial_protocol: f64,
+    table: &KeycodeTable,
+) -> Vec<Vec<MacroAction>> {
+    let split = split_macro_buffer(macros, macro_json.len());
+    macro_json
+        .iter()
+        .enumerate()
+        .map(|(index, value)| {
+            let actions = macro_actions_from_value(value, table);
+            match (actions, split.get(index)) {
+                (Some(actions), _) if !has_unknown_keycode_name(value, table) => actions,
+                (_, Some(bytes)) => deserialize_macro(bytes, vial_protocol),
+                (actions, None) => actions.unwrap_or_default(),
+            }
+        })
+        .collect()
+}
+
 /// The actions a person typed or imported as `json`, or `None` when it is
-/// not macro JSON or has a keycode a `vial_protocol` macro cannot hold.
+/// not macro JSON, has an unknown keycode name, or has a keycode a
+/// `vial_protocol` macro cannot hold.
 pub fn parse_macro_input(json: &str, vial_protocol: i32, table: &KeycodeTable) -> Option<Vec<MacroAction>> {
-    json_to_macro_actions(json, table).filter(|actions| macro_keycodes_fit(actions, vial_protocol))
+    let value = pipette_js_json::parse(json).ok()?;
+    let actions = macro_actions_from_value(&value, table)?;
+    (!has_unknown_keycode_name(&value, table) && macro_keycodes_fit(&actions, vial_protocol))
+        .then_some(actions)
 }
 
 // --- Editor helpers ---

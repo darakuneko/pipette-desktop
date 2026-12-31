@@ -218,7 +218,9 @@ impl Buffer {
         if !may_type {
             return;
         }
-        while self.pending_chars.front().is_some_and(|c| press.typed_ts - c.ts > PAIRING_WINDOW_MS) {
+        // Since the press itself: the character of a press held back behind a
+        // tap-hold key can have been sent long before the press is shipped.
+        while self.pending_chars.front().is_some_and(|c| press.ts - c.ts > PAIRING_WINDOW_MS) {
             self.pending_chars.pop_front();
         }
         match self.pending_chars.pop_front() {

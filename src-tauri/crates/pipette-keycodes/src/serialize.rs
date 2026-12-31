@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Numbers to names and names to numbers.
 
+use crate::convert::swap_hands_from_stand_in;
 use crate::keycode::{Category, Keycode};
 use crate::protocol::{int32, numbers};
 use crate::table::KeycodeTable;
@@ -64,10 +65,18 @@ impl KeycodeTable {
     }
 
     fn serialize_as(&self, code: i64, name: fn(&Keycode) -> &str) -> String {
+        let numbers = numbers(self.protocol);
+        let code = if self.protocol == 6 { code } else { swap_hands_from_stand_in(code) };
+        // The SH_ keys are inside SH_T's range, whatever key their low byte is.
+        let swap_keys = numbers.code("SH_TOGG")..=numbers.code("SH_OS");
+        if swap_keys.contains(&code)
+            && let Some(kc) = self.raw.get(&code)
+        {
+            return name(kc).to_string();
+        }
         if let Some(layer_mod) = self.serialize_layer_mod(code) {
             return layer_mod;
         }
-        let numbers = numbers(self.protocol);
         let outer_code = i64::from(int32(code) & 0xff00);
         if !numbers.masked.contains(&outer_code) {
             if let Some(kc) = self.raw.get(&code) {

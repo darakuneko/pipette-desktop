@@ -58,6 +58,12 @@ impl<'a> RunContext<'a> {
     }
 }
 
+/// A running run is updated every second; a gap this long between two updates
+/// is not typing: the computer slept, or the timers of a window in the
+/// background were slowed.
+pub const RUN_GAP_MS: f64 = 5000.0;
+const RUN_UPDATE_MS: f64 = 1000.0;
+
 /// Whether a key submits a word: a half-width or full-width space.
 pub fn is_submit_key(key: &str) -> bool {
     key == " " || key == "\u{3000}"
@@ -80,8 +86,18 @@ pub struct TypingTestState {
     pub current_input: JsString,
     pub composition_text: JsString,
     pub word_results: Vec<WordResult>,
+    /// When the run started and ended, on the monotonic clock.
     pub start_time: Option<f64>,
     pub end_time: Option<f64>,
+    /// The wall time of `start_time`, for comparing with the dates of saved
+    /// results.
+    pub started_at_ms: Option<f64>,
+    /// When the run was last updated, on the monotonic and the wall clock.
+    pub seen_at_ms: Option<f64>,
+    pub seen_wall_ms: Option<f64>,
+    /// A gap came into the run ([`Self::take_out_gap`]), so the times of its
+    /// keystroke log no longer match it.
+    pub gapped: bool,
     pub correct_chars: f64,
     pub incorrect_chars: f64,
     /// Every key the test saw, rejected ones included: KSPC's numerator.
@@ -139,6 +155,10 @@ impl TypingTestState {
             word_results: Vec::new(),
             start_time: None,
             end_time: None,
+            started_at_ms: None,
+            seen_at_ms: None,
+            seen_wall_ms: None,
+            gapped: false,
             correct_chars: 0.0,
             incorrect_chars: 0.0,
             total_keystrokes: 0.0,
@@ -175,6 +195,32 @@ impl TypingTestState {
             create_words_for_config(config, language, weak_spot_profile.as_ref(), ctx.library, ctx.entropy)?;
         let run_id = ctx.entropy.run_id();
         Ok(Self::fresh(words, status, weak_spot_profile, run_id))
+    }
+
+    /// Sets the clock of a run that has `elapsed_ms` of it behind it.
+    pub fn start_clock(&mut self, now: Now, elapsed_ms: f64) {
+        self.start_time = Some(now.monotonic_ms - elapsed_ms);
+        self.started_at_ms = Some(now.wall_ms - elapsed_ms);
+        self.seen_at_ms = Some(now.monotonic_ms);
+        self.seen_wall_ms = Some(now.wall_ms);
+    }
+
+    /// The run updated at `now`. In a run without a time limit, a gap since
+    /// the last update is left out of its time, as a pause is, but for the one
+    /// update that was due. A run with a time limit ends at its limit instead.
+    /// The keystroke log, timed on the wall clock, no longer matches the run
+    /// then, nor once that clock is set.
+    pub fn take_out_gap(&mut self, config: &TypingTestConfig, now: Now) {
+        let (RunStatus::Running, Some(start)) = (self.status, self.start_time) else { return };
+        let gap = now.monotonic_ms - self.seen_at_ms.unwrap_or(now.monotonic_ms);
+        let wall_gap = now.wall_ms - self.seen_wall_ms.unwrap_or(now.wall_ms);
+        let removed = if gap >= RUN_GAP_MS && !config.is_time_bounded() { gap - RUN_UPDATE_MS } else { 0.0 };
+        self.start_time = Some(start + removed);
+        self.seen_at_ms = Some(now.monotonic_ms);
+        self.seen_wall_ms = Some(now.wall_ms);
+        if removed > 0.0 || (wall_gap - gap).abs() >= RUN_GAP_MS {
+            self.gapped = true;
+        }
     }
 
     /// The word being typed.
@@ -267,32 +313,32 @@ impl TypingTestState {
     }
 
     /// Counts a mistake for each position of the word that was typed wrong
-    /// or not typed, and not counted by a Backspace.
+    /// or not typed, and not counted by a Backspace. Positions are code
+    /// points, as [`Self::handle_backspace`] counts them.
     fn apply_word_mistakes(&mut self, word: &JsString, typed: &JsString) {
-        let word = word.utf16_units();
-        let typed = typed.utf16_units();
-        for (i, &unit) in word.iter().enumerate() {
-            if typed.get(i) == Some(&unit) || self.missed_positions.contains(&i) {
+        let typed = js::code_points(typed);
+        for (i, key) in js::code_points(word).into_iter().enumerate() {
+            if typed.get(i) == Some(&key) || self.missed_positions.contains(&i) {
                 continue;
             }
-            js::add_to(&mut self.mistakes, &JsString::from_utf16(vec![unit]), 1.0);
+            js::add_to(&mut self.mistakes, &key, 1.0);
         }
     }
 
-    /// Deletes the last code unit, counting it once when it was wrong.
+    /// Deletes the last code point, counting it once when it was wrong.
     pub fn handle_backspace(&mut self) {
-        let mut input = self.current_input.utf16_units();
+        let mut input = js::code_points(&self.current_input);
         let Some(last) = input.pop() else { return };
         let position = input.len();
-        if let Some(word) = self.current_word()
-            && let Some(&target) = word.utf16_units().get(position)
+        let target = self.current_word().and_then(|word| js::code_points(word).into_iter().nth(position));
+        if let Some(target) = target
             && target != last
             && !self.missed_positions.contains(&position)
         {
-            js::add_to(&mut self.mistakes, &JsString::from_utf16(vec![target]), 1.0);
+            js::add_to(&mut self.mistakes, &target, 1.0);
             self.missed_positions.push(position);
         }
-        self.current_input = JsString::from_utf16(input);
+        self.current_input = input.iter().fold("".into(), |all, point| js::concat(&all, point));
     }
 }
 

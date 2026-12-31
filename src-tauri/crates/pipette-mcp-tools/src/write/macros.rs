@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `set_macro`: replaces one macro, given in the form `get_macros` returns.
-//! Every macro is written again as one buffer (as the macro editor saves),
-//! which has to fit the keyboard's macro memory. Vial takes a macro buffer
-//! only while the keyboard is unlocked, so the write always asks for the
-//! unlock.
+//! The macros are written as one buffer (as the macro editor saves), which has
+//! to fit the keyboard's macro memory; the others keep their bytes. A macro
+//! holding data that no action stands for takes only an empty list, which
+//! clears it. Vial takes a macro buffer only while the keyboard is unlocked, so
+//! the write always asks for the unlock.
+
+use std::collections::HashSet;
 
 use pipette_js_json::JsString;
 use pipette_keyboard_data::MacroAction;
 use pipette_keyboard_data::macros::{
-    MAX_MACRO_DELAY_MS, buffer_to_bytes, is_valid_macro_text, macro_actions_to_json, serialize_all_macros,
-    storable_macro,
+    MAX_MACRO_DELAY_MS, buffer_to_bytes, held_macros, is_valid_macro_text, macro_actions_to_json,
+    macro_shows_all, serialize_macros_over, split_macro_buffer,
 };
 use pipette_keycodes::is_macro_keycode_number;
 use pipette_session::Keyboard;
@@ -116,11 +119,21 @@ pub(crate) fn set_macro(args: &Args, keyboard: &Keyboard) -> Result<Plan> {
         .enumerate()
         .map(|(i, action)| parse_action(action, keyboard, &format!("actions[{i}]")))
         .collect::<Result<Vec<_>>>()?;
+    let protocol = keyboard.data.vial_protocol;
+    let stored = &keyboard.data.macro_buffer;
+    let unshown =
+        split_macro_buffer(stored, count).get(index).is_some_and(|held| !macro_shows_all(held, protocol));
+    if unshown && !next.is_empty() {
+        return Err(format!(
+            "macro {index} holds data that cannot be shown and is kept as it is. Only Clear in the macro editor removes it, or set_macro with an empty list of actions."
+        ));
+    }
+    let cleared: HashSet<usize> = next.is_empty().then_some(index).into_iter().collect();
     let mut updated = current(keyboard);
     let previous = std::mem::replace(&mut updated[index], next.clone());
-    let protocol = keyboard.data.vial_protocol;
     // Every macro with the 0 that ends it.
-    let buffer = buffer_to_bytes(&serialize_all_macros(&updated, protocol));
+    let written = serialize_macros_over(stored, &updated, protocol, &cleared);
+    let buffer = buffer_to_bytes(&written);
     let size = keyboard.data.macro_buffer_size;
     if buffer.len() > size {
         return Err(format!("the macros would take {} bytes; this keyboard has {size}", buffer.len()));
@@ -129,9 +142,9 @@ pub(crate) fn set_macro(args: &Args, keyboard: &Keyboard) -> Result<Plan> {
     let after = macro_actions_to_json(&next, &keyboard.table);
     let (before, seen) = Planned(keyboard).before(buffer_text);
     let actions: Value = serde_json::from_str(&after).map_err(|e| e.to_string())?;
-    let changed = shown != after;
+    let changed = shown != after || unshown;
     let change = ValueChange { label: index.to_string(), before: shown, after };
-    let parsed = updated.iter().map(|m| storable_macro(m, protocol)).collect();
+    let parsed = held_macros(&written, &updated, protocol);
     Ok(Plan {
         has_changes: changed,
         request: ApprovalRequest {

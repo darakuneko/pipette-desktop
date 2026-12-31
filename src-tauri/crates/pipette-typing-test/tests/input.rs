@@ -11,8 +11,9 @@ use std::sync::Arc;
 use common::*;
 use pipette_js_json::{Object, Value, parse};
 use pipette_typing_test::config::{
-    InputMethod, Mode, RomajiDetailSettings, TypingTestConfig, WeakSpotDetailSettings,
+    InputMethod, Mode, RomajiDetailSettings, RomajiStyle, TypingTestConfig, WeakSpotDetailSettings,
 };
+use pipette_typing_test::expected_char::derive_expected_char;
 use pipette_typing_test::host::{Event, HostOptions};
 use pipette_typing_test::key::KeyEvent;
 use pipette_typing_test::results::TypingTestResult;
@@ -139,22 +140,72 @@ fn a_damaged_settings_file_cannot_ask_for_endless_words() {
 // --- clocks ---
 
 #[test]
-fn a_wall_clock_set_back_does_not_touch_the_run() {
+fn a_wall_clock_set_back_does_not_touch_the_time_of_the_run() {
     let mut rig = Rig::text(&words(10));
     rig.type_correctly(8);
     rig.wall_offset -= 3_600_000.0;
     rig.finish();
     let result = &rig.done.results[0];
-    let (_, log) = &rig.done.logs[0];
-    assert!(log.duration_ms > 0.0 && log.duration_ms < 10_000.0, "{}", log.duration_ms);
-    assert!(rig.logged().iter().all(|(_, k)| k.press_ms >= 0.0));
-    assert_eq!(rig.not_right(), 0);
+    let state = rig.host.state();
+    let elapsed = state.end_time.zip(state.start_time).map(|(end, start)| end - start).expect("ran");
+    assert!(elapsed > 0.0 && elapsed < 10_000.0, "{elapsed}");
     assert!(number(get(&result.to_value(), "wpm")) > 0.0);
+    // Its log no longer matches the wall clock.
+    assert!(state.gapped && rig.done.logs.is_empty());
     // Dates follow the wall clock.
     assert!(result.date().starts_with("2025-06-15T14"), "{}", result.date());
     let last = rig.done.events.last().expect("events");
     let ts = number(get(last, "ts"));
     assert!((ts - rig.clocks().wall_ms).abs() < 1000.0, "{ts}");
+}
+
+#[test]
+fn a_gap_is_left_out_of_a_run_without_a_time_limit() {
+    for first_after_sleep in ["tick", "key"] {
+        let mut rig = Rig::text(&words(10));
+        rig.type_correctly(8);
+        rig.advance(600_000.0);
+        if first_after_sleep == "tick" {
+            rig.send(Event::Tick);
+        }
+        rig.finish();
+        let state = rig.host.state();
+        let elapsed = state.end_time.zip(state.start_time).map(|(end, start)| end - start).expect("ran");
+        assert!(elapsed < 10_000.0, "{first_after_sleep}: {elapsed}");
+        assert!(state.gapped && rig.done.logs.is_empty());
+        assert_eq!(rig.done.results.len(), 1);
+    }
+}
+
+#[test]
+fn a_shorter_gap_is_typing_time() {
+    let mut rig = Rig::text(&words(10));
+    rig.type_correctly(8);
+    rig.advance(4_800.0);
+    rig.finish();
+    let state = rig.host.state();
+    let elapsed = state.end_time.zip(state.start_time).map(|(end, start)| end - start).expect("ran");
+    assert!(elapsed > 4_800.0 && !state.gapped, "{elapsed}");
+    assert_eq!(rig.done.logs.len(), 1);
+}
+
+#[test]
+fn characters_outside_the_bmp_are_deleted_and_counted_whole() {
+    let rig = Rig::text("a😀b c");
+    let mut state = rig.host.state().clone();
+    state.handle_char(&"a😂".into());
+    state.handle_backspace();
+    assert_eq!(state.current_input.as_str(), Some("a"));
+    let tally = |state: &pipette_typing_test::run_state::TypingTestState| {
+        state.mistakes.iter().map(|(k, v)| (k.to_string_lossy().into_owned(), number(v))).collect::<Vec<_>>()
+    };
+    assert_eq!(tally(&state), [("😀".to_owned(), 1.0)]);
+
+    // A correct letter after an emoji typed as something narrower is no miss.
+    let mut state = rig.host.state().clone();
+    state.handle_char(&"axb".into());
+    state.handle_backspace();
+    assert!(state.mistakes.is_empty());
 }
 
 #[test]
@@ -205,6 +256,14 @@ fn kana_input_ignores_what_an_input_method_commits() {
 
 #[test]
 fn option_types_a_character_where_it_is_said_to() {
+    // Ctrl and Alt are AltGr only where Option types nothing.
+    for (option_types_characters, altgr) in [(true, "a"), (false, "a@")] {
+        let mut rig = Rig::text("a@b");
+        rig.send(Event::Options(HostOptions { option_types_characters, ..options() }));
+        rig.key('a');
+        rig.send(Event::Key(KeyEvent { ctrl: true, alt: true, ..KeyEvent::new("@") }));
+        assert_eq!(rig.host.state().current_input.as_str(), Some(altgr));
+    }
     for (option_types_characters, typed) in [(true, "a@"), (false, "a")] {
         let mut rig = Rig::text("a@b");
         rig.send(Event::Options(HostOptions { option_types_characters, ..options() }));
@@ -326,4 +385,45 @@ fn a_mistake_goes_to_the_kana_that_was_expected() {
     }
     // あめ cannot confirm a single n, so it is still ん that is expected.
     assert_eq!(mistakes_of("あめ", "honqname").0, tally("n"));
+}
+
+/// The run of an imported kana text judged by romaji keys, after `keys`.
+fn romaji_run(text: &str, guide_styles: &[&str], keys: &str) -> Rig {
+    let mut config = TypingTestConfig::new(Mode::FileImport { text_id: "t".into() });
+    let styles = guide_styles.iter().filter_map(|s| RomajiStyle::parse(s)).collect();
+    config.romaji = Some(RomajiDetailSettings { guide_styles: Some(styles), ..Default::default() });
+    let mut rig = Rig::text_with(text, true, config);
+    for c in keys.chars() {
+        rig.stroke(c);
+    }
+    rig
+}
+
+/// What the run asks of the key `key`.
+fn expected(rig: &Rig, key: &str) -> Option<String> {
+    let (state, config) = (rig.host.state(), rig.host.config());
+    derive_expected_char(state, config, rig.host.language(), Some(key))
+        .map(|c| c.to_string_lossy().into_owned())
+}
+
+#[test]
+fn the_guide_spells_the_first_of_two_n_with_two_keys() {
+    let mut rig = romaji_run("あんんか", &[], "");
+    assert_eq!(rig.host.romaji_guide().expect("guide").remaining.as_str(), Some("annnka"));
+    let mut rig = romaji_run("あんんか", &[], "an");
+    assert_eq!(expected(&rig, "n").as_deref(), Some("n"));
+    assert_eq!(rig.host.romaji_guide().expect("guide").remaining.as_str(), Some("nnka"));
+    let rig = romaji_run("あんんか", &[], "ajnnnka");
+    let tally = rig.host.state().mistakes.iter().map(|(k, _)| k.to_string_lossy().into_owned());
+    assert_eq!(tally.collect::<Vec<_>>(), ["n"]);
+}
+
+#[test]
+fn a_key_taken_while_an_n_waits_is_expected() {
+    let rig = romaji_run("んんか", &["xn"], "n");
+    assert_eq!(expected(&rig, "x").as_deref(), Some("x"));
+    assert_eq!(expected(&rig, "q").as_deref(), Some("n"));
+    let rig = romaji_run("んんか", &["xn"], "nxnka");
+    assert_eq!(rig.host.state().status, RunStatus::Finished);
+    assert_eq!(rig.host.state().incorrect_chars, 0.0);
 }

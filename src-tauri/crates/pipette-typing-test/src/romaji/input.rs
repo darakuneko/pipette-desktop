@@ -294,13 +294,16 @@ pub(crate) fn expected_romaji_char(
         None => Cow::Owned(RomajiMatcher::new(word, detail)),
     };
     let doubles = guide_doubles_final_n(state, index, config);
-    if !matcher.is_pending_final_n() {
-        return matcher.next_guide_char(doubles);
-    }
+    // While an ん waits on its single "n", the guide can ask for its second
+    // one, as before another ん, although what follows it is taken too.
     if let Some(key) = key
+        && matcher.is_pending_n()
         && matcher.clone().into_owned().accept(key) != RomajiAccept::Reject
     {
         return Some(key.into());
+    }
+    if !matcher.is_pending_final_n() {
+        return matcher.next_guide_char(doubles);
     }
     let own = matcher.next_guide_char(doubles);
     if own.is_some() || holds_for_enter(state, index, config) {
@@ -345,11 +348,18 @@ pub fn process_romaji_key(
             return;
         }
         let Some(word) = state.current_word() else { return };
-        let matcher = current_matcher(state, word, romaji_detail(config)).into_owned();
+        let word = word.clone();
+        let matcher = current_matcher(state, &word, romaji_detail(config)).into_owned();
         if matcher.is_complete()
             && state.line_breaks.contains(&state.current_word_index)
             && is_line_end_enter_required(config)
         {
+            // A final ん still waiting on its single "n" completes its segment
+            // here.
+            if matcher.is_pending_final_n() {
+                let rest = js::slice(&word, matcher.completed_kana_count(), js::len(&word));
+                complete_segment(state, &rest);
+            }
             commit_romaji_word(state, &matcher, config, language, ctx);
         }
         return;
@@ -360,7 +370,7 @@ pub fn process_romaji_key(
     }
     if state.status == RunStatus::Waiting {
         state.status = RunStatus::Running;
-        state.start_time = Some(ctx.now.monotonic_ms);
+        state.start_clock(ctx.now, 0.0);
     }
     handle_romaji_char(state, key, config, language, ctx);
 }

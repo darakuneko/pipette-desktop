@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Recording a macro from the computer's keyboard. While it runs the dialog
-//! takes every key. It stops at the Stop button, when the window loses the
-//! focus, when another dialog opens over this one, and with the dialog.
+//! takes every key. It stops at the Stop button, when another dialog opens over
+//! this one, and with the dialog. Keys held when the window loses the focus are
+//! closed there, as their releases go elsewhere.
 
 use gpui_kit::{
     Context, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, Subscription, Window,
@@ -78,8 +79,13 @@ impl MacroDialog {
 
     /// The window gained or lost the focus: without it no release arrives.
     pub(super) fn window_activation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !window.is_window_active() {
-            self.stop_recording(window, cx);
+        if window.is_window_active() {
+            return;
+        }
+        let now = cx.background_executor().now();
+        if let Some(recording) = &mut self.recording {
+            recording.recorder.release_all(now);
+            recording.modifiers = Modifiers::default();
         }
     }
 

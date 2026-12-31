@@ -28,7 +28,7 @@ use pipette_typing_test::words::tatoeba::{TATOEBA_SENTENCE_COUNT, TatoebaPack, t
 use pipette_typing_test::words::weighting::*;
 
 use crate::common::*;
-use crate::{Call, SKIP, at, list, map_entries, num, obj, opt, size};
+use crate::{Call, SKIP, list, map_entries, num, obj, opt, size};
 
 pub fn config(v: &Value) -> TypingTestConfig {
     TypingTestConfig::from_value(v).expect("config")
@@ -117,8 +117,8 @@ fn words_for_config(v: &Value) -> WordsForConfig {
 /// The state after `step` on a copy of the first argument.
 fn advance(call: &mut Call<'_>, step: impl FnOnce(&mut TypingTestState, &mut RunContext<'_>)) -> Value {
     let mut s = state(call.arg(0));
-    let library = TextLibrary::new();
-    step(&mut s, &mut RunContext::new(at(call.now), &library, &mut call.entropy));
+    let (clocks, library) = (call.clocks(), TextLibrary::new());
+    step(&mut s, &mut RunContext::new(clocks, &library, &mut call.entropy));
     s.to_value()
 }
 
@@ -130,7 +130,7 @@ pub fn dispatch(name: &str, call: &mut Call<'_>) -> Option<Value> {
         "handleBackspace" => advance(call, |s, _| s.handle_backspace()),
         "tryFinishLastWord" => {
             let mut s = state(&a[0]);
-            if s.try_finish_last_word(call.now) { s.to_value() } else { Value::Null }
+            if s.try_finish_last_word(call.mono) { s.to_value() } else { Value::Null }
         }
         "advanceAfterWord" | "handleSpace" => {
             // A refill samples the word list cached in that test, which is
@@ -358,7 +358,7 @@ pub fn dispatch(name: &str, call: &mut Call<'_>) -> Option<Value> {
         }
 
         "buildMemorySnapshot" => {
-            build_memory_snapshot(&state(&a[0]), &config(&a[1]), at(call.now)).map_or(Value::Null, |m| {
+            build_memory_snapshot(&state(&a[0]), &config(&a[1]), call.clocks()).map_or(Value::Null, |m| {
                 // The save time is read with a clock of its own.
                 let saved_at = get(call.result, "savedAt").as_str().unwrap_or_default().to_owned();
                 TypingTestMemory { saved_at, ..m }.to_value()
@@ -368,7 +368,8 @@ pub fn dispatch(name: &str, call: &mut Call<'_>) -> Option<Value> {
             let memory = TypingTestMemory::from_value(&a[0]).expect("memory");
             // A new id is random: take the recorded one.
             let id = get(call.result, "runId").as_str().unwrap_or_default().to_owned();
-            build_restored_state(&memory, boolean(&a[1]), words_for_config(&a[2]), call.now, || id).to_value()
+            build_restored_state(&memory, boolean(&a[1]), words_for_config(&a[2]), call.clocks(), || id)
+                .to_value()
         }
 
         "isTimeBoundedRun" => config(&a[0]).is_time_bounded().into(),

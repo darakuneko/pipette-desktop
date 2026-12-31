@@ -25,6 +25,9 @@ impl TypingScreen {
         cx: &mut Context<Self>,
     ) {
         if let Some(result) = saved {
+            // The settings can have brought it back already. The store holds
+            // one result of a date.
+            self.history.retain(|r| r.date() != result.date());
             self.history.insert(0, result);
             trim_results(&mut self.history, MAX_TYPING_TEST_RESULTS);
         }

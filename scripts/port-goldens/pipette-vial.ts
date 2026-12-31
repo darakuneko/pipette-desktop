@@ -214,6 +214,8 @@ const COMMAND_CASES: CommandCase[] = [
   { name: 'set encoder', fn: 'setEncoder', args: [2, 1, 0, 0x1234], responses: [report()] },
   { name: 'unlock status unlocked', fn: 'getUnlockStatus', responses: [[1, 0, 2, 3, 4, 5, ...new Array<number>(26).fill(0xff)]] },
   { name: 'unlock status in progress', fn: 'getUnlockStatus', responses: [allUnused(0, 1)] },
+  // A keyboard without the command sends it back.
+  { name: 'unlock status echoed', fn: 'getUnlockStatus', responses: [report(0xfe, 0x05)] },
   { name: 'unlock status half unused pair', fn: 'getUnlockStatus', responses: [[2, 2, 0xff, 1, 1, 0xff, ...range(26)]] },
   { name: 'unlock start', fn: 'unlockStart', responses: [report()] },
   { name: 'unlock poll', fn: 'unlockPoll', responses: [report(1, 0, 42)] },
@@ -629,6 +631,8 @@ async function recordReloads(): Promise<void> {
           state = next
         },
         { qmkSettingsBaselineRef: { current: {} } },
+        // No recorded keyboard is in an unlock sequence.
+        () => {},
       ),
     )
     const result = await reload()

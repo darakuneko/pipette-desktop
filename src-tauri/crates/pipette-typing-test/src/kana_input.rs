@@ -289,7 +289,7 @@ pub fn process_kana_key(
     }
     if state.status == RunStatus::Waiting {
         state.status = RunStatus::Running;
-        state.start_time = Some(ctx.now.monotonic_ms);
+        state.start_clock(ctx.now, 0.0);
     }
     handle_kana_stroke(state, key, Some(code), shift, config, language, ctx);
 }

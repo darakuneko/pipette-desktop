@@ -14,7 +14,7 @@ use pipette_keyboard_data::apply::LayoutFile;
 use pipette_keycodes::KeymapRewriteTable;
 use pipette_vial::ProbeResult;
 
-use crate::clock::ManualClock;
+use crate::clock::{Clock, ManualClock};
 use crate::core::sync_unit;
 use crate::core::{
     Applied, ApplyError, BatchResult, BulkWriteError, Core, DynamicEntry, EditError, EditResult,
@@ -54,12 +54,20 @@ pub struct SessionHandle {
     sender: Sender<Msg>,
     shared: Arc<Shared>,
     queue: KeyQueue,
+    clock: Arc<dyn Clock>,
     _last: Arc<LastHandle>,
 }
 
 type OpenTicket = Ticket<Result<(), ConnectionError>>;
 
 impl SessionHandle {
+    /// The clock the session times by. Whatever gives a typing run its times
+    /// besides the session takes them from it: monotonic times of another
+    /// clock count from another start.
+    pub fn clock(&self) -> Arc<dyn Clock> {
+        Arc::clone(&self.clock)
+    }
+
     fn call<T: Send + 'static>(
         &self,
         command: impl FnOnce(&mut Core, Reply<T>) + Send + 'static,
@@ -467,9 +475,10 @@ fn start(deps: SessionDeps) -> (SessionHandle, Core, Receiver<Msg>) {
         queue.clone(),
         written_unread,
     ));
+    let clock = Arc::clone(&deps.clock);
     let core = Core::new(deps, sender.clone(), Arc::clone(&shared));
     let last = Arc::new(LastHandle { sender: sender.clone(), quit: Arc::clone(&shared.quit) });
-    (SessionHandle { sender, shared, queue, _last: last }, core, receiver)
+    (SessionHandle { sender, shared, queue, clock, _last: last }, core, receiver)
 }
 
 /// Ends a session that has quit: the commands still to come are dropped
@@ -520,7 +529,6 @@ impl Driver {
 
     /// Moves the clock on by `ms`, running each timer at its time.
     pub fn advance(&mut self, clock: &ManualClock, ms: u64) {
-        use crate::clock::Clock;
         let end = clock.monotonic_ms() + ms;
         loop {
             self.run_pending();

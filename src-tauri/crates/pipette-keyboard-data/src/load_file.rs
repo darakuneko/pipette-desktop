@@ -11,7 +11,7 @@ use pipette_layout::{KeyboardDefinition, KleError, parse_definition_layout};
 use crate::favorite_transfer::table_protocol;
 use crate::js;
 use crate::keyboard_data::KeyboardData;
-use crate::macros::{macro_actions_from_value, split_macro_buffer};
+use crate::macros::{macros_of_file, split_macro_buffer};
 use crate::vil_file::{VilFile, derive_layer_count};
 use crate::vil_macros::{VilDataError, with_stored_macros};
 use crate::vil_protocol::known_protocol;
@@ -206,9 +206,8 @@ pub fn load_pipette_file(vil: &VilFile) -> Result<LoadedFile, LoadFileError> {
     let stored = with_stored_macros(vil, vial_protocol, &table)?;
     let macro_buffer = stored.macros();
     let macro_buffer_size = if macro_buffer.is_empty() { 900 } else { macro_buffer.len() };
-    let parsed_macros = stored
-        .macro_json()
-        .map(|list| list.iter().map(|m| macro_actions_from_value(m, &table).unwrap_or_default()).collect());
+    let parsed_macros =
+        stored.macro_json().map(|list| macros_of_file(list, &macro_buffer, vial_protocol, &table));
 
     let data = KeyboardData {
         is_dummy: true,

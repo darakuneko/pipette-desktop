@@ -3,6 +3,8 @@
 //! (`src/shared/vil-protocol.ts`). The file holds keycodes as numbers, which
 //! are not the same in every protocol.
 
+use std::collections::HashSet;
+
 use pipette_js_json::{Object, Value};
 use pipette_keycodes::{
     KeycodeTable, convert_keycode, is_known_vial_protocol, is_macro_keycode_number, keycodes_differ,
@@ -11,7 +13,10 @@ use pipette_keycodes::{
 use crate::apply::{Place, SkipReason, Skipped, entry_place, position};
 use crate::favorite_types::{ENTRY_TYPES, keycode_fields};
 use crate::js;
-use crate::macros::{MacroAction, deserialize_all_macros, is_valid_macro_text, serialize_all_macros};
+use crate::macros::{
+    MacroAction, deserialize_all_macros, is_valid_macro_text, macro_reads_as, serialize_macros_over,
+    split_macro_buffer,
+};
 use crate::vil_file::VilFile;
 use crate::vil_macros::{VilDataError, macro_json_of, numbers, with_stored_macros};
 
@@ -42,7 +47,7 @@ fn convert_macro(actions: &[MacroAction], from: i32, to: i32) -> Option<Vec<Macr
     actions
         .iter()
         .map(|action| match action {
-            MacroAction::Text(text) => is_valid_macro_text(text).then(|| action.clone()),
+            MacroAction::Text(_) => Some(action.clone()),
             MacroAction::Delay(_) => (to >= 2).then(|| action.clone()),
             MacroAction::Tap(keycodes) | MacroAction::Down(keycodes) | MacroAction::Up(keycodes) => {
                 let keycodes = keycodes
@@ -96,17 +101,29 @@ pub fn vil_for_keyboard(
     if !macros.is_empty() {
         let count = stored.macro_json().map(Vec::len);
         let parsed = deserialize_all_macros(&macros, f64::from(from), count.unwrap_or(usize::MAX));
+        // Lost macros are written empty, whatever their bytes read as. So is
+        // one that has to be written anew and has text that cannot be typed.
+        let old = split_macro_buffer(&macros, parsed.len());
+        let typed = |actions: &[MacroAction]| {
+            actions.iter().all(|a| !matches!(a, MacroAction::Text(text) if !is_valid_macro_text(text)))
+        };
+        let mut emptied = HashSet::new();
         let parsed: Vec<Vec<MacroAction>> = parsed
             .iter()
             .enumerate()
             .map(|(index, actions)| {
-                convert_macro(actions, from, to).unwrap_or_else(|| {
+                let kept = |converted: &Vec<MacroAction>| {
+                    typed(converted)
+                        || old.get(index).is_some_and(|b| macro_reads_as(b, converted, vial_protocol))
+                };
+                convert_macro(actions, from, to).filter(kept).unwrap_or_else(|| {
                     lost.push(Skipped::new(Place::Macro { index }, SkipReason::Macro));
+                    emptied.insert(index);
                     Vec::new()
                 })
             })
             .collect();
-        let mut buffer = serialize_all_macros(&parsed, vial_protocol);
+        let mut buffer = serialize_macros_over(&macros, &parsed, vial_protocol, &emptied);
         // The zeros end the macros that only the keyboard has: keep the
         // length.
         if buffer.len() < macros.len() {

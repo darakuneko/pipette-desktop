@@ -17,7 +17,8 @@
 //   on the file.
 // - A rollback writes back only the places written (tested against the virtual
 //   keyboard in device.rs); the TypeScript writes its whole state.
-// - `guiWideMacro` is read, its macro left out; the TypeScript refuses it.
+// - `guiWideMacro` and `guiPlain`, each with a macro that cannot be read in
+//   full, are read with that macro left out; the TypeScript refuses them.
 // - The macros of a `.pipette` file written without the text they cannot type
 //   are named for a confirmation; the TypeScript asks for a vial-gui file only.
 
@@ -284,7 +285,9 @@ fn files_are_read_applied_and_opened_as_recorded() {
 
             let read = read_layout_file(&source, Some(protocol), &table);
             match at(case, "loaded") {
-                Value::Null if file_name == "guiWideMacro" => assert!(read.is_ok(), "{name}"),
+                Value::Null if ["guiWideMacro", "guiPlain"].contains(&file_name.as_str()) => {
+                    assert!(read.is_ok(), "{name}");
+                }
                 Value::Null => assert!(read.is_err(), "{name}: read"),
                 expected => {
                     let read = read.unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -353,24 +356,18 @@ fn stated_skips(protocol: i32) -> Vec<(String, Place, SkipReason)> {
         let (pipette, vil) = (format!("{name}.pipette"), format!("{name}.vil"));
         let (pipette, vil): (&str, &str) = (pipette.leak(), vil.leak());
         if protocol == 5 {
-            // PDF(1) has no number in protocol 5. A protocol 5 file names
-            // SH_MOFF by a stand-in; a protocol 6 file holds its number,
-            // which the firmware of every protocol shares.
+            // PDF(1) has no number in protocol 5.
             skips.push((vil, key(1, 1, 6), NoSuchKeycode));
             skips.push((pipette, key(1, 1, 6), NoSuchKeycode));
-            if name.ends_with('5') {
-                skips.push((vil, key(1, 1, 3), NoSuchKeycode));
-                skips.push((pipette, key(1, 1, 3), NoSuchKeycode));
-            }
         }
     }
-    // Macros with bytes outside ASCII, when the file is converted to the other
-    // protocol.
     if protocol == 5 {
-        skips.extend([("full-6.pipette", macros(0), Macro), ("full-6.pipette", macros(3), Macro)]);
+        // Converted, its macros that cannot be typed keep their bytes, so the
+        // buffer stays full.
+        skips.push(("full-6.pipette", Place::MacroBuffer, Unterminated));
     } else {
         // Macro 1 has a number that is no key of protocol 6.
-        skips.extend([0, 1, 3].map(|i| ("full-5.pipette", macros(i), Macro)));
+        skips.push(("full-5.pipette", macros(1), Macro));
         skips.push(("full-5.vil", macros(1), Macro));
     }
     // The buffer of the full files has no final 0 on the protocol they were
@@ -397,7 +394,6 @@ fn stated_skips(protocol: i32) -> Vec<(String, Place, SkipReason)> {
         ("encoderMinusOne", encoder(1), NotOnKeyboard),
         ("v5StandIns", encoder(0), NotOnKeyboard),
         ("v5StandIns", encoder(1), NotOnKeyboard),
-        ("guiPlain", macros(1), Macro),
         ("v2ShortSettings", Place::QmkSetting { qsid: 99 }, NotOnKeyboard),
         ("guiHexOther", encoder(0), NotOnKeyboard),
         ("guiHexSame", encoder(0), NotOnKeyboard),
