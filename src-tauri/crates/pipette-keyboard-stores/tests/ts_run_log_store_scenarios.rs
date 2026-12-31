@@ -22,6 +22,13 @@ const FIXTURE: &str = "ts_run_log_store_scenarios.json";
 /// refuses.
 const V8_ONLY: &str = "startedAt forms only V8 reads";
 
+/// The body only the index of another uid names, which a save keeps beside
+/// the set-aside copy of that index.
+const STAYS_BESIDE_SET_ASIDE: (&str, &str) = (
+    "an index of another uid is replaced by the next save",
+    "sync/keyboards/0xA1B2/runs/2026-10-01T00-00-00.000Z_other.json",
+);
+
 fn count(step: &Object, key: &str) -> Option<usize> {
     match step.get(key) {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -86,6 +93,7 @@ fn the_scenarios_match_the_golden() {
     replay_scenarios(
         FIXTURE,
         &[V8_ONLY],
+        &[STAYS_BESIDE_SET_ASIDE],
         |_| {
             consent.set(true);
             Harness::new()

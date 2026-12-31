@@ -39,15 +39,16 @@ impl PackStore {
     }
 
     /// The roster bundle: every meta as a v2 entry, read under the store's
-    /// lock. `None` when the index is missing or unreadable. Sending the
+    /// lock. `None` when the index is missing or no index; an index that
+    /// cannot be read fails, so the change is sent later. Sending the
     /// normalized metas (not the file as stored) is what lets two devices
     /// holding the same v1 packs converge: both send the same clocks.
     pub fn bundle_pack_index(&self, ctx: &StoreContext) -> Result<Option<Object>, PackSyncError> {
         self.with_lock(ctx, || {
+            let index = self.read_index_strict(ctx)?;
             if !matches!(self.read_raw_index(ctx), RawPackIndex::Ok { .. }) {
                 return Ok(None);
             }
-            let index = self.read_index(ctx)?;
             let kind = self.bundle_types().0;
             let mut bundle = Object::new();
             bundle.insert("type", kind.into());
@@ -66,7 +67,7 @@ impl PackStore {
             return Ok(None);
         }
         self.with_lock(ctx, || {
-            let index = self.read_index(ctx)?;
+            let index = self.read_index_strict(ctx)?;
             let Some(meta) = index.find(&id.into()).filter(|meta| !meta.is_deleted()) else {
                 return Ok(None);
             };

@@ -778,6 +778,18 @@ describe('DataModal', () => {
       expect(screen.queryByTestId('local-data-import-error')).not.toBeInTheDocument()
     })
 
+    it('shows the raw error message under the failed label when export fails', async () => {
+      mockExportLocalData.mockResolvedValueOnce({ success: false, error: 'Permission denied (os error 13)' })
+      renderAndSwitchToApplication()
+
+      fireEvent.click(screen.getByTestId('local-data-export'))
+
+      await waitFor(() => {
+        expect(screen.getByTestId('local-data-import-result')).toHaveTextContent('analyze.export.failed')
+      })
+      expect(screen.getByTestId('local-data-import-error')).toHaveTextContent('Permission denied (os error 13)')
+    })
+
     it('keeps the reset confirmation open and shows the error when resetting application settings fails', async () => {
       mockResetLocalTargets.mockResolvedValueOnce({ success: false, error: 'EACCES: sync-pending.json' })
       const sync = makeSyncMock()

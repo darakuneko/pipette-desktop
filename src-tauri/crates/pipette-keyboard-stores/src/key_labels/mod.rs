@@ -7,10 +7,9 @@
 //! keymapApplicable?}` with two-space indentation. The built-in QWERTY
 //! entry (id `qwerty`, every clock at the epoch) is created by the first
 //! list, first in the index; its order is the user's afterwards, and it
-//! cannot be deleted. An index that cannot be read, is not an object or
-//! has no `entries` list reads as empty and is replaced by the next write;
-//! one nested too deeply to parse here (`JSON.parse` reads it) fails every
-//! operation instead and is left as it is. Fields this build does not know,
+//! cannot be deleted. An index file that cannot be read or is no index is
+//! never written over (`entry_index.rs`): a list over one answers the
+//! QWERTY entry alone and writes nothing. Fields this build does not know,
 //! of the entries and their order, survive every write; the other
 //! top-level fields of the index survive the writes that change entries in
 //! place (rename, delete, Hub link, the QWERTY entry) and are dropped by a
@@ -37,7 +36,7 @@ use std::path::{Path, PathBuf};
 
 use pipette_entry_store::{
     EPOCH_ISO, Entry, EntryGroup, EntryStore, OverwriteOptions, builtin_entry, id_body_filename,
-    mark_deleted, overwrite_entry, set_clock, touch_clock, ts_for_filename,
+    mark_deleted, normalize_entries, overwrite_entry, set_clock, touch_clock, ts_for_filename,
 };
 use pipette_js_json::{JsString, Object, Value};
 use pipette_time::iso_8601_millis;
@@ -48,8 +47,8 @@ use crate::StoreContext;
 use crate::coded_error::{CodedStoreError, ErrorCode, coded_store_response};
 use crate::entry_files::body_path;
 use crate::entry_index::{
-    EntryIndex, IndexSpec, find_active_by_name, has_id, read_index, read_index_locked, read_json,
-    validate_name, write_body, write_index,
+    EntryIndex, IndexSpec, Listed, find_active_by_name, has_id, list_index, read_index, read_index_locked,
+    read_json, validate_name, write_body, write_index,
 };
 use label_file::{is_label_map, normalize_file};
 
@@ -131,6 +130,20 @@ fn qwerty_complete(entries: &[Entry]) -> bool {
         .is_some_and(|entry| entry.get("uploaderName").is_some_and(Value::is_truthy))
 }
 
+/// The QWERTY entry as it is created.
+fn new_qwerty() -> Entry {
+    let fields: Object = [
+        ("id", Value::from(QWERTY_ENTRY_ID)),
+        ("name", "QWERTY".into()),
+        ("uploaderName", "pipette".into()),
+        ("filename", Value::String(qwerty_filename())),
+        ("savedAt", EPOCH_ISO.into()),
+    ]
+    .into_iter()
+    .collect();
+    builtin_entry(STORE, fields)
+}
+
 /// Creates the QWERTY entry, first in the index, or gives one without an
 /// author the author `pipette` at the epoch hub clock, so every device
 /// writes the same entry. Under the store's lock.
@@ -147,20 +160,10 @@ fn ensure_qwerty_locked(ctx: &StoreContext, dir: &Path) -> Result<(), KeyLabelEr
         ctx.notify(KEY_LABEL_SYNC_UNIT);
         return Ok(());
     }
-    let filename = qwerty_filename();
-    let fields: Object = [
-        ("id", Value::from(QWERTY_ENTRY_ID)),
-        ("name", "QWERTY".into()),
-        ("uploaderName", "pipette".into()),
-        ("filename", Value::String(filename.clone())),
-        ("savedAt", EPOCH_ISO.into()),
-    ]
-    .into_iter()
-    .collect();
     let body: Object =
         [("name", Value::from("QWERTY")), ("map", Value::Object(Object::new()))].into_iter().collect();
-    write_body(dir, &filename, &body)?;
-    index.entries.insert(0, builtin_entry(STORE, fields));
+    write_body(dir, &qwerty_filename(), &body)?;
+    index.entries.insert(0, new_qwerty());
     write_index(dir, &index)?;
     ctx.notify(KEY_LABEL_SYNC_UNIT);
     Ok(())
@@ -169,9 +172,15 @@ fn ensure_qwerty_locked(ctx: &StoreContext, dir: &Path) -> Result<(), KeyLabelEr
 /// The entries of a list (the `key_label_store_list` / `key_label_store_list_all` command), in the
 /// index's order, tombstones included when `include_deleted`. Makes sure of
 /// the QWERTY entry first, taking the lock only when it has to be written.
+/// Over an unusable index file it is the QWERTY entry alone, unwritten.
 pub fn list_key_labels(ctx: &StoreContext, include_deleted: bool) -> Result<Vec<Entry>, KeyLabelError> {
     let dir = store_dir(ctx);
-    let mut entries = read_index(&INDEX, &dir)?.entries;
+    let Listed::Index(index) = list_index(&INDEX, &dir)? else {
+        // As a read of the index that held it would give it.
+        let unwritten = Value::Array(vec![new_qwerty().into()]);
+        return Ok(normalize_entries(STORE, Some(&unwritten)));
+    };
+    let mut entries = index.entries;
     if !qwerty_complete(&entries) {
         ctx.locks.with_write_lock(KEY_LABEL_SYNC_UNIT, || ensure_qwerty_locked(ctx, &dir))?;
         entries = read_index(&INDEX, &dir)?.entries;

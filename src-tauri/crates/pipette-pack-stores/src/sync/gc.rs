@@ -8,11 +8,12 @@
 //! them could remove the body of a pack whose meta has not landed yet. For
 //! the same reason the sweep is skipped when any unit of the store failed
 //! in the pass; the purge only removes metas already past their TTL, so it
-//! still runs.
+//! still runs. A body a set-aside index may name stays until that copy
+//! expires (`expire_copies`).
 
 use std::fs;
 
-use pipette_entry_store::TOMBSTONE_TTL_MS;
+use pipette_entry_store::{TOMBSTONE_TTL_MS, expire_copies};
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::StoreContext;
 use pipette_time::date_value_ms;
@@ -153,11 +154,15 @@ impl PackStore {
     /// matches, and every leftover temp file of an atomic write. Best
     /// effort; returns how many went.
     fn sweep_orphan_files(&self, ctx: &StoreContext, known: &[String]) -> usize {
+        let copies = expire_copies(&self.store_dir(ctx));
+        // The copies of bodies expire too.
+        expire_copies(&self.packs_dir(ctx));
         let Ok(dir) = fs::read_dir(self.packs_dir(ctx)) else { return 0 };
         let mut removed = 0;
         for item in dir.flatten() {
             let name = item.file_name().to_string_lossy().into_owned();
-            let orphan = is_temp_file(&name) || (name.ends_with(".json") && !known.contains(&name));
+            let unnamed = name.ends_with(".json") && !known.contains(&name) && !copies.may_name(&item.path());
+            let orphan = is_temp_file(&name) || unnamed;
             if orphan && fs::remove_file(item.path()).is_ok() {
                 removed += 1;
             }

@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use common::{Harness, build, ms, recorded, tree_of};
+use common::{Harness, build, ms, recorded_after, tree_of};
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::{
     SnapshotError, delete_snapshot, field, list_snapshots, load_snapshot, rename_snapshot, response_json,
@@ -106,7 +106,8 @@ fn the_scenarios_match_the_golden() {
         let name = text(scenario, "name");
         let h = Harness::new();
         h.clock.set(ms(&text(scenario, "time")));
-        build(h.user_data(), &tree_of(scenario.get("tree").unwrap()));
+        let tree = tree_of(scenario.get("tree").unwrap());
+        build(h.user_data(), &tree);
 
         let Some(Value::Array(steps)) = scenario.get("steps") else { panic!("{name}: no steps") };
         let Some(Value::Array(outcomes)) = scenario.get("outcomes") else { panic!("{name}: no outcomes") };
@@ -122,6 +123,6 @@ fn the_scenarios_match_the_golden() {
         };
         assert_eq!(h.notified(), notified, "{name}: notified units");
         let want: BTreeMap<_, _> = tree_of(scenario.get("after").unwrap()).into_iter().collect();
-        assert_eq!(recorded(h.user_data()), want, "{name}: files");
+        assert_eq!(recorded_after(h.user_data(), &tree), want, "{name}: files");
     }
 }

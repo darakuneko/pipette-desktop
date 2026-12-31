@@ -197,7 +197,11 @@ impl Resets {
                     let ctx = self.ctx.clone();
                     let count =
                         blocking(move || tombstone_all_keyboard_meta(&ctx).map_err(|e| e.to_string()))
-                            .await?;
+                            .await
+                            .unwrap_or_else(|err| {
+                                log::warn!("[sync-reset] reset targets: keyboard names not deleted: {err}");
+                                0
+                            });
                     meta_changed |= count > 0;
                 }
                 KeyboardTargets::Uids(uids) => {
@@ -205,7 +209,7 @@ impl Resets {
                         if self.delete_files_by_prefix(&format!("keyboards_{uid}_")).await?.failed > 0 {
                             failed.push(format!("keyboards/{uid}"));
                         }
-                        meta_changed |= self.tombstone_keyboard(uid).await? == TombstoneOutcome::Tombstoned;
+                        meta_changed |= self.tombstone_keyboard(uid).await == TombstoneOutcome::Tombstoned;
                     }
                 }
                 KeyboardTargets::None => {}
@@ -243,9 +247,16 @@ impl Resets {
         .await
     }
 
-    /// Deletes the keyboard name of `uid` ([`tombstone_keyboard_meta`]).
-    async fn tombstone_keyboard(&self, uid: &str) -> Result<TombstoneOutcome, DataError> {
-        let (ctx, uid) = (self.ctx.clone(), uid.to_owned());
-        blocking(move || tombstone_keyboard_meta(&ctx, &uid).map_err(|err| err.to_string())).await
+    /// Deletes the keyboard name of `uid` ([`tombstone_keyboard_meta`]). The
+    /// names are secondary to what a reset removes, so a failure is logged
+    /// and the reset goes on.
+    async fn tombstone_keyboard(&self, uid: &str) -> TombstoneOutcome {
+        let (ctx, owned) = (self.ctx.clone(), uid.to_owned());
+        blocking(move || tombstone_keyboard_meta(&ctx, &owned).map_err(|err| err.to_string()))
+            .await
+            .unwrap_or_else(|err| {
+                log::warn!("[sync-reset] keyboard name of {uid} not deleted: {err}");
+                TombstoneOutcome::Unchanged
+            })
     }
 }

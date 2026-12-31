@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use common::{Harness, build, ms, recorded, tree_of, unsupported};
+use common::{Harness, build, ms, recorded_after, tree_of, unsupported};
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_stores::{
     TypingTextError, TypingTextErrorCode, TypingTextSave, TypingTextSource, TypingTextStore,
@@ -183,6 +183,6 @@ fn the_scenarios_match_the_golden() {
             list("notified").iter().map(|unit| unit.as_str().unwrap().to_owned()).collect();
         assert_eq!(h.notified(), notified, "{name}: notified units");
         let want: BTreeMap<_, _> = tree_of(scenario.get("after").unwrap()).into_iter().collect();
-        assert_eq!(recorded(h.user_data()), want, "{name}: files");
+        assert_eq!(recorded_after(h.user_data(), &tree), want, "{name}: files");
     }
 }
