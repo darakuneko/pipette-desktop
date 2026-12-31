@@ -60,12 +60,13 @@ fn theme_choices(stores: &StoreContext) -> Vec<PackChoice> {
         .collect()
 }
 
-/// The enabled language packs, in the order of the store, and English.
-fn language_choices(stores: &StoreContext) -> Vec<PackChoice> {
-    let metas = language_packs::list_metas(stores).unwrap_or_else(|err| {
-        log::warn!("The language packs could not be listed: {err:?}");
-        Vec::new()
-    });
+/// The enabled language packs, in the order of the store, and English; and
+/// whether the store could be listed.
+fn language_choices(stores: &StoreContext) -> (Vec<PackChoice>, bool) {
+    let listed = language_packs::list_metas(stores)
+        .map_err(|err| log::warn!("The language packs could not be listed: {err:?}"));
+    let known = listed.is_ok();
+    let metas = listed.unwrap_or_default();
     let mut choices: Vec<PackChoice> = Vec::new();
     for meta in &metas {
         if meta.get("enabled") != Some(&Value::Bool(true)) {
@@ -82,7 +83,7 @@ fn language_choices(stores: &StoreContext) -> Vec<PackChoice> {
     if !choices.iter().any(|choice| choice.value == BUILTIN_LANGUAGE) {
         choices.push(PackChoice { value: BUILTIN_LANGUAGE.to_owned(), name: "English".to_owned() });
     }
-    choices
+    (choices, known)
 }
 
 /// The theme of a config value; a pack that cannot be read follows the
@@ -136,9 +137,10 @@ impl AppearanceModel {
                 cx.observe(&config, |this: &mut Self, _, cx| this.apply(cx)),
                 cx.observe(&session, |this: &mut Self, _, cx| this.apply_zoom(cx)),
             ];
+            let (languages, listed) = language_choices(&stores);
             let mut this = Self {
                 themes: theme_choices(&stores),
-                languages: language_choices(&stores),
+                languages,
                 stores,
                 config,
                 session,
@@ -147,6 +149,9 @@ impl AppearanceModel {
                 editor_on_screen: true,
                 _subscriptions: subscriptions,
             };
+            if listed {
+                this.drop_missing_language(cx);
+            }
             this.apply(cx);
             this
         })
@@ -165,11 +170,27 @@ impl AppearanceModel {
     /// ones again.
     pub fn packs_changed(&mut self, cx: &mut Context<Self>) {
         self.themes = theme_choices(&self.stores);
-        self.languages = language_choices(&self.stores);
+        let (languages, listed) = language_choices(&self.stores);
+        self.languages = languages;
+        if listed {
+            self.drop_missing_language(cx);
+        }
         self.theme = None;
         self.language = None;
         self.apply(cx);
         cx.notify();
+    }
+
+    /// A language pack in use that was deleted or disabled, here or on
+    /// another computer, leaves English chosen.
+    fn drop_missing_language(&mut self, cx: &mut Context<Self>) {
+        let chosen = self.config.read(cx).text("language");
+        let gone = chosen.is_some_and(|value| {
+            value.starts_with(PACK_PREFIX) && !self.languages.iter().any(|choice| choice.value == value)
+        });
+        if gone {
+            self.config.update(cx, |config, cx| config.set("language", Value::from(BUILTIN_LANGUAGE), cx));
+        }
     }
 
     fn apply(&mut self, cx: &mut Context<Self>) {

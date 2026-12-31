@@ -13,6 +13,7 @@ mod layouts;
 mod lifecycle;
 mod lighting;
 mod os;
+mod packs;
 mod popover;
 mod preview;
 mod qmk;

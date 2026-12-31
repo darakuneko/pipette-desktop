@@ -17,6 +17,7 @@ mod layouts;
 mod lifecycle;
 pub mod lighting_writer;
 pub mod os;
+pub mod packs;
 pub mod qmk_form;
 pub mod refusal;
 mod session;

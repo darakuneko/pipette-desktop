@@ -4,8 +4,9 @@
 //! picks it: `layout` (a keyboard with layout options), `protocol` (firmware
 //! that is too old), `error` (a keyboard that cannot be opened),
 //! `connecting` (one that answers slowly), `tester` (keys held, for the Key
-//! Tester) or `unrestored` (a keyboard pulled out while a layout is loaded). It needs `PIPETTE_USER_DATA_DIR`,
-//! as the program does.
+//! Tester), `unrestored` (a keyboard pulled out while a layout is loaded) or
+//! `packs` (installed packs of every kind). It needs
+//! `PIPETTE_USER_DATA_DIR`, as the program does.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -13,10 +14,12 @@
 #[allow(dead_code)]
 mod wire;
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use pipette_app_config::AppConfigStore;
+use pipette_pack_stores::{i18n as language_packs, theme as theme_packs};
 use pipette_services::owner::UserDataLock;
 use pipette_ui::assets::Assets;
 use pipette_ui::data_dir::{USER_DATA_DIR_VAR, require_user_data_dir};
@@ -37,10 +40,37 @@ impl TrayPort for NoTray {
     fn remove(&mut self) {}
 }
 
+/// Installs sample packs, and a language pack that translates little.
+fn install_packs(user_data: &Path) {
+    let stores = pipette_services::stores::context(user_data, Arc::new(|_| {}));
+    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../sample-packs");
+    let read = |path: &str| {
+        let text = std::fs::read_to_string(samples.join(path)).expect("a sample pack");
+        pipette_js_json::parse(&text).expect("JSON")
+    };
+    let partial = r#"{"name":"Partial","version":"0.1.0","common":{"cancel":"Stop"}}"#;
+    let partial = pipette_js_json::parse(partial).expect("JSON");
+    for pack in [read("i18n/i18n-packs-Japanese.json"), partial] {
+        let input = language_packs::SavePackInput { pack: Some(pack), ..Default::default() };
+        language_packs::save_pack(&stores, input).expect("a language pack");
+    }
+    for name in ["kanagawa-wave", "solarized-light"] {
+        let pack = Some(read(&format!("themes/{name}.json")));
+        let input = theme_packs::SaveThemeInput { pack, ..Default::default() };
+        theme_packs::save_pack(&stores, input).expect("a theme pack");
+    }
+    let labels =
+        ["onishi", "japanese_qwerty_kana"].map(|name| samples.join(format!("key-labels/{name}.json")));
+    pipette_keyboard_stores::import_key_label_files(&stores, &labels);
+}
+
 fn main() {
     let user_data = require_user_data_dir(std::env::var_os(USER_DATA_DIR_VAR)).expect("a userData directory");
     let scene = std::env::var("PIPETTE_SCENE").expect("PIPETTE_SCENE");
     let lock = UserDataLock::take(&user_data).expect("the directory is free");
+    if scene == "packs" {
+        install_packs(&user_data);
+    }
     let config = Arc::new(AppConfigStore::open(&user_data));
     let plug = wire::Plug::new();
     match scene.as_str() {

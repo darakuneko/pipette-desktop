@@ -8,6 +8,7 @@ mod device_selector;
 mod file_prompts;
 mod keymap;
 mod lock_confirm;
+mod pack_windows;
 mod quitting;
 mod root;
 mod settings_windows;
@@ -19,4 +20,5 @@ mod typing_record;
 mod unlock;
 
 pub use keymap::KeymapPane;
+pub use pack_windows::{open_key_labels, open_language_packs, open_theme_packs};
 pub use root::RootView;

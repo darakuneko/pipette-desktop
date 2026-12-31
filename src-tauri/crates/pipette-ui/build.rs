@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The app's version is the one of package.json. The development tools are
+// The app's version is the one of package.json, and the built-in English pack
+// is as old as english.json. The development tools are
 // refused in the release profile, which `cfg(release_profile)` marks.
 
 include!("src/state/release_gate.rs");
 
 const PACKAGE_JSON: &str = "../../../package.json";
+/// Shown as the time of the built-in English pack.
+const ENGLISH_JSON: &str = "../../../src/renderer/i18n/locales/english.json";
 
 fn main() {
     println!("cargo:rerun-if-changed=src/state/release_gate.rs");
     println!("cargo:rerun-if-changed={PACKAGE_JSON}");
+    println!("cargo:rerun-if-changed={ENGLISH_JSON}");
+    let modified = std::fs::metadata(ENGLISH_JSON).and_then(|meta| meta.modified()).ok();
+    let ms =
+        modified.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok()).map(|age| age.as_millis());
+    println!("cargo:rustc-env=PIPETTE_ENGLISH_MODIFIED_MS={}", ms.unwrap_or_default());
     // Set by Cargo for the crate being built, so they follow its features.
     let dev_tools = std::env::var_os("CARGO_FEATURE_DEV_TOOLS").is_some();
     let profile = std::env::var("PROFILE").unwrap_or_default();

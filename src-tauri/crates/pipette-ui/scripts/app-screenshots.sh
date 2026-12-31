@@ -10,8 +10,8 @@
 # the unlock dialog, QMK settings, lighting, the dark theme, and a quit. Then,
 # on the keyboards of examples/scenes: a dummy keyboard with layout options,
 # the warning of an old firmware, the error of a keyboard that cannot be
-# opened, the connecting view, the Key Tester and the report of a keyboard left
-# partly written.
+# opened, the connecting view, the Key Tester, the report of a keyboard left
+# partly written and the windows of the installed packs.
 #
 #   app-screenshots.sh [output directory]
 #
@@ -395,4 +395,26 @@ drive "click id:layout-entry-load-confirm-$entry" >/dev/null
 await layout-store-error-banner
 await device-button-0
 shot 32-device-list-unrestored
+quit
+
+scene packs
+await device-button-0
+drive "click id:device-button-0" >/dev/null
+await primary-pane
+drive "click id:quick-edit-button" >/dev/null
+shot 34-footer-edit
+drive "click id:quick-settings-language" >/dev/null
+await language-packs-list
+shot 35-language-packs
+drive "click id:language-packs-modal-close" >/dev/null
+drive "click id:quick-settings-theme" >/dev/null
+await theme-packs-list
+shot 36-theme-packs
+drive "click id:theme-packs-builtin-dark" >/dev/null
+shot 37-theme-packs-dark
+drive "click id:theme-packs-close" >/dev/null
+drive "click id:quick-settings-key-labels" >/dev/null
+await key-labels-list
+shot 38-key-labels
+drive "click id:key-labels-modal-close" >/dev/null
 quit

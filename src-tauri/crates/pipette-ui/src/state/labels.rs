@@ -64,7 +64,7 @@ fn string_map(value: Option<&Value>) -> HashMap<String, String> {
         .collect()
 }
 
-fn read(stores: &StoreContext, id: &str) -> Option<Arc<LabelPack>> {
+pub(super) fn read(stores: &StoreContext, table: &KeycodeTable, id: &str) -> Option<Arc<LabelPack>> {
     let record = get_key_label(stores, &JsString::from(id))
         .map_err(|err| log::debug!("No key label {id}: {err:?}"))
         .ok()?;
@@ -78,9 +78,7 @@ fn read(stores: &StoreContext, id: &str) -> Option<Arc<LabelPack>> {
             .collect(),
         _ => IndexMap::new(),
     };
-    let writable = applicable
-        && !ordered.is_empty()
-        && build_keymap_rewrite_table(&KeycodeTable::new(6), &ordered).is_ok();
+    let writable = applicable && !ordered.is_empty() && build_keymap_rewrite_table(table, &ordered).is_ok();
     Some(Arc::new(LabelPack {
         name: data.get("name").and_then(Value::as_str).unwrap_or(id).to_owned(),
         labels: KeyLabels { composite: string_map(data.get("compositeLabels")), map },
@@ -113,7 +111,8 @@ impl LabelsModel {
             return None;
         }
         let stores = &self.stores;
-        self.packs.entry(id.to_owned()).or_insert_with(|| read(stores, id)).clone()
+        let read = || read(stores, &KeycodeTable::new(6), id);
+        self.packs.entry(id.to_owned()).or_insert_with(read).clone()
     }
 
     /// The store changed.

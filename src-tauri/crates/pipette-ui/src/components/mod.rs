@@ -57,6 +57,7 @@ pub use modal_parts::{ModalBody, ModalFooter, TabPanel};
 pub use number_input::{NumberEvent, NumberInput, NumberState, new_number_state};
 pub use popover::{Popover, PopoverAlign, PopoverSide};
 pub use row_list::{ListRow, RowList};
+pub(crate) use scroll::with_scrollbar;
 pub use select::{ListSide, Select, SelectKind};
 pub use select_options::{SelectOption, SelectOptions, SelectTag};
 pub use slider::{Slider, SliderEvent, SliderState, SliderValue, new_slider_state};

@@ -38,6 +38,7 @@ struct ButtonLook {
     /// The opacity of the disabled button; `None` when it has no disabled look.
     disabled_opacity: Option<f32>,
     not_allowed_when_disabled: bool,
+    hover_underline: bool,
 }
 
 /// `rounded px-3 py-1.5 text-sm` with the usual disabled look.
@@ -56,6 +57,7 @@ const STANDARD: ButtonLook = ButtonLook {
     hover_background: None,
     disabled_opacity: Some(0.5),
     not_allowed_when_disabled: true,
+    hover_underline: false,
 };
 
 const ON_ACCENT: ButtonLook = ButtonLook { weight: 500., text: Some(|p| p.content_inverse), ..STANDARD };
@@ -79,6 +81,10 @@ const ROW: ButtonLook =
 const fn small(look: ButtonLook) -> ButtonLook {
     ButtonLook { radius: 8., text_size: 12., line_height: 16., weight: 600., ..look }
 }
+
+/// A text action in a pack's row: `text-xs font-medium hover:underline`.
+const LINK: ButtonLook =
+    ButtonLook { pad_x: 0., pad_y: 0., hover_underline: true, not_allowed_when_disabled: false, ..ROW };
 
 /// The toolbar toggles: `rounded-md border p-2`.
 const TOOLBAR: ButtonLook = ButtonLook {
@@ -234,6 +240,9 @@ variants! {
         ..off(STANDARD)
     },
     PrimaryFooter => ButtonLook { pad_x: 10., pad_y: 4., text_size: 12., line_height: 12., ..PRIMARY },
+    LinkMuted => ButtonLook { text: Some(|p| p.content_muted), ..LINK },
+    LinkAccent => ButtonLook { text: Some(|p| p.accent), ..LINK },
+    LinkDanger => ButtonLook { text: Some(|p| p.danger), ..LINK },
     PackToolbar => ButtonLook {
         weight: 500.,
         text: Some(|p| p.content),
@@ -245,6 +254,8 @@ variants! {
     },
     StatusBarActive => on(FOOTER),
     StatusBarInactive => off(FOOTER),
+    /// Done, while the footer's selects are being edited.
+    StatusBarEditing => ButtonLook { text: Some(|p| p.accent), border: Some(|p| p.accent), ..FOOTER },
     StatusBarDanger => ButtonLook {
         text: Some(|p| p.danger),
         hover_text: Some(|p| with_alpha(p.danger, 0.8)),
@@ -403,6 +414,9 @@ impl RenderOnce for Button {
                     }
                     if let Some(color) = hover_text {
                         style = style.text_color(color);
+                    }
+                    if look.hover_underline {
+                        style = style.underline();
                     }
                     style
                 })

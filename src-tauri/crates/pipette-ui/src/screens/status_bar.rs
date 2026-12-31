@@ -2,7 +2,8 @@
 //! The bar under the connected view (AppStatusBar.tsx, StatusBar.tsx and
 //! QuickSettingsSelects.tsx): what is open and its state, the language,
 //! theme and keyboard layout, the typing view, the typing test and Record,
-//! and Disconnect. The pack dialogs and Analyze are not built yet.
+//! and Disconnect. Edit turns the three selects into the buttons of their
+//! pack windows. Analyze is not built yet.
 
 use std::sync::Arc;
 
@@ -13,6 +14,7 @@ use gpui_kit::{
 use pipette_js_json::Value;
 use pipette_session::{Connection, Keyboard, Mode, Snapshot};
 
+use super::pack_windows::{open_key_labels, open_language_packs, open_theme_packs};
 use super::typing_record::RecordDialog;
 use crate::components::{Button, ButtonVariant, ListSide, Select, SelectKind, SelectOption, SelectOptions};
 use crate::i18n::Translate as _;
@@ -26,6 +28,8 @@ pub(super) struct Footer {
     themes: SelectOptions,
     layouts: SelectOptions,
     record: Entity<RecordDialog>,
+    /// The selects are replaced by the buttons of their pack windows.
+    editing: bool,
     _subscriptions: [Subscription; 7],
 }
 
@@ -61,7 +65,13 @@ impl Footer {
         );
         let layouts = state.layouts.clone();
         let subscriptions = [
-            cx.observe(&session, |_, _, cx| cx.notify()),
+            cx.observe(&session, |this: &mut Self, session, cx| {
+                // The next keyboard starts with the selects.
+                if matches!(session.read(cx).snapshot().connection, Connection::Disconnected) {
+                    this.editing = false;
+                }
+                cx.notify();
+            }),
             cx.observe(&config, |_, _, cx| cx.notify()),
             cx.observe(&appearance, |this: &mut Self, _, cx| this.refresh(cx)),
             cx.observe(&labels, |this: &mut Self, _, cx| this.refresh(cx)),
@@ -75,6 +85,7 @@ impl Footer {
             themes: empty(),
             layouts: empty(),
             record,
+            editing: false,
             _subscriptions: subscriptions,
         };
         this.refresh(cx);
@@ -171,6 +182,38 @@ impl Footer {
             select = select.trigger_name(name.unwrap_or_else(|| "QWERTY".to_owned()));
         }
         vec![language.into_any_element(), theme.into_any_element(), select.into_any_element()]
+    }
+
+    /// The selects, or the buttons of their windows, and the Edit button.
+    fn quick_settings(&self, snapshot: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let choices = if self.editing {
+            let window = |id: &'static str, key: &str, open: fn(&mut Window, &mut App), cx: &App| {
+                Button::new(id, cx.t(key))
+                    .variant(ButtonVariant::StatusBarInactive)
+                    .on_click(move |_, window, cx| open(window, cx))
+                    .into_any_element()
+            };
+            vec![
+                window("quick-settings-language", "i18n.modalTitle", open_language_packs, cx),
+                window("quick-settings-theme", "themePacks.title", open_theme_packs, cx),
+                window("quick-settings-key-labels", "keyLabels.title", open_key_labels, cx),
+            ]
+        } else {
+            self.selects(snapshot, cx)
+        };
+        let (label, variant) = if self.editing {
+            ("common.done", ButtonVariant::StatusBarEditing)
+        } else {
+            ("common.edit", ButtonVariant::StatusBarInactive)
+        };
+        let edit = Button::new("quick-edit-button", cx.t(label)).variant(variant).on_click(cx.listener(
+            |this, _, _, cx| {
+                this.editing = !this.editing;
+                cx.notify();
+            },
+        ));
+        // A narrower gap than the rest of the bar keeps.
+        div().flex().min_w_0().items_center().gap(space(2.)).children(choices).child(edit)
     }
 }
 
@@ -286,16 +329,8 @@ impl Render for Footer {
                 bar.left(separator(cx)).left(item("recording-status", text).test_support().text_color(color));
         }
 
-        // The quick settings keep a narrower gap than the rest of the bar.
-        let quick_settings = div()
-            .flex()
-            .min_w_0()
-            .items_center()
-            .gap(space(2.))
-            .children(self.selects(&snapshot, cx))
-            .child(unbuilt("quick-edit-button", cx.t("common.edit")));
         bar = bar
-            .right(quick_settings)
+            .right(self.quick_settings(&snapshot, cx))
             .right(separator(cx))
             .right(unbuilt("status-analyze-button", cx.t("app.analyzeTab")));
         let tester = keyboard.zip(mode).is_some_and(|(k, m)| k.capabilities(m).matrix_tester);
