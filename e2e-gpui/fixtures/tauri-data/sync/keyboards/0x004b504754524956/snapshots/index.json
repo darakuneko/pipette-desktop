@@ -1,0 +1,19 @@
+{
+  "uid": "0x004b504754524956",
+  "entries": [
+    {
+      "id": "8056e628-72d7-4bf6-8d95-e1d52cb43db3",
+      "label": "Tauri layout",
+      "filename": "Virtual Keyboard_2026-12-31T12-34-26.913Z_8056e628-72d7-4bf6-8d95-e1d52cb43db3.pipette",
+      "savedAt": "2026-12-31T12:34:26.913Z",
+      "vilVersion": 2,
+      "clocks": {
+        "created": "2026-12-31T12:34:26.913Z",
+        "body": "2026-12-31T12:34:26.913Z",
+        "name": "2026-12-31T12:34:26.913Z",
+        "hub": "2026-12-31T12:34:26.913Z"
+      },
+      "updatedAt": "2026-12-31T12:34:26.913Z"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-session"
+description = "The application without its windows: the keyboard connection, the edits and their undo history, the unlock, the matrix poll, the recording and the settings of a keyboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version = "1.90"
+
+[dependencies]
+# The device behind the session (src/ports.rs).
+pipette-hid = { path = "../pipette-hid" }
+pipette-protocol = { path = "../pipette-protocol" }
+# The protocol commands, the load and probe sequences and the unlock tracker.
+pipette-vial = { path = "../pipette-vial" }
+pipette-layout = { path = "../pipette-layout" }
+pipette-keycodes = { path = "../pipette-keycodes" }
+# The keyboard state, the files made of it, the plan of applying one and the
+# settings of a keyboard.
+pipette-keyboard-data = { path = "../pipette-keyboard-data" }
+pipette-js-json = { path = "../pipette-js-json" }
+# Safe uids.
+pipette-entry-store = { path = "../pipette-entry-store" }
+# The matrix frames of the recording.
+pipette-typing-test = { path = "../pipette-typing-test" }
+# The keymap snapshot of a record session.
+pipette-analyze = { path = "../pipette-analyze" }
+indexmap = "=2.14.2"
+log = "=0.4.34"
+thiserror = "=2.0.21"
+# The application's services behind the session's ports
+# (src/services_adapter.rs).
+pipette-services = { path = "../pipette-services" }
+pipette-app-config = { path = "../pipette-app-config" }
+pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
+pipette-secret-store = { path = "../pipette-secret-store" }
+pipette-sync = { path = "../pipette-sync" }
+pipette-typing-analytics = { path = "../pipette-typing-analytics" }
+pipette-sync-runtime = { path = "../pipette-sync-runtime" }
+# The tasks the adapter runs on the services' runtime.
+tokio = { version = "=1.53.3", features = ["rt", "sync"] }
+
+# The clock that counts the time the computer sleeps (src/clock.rs).
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "=1.1.2", features = ["time"] }
+
+[dev-dependencies]
+pipette-hid = { path = "../pipette-hid", features = ["test-util"] }
+pipette-virtual-device = { workspace = true }
+serde_json = { workspace = true }
+# The adapter's tests: the services' stores and analytics on a temporary
+# directory.
+pipette-entry-store = { path = "../pipette-entry-store" }
+tempfile = { workspace = true }
+tokio = { version = "=1.53.3", features = ["rt", "rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

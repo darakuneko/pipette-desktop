@@ -10,9 +10,14 @@ mod preflight_harness;
 
 use std::fs;
 
-use execute_harness::{Options, PASSWORD, World, favorite_bundle, favorite_index, seed_favorites};
+#[cfg(unix)]
+use execute_harness::PASSWORD;
+use execute_harness::{Options, World, favorite_bundle, favorite_index, seed_favorites};
+#[cfg(unix)]
 use pipette_drive::canonical::Listing;
-use pipette_keyboard_stores::{FavoriteType, keyboard_meta_name_if_missing, list_favorites, save_favorite};
+#[cfg(unix)]
+use pipette_keyboard_stores::keyboard_meta_name_if_missing;
+use pipette_keyboard_stores::{FavoriteType, list_favorites, save_favorite};
 use pipette_sync::bundle::collect_all_sync_units;
 use pipette_sync::execute::SyncExecuteResult;
 use pipette_sync::local_data::{collect_export_categories, import_local_data};
@@ -22,6 +27,7 @@ const T: &str = "2025-01-01T00:00:00.000Z";
 const UNIT: &str = "favorites/tapDance";
 const INDEX: &str = "sync/favorites/tapDance/index.json";
 
+#[cfg(unix)]
 fn partial(units: &[&str]) -> SyncExecuteResult {
     SyncExecuteResult::Partial(units.iter().map(|u| (*u).to_owned()).collect())
 }

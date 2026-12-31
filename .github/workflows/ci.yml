@@ -80,7 +80,7 @@ jobs:
         run: node ../scripts/build-sidecar.mjs --stub
 
       - name: Clippy (debug, with the development tools)
-        run: cargo clippy --workspace --all-targets --features pipette-app/dev-tools -- -D warnings
+        run: cargo clippy --workspace --all-targets --features pipette-app/dev-tools,pipette-ui/dev-tools -- -D warnings
 
       # Without the development tools: build.rs rejects them in the release
       # profile.
@@ -92,13 +92,23 @@ jobs:
       # named in the binary a release build bundles.
       - name: The release binary has no development variables
         run: |
+          names="PIPETTE_DEV_KEYSTORE PIPETTE_DEV_SUPPRESS_BROWSER PIPETTE_GOOGLE_AUTH_URL PIPETTE_GOOGLE_TOKEN_URL PIPETTE_DRIVE_API_URL PIPETTE_DRIVE_UPLOAD_URL"
+          check() {
+            local binary="$1"
+            shift
+            for name in "$@"; do
+              if grep -a -q "$name" "$binary"; then
+                echo "$binary names $name"
+                exit 1
+              fi
+            done
+          }
           cargo build --release -p pipette-app
-          for name in PIPETTE_DEV_KEYSTORE PIPETTE_DEV_SUPPRESS_BROWSER PIPETTE_GOOGLE_AUTH_URL PIPETTE_GOOGLE_TOKEN_URL PIPETTE_DRIVE_API_URL PIPETTE_DRIVE_UPLOAD_URL; do
-            if grep -a -q "$name" target/release/pipette-app; then
-              echo "the release binary names $name"
-              exit 1
-            fi
-          done
+          # shellcheck disable=SC2086
+          check target/release/pipette-app $names
+          cargo build --release -p pipette-ui
+          # shellcheck disable=SC2086
+          check target/release/pipette $names PIPETTE_DEV_UPDATER_PUBKEY PIPETTE_DEV_UPDATER_FAKE_INSTALL
 
   # The workspace's tests, and every check that reads what they write (the
   # generated shim files), in one job.
@@ -124,10 +134,12 @@ jobs:
       - name: Clear the generated shim files
         run: rm -rf src/tauri-shim/generated
 
-      # The X11 active-window test of pipette-active-window starts a private
-      # Xvfb of its own (the apt index is fresh from setup-rust).
+      # The X11 tests of pipette-active-window and pipette-ui start private
+      # Xvfb servers of their own, and the ones that run the program need a
+      # Vulkan driver (Mesa's software one) and dbus-daemon (the apt index is
+      # fresh from setup-rust).
       - name: Install Xvfb
-        run: sudo apt-get install -y xvfb
+        run: sudo apt-get install -y xvfb mesa-vulkan-drivers dbus
 
       # cargo-nextest runs the test binaries side by side, one process per
       # test; cargo test runs one binary at a time, and a few slow ones keep
@@ -144,17 +156,20 @@ jobs:
 
       # PIPETTE_REQUIRE_FAKE_OAUTH: the sign-in test against the Node fake
       # Google (tests/node_fake_oauth.rs of pipette-google-auth) must run,
-      # not skip. PIPETTE_REQUIRE_XVFB: the same for the X11 active-window
-      # test against the private Xvfb.
+      # not skip. PIPETTE_REQUIRE_XVFB: the same for the tests against a
+      # private Xvfb. PIPETTE_REQUIRE_FAKE_UPDATE: the same for the update
+      # tests against the Node fake update server (pipette-update and
+      # pipette-ui).
       - name: Test
         working-directory: src-tauri
         env:
           PIPETTE_REQUIRE_FAKE_OAUTH: "1"
           PIPETTE_REQUIRE_XVFB: "1"
+          PIPETTE_REQUIRE_FAKE_UPDATE: "1"
         run: |
-          cargo nextest run --workspace --features pipette-app/dev-tools
+          cargo nextest run --workspace --features pipette-app/dev-tools,pipette-ui/dev-tools
           # cargo-nextest runs no doc tests.
-          cargo test --workspace --features pipette-app/dev-tools --doc
+          cargo test --workspace --features pipette-app/dev-tools,pipette-ui/dev-tools --doc
 
       # The step above builds pipette-net with the endpoint variables of the
       # development tools; without them, as in a release build, the
@@ -181,6 +196,16 @@ jobs:
           pnpm run test:fake-notification
           pnpm run test:fake-update
           pnpm run test:update-manifest
+
+      # The list of third-party software the released packages carry
+      # (scripts/third-party-licenses/). Writing it fails on a crate without a
+      # licence file that tables.ts does not list, which would otherwise stop
+      # the release.
+      - name: Third-party licence list
+        run: |
+          pnpm run test:third-party-licenses
+          (cd src-tauri && cargo fetch --locked)
+          pnpm run licenses:third-party
 
       # --intent-to-add makes a new file show up in the diff too;
       # comparing with HEAD keeps a deleted one in it even when the add
@@ -223,12 +248,132 @@ jobs:
           PIPETTE_E2E_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1200x24" dbus-run-session -- pnpm test:e2e
 
+  # The end-to-end tests of the app (e2e-gpui), which drive the debug build
+  # with the development tools and the UI driver. They start Xvfb servers and
+  # session buses of their own.
+  e2e-gpui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-node-pnpm
+
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          cache-key: e2e-gpui
+
+      # The apt index is fresh from setup-rust.
+      - name: Install what the tests run the app with
+        run: sudo apt-get install -y xvfb dbus python3-dbus python3-gi mesa-vulkan-drivers x11-utils imagemagick
+
+      - name: Build the app and the MCP sidecar
+        working-directory: src-tauri
+        run: |
+          cargo build -p pipette-mcp
+          cargo build -p pipette-ui --features driver,dev-tools
+
+      - name: e2e (GPUI)
+        run: pnpm test:e2e-gpui
+
+      # The picture of the screen and the app's logs of each failed test.
+      - name: Upload what the failed tests left
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-gpui-results
+          path: e2e-gpui/results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The app (pipette-ui) and everything but the Tauri app on the other two
+  # systems it is released for: clippy in the debug and release builds, the
+  # tests, and the release build of what ships.
+  gpui:
+    name: gpui (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The files as committed: Git for Windows would turn the line ends of
+      # the fixtures the tests compare byte for byte into CRLF.
+      - name: Keep the line ends
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-node-pnpm
+
+      # The tests start the Node fakes.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: ./.github/actions/install-rust-toolchain
+
+      # This workflow runs on no tag; the guard keeps it so if that changes.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          workspaces: src-tauri -> target
+          key: gpui
+          add-job-id-key: false
+
+      - uses: ./.github/actions/metal-toolchain
+        if: runner.os == 'macOS'
+
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-nextest@0.9.146
+          fallback: none
+
+      - name: Clippy (debug, with the development tools)
+        working-directory: src-tauri
+        run: cargo clippy --workspace --exclude pipette-app --all-targets --features pipette-ui/dev-tools -- -D warnings
+
+      - name: Clippy (release)
+        working-directory: src-tauri
+        run: cargo clippy --workspace --exclude pipette-app --all-targets --release -- -D warnings
+
+      - name: Test
+        working-directory: src-tauri
+        env:
+          PIPETTE_REQUIRE_FAKE_UPDATE: "1"
+        run: |
+          status=0
+          cargo nextest run --workspace --exclude pipette-app --features pipette-ui/dev-tools --no-fail-fast || status=$?
+          # cargo-nextest runs no doc tests; they run even after a failure.
+          cargo test --workspace --exclude pipette-app --features pipette-ui/dev-tools --doc --no-fail-fast || status=$?
+          exit "$status"
+
+      - name: Release build
+        working-directory: src-tauri
+        env:
+          # As the released programs are built (release.yml).
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release -p pipette-ui -p pipette-mcp
+
+      - name: Check what the programs need to start
+        if: runner.os == 'Windows'
+        run: >-
+          pnpm exec tsx scripts/pe-imports/cli.ts src-tauri/target/release/pipette.exe
+          src-tauri/target/release/pipette-mcp.exe
+
   # The status check the main branch requires. It runs whatever the jobs it
   # waits for ended with, and passes only when every one succeeded (a
   # failed, cancelled or skipped job fails it).
   check:
     if: always()
-    needs: [pnpm, rust-lint, rust-test, e2e]
+    needs: [pnpm, rust-lint, rust-test, e2e, gpui, e2e-gpui]
     runs-on: ubuntu-latest
     steps:
       - name: Every check passed

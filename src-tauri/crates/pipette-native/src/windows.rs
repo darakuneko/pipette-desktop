@@ -21,9 +21,10 @@ use windows_sys::Win32::Foundation::{GetLastError, HWND, LPARAM, LRESULT, RECT, 
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, LWA_ALPHA,
-    MINMAXINFO, STYLESTRUCT, SendMessageW, SetLayeredWindowAttributes, SetWindowLongW, WM_GETMINMAXINFO,
-    WM_NCDESTROY, WM_SIZING, WM_STYLECHANGING, WS_EX_LAYERED,
+    GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, HWND_NOTOPMOST,
+    HWND_TOPMOST, IsIconic, IsWindow, LWA_ALPHA, MINMAXINFO, STYLESTRUCT, SW_HIDE, SW_RESTORE, SW_SHOW,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageW, SetLayeredWindowAttributes, SetWindowLongW,
+    SetWindowPos, ShowWindow, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING, WM_STYLECHANGING, WS_EX_LAYERED,
 };
 
 use crate::Error;
@@ -62,6 +63,41 @@ fn ex_style(hwnd: HWND) -> u32 {
     // SAFETY: reading a window long of a window this thread owns has no
     // other precondition; a failure reads 0.
     unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 }
+}
+
+pub(crate) fn set_always_on_top(window: &impl HasWindowHandle, on: bool) -> Result<(), Error> {
+    let hwnd = hwnd(window)?;
+    let after = if on { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    // SAFETY: `hwnd` is a window of this thread (checked above); with
+    // SWP_NOMOVE and SWP_NOSIZE the position and size are ignored.
+    let moved = unsafe { SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+    if moved == 0 {
+        return Err(last_error("SetWindowPos"));
+    }
+    Ok(())
+}
+
+pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool) -> bool>, Error> {
+    let hwnd = hwnd(window)?;
+    // The closure holds a raw pointer, so it stays on this thread.
+    Ok(Box::new(move |visible| {
+        // SAFETY: IsWindow and IsIconic only ask, and ShowWindow is called
+        // on a window that exists, on the thread that owns it (checked above).
+        unsafe {
+            if IsWindow(hwnd) == 0 {
+                return false;
+            }
+            let command = match (visible, IsIconic(hwnd) != 0) {
+                (false, _) => SW_HIDE,
+                (true, true) => SW_RESTORE,
+                (true, false) => SW_SHOW,
+            };
+            // Its result is the visibility before, not an error: a window
+            // that exists is shown and hidden.
+            ShowWindow(hwnd, command);
+        }
+        true
+    }))
 }
 
 pub(crate) fn set_opacity(window: &impl HasWindowHandle, opacity: f64) -> Result<(), Error> {

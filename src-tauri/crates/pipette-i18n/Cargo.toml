@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-i18n"
+description = "The UI texts: the built-in English catalog, a language pack laid over it, and the coverage of a pack"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The messages a pack is left without.
+log = "=0.4.34"
+# The catalog and the packs as JavaScript holds them.
+pipette-js-json = { path = "../pipette-js-json" }
+
+[lints]
+workspace = true

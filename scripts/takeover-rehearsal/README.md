@@ -24,8 +24,8 @@ the user, or with the user's permission.
   `windowState` in `config.json` and the defaults the config store writes
   for keys the file lacks (every other key keeps its value), the analytics cache
   (`local/typing-analytics.db` and its `-wal` / `-shm`), the quit marker
-  `quit-pending.json`, the autostart entry `pipette.desktop`, Chromium's
-  `lockfile` on Windows. Changes outside `.config` (the caches and data the
+  `quit-pending.json`, a new `owner.lock`, the autostart entry
+  `pipette.desktop`, Chromium's `lockfile` on Windows. Changes outside `.config` (the caches and data the
   WebView and the toolkit keep under `.cache` and `.local`) and new files
   anywhere outside the userData and autostart directories are listed only.
   Nothing may be removed from the data, except the `-wal` / `-shm` journal

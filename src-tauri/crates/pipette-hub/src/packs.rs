@@ -659,12 +659,7 @@ pub async fn delete(
 ) -> Value {
     let Some(post_id) = string_post_id(post_id) else { return failure("Invalid post ID") };
     let endpoint = kind.delete(post_id);
-    let deleted = token
-        .with_token_retry(|jwt| async move {
-            token.http().send(&endpoint, Some(jwt.as_str()), RequestBody::None).await
-        })
-        .await;
-    if let Err(err) = deleted {
+    if let Err(err) = token.delete_record(&endpoint).await {
         return failure(err.message);
     }
     if let Some(Value::String(local)) = local_pack_id.filter(|id| id.is_truthy()) {

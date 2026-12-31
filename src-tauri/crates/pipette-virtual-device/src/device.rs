@@ -9,7 +9,7 @@ use crate::dataset::{COMPRESSED_DEFINITION, VIRTUAL_DEVICE_PID, VIRTUAL_DEVICE_V
 use crate::protocol::{CMD_VIA_VIAL_PREFIX, Report, pad_report};
 use crate::state::VirtualDeviceState;
 use crate::via_handler::handle_via_report;
-use crate::vial_handler::handle_vial_report;
+use crate::vial_handler::{allowed_during_unlock, handle_vial_report};
 
 /// A report was sent while the virtual device is closed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +61,10 @@ impl VirtualDevice {
             return Err(NotOpenError);
         }
         let req = pad_report(data);
+        let allowed = req[0] == CMD_VIA_VIAL_PREFIX && allowed_during_unlock(req[1]);
+        if self.state.unlock_in_progress && !allowed {
+            return Ok(req);
+        }
         Ok(if req[0] == CMD_VIA_VIAL_PREFIX {
             handle_vial_report(&mut self.state, &req, COMPRESSED_DEFINITION, now)
         } else {

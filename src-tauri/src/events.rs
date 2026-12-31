@@ -1,32 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The events the backend sends to the pages, named by the `IpcChannels`
 //! strings (src/shared/ipc/channels.ts) the shim's `subscribe`
-//! (src/tauri-shim/ipc.ts) listens on.
+//! (src/tauri-shim/ipc.ts) listens on. The services' events
+//! (`pipette_services::events`) reach the pages through [`sink`].
 
+use std::sync::Arc;
+
+use pipette_services::events::{Event, EventSink};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime};
 
-/// `IpcChannels.SYNC_PENDING_STATUS`: whether any sync unit is pending.
-pub const SYNC_PENDING_STATUS: &str = "sync:pending-status";
-
-/// `IpcChannels.SYNC_FORMAT_STATUS_CHANGED`: the sync-format status of the
-/// update banner changed (`None` once forgotten).
-pub const SYNC_FORMAT_STATUS_CHANGED: &str = "sync:format-status-changed";
-
-/// `IpcChannels.SYNC_PROGRESS`: a sync pass's progress (`SyncProgress`).
-pub const SYNC_PROGRESS: &str = "sync:progress";
-
-/// `IpcChannels.SYNC_UNIT_APPLIED`: a sync merge rewrote a unit's local
-/// files (`{ syncUnit }`).
-pub const SYNC_UNIT_APPLIED: &str = "sync:unit-applied";
-
-/// `IpcChannels.I18N_PACK_CHANGED`: the language packs changed outside the
-/// page's own calls.
-pub const I18N_PACK_CHANGED: &str = "i18n-pack:changed";
-
-/// `IpcChannels.THEME_PACK_CHANGED`: a theme pack was imported, renamed,
-/// reordered, deleted or linked to the Hub.
-pub const THEME_PACK_CHANGED: &str = "theme-pack:changed";
+#[cfg(test)]
+pub use pipette_services::events::I18N_PACK_CHANGED;
+pub use pipette_services::events::THEME_PACK_CHANGED;
 
 /// Sends `payload` on `event` to every page. A failure is logged.
 pub fn emit_all<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &str, payload: S) {
@@ -35,8 +21,26 @@ pub fn emit_all<R: Runtime, S: Serialize + Clone>(app: &AppHandle<R>, event: &st
     }
 }
 
+/// The services' events, sent to every page on their channels.
+struct PageEvents<R: Runtime>(AppHandle<R>);
+
+impl<R: Runtime> EventSink for PageEvents<R> {
+    fn emit(&self, event: Event) {
+        emit_all(&self.0, event.name(), event.payload());
+    }
+}
+
+/// The sink of `app`'s pages.
+pub fn sink<R: Runtime>(app: &AppHandle<R>) -> Arc<dyn EventSink> {
+    Arc::new(PageEvents(app.clone()))
+}
+
 #[cfg(test)]
 mod tests {
+    use pipette_services::events::{
+        SYNC_FORMAT_STATUS_CHANGED, SYNC_PENDING_STATUS, SYNC_PROGRESS, SYNC_UNIT_APPLIED,
+    };
+
     use super::*;
 
     #[test]

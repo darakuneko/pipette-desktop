@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The tools the page answers for the MCP bridge, by name. The bridge
-// (src-tauri/src/mcp_bridge/protocol.rs) keeps the same names with each
+// (src-tauri/crates/pipette-services/src/mcp/protocol.rs) keeps the same names with each
 // tool's kind, read or write, and refuses a name it does not list.
 
 import type { McpResponse } from '../../shared/types/mcp'

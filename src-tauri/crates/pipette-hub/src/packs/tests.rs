@@ -368,3 +368,22 @@ fn the_export_time_is_written_as_to_iso_string() {
         r#"{"version":1,"kind":"i18n","exportedAt":"1970-01-01T00:00:00.000Z"}"#
     );
 }
+
+#[tokio::test]
+async fn a_pack_whose_post_is_gone_is_unlinked_as_by_a_delete() {
+    let h = Harness::new();
+    let input = SaveThemeInput {
+        id: Some("theme-nord".into()),
+        pack: Some(nord("Nord")),
+        ..SaveThemeInput::default()
+    };
+    theme::save_pack(&h.stores, input).unwrap();
+    let uploaded =
+        upload(&h.token, &h.stores, PackKind::Theme, Some(&params("theme-nord", nord("Nord"), None))).await;
+    let post = Value::from(field_text(&uploaded, "postId").unwrap().as_str());
+    h.hub.inject(Fault::new(404, 1).only("theme.delete"));
+    let local = Value::from("theme-nord");
+    let deleted = delete(&h.token, &h.stores, PackKind::Theme, Some(&post), Some(&local)).await;
+    assert_eq!(stringify(&deleted), r#"{"success":true}"#);
+    assert_eq!(param(&h.meta("themes", "theme-nord"), "hubPostId"), None);
+}

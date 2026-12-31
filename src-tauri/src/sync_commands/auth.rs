@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Google sign-in of the sync: its status, the sign-in through the
-//! browser and the sign-out. A sign-in or sign-out keeps the pending units
-//! with the account they were changed under (`pipette_sync::account`).
+//! browser and the sign-out, on the services' account steps
+//! (`pipette_services::sync::account`). A sign-in or sign-out keeps the
+//! pending units with the account they were changed under.
 
-use std::sync::Arc;
-
-use pipette_google_auth::{AuthError, GoogleAuth};
-use pipette_sync::account::{AccountSwitchError, AccountSwitcher};
-use pipette_sync_pending::PendingStore;
-use pipette_typing_analytics::SyncRuntime;
+use pipette_google_auth::AuthError;
+use pipette_services::sync::account::SyncAccount;
+use pipette_sync::account::AccountSwitchError;
 use serde::Serialize;
 use tauri::State;
 use ts_rs::TS;
 
 use super::SyncSecrets;
 use super::result::SyncOperationResult;
-use super::triggers::SyncTriggers;
 use crate::command_error::CommandError;
 use crate::shell::AuthBrowser;
 
@@ -49,14 +46,6 @@ impl From<Result<(), AccountSwitchError>> for SyncOperationResult {
     }
 }
 
-fn switcher(
-    sync: &SyncSecrets,
-    runtime: &SyncRuntime,
-    pending: &PendingStore,
-) -> AccountSwitcher<GoogleAuth> {
-    AccountSwitcher::new(runtime.clone(), pending.clone(), Arc::clone(&sync.auth))
-}
-
 /// Whether the sync is signed in: Google tokens are stored and readable,
 /// or the Hub test account is set.
 #[tauri::command]
@@ -64,82 +53,28 @@ pub async fn sync_auth_status(sync: State<'_, SyncSecrets>) -> Result<SyncAuthSt
     Ok(SyncAuthStatus { authenticated: sync.auth.is_authenticated().await })
 }
 
-/// Signs in through the browser. The new tokens are stored holding the sync
-/// lock, once running sync work has ended (refused with `syncBusy` when it
-/// has not within the wait), and the previous account's caches are
-/// forgotten. Changes kept while signed out, and those this account left
-/// unsent, go to it; another account's changes are held. Refused at once
-/// when the build has no usable Google endpoints. Once signed in, the
-/// pending changes are scheduled and polling starts when auto sync is on.
+/// Signs in through the browser (`SyncAccount::sign_in`).
 #[tauri::command]
 pub async fn sync_auth_start(
-    sync: State<'_, SyncSecrets>,
+    account: State<'_, SyncAccount>,
     browser: State<'_, AuthBrowser>,
-    runtime: State<'_, SyncRuntime>,
-    pending: State<'_, PendingStore>,
-    triggers: State<'_, Arc<SyncTriggers>>,
 ) -> Result<SyncOperationResult, CommandError> {
-    let switcher = switcher(&sync, &runtime, &pending);
-    let result = sync.auth.sign_in(browser.inner(), &switcher).await;
-    if result.is_ok() {
-        triggers.credentials_ready();
-    }
-    Ok(result.into())
+    Ok(account.sign_in(browser.inner()).await.into())
 }
 
-/// Signs out. This account's unsent changes are held for its next
-/// sign-in; its caches are forgotten once the tokens are gone, and polling
-/// stops. Refused while the sync password is being changed; a refused
-/// sign-out keeps the account signed in, so polling keeps running.
+/// Signs out (`SyncAccount::sign_out`).
 #[tauri::command]
 pub async fn sync_auth_sign_out(
-    sync: State<'_, SyncSecrets>,
-    runtime: State<'_, SyncRuntime>,
-    pending: State<'_, PendingStore>,
-    triggers: State<'_, Arc<SyncTriggers>>,
+    account: State<'_, SyncAccount>,
 ) -> Result<SyncOperationResult, CommandError> {
-    let result = switcher(&sync, &runtime, &pending).sign_out_keeping_pending().await;
-    if result.is_ok() {
-        triggers.signed_out();
-    }
-    Ok(result.into())
+    Ok(account.sign_out().await.into())
 }
 
 #[cfg(test)]
 mod tests {
     use pipette_sync::account::{ACCOUNT_SWITCH_BUSY_MESSAGE, SIGN_OUT_PASSWORD_CHANGING};
-    use pipette_sync::preflight::Preflight;
-    use pipette_sync_runtime::ValidatedPasswordCheck;
-    use tauri::Manager;
 
     use super::*;
-
-    /// A sign-out forgets the preflight's caches through the sign-in's
-    /// account listener, bumping the sign-out generation once.
-    #[tokio::test]
-    async fn a_sign_out_forgets_the_preflight_caches_once() {
-        let user_data = tempfile::tempdir().unwrap();
-        let app = tauri::test::mock_app();
-        crate::store_commands::sync_pending::manage_without_delayed_writes(app.handle(), user_data.path());
-        super::super::manage_for_tests(app.handle(), user_data.path());
-        app.manage(SyncRuntime::new());
-        super::super::preflight::manage_for_tests(app.handle());
-        let runtime = app.state::<SyncRuntime>().inner().clone();
-        let preflight = Arc::clone(app.state::<Arc<Preflight>>().inner());
-        runtime.credentials().set_validated_password_check(ValidatedPasswordCheck {
-            id: "check".to_owned(),
-            modified_time: "2026-10-01T00:00:00.000Z".to_owned(),
-            password_fingerprint: [0; 32],
-        });
-        let generation = preflight.sync_format_generation();
-
-        let sync = app.state::<SyncSecrets>();
-        let pending = app.state::<PendingStore>();
-        switcher(&sync, &runtime, &pending).sign_out_keeping_pending().await.unwrap();
-
-        assert!(runtime.credentials().validated_password_check().is_none());
-        assert_eq!(preflight.sync_format_generation(), generation + 1);
-    }
 
     #[test]
     fn answers_as_wrap_ipc_does() {

@@ -205,6 +205,7 @@ function expectedLaunch(layout: Layout): void {
   write(join(layout.userData, 'config.json'), '{\n\t"autoLaunch": true,\n\t"windowState": {"x": 2}\n}')
   write(join(layout.userData, 'local/typing-analytics.db'), 'db')
   write(join(layout.userData, 'local/typing-analytics.db-wal'), 'wal')
+  write(join(layout.userData, 'owner.lock'), '')
   write(join(layout.autostart, 'pipette.desktop'), '[Desktop Entry]\nExec="/r/Pipette.AppImage"\n')
   write(join(layout.home, '.local/share/app.pipette.desktop/webkit'), 'w')
 }

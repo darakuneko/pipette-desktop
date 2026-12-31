@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Analyze filter commands of the shim's `analyzeFilterStore*` members
 //! (src/tauri-shim/api/analyze-filters.ts), on the Analyze filter store of
-//! crates/pipette-keyboard-stores (managed by store_commands/keyboard_data.rs).
+//! crates/pipette-keyboard-stores (managed by app_services.rs).
 //! The two Hub members only record a link on an entry.
 //!
 //! Each answers the handler's `{success, …}` object as JSON text written by

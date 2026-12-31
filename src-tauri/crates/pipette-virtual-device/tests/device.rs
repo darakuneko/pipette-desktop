@@ -108,3 +108,47 @@ fn reset_restores_factory_defaults() {
     assert!(status.open);
     assert!(!device.lock().unwrap().state().matrix[0][0]);
 }
+
+/// The commands of a report during an unlock sequence, as vial-qmk takes
+/// them: the identification, the definition and the unlock commands are
+/// answered, everything else comes back unchanged.
+#[test]
+fn an_unlock_sequence_answers_only_the_commands_the_firmware_allows() {
+    let mut device = VirtualDevice::new();
+    device.open();
+    let report = |device: &mut VirtualDevice, bytes: &[u8]| {
+        let mut request = [0u8; MSG_LEN];
+        request[..bytes.len()].copy_from_slice(bytes);
+        (request, device.handle_report(&request, 1_000).unwrap())
+    };
+    report(&mut device, &[0xfe, 0x06]);
+    for allowed in [[0xfe, 0x00], [0xfe, 0x01], [0xfe, 0x02], [0xfe, 0x05], [0xfe, 0x07]] {
+        let (request, response) = report(&mut device, &allowed);
+        assert_ne!(request, response, "{allowed:02x?}");
+    }
+    let keymap = device.state().keymap;
+    for ignored in [
+        &[0x01][..],
+        &[0x05, 0, 0, 0, 0, 4],
+        &[0x12, 0, 0, 28],
+        &[0xfe, 0x08],
+        &[0xfe, 0x0a, 7],
+        &[0xfe, 0x0d, 0],
+    ] {
+        let (request, response) = report(&mut device, ignored);
+        assert_eq!(request, response, "{ignored:02x?}");
+    }
+    assert_eq!(device.state().keymap, keymap);
+    assert!(device.state().unlock_in_progress);
+}
+
+#[test]
+fn unlock_start_begins_a_sequence_on_an_unlocked_keyboard_too() {
+    let mut device = VirtualDevice::new();
+    device.open();
+    device.state_mut().unlocked = true;
+    let mut request = [0u8; MSG_LEN];
+    request[..2].copy_from_slice(&[0xfe, 0x06]);
+    device.handle_report(&request, 0).unwrap();
+    assert!(device.state().unlock_in_progress && device.state().unlocked);
+}

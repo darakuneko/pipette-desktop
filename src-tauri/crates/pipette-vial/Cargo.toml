@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-vial"
+description = "The VIA/Vial protocol commands, keyboard definition decompression, probe and load sequences"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+pipette-hid = { path = "../pipette-hid" }
+# The definition is parsed with JSON.parse's semantics.
+pipette-js-json = { path = "../pipette-js-json" }
+pipette-protocol = { path = "../pipette-protocol" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+# Keyboard definition decompression (src/definition.rs): LZMA-alone with
+# lzma-rs; XZ with xz4rust, whose decoder streams its output so the size
+# limit applies while decoding (lzma-rs buffers a whole XZ block first).
+# Without the "sha256" feature a SHA-256 checked stream fails.
+lzma-rs = { workspace = true }
+xz4rust = { version = "=0.2.3", default-features = false, features = ["std", "no_unsafe", "crc64"] }
+
+[dev-dependencies]
+pipette-hid = { path = "../pipette-hid", features = ["test-util"] }
+pipette-virtual-device = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { version = "=0.10.9", default-features = false }
+hex = "=0.4.3"
+
+[lints]
+workspace = true

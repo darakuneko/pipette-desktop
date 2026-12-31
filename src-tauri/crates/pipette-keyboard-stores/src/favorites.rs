@@ -175,6 +175,19 @@ fn read_index_strict(dir: &Path, ty: FavoriteType) -> Result<FavoriteIndex, Favo
     Ok(FavoriteIndex { root, entries })
 }
 
+/// The entries of the index of `ty` for a reader that must know all of them:
+/// `None` when the file cannot be read or is no index of `ty`. A missing one
+/// has none.
+pub(crate) fn known_favorites(ctx: &StoreContext, ty: FavoriteType) -> Option<Vec<Entry>> {
+    let named = Value::from(ty.name());
+    let path = favorite_dir(ctx, ty).join(INDEX_FILE_NAME);
+    match read_index_file(&path, |root| is_index(root, Some(&named))) {
+        Ok(IndexFile::Missing) => Some(Vec::new()),
+        Ok(IndexFile::Index(root)) => Some(normalize_entries(STORE, root.get("entries"))),
+        Ok(IndexFile::Invalid) | Err(_) => None,
+    }
+}
+
 /// The index of `ty` in `dir` for a reader: empty also when the file cannot
 /// be read. Never write what this answers.
 fn read_index(dir: &Path, ty: FavoriteType) -> Result<FavoriteIndex, FavoriteError> {

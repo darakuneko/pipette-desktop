@@ -100,6 +100,7 @@ fn allows_setting_qk_boot_once_unlocked() {
 #[test]
 fn macro_buffer_round_trips_through_set_get_in_chunks() {
     let mut state = VirtualDeviceState::new();
+    state.unlocked = true;
     let sample: Vec<u8> = (0..MACRO_BUFFER_SIZE).map(|i| (i % 256) as u8).collect();
 
     for offset in (0..sample.len()).step_by(BUFFER_FETCH_CHUNK) {
@@ -117,6 +118,16 @@ fn macro_buffer_round_trips_through_set_get_in_chunks() {
         collected.extend_from_slice(&resp[4..4 + chunk_size]);
     }
     assert_eq!(collected, sample);
+}
+
+#[test]
+fn a_macro_write_while_locked_is_echoed_and_changes_nothing() {
+    let mut state = VirtualDeviceState::new();
+    let before = state.macro_buffer;
+    let mut set = chunk_req(0x0f, 0, 4);
+    set[4..8].copy_from_slice(&[9, 9, 9, 9]);
+    assert_eq!(handle_via_report(&mut state, &set), set);
+    assert_eq!(state.macro_buffer, before);
 }
 
 #[test]

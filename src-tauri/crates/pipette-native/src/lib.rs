@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The window calls Tauri and tao do not make on Windows and macOS:
 //!
+//! - [`set_always_on_top`]: Windows: the window goes to the topmost band
+//!   (`SetWindowPos`); macOS: the floating window level.
+//! - [`show_about_panel`] (macOS): the standard About panel.
 //! - [`set_opacity`]: Windows: the window becomes a layered window
 //!   (`WS_EX_LAYERED`) with `SetLayeredWindowAttributes`' alpha; macOS:
 //!   `NSWindow.alphaValue`.
@@ -16,13 +19,24 @@
 //! as the 0.4 build's `@paymoapp/active-window` read them (Windows:
 //! windows_active_window.rs and app_name.rs, macOS: macos_active_window.rs).
 //!
+//! And the key of the key event being handled ([`watch_keys`],
+//! [`last_key_code`]), which GPUI's events leave out (Windows:
+//! windows_keys.rs, macOS: macos.rs).
+//!
+//! And the dead keys, which GPUI reports as typed characters (Windows:
+//! `dead_key`, windows_dead_keys.rs; macOS: `is_dead_key`, macos_keys.rs),
+//! and on macOS what a key press types with Caps Lock counted
+//! (`typed_characters`).
+//!
+//! And, on Linux, `close_others_on_exec`: a program started afterwards takes
+//! along no descriptor but the standard ones (linux_descriptors.rs).
+//!
 //! And, on Windows, [`create_user_only_pipe`]: a named pipe server only the
 //! current user can open (windows_pipe.rs).
 //!
 //! This is the one crate of the workspace with unsafe code, and only its
-//! system modules (windows.rs, windows_active_window.rs, windows_pipe.rs,
-//! macos.rs) have
-//! any. Every function here is safe to call: each window call takes the
+//! system modules (windows.rs, windows_active_window.rs, windows_keys.rs,
+//! windows_pipe.rs, macos.rs) have any. Every function here is safe to call: each window call takes the
 //! window's native handle from a borrowed window and checks that it runs on
 //! the thread the window belongs to (the main thread); the active window
 //! lookup runs on any thread. On other systems they do nothing but answer
@@ -34,11 +48,21 @@ mod app_name;
 // Only the Windows subclass procedure resizes by it; the tests run everywhere.
 #[cfg_attr(not(windows), allow(dead_code))]
 mod aspect;
+#[cfg(target_os = "linux")]
+#[allow(unsafe_code)]
+mod linux_descriptors;
+#[cfg(target_os = "linux")]
+pub use linux_descriptors::close_others_on_exec;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 mod macos;
 #[cfg(target_os = "macos")]
 mod macos_active_window;
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod macos_keys;
+#[cfg(target_os = "macos")]
+pub use macos_keys::{is_dead_key, layout_has_dead_key, typed_characters};
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows;
@@ -47,7 +71,15 @@ mod windows;
 mod windows_active_window;
 #[cfg(windows)]
 #[allow(unsafe_code)]
+mod windows_dead_keys;
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod windows_keys;
+#[cfg(windows)]
+#[allow(unsafe_code)]
 mod windows_pipe;
+#[cfg(windows)]
+pub use windows_dead_keys::{DeadKey, dead_key};
 #[cfg(windows)]
 pub use windows_pipe::create_user_only_pipe;
 
@@ -66,6 +98,43 @@ pub enum Error {
     WrongThread,
     #[error("{call} failed with error {code}")]
     Os { call: &'static str, code: u32 },
+}
+
+/// Keeps `window` above the other windows, or not. Must run on the window's
+/// thread.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
+pub fn set_always_on_top(window: &impl HasWindowHandle, on: bool) -> Result<(), Error> {
+    #[cfg(windows)]
+    return windows::set_always_on_top(window, on);
+    #[cfg(target_os = "macos")]
+    return macos::set_always_on_top(window, on);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    Err(Error::Unsupported)
+}
+
+/// Shows a window again (`true`), or takes it off the screen without closing
+/// it, through the closure returned, which says whether the window is still
+/// there to be shown or hidden. The system tells the window about it at
+/// once, so the closure is for a time when nothing else reads the window,
+/// after this borrow of it has ended. Call both on the window's thread.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
+pub fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool) -> bool>, Error> {
+    #[cfg(windows)]
+    return windows::window_visibility(window);
+    #[cfg(target_os = "macos")]
+    return macos::window_visibility(window);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    Err(Error::Unsupported)
+}
+
+/// Shows macOS's standard About panel: the name, version and icon of the
+/// application bundle. [`Error::Unsupported`] elsewhere. Must run on the
+/// main thread.
+pub fn show_about_panel() -> Result<(), Error> {
+    #[cfg(target_os = "macos")]
+    return macos::show_about_panel();
+    #[cfg(not(target_os = "macos"))]
+    Err(Error::Unsupported)
 }
 
 /// Sets the opacity of `window` to `opacity`, clamped to 0..=1 (anything
@@ -171,6 +240,44 @@ pub fn active_window() -> Result<Option<ActiveWindowInfo>, Error> {
     Err(Error::Unsupported)
 }
 
+/// Starts noting the keys of the calling thread's key messages, for
+/// [`last_key_code`]. Needed on Windows only, where it must run on the thread
+/// that reads them; calls after the first do nothing.
+pub fn watch_keys() -> Result<(), Error> {
+    #[cfg(windows)]
+    return windows_keys::watch_keys();
+    #[cfg(not(windows))]
+    Ok(())
+}
+
+/// The key of the key event the calling thread is handling. Windows: its scan
+/// code, `0xE0xx` for an extended key, once [`watch_keys`] ran. macOS: its
+/// virtual key code, on the main thread. `None` elsewhere.
+pub fn last_key_code() -> Option<u32> {
+    #[cfg(windows)]
+    return windows_keys::last_key_code();
+    #[cfg(target_os = "macos")]
+    return macos::last_key_code();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    None
+}
+
+/// The virtual key and scan code of a retrieved message, if it is a key
+/// message.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn key_of_message(message: u32, wparam: usize, lparam: isize) -> Option<(u16, u32)> {
+    // WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN and WM_SYSKEYUP.
+    matches!(message, 0x100 | 0x101 | 0x104 | 0x105).then(|| (wparam as u16, scan_code(lparam)))
+}
+
+/// The scan code in a key message's `lParam`: bits 16 to 23, with `0xE000`
+/// for an extended key (bit 24).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn scan_code(lparam: isize) -> u32 {
+    let scan = ((lparam >> 16) & 0xff) as u32;
+    if lparam & (1 << 24) == 0 { scan } else { 0xe000 | scan }
+}
+
 /// `std::clamp(opacity, 0.0, 1.0)`, and 1 for NaN.
 fn clamp_opacity(opacity: f64) -> f64 {
     if opacity.is_nan() { 1.0 } else { opacity.clamp(0.0, 1.0) }
@@ -195,6 +302,32 @@ mod tests {
         assert_eq!(clamp_opacity(f64::NAN), 1.0);
         assert_eq!(clamp_opacity(f64::INFINITY), 1.0);
         assert_eq!(clamp_opacity(f64::NEG_INFINITY), 0.0);
+    }
+
+    #[test]
+    fn a_key_message_names_its_scan_code_and_whether_it_is_extended() {
+        // The repeat count, then the scan code, then the flags.
+        for (lparam, scan) in [
+            (0x001e_0001_isize, 0x001e),
+            (0x007d_0001, 0x007d),
+            (0x011c_0001, 0xe01c),
+            // A release has the top bits set.
+            (0xc073_0001_u32 as i32 as isize, 0x0073),
+        ] {
+            assert_eq!(scan_code(lparam), scan, "{lparam:#x}");
+        }
+    }
+
+    #[test]
+    fn only_a_key_message_carries_a_key() {
+        // WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN and WM_SYSKEYUP.
+        for message in [0x100, 0x101, 0x104, 0x105] {
+            assert_eq!(key_of_message(message, 0x45, 0x0012_0001), Some((0x45, 0x0012)), "{message:#x}");
+        }
+        // WM_CHAR, WM_DEADCHAR and WM_MOUSEMOVE.
+        for message in [0x102, 0x103, 0x200] {
+            assert_eq!(key_of_message(message, 0x45, 0x0012_0001), None, "{message:#x}");
+        }
     }
 
     #[test]
@@ -223,6 +356,8 @@ mod tests {
                 Err(raw_window_handle::HandleError::Unavailable)
             }
         }
+        assert_eq!(set_always_on_top(&NoWindow, true), Err(Error::Unsupported));
+        assert_eq!(show_about_panel(), Err(Error::Unsupported));
         assert_eq!(set_opacity(&NoWindow, 0.5), Err(Error::Unsupported));
         assert_eq!(set_content_aspect_ratio(&NoWindow, Some(2.0)), Err(Error::Unsupported));
         let frame = OuterFrame { x: 0.0, y: 0.0, width: 1.0, height: 1.0 };

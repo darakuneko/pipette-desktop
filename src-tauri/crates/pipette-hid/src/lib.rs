@@ -14,6 +14,7 @@ mod device_info;
 mod error;
 mod hid_thread;
 mod hidapi_backend;
+mod owed;
 mod packet_log;
 mod place;
 mod probe;

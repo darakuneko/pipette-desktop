@@ -428,7 +428,8 @@ fn open_external_reports_a_browser_that_fails_to_start() {
 
 #[test]
 fn a_store_change_arms_the_flush_and_auto_sync_starts_and_stops_polling() {
-    use crate::sync_commands::triggers::{on_auto_sync_changed, triggers};
+    use crate::sync_commands::triggers::triggers;
+    use pipette_services::sync::passes::follow_auto_sync;
     use pipette_sync::flush::DEBOUNCE;
 
     let user_data = TempDir::new().unwrap();
@@ -441,9 +442,11 @@ fn a_store_change_arms_the_flush_and_auto_sync_starts_and_stops_polling() {
     let due = triggers.flusher().due_in().unwrap();
     assert!(due <= DEBOUNCE && due > DEBOUNCE - std::time::Duration::from_secs(5), "{due:?}");
 
-    on_auto_sync_changed(app.handle(), true);
+    let config = app.state::<crate::app_config::AppConfig>();
+    let _following = follow_auto_sync(&config, &triggers);
+    config.set_from_renderer("autoSync", Some("true")).unwrap();
     assert!(triggers.poller().is_polling());
-    on_auto_sync_changed(app.handle(), false);
+    config.set_from_renderer("autoSync", Some("false")).unwrap();
     assert!(!triggers.poller().is_polling());
     // The quit drops the timer, so nothing runs after the test.
     assert!(triggers.begin_quit());

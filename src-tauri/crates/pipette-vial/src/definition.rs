@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The keyboard definition: decompression (XZ when the input starts with the
+//! XZ magic bytes, LZMA-alone otherwise; `None` for empty, oversized, corrupt
+//! or truncated input) and the parsed JSON.
+
+use std::io::{self, Read, Write};
+
+use pipette_js_json::{ParseError, Value};
+use xz4rust::{XzDecoder, XzReader};
+
+use crate::error::ProtocolError;
+
+#[derive(Debug, thiserror::Error)]
+pub enum DefinitionError {
+    #[error(transparent)]
+    Protocol(#[from] ProtocolError),
+    #[error("Failed to decompress keyboard definition")]
+    Decompress,
+    #[error("Failed to parse definition JSON: {0}")]
+    Parse(#[from] ParseError),
+    /// The JSON is `null`, `false`, `0` or an empty string.
+    #[error("The definition JSON holds no definition")]
+    Empty,
+}
+
+/// A keyboard definition (`vial.json`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Definition {
+    /// The decompressed JSON text.
+    pub json: String,
+    pub value: Value,
+}
+
+impl Definition {
+    /// Parses the text as `JSON.parse` does. An empty text counts as one
+    /// that did not decompress.
+    pub fn from_json(json: String) -> Result<Self, DefinitionError> {
+        if json.is_empty() {
+            return Err(DefinitionError::Decompress);
+        }
+        let value = pipette_js_json::parse(&json)?;
+        if !value.is_truthy() {
+            return Err(DefinitionError::Empty);
+        }
+        Ok(Self { json, value })
+    }
+
+    /// The top-level property `key`.
+    pub(crate) fn member(&self, key: &str) -> Option<&Value> {
+        self.value.as_object()?.get(key)
+    }
+}
+
+/// Largest compressed definition accepted.
+pub const MAX_COMPRESSED_SIZE: usize = 1024 * 1024;
+
+/// Largest decompressed definition accepted.
+pub const MAX_DECOMPRESSED_SIZE: usize = 10 * 1024 * 1024;
+
+/// Largest XZ dictionary accepted: 64 MiB, the dictionary of xz's highest
+/// preset (-9). The dictionary is allocated at the size the stream header
+/// declares, so this bounds the allocation of a hostile header; only the
+/// part the output reaches is ever written.
+const MAX_XZ_DICT_SIZE: usize = 64 * 1024 * 1024;
+
+const XZ_MAGIC: [u8; 6] = [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00];
+
+/// The definition JSON text, or `None` when the input is empty, larger than
+/// `MAX_COMPRESSED_SIZE`, corrupt, or decompresses to more than
+/// `MAX_DECOMPRESSED_SIZE`.
+pub fn decompress_definition(data: &[u8]) -> Option<String> {
+    if data.is_empty() || data.len() > MAX_COMPRESSED_SIZE {
+        return None;
+    }
+    if data.starts_with(&XZ_MAGIC) { decompress_xz(data) } else { decompress_lzma(data) }
+}
+
+/// Invalid UTF-8 is replaced with U+FFFD, as `Buffer.toString('utf-8')` does.
+fn decompress_xz(data: &[u8]) -> Option<String> {
+    let decoder = XzDecoder::in_heap_with_alloc_dict_size(0, MAX_XZ_DICT_SIZE);
+    let buffer_size = std::num::NonZeroUsize::new(8192)?;
+    let reader =
+        XzReader::new_with_buffer_size_and_decoder(io::Cursor::new(data.to_vec()), buffer_size, decoder);
+    // One byte past the limit tells an output of exactly the limit from a
+    // larger one without decoding the rest.
+    let mut output = Vec::new();
+    reader.take(MAX_DECOMPRESSED_SIZE as u64 + 1).read_to_end(&mut output).ok()?;
+    if output.len() > MAX_DECOMPRESSED_SIZE {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&output).into_owned())
+}
+
+/// The limit applies to the UTF-8 length of the text after invalid bytes
+/// are replaced. A replacement is never shorter
+/// than the bytes it replaces, so raw output past the limit can be dropped
+/// while decoding.
+fn decompress_lzma(data: &[u8]) -> Option<String> {
+    let options = lzma_rs::decompress::Options {
+        // Bounds the dictionary buffer, which otherwise grows to the size
+        // the header declares.
+        memlimit: Some(MAX_DECOMPRESSED_SIZE),
+        ..Default::default()
+    };
+    let mut output = LimitedWriter { buf: Vec::new(), limit: MAX_DECOMPRESSED_SIZE };
+    lzma_rs::lzma_decompress_with_options(&mut &data[..], &mut output, &options).ok()?;
+    let text = String::from_utf8_lossy(&output.buf).into_owned();
+    (text.len() <= MAX_DECOMPRESSED_SIZE).then_some(text)
+}
+
+/// A `Vec` sink that fails once more than `limit` bytes are written.
+struct LimitedWriter {
+    buf: Vec<u8>,
+    limit: usize,
+}
+
+impl Write for LimitedWriter {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if self.buf.len() + bytes.len() > self.limit {
+            return Err(io::Error::other("decompressed definition exceeds the limit"));
+        }
+        self.buf.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use serde::Deserialize;
+    use sha2::{Digest, Sha256};
+
+    use super::*;
+
+    /// One input with its recorded golden result.
+    #[derive(Deserialize)]
+    struct Case {
+        name: String,
+        input: String,
+        expected: Option<Expected>,
+    }
+
+    #[derive(Debug, PartialEq, Eq, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Expected {
+        utf8_length: usize,
+        sha256: String,
+    }
+
+    /// Inputs whose recorded result is a text this module rejects. The
+    /// recorded decoder (lzma-js) keeps decoding past the end of a truncated
+    /// LZMA-alone stream and returns as many bytes as the header announces,
+    /// most of them garbage; here a truncated stream is an error.
+    const NONE_WHERE_THE_GOLDEN_HAS_GARBAGE: &[&str] = &["lzma-alone-truncated"];
+
+    fn fixture_dir() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/definition")
+    }
+
+    fn summary(text: &str) -> Expected {
+        Expected { utf8_length: text.len(), sha256: hex::encode(Sha256::digest(text.as_bytes())) }
+    }
+
+    #[test]
+    fn decodes_the_recorded_inputs_to_the_recorded_texts() {
+        let manifest = std::fs::read_to_string(fixture_dir().join("cases.json")).unwrap();
+        let cases: Vec<Case> = serde_json::from_str(&manifest).unwrap();
+        assert!(cases.iter().any(|c| c.name.starts_with("xz-") && c.expected.is_some()));
+        assert!(cases.iter().any(|c| c.name.starts_with("lzma-alone-") && c.expected.is_some()));
+        for case in cases {
+            let input = std::fs::read(fixture_dir().join(&case.input)).unwrap();
+            let actual = decompress_definition(&input);
+            if NONE_WHERE_THE_GOLDEN_HAS_GARBAGE.contains(&case.name.as_str()) {
+                assert!(case.expected.is_some(), "{}: the golden has no text", case.name);
+                assert_eq!(actual, None, "{}", case.name);
+                continue;
+            }
+            assert_eq!(actual.as_deref().map(summary), case.expected, "{}", case.name);
+        }
+    }
+
+    #[test]
+    fn rejects_empty_and_oversized_input_before_decoding() {
+        assert_eq!(decompress_definition(&[]), None);
+        let mut oversized = XZ_MAGIC.to_vec();
+        oversized.resize(MAX_COMPRESSED_SIZE + 1, 0);
+        assert_eq!(decompress_definition(&oversized), None);
+    }
+
+    #[test]
+    fn limited_writer_accepts_exactly_the_limit() {
+        let mut out = LimitedWriter { buf: Vec::new(), limit: 4 };
+        out.write_all(b"abcd").unwrap();
+        assert!(out.write_all(b"e").is_err());
+        assert_eq!(out.buf, b"abcd");
+    }
+}

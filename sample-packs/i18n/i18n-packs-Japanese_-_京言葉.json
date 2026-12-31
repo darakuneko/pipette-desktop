@@ -1,5 +1,5 @@
 {
-  "version": "0.1.141",
+  "version": "0.1.146",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -67,7 +67,8 @@
     "loadPipetteFileDescription": ".pipetteファイルをオフラインで編集できますえ。ライティングとマトリクステスター以外は全部使えますえ。",
     "selectKeyboard": "ローカル保存ファイルを選んでおくれやす",
     "fileCount": "{{count}} 件どすえ",
-    "noSavedFiles": "保存したもんがおへんなぁ"
+    "noSavedFiles": "保存したもんがおへんなぁ",
+    "instanceNotResponding": "Pipette はもう起きてはるのに、お返事がありまへん。いっぺん終いにして、もういっぺん起こしておくれやす。"
   },
   "loading": {
     "protocol": "デバイス情報を読み取ってますえ",
@@ -111,6 +112,7 @@
       "comboSettings": "Combo 設定どすえ",
       "comboLabel": "Combo",
       "qmkSettingsSaveFailed": "設定の保存があきまへんでした。つながりを確かめてもういっぺんお試しやす。",
+      "qmkSettingsUnknown": "読めまへんどした",
       "previousLayers": "前のレイヤーどすえ",
       "nextLayers": "次のレイヤーどすえ",
       "layerN": "Layer {{n}}",
@@ -193,6 +195,7 @@
       "unlockWarning": "パスワードや大事なもんはマクロに入れんといておくれやす。漏れるかもしれまへんえ。",
       "invalidMacroEntry": "インデックス{{index}}のマクロがちゃいますえ",
       "textLayoutNote": "テキストはファームウェアの配列（たいていはUS）で打たれますえ。OSの配列がちゃうと、別の文字が出ることがありますよって、気ぃつけておくれやす。",
+      "tooLarge": "マクロがキーボードのマクロメモリに収まりまへん。どれか減らしてもろたら保存できますえ。",
       "unshownContent": "このマクロには、お見せできへんデータがありますえ: {{bytes}}。そのまま置いときますよって、消せるのは「全部消しますえ」だけどす。"
     },
     "lighting": {
@@ -797,7 +800,10 @@
     "exporting": "出してますえ…",
     "importSuccess": "インポートしましたえ",
     "uidMismatchConfirm": "これは別のキーボード用みたいどすなぁ。読み込んでもよろしおすか？",
-    "macroTextConfirm": "このマクロに、入力でけへん文字が入ってますえ: {{macros}}。その文字を除いて読み込んでもよろしおすか？"
+    "macroTextConfirm": "このマクロに、入力でけへん文字が入ってますえ: {{macros}}。その文字を除いて読み込んでもよろしおすか？",
+    "skippedConfirm": "ここはこのキーボードには書けしまへんさかい、そのままになります: {{places}}。読み込んでもよろしおすか？",
+    "unknownProtocolConfirm": "ファイルにVialプロトコルの版が書いてへんさかい、キーコードはこのキーボードの版として読み込みます。読み込んでもよろしおすか？",
+    "jsonPartlyWritten": "{{error}}。失敗する前に書き込めた項目どす: {{entries}}"
   },
   "statusBar": {
     "autoAdvance": "自動移動",
@@ -815,6 +821,11 @@
       "error": "あきまへんでしたえ",
       "partial": "一部あきまへんでしたえ"
     }
+  },
+  "titleBar": {
+    "minimize": "小そうしますえ",
+    "maximize": "大きゅうしますえ",
+    "restore": "元に戻しますえ"
   },
   "security": {
     "lock": "ロック",
@@ -2001,6 +2012,7 @@
     "updating": "更新してますえ…",
     "updateSuccess": "更新しましたえ",
     "updateFailed": "更新があきまへんでしたえ",
+    "publicPostLeft": "公開の投稿は、まだ Pipette Hub に残ってはりますえ。",
     "syncSuccess": "同期しましたえ",
     "syncFailed": "同期があきまへんでしたえ",
     "removeFromHub": "消しますえ",

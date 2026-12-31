@@ -1,5 +1,5 @@
 {
-  "version": "0.1.141",
+  "version": "0.1.146",
   "name": "English",
   "common": {
     "save": "Save",
@@ -67,7 +67,8 @@
     "loadPipetteFileDescription": "Open a .pipette file for offline editing. All features except lighting and matrix tester are available.",
     "noSavedFiles": "No saved files",
     "selectKeyboard": "Select locally saved file",
-    "fileCount": "{{count}} saves"
+    "fileCount": "{{count}} saves",
+    "instanceNotResponding": "Pipette is already running but does not answer. Quit it, then start Pipette again."
   },
   "loading": {
     "protocol": "Reading device info",
@@ -111,6 +112,7 @@
       "comboSettings": "Combo",
       "comboLabel": "Combo",
       "qmkSettingsSaveFailed": "Failed to save settings. Check the connection and try again.",
+      "qmkSettingsUnknown": "Could not be read",
       "previousLayers": "Previous layers",
       "nextLayers": "Next layers",
       "layerN": "Layer {{n}}",
@@ -193,6 +195,7 @@
       "unlockWarning": "Do not store passwords or sensitive information in macros, as they may be replayed or shared.",
       "invalidMacroEntry": "Invalid macro at index {{index}}",
       "textLayoutNote": "Text is typed with the firmware's keyboard layout (usually US). If your OS layout differs, some characters may come out different.",
+      "tooLarge": "The macros do not fit in the keyboard's macro memory. Remove something to save.",
       "unshownContent": "This macro holds data that cannot be shown: {{bytes}}. It is kept as it is; only Clear removes it."
     },
     "lighting": {
@@ -797,7 +800,10 @@
     "exporting": "Exporting...",
     "importSuccess": "Import complete",
     "uidMismatchConfirm": "The layout file was created for a different keyboard. Load anyway?",
-    "macroTextConfirm": "These macros have characters a macro cannot type: {{macros}}. The characters will be left out. Load anyway?"
+    "macroTextConfirm": "These macros have characters a macro cannot type: {{macros}}. The characters will be left out. Load anyway?",
+    "skippedConfirm": "These parts of the file cannot be written to this keyboard, which keeps what it has there: {{places}}. Load anyway?",
+    "unknownProtocolConfirm": "The file does not say which Vial protocol it was made for, so its keycodes are read as this keyboard's. Load it?",
+    "jsonPartlyWritten": "{{error}}. Written before it failed: {{entries}}"
   },
   "statusBar": {
     "autoAdvance": "Auto Move",
@@ -815,6 +821,11 @@
       "error": "Error",
       "partial": "Partial"
     }
+  },
+  "titleBar": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore"
   },
   "security": {
     "lock": "Lock",
@@ -2011,6 +2022,7 @@
     "updating": "Updating...",
     "updateSuccess": "Updated",
     "updateFailed": "Update failed",
+    "publicPostLeft": "The public post is still on Pipette Hub.",
     "syncSuccess": "Synced",
     "syncFailed": "Sync failed",
     "removeFromHub": "Remove",

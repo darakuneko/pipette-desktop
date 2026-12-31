@@ -114,6 +114,21 @@ fn handle_dynamic_entry_op(state: &mut VirtualDeviceState, req: &Report) -> Repo
         .unwrap_or(*req)
 }
 
+/// Whether the firmware answers this Vial command while an unlock sequence is
+/// in progress (raw_hid_receive in vial-qmk's via.c). Every other command,
+/// VIA ones included, then comes back unchanged.
+pub fn allowed_during_unlock(command: u8) -> bool {
+    matches!(
+        command,
+        CMD_VIAL_GET_KEYBOARD_ID
+            | CMD_VIAL_GET_SIZE
+            | CMD_VIAL_GET_DEFINITION
+            | CMD_VIAL_GET_UNLOCK_STATUS
+            | CMD_VIAL_UNLOCK_START
+            | CMD_VIAL_UNLOCK_POLL
+    )
+}
+
 pub fn handle_vial_report(
     state: &mut VirtualDeviceState,
     req: &Report,

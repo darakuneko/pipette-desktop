@@ -1,0 +1,9 @@
+// Modified for Pipette from gpui_platform_linux 0.3.0 (Apache-2.0).
+#![cfg(any(target_os = "linux", target_os = "freebsd"))]
+mod linux;
+
+#[cfg(any(feature = "wayland", feature = "x11"))]
+pub use linux::last_key_code;
+pub use linux::{current_platform, linux_platform};
+#[cfg(feature = "wayland")]
+pub use linux::set_window_hidden as set_wayland_window_hidden;

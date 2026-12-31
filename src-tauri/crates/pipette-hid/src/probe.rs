@@ -73,9 +73,9 @@ impl ProbeSlot {
         }
     }
 
-    /// The handle with this id, while it is the open one.
-    pub(crate) fn handle(&self, id: u32) -> Option<Arc<dyn HidHandle>> {
-        self.lock().current.as_ref().filter(|d| d.id == id).map(|d| Arc::clone(&d.handle))
+    /// The handle with this id and its path, while it is the open one.
+    pub(crate) fn handle(&self, id: u32) -> Option<(Arc<dyn HidHandle>, CString)> {
+        self.lock().current.as_ref().filter(|d| d.id == id).map(|d| (Arc::clone(&d.handle), d.path.clone()))
     }
 
     /// Closes the probe handle when `id` is `None` or its id.

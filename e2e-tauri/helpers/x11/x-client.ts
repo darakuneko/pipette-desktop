@@ -27,6 +27,9 @@ export interface XClient {
   /** Sends the 32-byte `event` to the client that created `destination`
    *  (SendEvent with an empty event mask). */
   sendEvent(destination: number, event: Buffer): void
+  /** Gives `window` the keyboard's focus, as a window manager does
+   *  (SetInputFocus, reverting to the pointer's root). */
+  focus(window: number): void
   /** The process ids the X server itself knows for the client that created
    *  `window` (X-Resource's QueryClientIds with LocalClientPID): the server
    *  reads them from its local socket, so the client cannot set them. Empty
@@ -240,6 +243,10 @@ export async function connectX(display: string, cookie: Buffer | null, options: 
       const format = reply[1]
       const length = reply.readUInt32LE(16) * (format / 8)
       return { type, format, value: Buffer.from(reply.subarray(32, 32 + length)) }
+    },
+    focus: (window) => {
+      // SetInputFocus: revert-to PointerRoot, at CurrentTime.
+      send(42, 1, u32(window, 0))
     },
     sendEvent: (destination, event) => {
       if (event.length !== 32) throw new Error('x client: an event is 32 bytes')

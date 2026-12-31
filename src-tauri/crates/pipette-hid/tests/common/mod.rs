@@ -42,6 +42,8 @@ pub type ReadResult = Result<Vec<u8>, String>;
 pub struct MockHandle {
     pub writes: Mutex<Vec<Vec<u8>>>,
     pub reads: Mutex<VecDeque<ReadResult>>,
+    /// Reports already in the input: all a read that does not wait finds.
+    pub stale: Mutex<VecDeque<Vec<u8>>>,
     /// Returned when `reads` is empty.
     pub default_read: Mutex<Vec<u8>>,
     pub write_error: Mutex<Option<String>>,
@@ -66,6 +68,11 @@ impl HidHandle for MockHandle {
     }
 
     fn read_timeout(&self, buf: &mut [u8], timeout_ms: i32) -> Result<usize, HidError> {
+        if timeout_ms == 0 {
+            let bytes = self.stale.lock().unwrap().pop_front().unwrap_or_default();
+            buf[..bytes.len()].copy_from_slice(&bytes);
+            return Ok(bytes.len());
+        }
         self.read_calls.fetch_add(1, Ordering::SeqCst);
         self.read_timeouts.lock().unwrap().push(timeout_ms);
         if self.read_timeout_errors.load(Ordering::SeqCst) > 0 {

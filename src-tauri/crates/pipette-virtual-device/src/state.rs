@@ -3,7 +3,7 @@
 //!
 //! The unlock sequence mirrors vial-qmk's vial.c vial_unlock_poll(): the
 //! keyboard unlocks only after the combo has been held continuously for
-//! `unlock_counter_max` poll ticks spaced at least 100 ms apart.
+//! `unlock_counter_max` poll ticks spaced more than 100 ms apart.
 
 use crate::dataset::{
     COLS, KEYMAP_LEN, LAYERS, MACRO_BUFFER_SIZE, ROWS, SAMPLE_ALT_REPEAT_KEY, SAMPLE_COMBO,
@@ -16,6 +16,7 @@ use crate::dynamic_entries::{
 use crate::qmk_settings::QmkSettingsStore;
 
 pub const UNLOCK_COUNTER_MAX_DEFAULT: i32 = 50;
+/// A tick counts only when more than this has passed since the last.
 const UNLOCK_POLL_MIN_INTERVAL_MS: u64 = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,7 +131,7 @@ impl VirtualDeviceState {
         if !self.unlock_in_progress {
             return;
         }
-        let elapsed = now.checked_sub(self.unlock_timer).is_some_and(|d| d >= UNLOCK_POLL_MIN_INTERVAL_MS);
+        let elapsed = now.checked_sub(self.unlock_timer).is_some_and(|d| d > UNLOCK_POLL_MIN_INTERVAL_MS);
         if self.is_holding_unlock_combo() && elapsed {
             self.unlock_timer = now;
             self.unlock_counter -= 1;

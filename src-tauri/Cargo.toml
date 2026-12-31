@@ -19,14 +19,12 @@ tauri-build = { version = "=2.7.1", features = [] }
 [dependencies]
 # "tray-icon": the tray of src/lifecycle.rs.
 tauri = { version = "=2.12.1", features = ["tray-icon"] }
-# The quit sequence (src/shutdown.rs) times its phases on the Tokio runtime
-# Tauri already runs, and src/lifecycle.rs listens for SIGTERM / SIGINT.
-# The MCP bridge (src/mcp_bridge/) serves its local socket on it: "net",
-# "io-util", "sync" and "macros" (its `select!`).
-tokio = { version = "=1.53.3", features = ["rt", "time", "signal", "net", "io-util", "sync", "macros"] }
-# The MCP bridge's token (src/mcp_bridge/server.rs).
-getrandom = "=0.3.4"
+# The timeouts and blocking tasks of the Tokio runtime Tauri already runs;
+# src/lifecycle.rs listens for SIGTERM / SIGINT on it.
+tokio = { version = "=1.53.3", features = ["rt", "time", "signal", "sync"] }
 pipette-hid = { path = "crates/pipette-hid" }
+# The services the commands work on (src/app_services.rs).
+pipette-services = { path = "crates/pipette-services" }
 pipette-fs = { path = "crates/pipette-fs" }
 pipette-logger = { path = "crates/pipette-logger" }
 pipette-app-config = { path = "crates/pipette-app-config" }
@@ -44,20 +42,16 @@ pipette-net = { path = "crates/pipette-net" }
 pipette-hub = { path = "crates/pipette-hub" }
 # The Typing Test word lists and datasets (src/typing_dataset_commands.rs).
 pipette-typing-datasets = { path = "crates/pipette-typing-datasets" }
-# The typing analytics and the sync lock (src/analytics_commands.rs).
+# The typing analytics and the sync lock (src/analytics_commands/).
 pipette-typing-analytics = { path = "crates/pipette-typing-analytics" }
-# The application in focus that the recording tags its minutes with
-# (src/analytics_commands/record.rs).
-pipette-active-window = { path = "crates/pipette-active-window" }
 # The rows and filters of the analytics queries (src/analytics_commands/).
 pipette-typing-analytics-db = { path = "crates/pipette-typing-analytics-db" }
 # The sync's secrets and its Google sign-in (src/sync_commands.rs).
 pipette-secret-store = { path = "crates/pipette-secret-store" }
 pipette-google-auth = { path = "crates/pipette-google-auth" }
-# The Drive client, the parts every sync entry point runs before it
-# touches data (src/sync_commands/preflight.rs) and the account switch of
-# the sign-in and sign-out commands (src/sync_commands/auth.rs).
-pipette-drive = { path = "crates/pipette-drive" }
+# The parts every sync entry point runs before it touches data
+# (src/sync_commands/preflight.rs) and the account switch of the sign-in and
+# sign-out commands (src/sync_commands/auth.rs).
 pipette-sync = { path = "crates/pipette-sync" }
 pipette-sync-runtime = { path = "crates/pipette-sync-runtime" }
 # The sync password the page sends is zeroed once the command is done.
@@ -70,11 +64,9 @@ pipette-autostart = { path = "crates/pipette-autostart" }
 # The opacity and the aspect ratio of the window on Windows and macOS
 # (src/window_ops/native.rs).
 pipette-native = { path = "crates/pipette-native" }
-# The MCP bridge's wire format, shared with the sidecar (src/mcp_bridge/).
-pipette-mcp-wire = { path = "crates/pipette-mcp-wire" }
 log = "=0.4.34"
 serde = { workspace = true }
-# The pending marker of the quit sequence (src/shutdown.rs).
+# The JSON values the commands take and answer.
 serde_json = { workspace = true }
 # Keyboard definition decompression (src/definition.rs): LZMA-alone with
 # lzma-rs; XZ with xz4rust, whose decoder streams its output so the size
@@ -135,7 +127,13 @@ cairo-rs = { version = "0.18", features = ["png"], optional = true }
 # (src/dev_commands/sync_auth.rs). build.rs rejects the feature in the
 # release profile, so a bundled binary never has these commands, never reads
 # those variables, and does not link WebKitGTK's bindings or cairo.
-dev-tools = ["dep:webkit2gtk", "dep:cairo-rs", "pipette-net/url-override", "pipette-secret-store/dev-keystore"]
+dev-tools = [
+    "dep:webkit2gtk",
+    "dep:cairo-rs",
+    "pipette-net/url-override",
+    "pipette-secret-store/dev-keystore",
+    "pipette-services/dev-tools",
+]
 
 [dev-dependencies]
 # A scripted hardware keyboard behind the IPC contract tests' HID service
@@ -169,6 +167,7 @@ workspace = true
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.0.0"
@@ -188,6 +187,14 @@ lzma-rs = "=0.3.0"
 # release that accepts the rustix pinned by crates/pipette-fs.
 tempfile = "=3.23.0"
 
+# The published crate with two changes. A function, `last_key_code`: GPUI's
+# key events carry characters only, and the kana typing test judges by key
+# position. And X11 asks for XKB detectable auto repeat, so that a held key
+# sends no releases: telling them from real ones by their timing lets some
+# through. The timing rule stays for servers that refuse it.
+[patch.crates-io]
+gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
+
 [workspace.lints.rust]
 # Every crate takes these lints but crates/pipette-native, the one crate
 # with unsafe code (its own [lints] deny it outside its system modules).
@@ -196,12 +203,19 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 unwrap_used = "warn"
 
+# Rating a sync password looks up every part of it in long word lists.
+[profile.dev.package.pipette-password-strength]
+opt-level = 3
+
 # The sync format's PBKDF2 runs 600,000 iterations per key derivation, which
 # is slow when unoptimized. Generic code is instantiated in the crate that
 # calls it, so besides the crypto crates the crate that runs the PBKDF2
 # (pipette-sync-format) is optimized too. Optimizing only these crates keeps
 # dev builds fast.
 [profile.dev.package.pipette-sync-format]
+opt-level = 3
+# Its tests go through every 16-bit code under every protocol.
+[profile.dev.package.pipette-keycodes]
 opt-level = 3
 [profile.dev.package.pbkdf2]
 opt-level = 3

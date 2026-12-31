@@ -10,9 +10,11 @@ use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use pipette_entry_store::{
-    Entry, EntryStore, TOMBSTONE_TTL_MS, aside_path, has_set_aside_index, keep_differing_body,
-    migrate_body_filenames, set_aside_invalid_index, unlink_unreferenced_body_files,
+    Entry, EntryStore, TOMBSTONE_TTL_MS, aside_path, migrate_body_filenames, set_aside_invalid_index,
+    unlink_unreferenced_body_files,
 };
+#[cfg(unix)]
+use pipette_entry_store::{has_set_aside_index, keep_differing_body};
 use pipette_js_json::Value;
 
 const HOUR: Duration = Duration::from_secs(3600);

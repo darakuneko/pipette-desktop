@@ -1,0 +1,5 @@
+# A test that hangs ends by itself, instead of holding its CI job until the
+# job is cancelled: reported as slow after a minute, killed after five. The
+# longest test takes under a minute on the CI runners.
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 5 }

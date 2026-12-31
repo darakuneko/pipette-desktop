@@ -1,0 +1,29 @@
+{
+  "autoSync": false,
+  "theme": "pack:f8704bd1-f28e-4f19-a20c-cedde095ef06",
+  "currentKeyboardLayout": "qwerty",
+  "defaultKeyboardLayout": "qwerty",
+  "defaultAutoAdvance": true,
+  "defaultLayerPanelOpen": true,
+  "autoLockTime": 10,
+  "language": "pack:74ec80f3-a34c-45a0-baf1-7ac7ad6422a3",
+  "hubEnabled": false,
+  "defaultBasicViewType": "ansi",
+  "defaultSplitKeyMode": "split",
+  "defaultQuickSelect": false,
+  "maxKeymapHistory": 100,
+  "typingHeatmapWindowMin": 5,
+  "typingRecordingConsentAccepted": false,
+  "typingMonitorAppEnabled": true,
+  "zoomFactor": 100,
+  "autoLaunch": false,
+  "trayResident": false,
+  "startInTray": false,
+  "restoreLastSession": true,
+  "packsPulledOnce": false,
+  "lastDevice": {
+    "vendorId": 31353,
+    "productId": 61539,
+    "serialNumber": "vial:f64c2b3c:virtual"
+  }
+}

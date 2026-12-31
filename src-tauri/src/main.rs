@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tauri entry point: one window that loads the renderer build, the HID,
 // definition, app config and window commands its vialAPI shim calls, the
-// typing analytics, the tray of tray.rs, the quit handling of lifecycle.rs
+// services (app_services.rs), the tray of tray.rs, the quit handling of lifecycle.rs
 // and the window geometry of window_ops. Before any of that it settles the
 // userData directory (the 0.4 build's for a distributed build) and
 // refuses to start while the 0.4 build holds it; once no other instance
 // of this build runs, it locks the directory against the 0.4 build on
-// Windows, starts the log in the directory and loads the app config.
+// Windows, then takes it for this process (`owner.lock`, refusing to start
+// when another process holds it) and only then writes to it: it starts the
+// log in the directory and loads the app config.
 
 // Builds in the release profile (the ones that get bundled) must not open a
 // console next to the window on Windows. build.rs sets `release_profile`, from
@@ -18,13 +20,13 @@ mod analytics_commands;
 mod app_config;
 #[cfg(any(target_os = "macos", test))]
 mod app_menu;
+mod app_services;
 #[cfg(test)]
 mod capability_files;
 mod command_error;
 mod definition;
 mod dev_commands;
 mod dialog;
-mod e2e_run;
 mod events;
 mod file_commands;
 mod hid_commands;
@@ -38,7 +40,6 @@ mod navigation;
 mod notification_commands;
 mod refusal;
 mod shell;
-mod shutdown;
 mod store_commands;
 mod sync_commands;
 mod tray;
@@ -50,9 +51,11 @@ mod window_ops;
 mod window_state;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use pipette_hid::{HidService, VirtualDeviceMode};
+use pipette_services::e2e_run;
+use pipette_services::owner::{OwnerError, UserDataLock};
 use tauri::ipc::Invoke;
 use tauri::{Manager, Runtime};
 
@@ -336,6 +339,10 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
 /// app keeps on disk.
 pub struct UserDataDir(pub PathBuf);
 
+/// The lock `main` took on the userData directory, until the setup hands it
+/// to the services.
+struct LaunchLock(Mutex<Option<UserDataLock>>);
+
 /// Whether this is a distributed build (`pipette_fs::is_distributed_build`):
 /// a release build without the development tools, run from the executable a
 /// release ships. It decides the default userData directory and whether
@@ -417,32 +424,27 @@ fn main() {
         // Used from src/updater.rs only; no capability grants its commands.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            store_commands::sync_pending::manage(app.handle(), &app.state::<UserDataDir>().0);
             dev_commands::manage_dialogs(app.handle());
             dev_commands::manage_http(app.handle());
-            sync_commands::manage(app.handle(), &app.state::<UserDataDir>().0);
             dev_commands::manage_auth_browser(app.handle());
-            typing_dataset_commands::manage(app.handle(), &app.state::<UserDataDir>().0);
-            store_commands::keyboard_data::manage(app.handle(), &app.state::<UserDataDir>().0);
-            analytics_commands::manage(app.handle(), &app.state::<UserDataDir>().0);
-            sync_commands::preflight::manage(app.handle());
-            sync_commands::execute::manage(app.handle());
-            sync_commands::analytics_remote::manage(app.handle());
-            sync_commands::adopt_pending_at_startup(app.handle());
-            sync_commands::password_change::manage(app.handle());
-            sync_commands::reset::manage(app.handle());
-            sync_commands::triggers::start(app.handle());
-            analytics_commands::start(app.handle());
-            hub_commands::setup(app.handle());
+            let lock = app
+                .state::<LaunchLock>()
+                .0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take()
+                .ok_or("the userData lock is not held")?;
+            let services = app_services::manage(app.handle(), &app.state::<UserDataDir>().0, lock)?;
+            services.start();
             mcp_bridge::manage(app.handle(), &app.state::<UserDataDir>().0);
             tray::setup(app);
             #[cfg(target_os = "macos")]
             app_menu::install(app);
             main_window::open_main_window(app.handle(), &app.state::<app_config::AppConfig>())?;
             app_config::listen_for_changes(app.handle());
-            lifecycle::setup(app);
+            lifecycle::setup(app, &services);
             updater::manage(app.handle(), &app.state::<UserDataDir>().0);
-            hub_commands::setup::start_background(app.handle());
+            services.start_hub_background();
             Ok(())
         })
         .on_window_event(on_window_event);
@@ -450,7 +452,23 @@ fn main() {
     let built = builder.build(tauri::generate_context!());
     #[cfg(target_os = "windows")]
     lock_against_v04(&user_data);
-    start_log(&user_data);
+    let app = match start_on(&user_data, built) {
+        Ok(app) => app,
+        Err(err) => refusal::refuse(&refusal::data_folder_refused(&err)),
+    };
+    app.run(lifecycle::on_run_event);
+}
+
+/// What the launch does with the userData directory once `built`, the app, is
+/// built: takes the directory for this process, and only then starts the log,
+/// loads the app config and removes the 0.4 build's leftovers, so a refused
+/// launch has changed nothing there. Exits when the app failed to build.
+fn start_on<R: Runtime>(
+    user_data: &Path,
+    built: tauri::Result<tauri::App<R>>,
+) -> Result<tauri::App<R>, OwnerError> {
+    let lock = UserDataLock::take(user_data)?;
+    start_log(user_data);
     let app = match built {
         Ok(app) => app,
         Err(err) => {
@@ -461,20 +479,21 @@ fn main() {
     // Opened after `build` (a second launch never gets here) and before the
     // first line, so the log files follow the stored Debug Mode from the
     // start; the config's own errors at open reach stderr only.
-    let config: app_config::AppConfig = Arc::new(pipette_app_config::AppConfigStore::open(&user_data));
+    let config: app_config::AppConfig = Arc::new(pipette_app_config::AppConfigStore::open(user_data));
     app_config::apply_stored_debug_mode(app.handle(), &config);
     log::info!("Pipette starting");
-    spawn_v04_cleanup(user_data.clone());
+    spawn_v04_cleanup(user_data.to_path_buf());
     app.manage(Hid(Arc::new(HidService::new(VirtualDeviceMode::from_env()))));
-    app.manage(UserDataDir(user_data));
+    app.manage(UserDataDir(user_data.to_path_buf()));
+    app.manage(LaunchLock(Mutex::new(Some(lock))));
     app.manage(config);
     app.manage(ExternalOpener::system());
-    app.run(lifecycle::on_run_event);
+    Ok(app)
 }
 
 /// Removes what the 0.4 build left in `user_data` on a thread of its own, so
-/// the start does not wait on it. Runs after the Windows `lockfile` is held
-/// and the log has started.
+/// the start does not wait on it. Runs after the directory is this process's
+/// (and on Windows the 0.4 `lockfile` is held) and the log has started.
 fn spawn_v04_cleanup(user_data: PathBuf) {
     let spawned = std::thread::Builder::new().name("v04-leftovers".into()).spawn(move || {
         let removed = pipette_fs::remove_v04_leftovers(&user_data);
@@ -501,4 +520,51 @@ fn start_log(user_data: &Path) {
 /// The directory the log files are written to.
 pub(crate) fn log_dir(user_data: &Path) -> PathBuf {
     user_data.join("logs")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::time::Duration;
+
+    use super::*;
+
+    /// Every path under `dir`, with the bytes of the files that can be read.
+    fn contents(dir: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+        let mut found = BTreeMap::new();
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                found.extend(contents(&path));
+                found.insert(path, None);
+            } else {
+                let bytes = std::fs::read(&path).ok();
+                found.insert(path, bytes);
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn a_refused_start_leaves_the_directory_as_it_was() {
+        let user_data = tempfile::tempdir().unwrap();
+        // What a start writes to: a config without its defaults, the owner's
+        // log and a leftover of the 0.4 build.
+        for (path, text) in
+            [("config.json", "{}"), ("logs/pipette-0.log", "a line of the owner\n"), ("Cache/data", "0.4")]
+        {
+            let path = user_data.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let _owner = UserDataLock::take(user_data.path()).unwrap();
+        let before = contents(user_data.path());
+
+        let refused = start_on(user_data.path(), Ok(tauri::test::mock_app())).err();
+
+        // The removal of the leftovers runs on a thread of its own.
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(matches!(refused, Some(OwnerError::InUse { .. })), "{refused:?}");
+        assert_eq!(contents(user_data.path()), before);
+    }
 }

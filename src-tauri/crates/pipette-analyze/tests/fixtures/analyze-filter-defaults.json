@@ -1,0 +1,8 @@
+[
+{"module":"analyze-filter-defaults","fn":"toLocalMonth","tz":"America/New_York","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"},
+{"module":"analyze-filter-defaults","fn":"toLocalMonth","tz":"America/Santiago","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"},
+{"module":"analyze-filter-defaults","fn":"toLocalMonth","tz":"Asia/Tokyo","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"},
+{"module":"analyze-filter-defaults","fn":"toLocalMonth","tz":"Asia/Tokyo","protocol":6,"keyboard":{"vialProtocol":6,"layers":4,"macroCount":16,"tapDanceCount":4,"customKeycodes":null,"midi":"","supportedFeatures":{"$set":[]}},"args":[1773543600000],"result":"2026-03"},
+{"module":"analyze-filter-defaults","fn":"toLocalMonth","tz":"Australia/Lord_Howe","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"},
+{"module":"analyze-filter-defaults","fn":"toLocalMonth","tz":"UTC","protocol":6,"keyboard":null,"args":[1773543600000],"result":"2026-03"}
+]

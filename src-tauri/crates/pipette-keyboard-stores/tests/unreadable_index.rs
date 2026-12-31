@@ -12,12 +12,16 @@ use std::path::PathBuf;
 
 use common::{Harness, Node, recorded};
 use pipette_js_json::{JsString, Value};
+#[cfg(unix)]
 use pipette_keyboard_stores::{
-    FavoriteImport, FavoriteType, KeyLabelSave, TypingTextSave, TypingTextStore, delete_favorite,
-    delete_key_label, has_key_label_name, import_favorites, keyboard_meta_name_if_missing,
-    list_analyze_filters, list_favorites, list_key_labels, list_run_logs, list_snapshots,
-    list_stored_keyboards, read_favorites_for_export, rename_favorite, rename_snapshot, reorder_key_labels,
-    save_analyze_filter, save_favorite, save_key_label, save_run_log, save_snapshot, tombstone_keyboard_meta,
+    FavoriteImport, delete_favorite, has_key_label_name, import_favorites, read_favorites_for_export,
+    reorder_key_labels,
+};
+use pipette_keyboard_stores::{
+    FavoriteType, KeyLabelSave, TypingTextSave, TypingTextStore, delete_key_label,
+    keyboard_meta_name_if_missing, list_analyze_filters, list_favorites, list_key_labels, list_run_logs,
+    list_snapshots, list_stored_keyboards, rename_favorite, rename_snapshot, save_analyze_filter,
+    save_favorite, save_key_label, save_run_log, save_snapshot, tombstone_keyboard_meta,
 };
 
 const UID: &str = "kb-1";

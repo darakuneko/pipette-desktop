@@ -2,32 +2,26 @@
 //! The sync password change: the change, its
 //! status, resume, revert, abandon, the deletion of the files neither
 //! password opens, the Drive lock's status and release, and the list of
-//! the files the stored password does not open. The change of this machine
-//! is recovered once at startup, and the quit sequence stops a running one
-//! at its next batch (`quit_phase`). Neither password reaches the page.
+//! the files the stored password does not open. The services build it and
+//! recover the change of this machine once at startup
+//! (`pipette_services::sync::password_change`), and the services' quit stops
+//! a running one at its next batch. Neither password reaches the page.
 
 use std::sync::Arc;
 
 use pipette_sync::codec::EnvelopeCrypto;
-use pipette_sync::password::change::{
-    DeleteUndecryptableResult, PasswordChange, PasswordChangeDeps, PasswordChangeStatus,
-    PasswordChangeTuning, random_lock_id,
-};
+use pipette_sync::password::change::{DeleteUndecryptableResult, PasswordChange, PasswordChangeStatus};
 use pipette_sync::password::change_error::PasswordChangeError;
-use pipette_sync::password::lock::LockTiming;
 use pipette_sync::password::lock_release::PasswordChangeLockStatus;
 use pipette_sync::preflight::Preflight;
 use pipette_sync::scan::{UndecryptableFile, list_undecryptable_files};
-use pipette_typing_analytics::{DataOps, SyncRuntime};
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::State;
 use zeroize::Zeroizing;
 
-use super::SyncSecrets;
 use super::result::SyncOperationResult;
 use crate::command_error::CommandError;
-use crate::shutdown::QuitPhase;
 
 impl From<Result<(), PasswordChangeError>> for SyncOperationResult {
     fn from(result: Result<(), PasswordChangeError>) -> Self {
@@ -38,35 +32,17 @@ impl From<Result<(), PasswordChangeError>> for SyncOperationResult {
     }
 }
 
-/// Manages the password change on the preflight's Drive and starts the
-/// recovery of a change the last run left. Needs the sync's secrets, the
-/// preflight ([`super::preflight::manage`]) and the typing analytics (the
-/// machine hash) to be managed first.
-pub fn manage<R: Runtime>(app: &AppHandle<R>) {
-    let ops = Arc::clone(app.state::<Arc<DataOps>>().inner());
-    let change = PasswordChange::new(PasswordChangeDeps {
-        preflight: Arc::clone(app.state::<Arc<Preflight>>().inner()),
-        secrets: Arc::clone(&app.state::<SyncSecrets>().secrets),
-        codec: Arc::new(EnvelopeCrypto),
-        machine_hash: Arc::new(move || ops.analytics().machine_hash().map_err(|err| err.to_string())),
-        new_lock_id: Arc::new(random_lock_id),
-        lock_timing: LockTiming::default(),
-        tuning: PasswordChangeTuning::default(),
-    });
-    app.manage(Arc::clone(&change));
-    tauri::async_runtime::spawn(async move {
-        let recovery = change.recover_on_startup().await;
-        log::info!("[sync] password change recovery at startup: {recovery:?}");
-    });
-}
-
-/// [`manage`] for the tests: a fixed machine hash and lock id, and no
-/// recovery runs.
+/// Manages the password change of a test app: a fixed machine hash and lock
+/// id, and no recovery runs.
 #[cfg(test)]
-pub fn manage_for_tests<R: Runtime>(app: &AppHandle<R>) {
+pub fn manage_for_tests<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use pipette_sync::password::change::{PasswordChangeDeps, PasswordChangeTuning};
+    use pipette_sync::password::lock::LockTiming;
+    use tauri::Manager;
+
     let change = PasswordChange::new(PasswordChangeDeps {
         preflight: Arc::clone(app.state::<Arc<Preflight>>().inner()),
-        secrets: Arc::clone(&app.state::<SyncSecrets>().secrets),
+        secrets: Arc::clone(&app.state::<super::SyncSecrets>().secrets),
         codec: Arc::new(EnvelopeCrypto),
         machine_hash: Arc::new(|| Ok("machine".to_owned())),
         new_lock_id: Arc::new(|| "lock".to_owned()),
@@ -74,16 +50,6 @@ pub fn manage_for_tests<R: Runtime>(app: &AppHandle<R>) {
         tuning: PasswordChangeTuning::default(),
     });
     app.manage(change);
-}
-
-/// The quit sequence's `passwordChange` phase: marks the app as quitting,
-/// so a running change stops at its next batch with its state kept for the
-/// next launch, and waits for it to end. Ends at once when none runs.
-pub fn quit_phase(runtime: SyncRuntime, name: &'static str) -> QuitPhase {
-    QuitPhase::new(name, async move {
-        runtime.set_quitting();
-        runtime.password_change_ended().await;
-    })
 }
 
 /// Starts changing the sync password to `new_password`.
@@ -274,21 +240,5 @@ mod tests {
             json!({ "kind": "keysUnavailable", "reason": "invalidContent", "target": "new", "step": "locking", "startedAt": 5.0 })
         );
         assert_eq!(serde_json::to_value(PasswordChangeStatus::None).unwrap(), json!({ "kind": "none" }));
-    }
-
-    #[tokio::test]
-    async fn the_quit_phase_stops_a_running_change_and_waits_for_it() {
-        let runtime = SyncRuntime::new();
-        let run = runtime.try_start_password_change().unwrap();
-        let watcher = runtime.clone();
-        let ender = tokio::spawn(async move {
-            watcher.quitting().await;
-            drop(run);
-        });
-        quit_phase(runtime.clone(), "passwordChange").run.await;
-        assert!(runtime.is_quitting() && !runtime.password_change_running());
-        ender.await.unwrap();
-        // Without a change it ends at once.
-        quit_phase(SyncRuntime::new(), "passwordChange").run.await;
     }
 }

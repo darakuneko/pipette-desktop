@@ -10,7 +10,10 @@ mod preflight_harness;
 
 use std::fs;
 
-use execute_harness::{Options, PASSWORD, World};
+#[cfg(unix)]
+use execute_harness::PASSWORD;
+use execute_harness::{Options, World};
+#[cfg(unix)]
 use pipette_drive::canonical::Listing;
 use pipette_sync::execute::SyncExecuteResult;
 use pipette_sync::local_data::import_local_data;

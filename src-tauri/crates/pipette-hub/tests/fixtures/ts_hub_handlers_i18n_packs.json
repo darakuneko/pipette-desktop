@@ -1267,8 +1267,8 @@
               }
             },
             {
-              "status": 404,
-              "text": "Not Found"
+              "status": 500,
+              "text": "Internal Server Error"
             }
           ]
         }
@@ -1358,7 +1358,7 @@
           },
           "answer": {
             "success": false,
-            "error": "Hub i18n delete failed: 404 Not Found"
+            "error": "Hub i18n delete failed: 500 Internal Server Error"
           },
           "requests": [
             {

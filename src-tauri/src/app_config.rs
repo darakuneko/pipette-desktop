@@ -103,20 +103,18 @@ pub fn apply_stored_debug_mode<R: Runtime>(app: &AppHandle<R>, store: &AppConfig
 /// Reacts to the renderer's changes, and to Reset Local Data's clear of
 /// the config (`clear_and_notify` of pipette-app-config, which tells every
 /// key with a default): `zoomFactor` zooms every window,
-/// `trayResident` adds or removes the tray, `autoSync` starts or stops the
-/// polling and the flush (sync_commands/triggers.rs), `autoLaunch`
+/// `trayResident` adds or removes the tray, `autoLaunch`
 /// registers or unregisters the app to start at sign-in (pipette-autostart,
 /// which reaches the real entry only in a distributed build without
 /// `PIPETTE_USER_DATA_DIR`), `debugMode` starts or stops the log files
 /// ([`apply_debug_mode`]), `mcpEnabled` starts or stops the MCP bridge's
 /// socket (mcp_bridge). Then applies the stored `mcpEnabled` and
-/// `autoLaunch`.
+/// `autoLaunch`. The services follow `autoSync` themselves.
 ///
 /// The listener runs under the store lock, once per set in the order the
 /// sets were saved. The zoom, the tray and the sign-in changes are queued
 /// to the main thread without waiting for it, so the main thread applies
-/// them in that order and can read the store meanwhile without a deadlock;
-/// the sync keeps the value it is told and never reads the store from here.
+/// them in that order and can read the store meanwhile without a deadlock.
 /// Called from the setup on the main thread, so the launch's `autoLaunch`
 /// is applied before any change queued meanwhile, and reads the value
 /// those changes saved.
@@ -131,7 +129,6 @@ pub fn listen_for_changes(app: &AppHandle) {
             }
         }
         "trayResident" => crate::tray::set_tray_resident(&handle, value.is_truthy()),
-        "autoSync" => crate::sync_commands::triggers::on_auto_sync_changed(&handle, value.is_truthy()),
         "debugMode" => apply_debug_mode(&handle, value.is_truthy()),
         "autoLaunch" => queue_auto_launch(&handle, value.is_truthy()),
         "mcpEnabled" => crate::mcp_bridge::set_enabled(&handle, value.is_truthy()),

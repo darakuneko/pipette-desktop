@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Refusing to start while the 0.4 build runs on the same userData
-//! directory: the reason goes to stderr and into a native message box
+//! Refusing to start while the 0.4 build or another owner of the userData
+//! directory runs: the reason goes to stderr and into a native message box
 //! (English, as the app has no translations before the page loads), then
 //! the process exits with 1. Without a display the message box is skipped.
 
 use std::path::Path;
+
+use pipette_services::owner::OwnerError;
 
 /// The title of the message box.
 const TITLE: &str = "Pipette";
@@ -20,6 +22,19 @@ pub fn v04_running(dir: &Path, pid: Option<u32>, lock: &Path) -> String {
         dir.display(),
         lock.display()
     )
+}
+
+/// Why the app does not start: this process cannot have the data folder to
+/// itself (`pipette_services::owner`).
+pub fn data_folder_refused(err: &OwnerError) -> String {
+    match err {
+        OwnerError::InUse { dir } => format!(
+            "Pipette can't start because another Pipette is using the same data folder:\n{}\n\nIt may still \
+             be saving and closing. Try again in a moment.",
+            dir.display()
+        ),
+        OwnerError::Lock { .. } => format!("Pipette can't start: {err}"),
+    }
 }
 
 /// Why the app does not start: the lock file `lock` in the data folder could
@@ -73,6 +88,19 @@ fn show(message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_in_use_says_the_other_may_still_be_closing() {
+        let dir = std::env::temp_dir().join("pipette-desktop");
+        let message = data_folder_refused(&OwnerError::InUse { dir: dir.clone() });
+        assert!(message.contains(&format!("{}\n", dir.display())), "{message}");
+        assert!(message.contains("may still be saving and closing. Try again in a moment."), "{message}");
+
+        let lock = dir.join("owner.lock");
+        let failed = OwnerError::Lock { path: lock.clone(), source: std::io::Error::other("denied") };
+        let message = data_folder_refused(&failed);
+        assert!(message.contains(&lock.display().to_string()) && message.contains("denied"), "{message}");
+    }
 
     #[test]
     fn the_message_names_the_folder_the_process_and_the_lock_file() {

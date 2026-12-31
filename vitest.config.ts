@@ -28,6 +28,7 @@ export default defineConfig({
       'e2e-tauri/helpers/__tests__/**/*.test.ts',
       'e2e-tauri/doc-capture/__tests__/**/*.test.ts',
       'scripts/takeover-rehearsal/__tests__/**/*.test.ts',
+      'scripts/pe-imports/**/*.test.ts',
     ],
     setupFiles: ['src/renderer/__tests__/setup.ts'],
     // Retry timer/concurrency-sensitive tests up to 3 times before failing the suite.

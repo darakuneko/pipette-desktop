@@ -1,6 +1,7 @@
 name: Set up Rust for src-tauri
 description: >-
-  Installs the WebKitGTK and native build dependencies of the Tauri app, the
+  Installs the native build dependencies of the app (GPUI) and of the Tauri
+  app (WebKitGTK), the
   toolchain of src-tauri/rust-toolchain.toml, and the Cargo cache of
   src-tauri. Expects the repository to be checked out already.
 
@@ -29,13 +30,14 @@ runs:
   using: composite
   steps:
     # The libraries Tauri builds against on Linux, libudev for hidapi's
-    # hidraw backend (its linux-static-hidraw feature) and libdbus for
-    # keyring's Secret Service client.
+    # hidraw backend (its linux-static-hidraw feature), libdbus for keyring's
+    # Secret Service client, and for GPUI xkbcommon's X11 library and
+    # fontconfig.
     - name: Install the Linux build dependencies
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf libudev-dev libdbus-1-dev
+        sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf libudev-dev libdbus-1-dev libxkbcommon-x11-dev libfontconfig-dev
 
     - uses: ./.github/actions/install-rust-toolchain
 

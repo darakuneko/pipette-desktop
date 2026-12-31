@@ -143,6 +143,16 @@ fn decrements_the_counter_on_200ms_spaced_polls_while_the_combo_is_held() {
 }
 
 #[test]
+fn a_held_poll_exactly_100ms_after_the_last_decrement_does_not_count() {
+    let mut state = unlocking(5, 3);
+    state.unlock_poll_tick(100);
+    assert_eq!(state.unlock_counter, 5);
+    let mut state = unlocking(5, 3);
+    state.unlock_poll_tick(101);
+    assert_eq!(state.unlock_counter, 2);
+}
+
+#[test]
 fn resets_the_counter_to_max_when_a_held_poll_arrives_less_than_100ms_after_the_last_decrement() {
     // Already decremented from a prior qualifying tick.
     let mut state = unlocking(5, 3);

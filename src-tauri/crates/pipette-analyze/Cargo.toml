@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-analyze"
+description = "The calculations of the Analyze screens: what turns the typing analytics rows into series, ticks, rankings, stat cards, tooltips and CSV"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Formatters, local time buckets, WPM, benchmarks and saved test results.
+pipette-stats = { path = "../pipette-stats" }
+# The translated texts of the stat cards and tooltips.
+pipette-i18n = { path = "../pipette-i18n" }
+# Keycode numbers, groups and labels of a keymap snapshot.
+pipette-keycodes = { path = "../pipette-keycodes" }
+# Keys, positions and the finger / hand / row estimate.
+pipette-layout = { path = "../pipette-layout" }
+# The rows of the analytics queries.
+pipette-typing-analytics-db = { path = "../pipette-typing-analytics-db" }
+# The histogram estimates and duration totals the queries answer.
+pipette-typing-analytics = { path = "../pipette-typing-analytics" }
+# The CSV text.
+pipette-keyboard-data = { path = "../pipette-keyboard-data" }
+# The settings, filter snapshots and keymap snapshots as they are stored.
+pipette-js-json = { path = "../pipette-js-json" }
+# The ISO times of the CSV.
+pipette-time = { path = "../pipette-time" }
+# The maps whose order a result follows.
+indexmap = { version = "=2.14.2", features = ["serde"] }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

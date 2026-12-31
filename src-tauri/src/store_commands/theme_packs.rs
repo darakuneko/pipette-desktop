@@ -2,7 +2,7 @@
 //! The theme pack commands of the shim's `themePack*` members
 //! (src/tauri-shim/api/theme-packs.ts), on the theme pack store of
 //! crates/pipette-pack-stores (its context managed by
-//! store_commands/keyboard_data.rs).
+//! app_services.rs).
 //!
 //! Each command answers the handler's `{success, data | errorCode, error}`
 //! object as JSON text (store_commands/pack_commands.rs); the arguments are

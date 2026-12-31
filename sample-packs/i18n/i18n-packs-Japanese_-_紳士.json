@@ -1,5 +1,5 @@
 {
-  "version": "0.1.141",
+  "version": "0.1.146",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -67,7 +67,8 @@
     "loadPipetteFileDescription": "オフラインにてお直しいただけます。一部を除き、すべての機能が貴方様をお待ちしております。",
     "selectKeyboard": "保存された書物を選択",
     "fileCount": "{{count}} 冊",
-    "noSavedFiles": "保存された書物はございません"
+    "noSavedFiles": "保存された書物はございません",
+    "instanceNotResponding": "Pipette は既に起動しておりますが、応答がございません。一度終了なさってから、改めて起動していただけますでしょうか。"
   },
   "loading": {
     "protocol": "機材の言葉を解読中…",
@@ -111,6 +112,7 @@
       "comboSettings": "組手",
       "comboLabel": "組手",
       "qmkSettingsSaveFailed": "設定の保存に失敗いたしました。つながりをお確かめのうえ、今一度お試しください。",
+      "qmkSettingsUnknown": "読み取ることができませんでした",
       "previousLayers": "前の階層",
       "nextLayers": "次の階層",
       "layerN": "階層 {{n}}",
@@ -193,6 +195,7 @@
       "unlockWarning": "合言葉などの機密を呪文に含めてはなりませぬ。漏洩の恐れがございます。",
       "invalidMacroEntry": "第 {{index}} 番の呪文に乱れがございます",
       "textLayoutNote": "言葉は機材のファームウェアが持つ配列（多くは US）にて綴られます。OSの配列が異なる折には、一部の文字が異なって現れることがございます。",
+      "tooLarge": "マクロが機材の記憶領域に収まりきりません。何かを減らしていただければ保存できます。",
       "unshownContent": "このマクロには表示の叶わぬ記録がございます: {{bytes}}。そのまま保ちますので、取り除けるのは「清掃」のみでございます。"
     },
     "lighting": {
@@ -797,7 +800,10 @@
     "exporting": "送り出し中...",
     "importSuccess": "受け入れ完了いたしました",
     "uidMismatchConfirm": "この書物は別の機材のためのもののようですが…拝見してもよろしいですか？",
-    "macroTextConfirm": "次のマクロに、入力の叶わぬ文字が含まれております: {{macros}}。その文字を除いて拝読してもよろしいですか？"
+    "macroTextConfirm": "次のマクロに、入力の叶わぬ文字が含まれております: {{macros}}。その文字を除いて拝読してもよろしいですか？",
+    "skippedConfirm": "次の箇所はこのキーボードには書き込めませんので、現在の内容がそのまま残ります: {{places}}。それでも読み込みますか？",
+    "unknownProtocolConfirm": "ファイルにVialプロトコルの版の記載がないため、キーコードはこのキーボードの版として読み込みます。読み込んでもよろしいでしょうか？",
+    "jsonPartlyWritten": "{{error}}。失敗する前に書き込みを終えた項目: {{entries}}"
   },
   "statusBar": {
     "autoAdvance": "自動巡回",
@@ -815,6 +821,11 @@
       "error": "不具合",
       "partial": "一部不備"
     }
+  },
+  "titleBar": {
+    "minimize": "お畳みする",
+    "maximize": "お広げする",
+    "restore": "元の大きさにお戻しする"
   },
   "security": {
     "lock": "封印",
@@ -2001,6 +2012,7 @@
     "updating": "更新中...",
     "updateSuccess": "更新いたしました",
     "updateFailed": "更新に失敗いたしました",
+    "publicPostLeft": "公開の投稿は、依然として Pipette Hub に残っております。",
     "syncSuccess": "揃いました",
     "syncFailed": "揃えられませんでした",
     "removeFromHub": "抹消",

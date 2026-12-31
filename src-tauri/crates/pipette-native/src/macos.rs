@@ -21,11 +21,27 @@
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSScreen, NSView, NSWindow};
+use objc2_app_kit::{
+    NSApplication, NSEventType, NSFloatingWindowLevel, NSNormalWindowLevel, NSScreen, NSView, NSWindow,
+};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
 use crate::{Error, FrameSize, OuterFrame, frame_between};
+
+pub(crate) fn window_visibility(window: &impl HasWindowHandle) -> Result<Box<dyn Fn(bool) -> bool>, Error> {
+    // The closure holds the window, and stays on this thread.
+    let window = ns_window(window, main_thread()?)?;
+    Ok(Box::new(move |visible| {
+        if visible {
+            window.makeKeyAndOrderFront(None);
+        } else {
+            window.orderOut(None);
+        }
+        // AppKit reports no failure, and the window is held here.
+        true
+    }))
+}
 
 /// The NSWindow of `window`; `_main_thread` proves this runs on the main
 /// thread.
@@ -48,6 +64,24 @@ fn ns_window(
 
 fn main_thread() -> Result<MainThreadMarker, Error> {
     MainThreadMarker::new().ok_or(Error::WrongThread)
+}
+
+pub(crate) fn set_always_on_top(window: &impl HasWindowHandle, on: bool) -> Result<(), Error> {
+    let level = if on { NSFloatingWindowLevel } else { NSNormalWindowLevel };
+    ns_window(window, main_thread()?)?.setLevel(level);
+    Ok(())
+}
+
+/// The virtual key code of the key event the application is handling.
+pub(crate) fn last_key_code() -> Option<u32> {
+    let event = NSApplication::sharedApplication(MainThreadMarker::new()?).currentEvent()?;
+    // Only a key event has a key code; asking another one raises.
+    matches!(event.r#type(), NSEventType::KeyDown | NSEventType::KeyUp).then(|| u32::from(event.keyCode()))
+}
+
+pub(crate) fn show_about_panel() -> Result<(), Error> {
+    NSApplication::sharedApplication(main_thread()?).orderFrontStandardAboutPanel(None);
+    Ok(())
 }
 
 pub(crate) fn set_opacity(window: &impl HasWindowHandle, opacity: f64) -> Result<(), Error> {

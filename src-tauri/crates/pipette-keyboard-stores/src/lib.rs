@@ -36,6 +36,7 @@ mod coded_error;
 mod entry_files;
 mod entry_index;
 mod favorites;
+mod hub_links;
 mod key_labels;
 mod keyboard_index;
 mod keyboard_meta;
@@ -67,6 +68,7 @@ pub use favorites::{
     list_favorites, load_favorite, read_favorites_for_export, rename_favorite, save_favorite,
     set_favorite_hub_post_id, set_favorite_hub_private,
 };
+pub use hub_links::linked_hub_posts;
 pub use key_labels::{
     KEY_LABEL_SYNC_UNIT, KeyLabelError, KeyLabelErrorCode, KeyLabelExport, KeyLabelSave, QWERTY_ENTRY_ID,
     delete_key_label, export_key_label, get_key_label, has_key_label_name, import_key_label_files,

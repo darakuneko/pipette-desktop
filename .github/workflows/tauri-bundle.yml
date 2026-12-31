@@ -53,6 +53,10 @@ jobs:
       # Linux only.
       - uses: ./.github/actions/install-rust-toolchain
 
+      # The workspace's GPUI crates compile Metal shaders.
+      - uses: ./.github/actions/metal-toolchain
+        if: runner.os == 'macOS'
+
       # Clippy checks rather than builds, so it gains little from a cache
       # of its own; it reads the test job's (the build scripts and the
       # procedural macros) and saves nothing. Never on a tag (a run by hand
@@ -102,6 +106,10 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - uses: ./.github/actions/install-rust-toolchain
+
+      # The workspace's GPUI crates compile Metal shaders.
+      - uses: ./.github/actions/metal-toolchain
+        if: runner.os == 'macOS'
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}

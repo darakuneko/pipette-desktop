@@ -1,5 +1,5 @@
 {
-  "version": "0.1.141",
+  "version": "0.1.146",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -67,7 +67,8 @@
     "loadPipetteFileDescription": ".pipetteファイルをオフラインで編集できます。ライティングとマトリクステスター以外の全機能が利用可能です。",
     "selectKeyboard": "ローカル保存ファイルを選択",
     "fileCount": "{{count}} 件",
-    "noSavedFiles": "保存ファイルなし"
+    "noSavedFiles": "保存ファイルなし",
+    "instanceNotResponding": "Pipette はすでに起動していますが、応答がありません。終了してから、もう一度起動してください。"
   },
   "loading": {
     "protocol": "デバイス情報を読み取り中",
@@ -111,6 +112,7 @@
       "comboSettings": "Combo 設定",
       "comboLabel": "Combo",
       "qmkSettingsSaveFailed": "設定の保存に失敗しました。接続を確認して再度お試しください。",
+      "qmkSettingsUnknown": "読み取れませんでした",
       "previousLayers": "前のレイヤー",
       "nextLayers": "次のレイヤー",
       "layerN": "Layer {{n}}",
@@ -193,6 +195,7 @@
       "unlockWarning": "パスワードや機密情報をマクロに保存しないでください。再生・共有される可能性があります。",
       "invalidMacroEntry": "インデックス{{index}}のマクロが無効です",
       "textLayoutNote": "テキストはファームウェアのキーボード配列（通常は US）で入力されます。OS の配列が異なる場合、一部の文字が違って出力されることがあります。",
+      "tooLarge": "マクロがキーボードのマクロメモリに収まりません。何かを削ると保存できます。",
       "unshownContent": "このマクロには表示できないデータがあります: {{bytes}}。そのまま保持され、「クリア」でのみ削除されます。"
     },
     "lighting": {
@@ -797,7 +800,10 @@
     "exporting": "エクスポート中...",
     "importSuccess": "インポート完了",
     "uidMismatchConfirm": "このレイアウトファイルは別のキーボード用に作成されました。読み込みますか？",
-    "macroTextConfirm": "次のマクロに、マクロでは入力できない文字があります: {{macros}}。その文字を除いて読み込みますか？"
+    "macroTextConfirm": "次のマクロに、マクロでは入力できない文字があります: {{macros}}。その文字を除いて読み込みますか？",
+    "skippedConfirm": "ファイルの次の部分はこのキーボードに書き込めないため、キーボードの値がそのまま残ります: {{places}}。読み込みますか？",
+    "unknownProtocolConfirm": "ファイルにVialプロトコルの版がないため、キーコードはこのキーボードの版として読み込みます。読み込みますか？",
+    "jsonPartlyWritten": "{{error}}。失敗する前に書き込んだ項目: {{entries}}"
   },
   "statusBar": {
     "autoAdvance": "自動移動",
@@ -815,6 +821,11 @@
       "error": "エラー",
       "partial": "一部失敗"
     }
+  },
+  "titleBar": {
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "元に戻す"
   },
   "security": {
     "lock": "ロック",
@@ -2011,6 +2022,7 @@
     "updating": "更新中...",
     "updateSuccess": "更新しました",
     "updateFailed": "更新に失敗しました",
+    "publicPostLeft": "公開の投稿は Pipette Hub に残っています。",
     "syncSuccess": "同期しました",
     "syncFailed": "同期に失敗しました",
     "removeFromHub": "削除",
