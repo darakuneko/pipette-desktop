@@ -40,7 +40,7 @@ use crate::picker::entries::EntryKind;
 use crate::picker::{Field, FieldEditor, FieldEditorEvent, FieldEditorProps};
 use crate::theme::ActivePalette as _;
 
-mod props;
+pub(in crate::editors) mod props;
 mod settings;
 
 pub use props::{EntryDialogEvent, EntryDialogProps};

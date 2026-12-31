@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The entry dialogs over an empty window, for looking at them.
+//! The entry dialogs and the macro dialog over an empty window, for looking at
+//! them.
 //!
 //! `cargo run -p pipette-ui --example editors -- [--theme light|dark]
 //! [--scene <name>] [--zoom <percent>]`
@@ -20,10 +21,15 @@ use pipette_keycodes::{KeyboardContext, KeycodeTable};
 use pipette_layout::MatrixPos;
 use pipette_ui::app;
 use pipette_ui::assets::Assets;
+use pipette_ui::editors::json::model::Held;
+use pipette_ui::editors::json::{JsonDialog, JsonDialogProps};
+use pipette_ui::editors::macros::session::Place;
+use pipette_ui::editors::macros::{MacroDialog, MacroDialogProps};
 use pipette_ui::editors::model::Entry;
 use pipette_ui::editors::{EntryDialog, EntryDialogProps};
 use pipette_ui::keyboard::Slot;
 use pipette_ui::picker::PickerProps;
+use pipette_ui::picker::entries::EntryKind;
 use pipette_ui::theme::{self, ActivePalette as _, ColorScheme, ThemeSelection};
 use pipette_ui::zoom;
 use pipette_vial::{AltRepeatKeyEntry, ComboEntry, KeyOverrideEntry, TapDanceEntry};
@@ -32,15 +38,25 @@ use pipette_vial::{AltRepeatKeyEntry, ComboEntry, KeyOverrideEntry, TapDanceEntr
 /// screenshot script.
 const SIZE: (f32, f32) = (1440., 1024.);
 
+enum Dialog {
+    Entry(Entity<EntryDialog>),
+    Macro(Entity<MacroDialog>),
+    Json(Entity<JsonDialog>),
+}
+
 struct Example {
-    dialog: Entity<EntryDialog>,
-    /// The scene selects the first field.
-    field: bool,
+    dialog: Dialog,
+    scene: String,
 }
 
 impl Render for Example {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(cx.palette().surface).child(self.dialog.clone())
+        let dialog = match &self.dialog {
+            Dialog::Entry(dialog) => dialog.clone().into_any_element(),
+            Dialog::Macro(dialog) => dialog.clone().into_any_element(),
+            Dialog::Json(dialog) => dialog.clone().into_any_element(),
+        };
+        div().size_full().bg(cx.palette().surface).child(dialog)
     }
 }
 
@@ -94,13 +110,36 @@ fn entry(scene: &str, table: &KeycodeTable) -> Entry {
     }
 }
 
-/// Selects the first field, as a click on it does.
-fn select_field(example: &Entity<Example>, window: &mut Window, cx: &mut App) {
-    let fields = example.read(cx).dialog.read(cx).fields().clone();
-    let Some(field) = fields.read(cx).field(0).cloned() else { return };
-    let key = field.read(cx).key().clone();
-    let Some(bounds) = key.read(cx).key_bounds(Slot::Key(MatrixPos::new(0, 0))) else { return };
-    let position = bounds.center();
+/// Brings the scene to the state its screenshot shows.
+fn act(example: &Entity<Example>, window: &mut Window, cx: &mut App) {
+    let scene = example.read(cx).scene.clone();
+    let field = match &example.read(cx).dialog {
+        Dialog::Entry(dialog) if scene.ends_with("-field") => {
+            dialog.read(cx).fields().read(cx).field(0).cloned()
+        }
+        Dialog::Macro(dialog) if scene == "macro-edit" => {
+            dialog.read(cx).field(Place { action: 0, key: 0 }).cloned()
+        }
+        _ => None,
+    };
+    if let Some(field) = field {
+        let key = field.read(cx).key().clone();
+        if let Some(bounds) = key.read(cx).key_bounds(Slot::Key(MatrixPos::new(0, 0))) {
+            click(bounds.center(), window, cx);
+        }
+    }
+    let button = match scene.as_str() {
+        "macro-record" => Some("macro-record"),
+        "macro-text" => Some("macro-text-editor-btn"),
+        _ => None,
+    };
+    if let Some(button) = button {
+        window.draw(cx).clear(cx);
+        gpui_kit::test::TestWindowExt::click(window, button, cx);
+    }
+}
+
+fn click(position: gpui_kit::Point<gpui_kit::Pixels>, window: &mut Window, cx: &mut App) {
     let (button, modifiers) = (MouseButton::Left, Modifiers::default());
     let moved = MouseMoveEvent { position, pressed_button: None, modifiers };
     window.dispatch_event(moved.to_platform_input(), cx);
@@ -109,6 +148,26 @@ fn select_field(example: &Entity<Example>, window: &mut Window, cx: &mut App) {
     window.dispatch_event(down.to_platform_input(), cx);
     let up = MouseUpEvent { button, position, modifiers, click_count: 1 };
     window.dispatch_event(up.to_platform_input(), cx);
+}
+
+/// A tap, a text and a delay.
+fn macro_props(table: Arc<KeycodeTable>, favorites: gpui_kit::AnyView) -> MacroDialogProps {
+    let buffer = [1., 1., 4., b'h'.into(), b'i'.into(), 1., 4., 101., 1., 0., 0.];
+    MacroDialogProps {
+        session: 1,
+        index: 0,
+        count: 16,
+        buffer_size: 900,
+        vial_protocol: 6,
+        buffer: Arc::from(buffer),
+        picker: PickerProps::new(table),
+        layers: 4,
+        quick_select: false,
+        auto_advance: false,
+        unlocked: true,
+        dummy: false,
+        favorites: Some(favorites),
+    }
 }
 
 fn main() {
@@ -143,6 +202,26 @@ fn main() {
         };
         let opened = app::open_window(options, cx, move |window, cx| {
             let table = table();
+            // Keeps the room of the favorites column.
+            let favorites: gpui_kit::AnyView = cx.new(|_| gpui_kit::EmptyView).into();
+            if scene == "json" {
+                let held = Held::Entries(vec![entry("tapdance", &table); 8]);
+                let props = JsonDialogProps {
+                    session: 1,
+                    kind: EntryKind::TapDance,
+                    held,
+                    table,
+                    vial_protocol: 6,
+                    unlocked: true,
+                };
+                let dialog = Dialog::Json(cx.new(|cx| JsonDialog::new(props, window, cx)));
+                return cx.new(|_| Example { dialog, scene });
+            }
+            if scene.starts_with("macro") {
+                let props = macro_props(table, favorites);
+                let dialog = Dialog::Macro(cx.new(|cx| MacroDialog::new(props, window, cx)));
+                return cx.new(|_| Example { dialog, scene });
+            }
             let props = EntryDialogProps {
                 session: 1,
                 index: 0,
@@ -151,11 +230,10 @@ fn main() {
                 quick_select: false,
                 unlocked: true,
                 dummy: false,
-                // Keeps the room of the favorites column.
-                favorites: Some(cx.new(|_| gpui_kit::EmptyView).into()),
+                favorites: Some(favorites),
             };
             let dialog = cx.new(|cx| EntryDialog::new(props, window, cx));
-            cx.new(|_| Example { dialog, field: scene.ends_with("-field") })
+            cx.new(|_| Example { dialog: Dialog::Entry(dialog), scene })
         });
         cx.spawn(async move |cx| {
             let (window, example) = opened.await?;
@@ -163,9 +241,7 @@ fn main() {
             cx.background_executor().timer(Duration::from_millis(500)).await;
             window.update(cx, |_, window, cx| {
                 window.draw(cx).clear(cx);
-                if example.read(cx).field {
-                    select_field(&example, window, cx);
-                }
+                act(&example, window, cx);
             })?;
             // A frame presented before the window was on screen is lost, and
             // nothing asks for it again: present a few more.

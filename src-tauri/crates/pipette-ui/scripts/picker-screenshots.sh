@@ -106,3 +106,7 @@ for theme in light dark; do
   done
 done
 shot "dialog-combo-field-light" --theme light --scene combo-field
+for scene in macro macro-edit macro-record macro-text json; do
+  shot "dialog-$scene-light" --theme light --scene "$scene"
+done
+shot "dialog-macro-dark" --theme dark --scene macro

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.141",
+  "version": "0.1.142",
   "name": "Japanese",
   "common": {
     "save": "保存",
@@ -67,7 +67,8 @@
     "loadPipetteFileDescription": ".pipetteファイルをオフラインで編集できます。ライティングとマトリクステスター以外の全機能が利用可能です。",
     "selectKeyboard": "ローカル保存ファイルを選択",
     "fileCount": "{{count}} 件",
-    "noSavedFiles": "保存ファイルなし"
+    "noSavedFiles": "保存ファイルなし",
+    "instanceNotResponding": "Pipette はすでに起動していますが、応答がありません。終了してから、もう一度起動してください。"
   },
   "loading": {
     "protocol": "デバイス情報を読み取り中",
@@ -192,7 +193,9 @@
       "unlockClickAgain": "アンロック後、もう一度マクロキーをクリックしてエディタを開いてください",
       "unlockWarning": "パスワードや機密情報をマクロに保存しないでください。再生・共有される可能性があります。",
       "invalidMacroEntry": "インデックス{{index}}のマクロが無効です",
-      "textLayoutNote": "テキストはファームウェアのキーボード配列（通常は US）で入力されます。OS の配列が異なる場合、一部の文字が違って出力されることがあります。"
+      "textLayoutNote": "テキストはファームウェアのキーボード配列（通常は US）で入力されます。OS の配列が異なる場合、一部の文字が違って出力されることがあります。",
+      "tooLarge": "マクロがキーボードのマクロメモリに収まりません。何かを削ると保存できます。",
+      "unshownContent": "このマクロには表示できないデータがあります: {{bytes}}。そのまま保持され、「クリア」でのみ削除されます。"
     },
     "lighting": {
       "title": "Lighting",

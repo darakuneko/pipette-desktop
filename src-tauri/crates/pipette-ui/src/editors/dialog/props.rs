@@ -57,7 +57,7 @@ pub(super) fn title_key(kind: EntryKind) -> &'static str {
 
 /// The picker of a dialog: the keycodes to choose from and nothing that acts
 /// on the keymap.
-pub(super) fn dialog_picker(picker: &PickerProps) -> PickerProps {
+pub(in crate::editors) fn dialog_picker(picker: &PickerProps) -> PickerProps {
     let mut props = picker.clone();
     props.view_selectable = false;
     props.show_hint = false;

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.141",
+  "version": "0.1.142",
   "name": "Japanese - 京言葉",
   "common": {
     "save": "保存しますえ",
@@ -67,7 +67,8 @@
     "loadPipetteFileDescription": ".pipetteファイルをオフラインで編集できますえ。ライティングとマトリクステスター以外は全部使えますえ。",
     "selectKeyboard": "ローカル保存ファイルを選んでおくれやす",
     "fileCount": "{{count}} 件どすえ",
-    "noSavedFiles": "保存したもんがおへんなぁ"
+    "noSavedFiles": "保存したもんがおへんなぁ",
+    "instanceNotResponding": "Pipette はもう起きてはるのに、お返事がありまへん。いっぺん終いにして、もういっぺん起こしておくれやす。"
   },
   "loading": {
     "protocol": "デバイス情報を読み取ってますえ",
@@ -192,7 +193,9 @@
       "unlockClickAgain": "アンロックしはったら、もういっぺんクリックして開いておくれやす",
       "unlockWarning": "パスワードや大事なもんはマクロに入れんといておくれやす。漏れるかもしれまへんえ。",
       "invalidMacroEntry": "インデックス{{index}}のマクロがちゃいますえ",
-      "textLayoutNote": "テキストはファームウェアの配列（たいていはUS）で打たれますえ。OSの配列がちゃうと、別の文字が出ることがありますよって、気ぃつけておくれやす。"
+      "textLayoutNote": "テキストはファームウェアの配列（たいていはUS）で打たれますえ。OSの配列がちゃうと、別の文字が出ることがありますよって、気ぃつけておくれやす。",
+      "tooLarge": "マクロがキーボードのマクロメモリに収まりまへん。どれか減らしてもろたら保存できますえ。",
+      "unshownContent": "このマクロには、お見せできへんデータがありますえ: {{bytes}}。そのまま置いときますよって、消せるのは「全部消しますえ」だけどす。"
     },
     "lighting": {
       "title": "Lighting",

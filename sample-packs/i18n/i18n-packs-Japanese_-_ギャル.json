@@ -1,5 +1,5 @@
 {
-  "version": "0.1.141",
+  "version": "0.1.142",
   "name": "Japanese - ギャル",
   "common": {
     "save": "保存☆",
@@ -67,7 +67,8 @@
     "loadPipetteFileDescription": ".pipetteファイルをオフラインで編集できちゃう☆ライティングとテスター以外は全部いけるっしょ！",
     "selectKeyboard": "ローカル保存ファイルを選んで♡",
     "fileCount": "{{count}} 件☆",
-    "noSavedFiles": "保存したのないっぽみ"
+    "noSavedFiles": "保存したのないっぽみ",
+    "instanceNotResponding": "Pipette もう起動してるのに返事ないんだけど！いったん終了して、もっかい起動して☆"
   },
   "loading": {
     "protocol": "デバイス情報チェケらなう☆",
@@ -192,7 +193,9 @@
       "unlockClickAgain": "アンロックしたらもう一回クリックして開いてね♡",
       "unlockWarning": "パスワードとか大事なのは入れちゃダメっしょ！漏れるワンチャンあるから☆",
       "invalidMacroEntry": "インデックス{{index}}のマクロ、バグってるっぽい？",
-      "textLayoutNote": "テキストはファームの配列（だいたいUS）で打たれるっしょ！OSの配列が違うと、一部の文字がズレて出ちゃうかも☆"
+      "textLayoutNote": "テキストはファームの配列（だいたいUS）で打たれるっしょ！OSの配列が違うと、一部の文字がズレて出ちゃうかも☆",
+      "tooLarge": "マクロがキーボードのマクロメモリに入りきらないんだけど！どれか削ったら保存できるっしょ☆",
+      "unshownContent": "このマクロ、表示できないデータが入ってるっぽい: {{bytes}}。そのままキープするし、消せるのは「全消しっしょ！」だけだかんね☆"
     },
     "lighting": {
       "title": "Lighting☆",

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.141",
+  "version": "0.1.142",
   "name": "Japanese - 紳士",
   "common": {
     "save": "保存を承る",
@@ -67,7 +67,8 @@
     "loadPipetteFileDescription": "オフラインにてお直しいただけます。一部を除き、すべての機能が貴方様をお待ちしております。",
     "selectKeyboard": "保存された書物を選択",
     "fileCount": "{{count}} 冊",
-    "noSavedFiles": "保存された書物はございません"
+    "noSavedFiles": "保存された書物はございません",
+    "instanceNotResponding": "Pipette は既に起動しておりますが、応答がございません。一度終了なさってから、改めて起動していただけますでしょうか。"
   },
   "loading": {
     "protocol": "機材の言葉を解読中…",
@@ -192,7 +193,9 @@
       "unlockClickAgain": "封印を解いた後、再び鍵を叩いて筆記帳をお開きください",
       "unlockWarning": "合言葉などの機密を呪文に含めてはなりませぬ。漏洩の恐れがございます。",
       "invalidMacroEntry": "第 {{index}} 番の呪文に乱れがございます",
-      "textLayoutNote": "言葉は機材のファームウェアが持つ配列（多くは US）にて綴られます。OSの配列が異なる折には、一部の文字が異なって現れることがございます。"
+      "textLayoutNote": "言葉は機材のファームウェアが持つ配列（多くは US）にて綴られます。OSの配列が異なる折には、一部の文字が異なって現れることがございます。",
+      "tooLarge": "マクロが機材の記憶領域に収まりきりません。何かを減らしていただければ保存できます。",
+      "unshownContent": "このマクロには表示の叶わぬ記録がございます: {{bytes}}。そのまま保ちますので、取り除けるのは「清掃」のみでございます。"
     },
     "lighting": {
       "title": "灯火 (Lighting)",
