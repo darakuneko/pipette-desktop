@@ -203,6 +203,10 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 unwrap_used = "warn"
 
+# Rating a sync password looks up every part of it in long word lists.
+[profile.dev.package.pipette-password-strength]
+opt-level = 3
+
 # The sync format's PBKDF2 runs 600,000 iterations per key derivation, which
 # is slow when unoptimized. Generic code is instantiated in the crate that
 # calls it, so besides the crypto crates the crate that runs the PBKDF2

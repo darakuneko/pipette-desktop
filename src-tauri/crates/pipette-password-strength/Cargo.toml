@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-password-strength"
+description = "How strong a sync password is, rated as the app's checker (zxcvbn-ts) rates it, with its word lists"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The keyboard graphs (data/adjacency-graphs.json), whose order matters.
+pipette-js-json = { path = "../pipette-js-json" }
+# The word lists are kept compressed (data/dictionaries.zz).
+miniz_oxide = { version = "=0.8.9", features = ["with-alloc"] }
+
+[dev-dependencies]
+serde_json = "=1.0.154"
+
+[lints]
+workspace = true

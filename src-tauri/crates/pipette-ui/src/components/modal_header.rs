@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, ElementId, FocusHandle, FontWeight, IntoElement, ParentElement as _, RenderOnce, SharedString,
     Styled as _, Window, div,
@@ -33,6 +34,7 @@ pub struct ModalHeader {
     close_id: ElementId,
     close_focus: Option<FocusHandle>,
     style: ModalHeaderStyle,
+    closable: bool,
     on_close: CloseHandler,
 }
 
@@ -47,12 +49,19 @@ impl ModalHeader {
             close_id: close_id.into(),
             close_focus: None,
             style: ModalHeaderStyle::default(),
+            closable: true,
             on_close: Rc::new(on_close),
         }
     }
 
     pub fn style(mut self, style: ModalHeaderStyle) -> Self {
         self.style = style;
+        self
+    }
+
+    /// Leaves the close button out, while the modal must stay open.
+    pub fn closable(mut self, closable: bool) -> Self {
+        self.closable = closable;
         self
     }
 
@@ -90,6 +99,6 @@ impl RenderOnce for ModalHeader {
                 .mb(space(4.))
                 .child(title.text_size(TEXT_LG).line_height(LINE_LG).font_weight(FontWeight::SEMIBOLD)),
         }
-        .child(close)
+        .when(self.closable, |row| row.child(close))
     }
 }

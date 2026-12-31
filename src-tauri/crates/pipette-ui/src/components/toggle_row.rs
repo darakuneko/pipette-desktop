@@ -6,7 +6,8 @@ use std::rc::Rc;
 
 use gpui_kit::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Styled as _, TestSupportExt as _, Window, div,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
+    Window, div,
 };
 
 use super::{RemStyled as _, Toggle, Tooltip, child_id};
@@ -22,6 +23,7 @@ pub struct ToggleRow {
     on: bool,
     description: Option<SharedString>,
     detail: Option<SharedString>,
+    detail_is_error: bool,
     secondary: bool,
     hint: Option<SharedString>,
     disabled: bool,
@@ -37,6 +39,7 @@ impl ToggleRow {
             on,
             description: None,
             detail: None,
+            detail_is_error: false,
             secondary: false,
             hint: None,
             disabled: false,
@@ -55,6 +58,14 @@ impl ToggleRow {
     /// Another muted line, such as a path, under the description.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
+        self
+    }
+
+    /// A line under the description telling what went wrong, in the danger
+    /// colour.
+    pub fn error_detail(mut self, detail: impl Into<SharedString>) -> Self {
+        self.detail = Some(detail.into());
+        self.detail_is_error = true;
         self
     }
 
@@ -102,7 +113,15 @@ impl RenderOnce for ToggleRow {
                     .child(self.label.clone()),
             )
             .children(self.description.map(muted))
-            .children(self.detail.map(muted));
+            .children(self.detail.map(|detail| {
+                let color = if self.detail_is_error { palette.danger } else { palette.content_muted };
+                muted(detail.clone())
+                    .id(child_id(&self.id, "detail"))
+                    .role(Role::Label)
+                    .aria_label(detail)
+                    .test_support()
+                    .text_color(color)
+            }));
 
         let mut toggle =
             Toggle::new(child_id(&self.id, "toggle"), self.label, self.on).disabled(self.disabled);

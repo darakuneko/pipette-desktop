@@ -30,13 +30,16 @@
 pub mod app;
 pub mod assets;
 pub mod components;
+pub mod data;
 pub mod data_dir;
 pub mod editors;
 pub mod i18n;
 pub mod keyboard;
 pub mod metrics;
 pub mod picker;
+mod rows;
 pub mod screens;
+pub mod settings;
 pub mod shell;
 pub mod state;
 pub mod theme;

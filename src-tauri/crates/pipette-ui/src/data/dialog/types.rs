@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! What the window is given, what it asks and how it is answered.
+
+use super::super::model::{CloudTarget, Keyboard, NavPath, Scan};
+use crate::picker::entries::EntryKind;
+
+/// What the app offers of the window's actions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Features {
+    /// Writing a save as a PDF.
+    pub pdf_export: bool,
+}
+
+/// A saved favorite as it is listed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FavoriteRow {
+    pub id: String,
+    pub label: String,
+    /// When it was saved, as `formatDate` writes it.
+    pub date: String,
+}
+
+/// A keyboard's save as it is listed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SaveRow {
+    pub id: String,
+    pub label: String,
+    pub date: String,
+    /// The save's `.vil` format; 2 can be written to files.
+    pub version: Option<u32>,
+}
+
+/// A file in the Trash.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrashRow {
+    pub id: String,
+    /// Its sync unit, or its name when it has none.
+    pub label: String,
+    /// When it was changed last and when it goes, as `formatDateTime` writes
+    /// them.
+    pub updated: String,
+    pub expires: String,
+    /// This computer's own typing days can only be deleted.
+    pub restorable: bool,
+}
+
+/// What the open page shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Content {
+    #[default]
+    None,
+    Favorites {
+        kind: EntryKind,
+        entries: Vec<FavoriteRow>,
+    },
+    /// A keyboard's saves; `None` while they are read.
+    Saves {
+        uid: String,
+        entries: Option<Vec<SaveRow>>,
+    },
+    /// `entries` is `None` until a listing succeeded; `error` is the last
+    /// listing's failure.
+    Trash {
+        entries: Option<Vec<TrashRow>>,
+        error: Option<String>,
+    },
+}
+
+/// What the window shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DataProps {
+    pub stored: Vec<Keyboard>,
+    /// Signed in, with a readable password.
+    pub sync_enabled: bool,
+    pub scanning: bool,
+    pub scan: Option<Scan>,
+    /// The keyboard being downloaded.
+    pub downloading: Option<String>,
+    /// Why keyboards could not be downloaded, as `(uid, message)`.
+    pub download_errors: Vec<(String, String)>,
+    pub content: Content,
+    pub features: Features,
+}
+
+/// A file a save can be written to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveFormat {
+    Vil,
+    KeymapC,
+    Pdf,
+}
+
+/// Something to do with the stores and services.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DataRequest {
+    RenameFavorite {
+        kind: EntryKind,
+        id: String,
+        label: String,
+    },
+    DeleteFavorite {
+        kind: EntryKind,
+        id: String,
+    },
+    ExportFavorite {
+        kind: EntryKind,
+        id: String,
+    },
+    ExportFavorites(EntryKind),
+    ImportFavorites(EntryKind),
+    DeleteSave {
+        uid: String,
+        id: String,
+    },
+    ExportSave {
+        uid: String,
+        id: String,
+        format: SaveFormat,
+    },
+    /// Everything of a keyboard, its synced data included.
+    DeleteKeyboard(String),
+    /// The data on Drive of one kind.
+    ResetCloud(CloudTarget),
+    DeleteCloudFile(String),
+    RestoreTrash(String),
+    DeleteTrash(String),
+    ImportData,
+    ExportData,
+    ResetAppSettings,
+}
+
+/// What the window asks of its owner.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DataEvent {
+    Close,
+    ScanSync,
+    /// A page was opened: give its content.
+    Open(NavPath),
+    DownloadKeyboard(String),
+    /// Answered with [`DataDialog::answer`] under `number`.
+    Request {
+        number: u64,
+        request: DataRequest,
+    },
+}
+
+/// How a [`DataRequest`] ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DataAnswer {
+    /// The failure's message, a text key or the service's words.
+    Done(Result<(), Option<String>>),
+    /// The favorites imported and skipped; `None` when no file was picked. A
+    /// failed import is one that imported nothing.
+    Imported(Option<(usize, usize)>),
+    /// The import of the app's data; `None` when no file was picked.
+    DataImported(Option<Result<(), String>>),
+}

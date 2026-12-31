@@ -20,8 +20,8 @@ pipette-i18n = { path = "../pipette-i18n" }
 pipette-services = { path = "../pipette-services" }
 pipette-session = { path = "../pipette-session" }
 pipette-app-config = { path = "../pipette-app-config" }
-pipette-entry-store = { path = "../pipette-entry-store" }
 pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
+pipette-entry-store = { path = "../pipette-entry-store" }
 pipette-net = { path = "../pipette-net" }
 pipette-fs = { path = "../pipette-fs" }
 pipette-logger = { path = "../pipette-logger" }
@@ -42,12 +42,27 @@ pipette-layout = { path = "../pipette-layout" }
 # The entries the picker's tiles show: macro actions and the dynamic entries.
 pipette-keyboard-data = { path = "../pipette-keyboard-data" }
 pipette-vial = { path = "../pipette-vial" }
+# The startup notices the notice windows show.
+pipette-notification = { path = "../pipette-notification" }
+# `localeCompare` of the Data window's keyboard names.
+icu_collator = "=2.4.1"
+# The sync password a form sends is zeroed once dropped.
+zeroize = "=1.9.0"
 pipette-pack-stores = { path = "../pipette-pack-stores" }
 # The typing test screen (src/typing_test): the engine, its time zone and
 # random draws.
 pipette-typing-test = { path = "../pipette-typing-test" }
 pipette-stats = { path = "../pipette-stats" }
 getrandom = "=0.3.4"
+# What the typing test screen is given in the app (src/state/typing_ports.rs):
+# its word lists and the heatmap's counts.
+pipette-typing-datasets = { path = "../pipette-typing-datasets" }
+pipette-typing-analytics = { path = "../pipette-typing-analytics" }
+# The Analyze screen (src/analyze): its calculations and the rows they read.
+pipette-analyze = { path = "../pipette-analyze" }
+pipette-typing-analytics-db = { path = "../pipette-typing-analytics-db" }
+# The times the goal history is stamped with.
+pipette-time = { path = "../pipette-time" }
 
 # The tray icon on Windows and macOS.
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]

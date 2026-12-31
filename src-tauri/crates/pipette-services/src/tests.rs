@@ -26,6 +26,7 @@ use pipette_sync_runtime::{SyncDirection, SyncProgress, SyncStatus, ValidatedPas
 use pipette_typing_analytics::DeleteScope;
 use pipette_typing_analytics::sync_units::typing_deleted_ranges_sync_unit;
 use tempfile::TempDir;
+use zeroize::Zeroizing;
 
 use super::*;
 use crate::events::Event;
@@ -393,6 +394,19 @@ fn an_executor_outside_tokio_awaits_a_spawned_call() {
     });
 
     assert_eq!(block_on_without_tokio(call).unwrap(), Ok(()));
+}
+
+#[test]
+fn a_password_is_rated_for_an_executor_outside_tokio() {
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+    let user_data = TempDir::new().unwrap();
+    let config = Arc::new(AppConfigStore::open(user_data.path()));
+    let deps = deps(user_data.path(), Arc::default(), config, runtime.handle().clone());
+    let backends = backends(user_data.path(), TestHub::refusing(), Arc::new(InMemoryDrive::new()));
+    let services = Services::assemble(deps, backends);
+
+    let rating = services.rate_password(Zeroizing::new("correct horse battery staple".to_owned()));
+    assert_eq!(block_on_without_tokio(rating).unwrap().score, 4);
 }
 
 /// The browser of a sign-in: comes back with a code at once.

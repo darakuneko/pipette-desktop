@@ -45,6 +45,7 @@ use pipette_typing_analytics::{DataOps, MachineIdentity, Recorder, SyncRuntime, 
 use pipette_typing_datasets::LanguageStore;
 use tokio::runtime::Handle;
 use tokio::task::JoinHandle;
+use zeroize::Zeroizing;
 
 use crate::events::EventSink;
 use crate::hub::Hub;
@@ -52,6 +53,7 @@ use crate::owner::{OtherDirectory, UserDataLock};
 use crate::shutdown::QuitGuard;
 use crate::sync::account::SyncAccount;
 use crate::sync::passes::AutoSyncFollower;
+use crate::sync::password_strength::{PasswordStrength, password_strength};
 use crate::sync::{PendingAdoption, SyncSecrets};
 
 pub mod analytics;
@@ -360,6 +362,12 @@ impl Services {
         F::Output: Send + 'static,
     {
         self.runtime.spawn(future)
+    }
+
+    /// [`password_strength`] of `password`, rated on a thread of its own as
+    /// it takes long enough to be felt; the password is zeroed afterwards.
+    pub fn rate_password(&self, password: Zeroizing<String>) -> JoinHandle<PasswordStrength> {
+        self.runtime.spawn_blocking(move || password_strength(&password))
     }
 
     /// [`SyncAccount::sign_in`].

@@ -32,6 +32,8 @@ pub struct NumberState {
     input: Entity<InputState>,
     value: i64,
     range: RangeInclusive<i64>,
+    /// How the typed text is read, given the current value.
+    reading: fn(&str, i64) -> i64,
     _events: Subscription,
 }
 
@@ -59,7 +61,8 @@ impl NumberState {
                 InputEvent::PressEnter { .. } | InputEvent::Blur => this.commit(window, cx),
                 InputEvent::Focus => {}
             });
-        Self { input, value, range, _events: events }
+        let reading = |text: &str, value| text.trim().parse().unwrap_or(value);
+        Self { input, value, range, reading, _events: events }
     }
 
     pub fn value(&self) -> i64 {
@@ -75,6 +78,12 @@ impl NumberState {
     /// leaves the text as typed.
     pub fn hold(&mut self, value: i64) {
         self.value = value;
+    }
+
+    /// Reads the typed text by `reading` instead of as a whole number: it is
+    /// given the text and the current value.
+    pub fn read_by(&mut self, reading: fn(&str, i64) -> i64) {
+        self.reading = reading;
     }
 
     /// Shows a value from outside; nothing is reported.
@@ -93,7 +102,7 @@ impl NumberState {
 
     /// The typed text, or the value when it is no number.
     fn typed(&self, cx: &App) -> i64 {
-        self.input.read(cx).value().trim().parse().unwrap_or(self.value)
+        (self.reading)(&self.input.read(cx).value(), self.value)
     }
 
     fn take(&mut self, value: i64, window: &mut Window, cx: &mut Context<Self>) {

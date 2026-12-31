@@ -25,6 +25,8 @@ pipette-fs = { path = "../pipette-fs" }
 pipette-google-auth = { path = "../pipette-google-auth" }
 pipette-secret-store = { path = "../pipette-secret-store" }
 pipette-hub = { path = "../pipette-hub" }
+# The strength of a new sync password (src/sync/password_strength.rs).
+pipette-password-strength = { path = "../pipette-password-strength" }
 # The application name of a recorded minute.
 pipette-js-json = { path = "../pipette-js-json" }
 pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
@@ -56,7 +58,8 @@ thiserror = "=2.0.21"
 tokio = { version = "=1.53.3", features = ["rt", "time", "net", "io-util", "sync", "macros"] }
 # The MCP bridge's token (src/mcp/server.rs).
 getrandom = "=0.3.4"
-# The Google id_token the Hub token is exchanged for.
+# The Google id_token the Hub token is exchanged for, and a password being
+# rated (Services::rate_password).
 zeroize = "=1.9.0"
 
 # The "no locks here" errors of the userData lock (src/owner.rs).

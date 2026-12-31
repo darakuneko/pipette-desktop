@@ -7228,6 +7228,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pipette-password-strength"
+version = "0.0.0"
+dependencies = [
+ "miniz_oxide 0.8.9",
+ "pipette-js-json",
+ "serde_json",
+]
+
+[[package]]
 name = "pipette-protocol"
 version = "0.0.0"
 
@@ -7273,6 +7282,7 @@ dependencies = [
  "pipette-native",
  "pipette-net",
  "pipette-pack-stores",
+ "pipette-password-strength",
  "pipette-secret-store",
  "pipette-sync",
  "pipette-sync-pending",
@@ -7505,10 +7515,12 @@ dependencies = [
  "getrandom 0.3.4",
  "gpui-kit",
  "gpui_platform_linux",
+ "icu_collator",
  "image",
  "indexmap 2.14.2",
  "ksni",
  "log",
+ "pipette-analyze",
  "pipette-app-config",
  "pipette-autostart",
  "pipette-entry-store",
@@ -7522,11 +7534,16 @@ dependencies = [
  "pipette-layout",
  "pipette-logger",
  "pipette-net",
+ "pipette-notification",
  "pipette-pack-stores",
  "pipette-protocol",
  "pipette-services",
  "pipette-session",
  "pipette-stats",
+ "pipette-time",
+ "pipette-typing-analytics",
+ "pipette-typing-analytics-db",
+ "pipette-typing-datasets",
  "pipette-typing-test",
  "pipette-ui",
  "pipette-vial",
@@ -7539,6 +7556,7 @@ dependencies = [
  "tray-icon",
  "x11rb 0.14.0",
  "zbus 6.11.1",
+ "zeroize",
 ]
 
 [[package]]
