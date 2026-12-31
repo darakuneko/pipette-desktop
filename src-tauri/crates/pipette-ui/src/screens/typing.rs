@@ -6,10 +6,11 @@
 
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    Subscription, Window, div,
+    Subscription, Task, Window, div,
 };
 use pipette_js_json::Value;
 use pipette_layout::MatrixPos;
@@ -19,10 +20,28 @@ use pipette_typing_test::words::library::TextLibrary;
 
 use super::keymap::watched_layer;
 use crate::keyboard::{KeyboardProps, Slot};
+use crate::state::window_controls::{
+    always_on_top_supported, content_size, enter_compact_mode, fitted_size, leave_compact_mode,
+    set_always_on_top, set_aspect_ratio, set_opacity,
+};
 use crate::state::{
     CONSENT_KEY, SyncApplied, TypingModel, TypingView, app_state, typing_model, typing_ports,
 };
 use crate::typing_test::{TypingPrefs, TypingScreen, TypingScreenEvent, TypingSetup};
+
+/// How long the window's size has to stay before it is saved.
+const SAVE_SIZE_AFTER: Duration = Duration::from_millis(500);
+/// The share of the screen's work area the typing view takes at most.
+const MAX_SCREEN_SHARE: f64 = 0.8;
+
+/// The window while it shows the typing view, with what it was given.
+struct ViewWindow {
+    ratio: f64,
+    on_top: bool,
+    opacity: f64,
+    /// Saves the size once the resizes have stopped.
+    save: Option<Task<()>>,
+}
 
 /// What the drawing under the screen was made from.
 struct Drawn {
@@ -55,6 +74,8 @@ struct Open {
 pub(super) struct TypingPane {
     model: Entity<TypingModel>,
     open: Option<Open>,
+    /// `Some` while the window is in its compact mode.
+    view_window: Option<ViewWindow>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -82,12 +103,13 @@ impl TypingPane {
             cx.observe_in(&labels, window, |this, _, window, cx| this.follow(window, cx)),
             cx.observe_in(&editor, window, |this, _, window, cx| this.follow(window, cx)),
             cx.subscribe(&model, |this, _, event: &SyncApplied, cx| this.sync_applied(&event.0, cx)),
+            cx.observe_window_bounds(window, |this, window, cx| this.view_resized(window, cx)),
             cx.on_release(|this, cx| {
                 this.model.update(cx, |model, cx| model.pane_closed(cx));
             }),
         ];
         model.update(cx, |model, cx| model.pane_opened(cx));
-        let mut pane = Self { model, open: None, _subscriptions: subscriptions };
+        let mut pane = Self { model, open: None, view_window: None, _subscriptions: subscriptions };
         pane.follow(window, cx);
         pane
     }
@@ -161,11 +183,8 @@ impl TypingPane {
         if view == TypingView::Test {
             screen.update(cx, |screen, cx| screen.begin(waited, cx));
         }
-        let model = self.model.clone();
-        let events = cx.subscribe(&screen, move |_, _, event: &TypingScreenEvent, cx| match event {
-            TypingScreenEvent::ExitViewOnly => model.update(cx, |model, cx| model.exit_view(cx)),
-            // The analysis view is not built: the screen offers none.
-            TypingScreenEvent::ViewAnalytics => {}
+        let events = cx.subscribe_in(&screen, window, |this, _, event: &TypingScreenEvent, window, cx| {
+            this.asked(*event, window, cx);
         });
         let key = (snapshot.generation, view);
         let settings = Arc::clone(settings);
@@ -182,6 +201,7 @@ impl TypingPane {
             if self.open.take().is_some() {
                 cx.notify();
             }
+            self.sync_view_window(window, cx);
             return;
         }
         if self.open.as_ref().is_none_or(|open| open.key != (snapshot.generation, view)) {
@@ -190,6 +210,120 @@ impl TypingPane {
             cx.notify();
         }
         self.tell(&snapshot, window, cx);
+        self.sync_view_window(window, cx);
+    }
+
+    fn asked(&mut self, event: TypingScreenEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            TypingScreenEvent::ExitViewOnly => self.model.update(cx, |model, cx| model.exit_view(cx)),
+            // The analysis view is not built: the screen offers none.
+            TypingScreenEvent::ViewAnalytics => {}
+            TypingScreenEvent::ResetViewSize => {
+                if let Some(size) = self.default_view_size(window, cx) {
+                    enter_compact_mode(window, cx, Some(size));
+                    self.save_view_size(size, cx);
+                }
+            }
+            TypingScreenEvent::FitViewSize => {
+                if let Some(size) = self.default_view_size(window, cx) {
+                    let size = fitted_size(window, size);
+                    enter_compact_mode(window, cx, Some(size));
+                    self.save_view_size(size, cx);
+                }
+            }
+            TypingScreenEvent::KeepViewOnTop(on) => {
+                self.save_view_setting("typingTestViewOnlyAlwaysOnTop", Value::Bool(on), cx);
+            }
+            TypingScreenEvent::ViewOpacity(percent) => {
+                let opacity = Value::Number(f64::from(percent) / 100.);
+                self.save_view_setting("typingTestViewOnlyOpacity", opacity, cx);
+            }
+        }
+    }
+
+    fn save_view_setting(&self, key: &str, value: Value, cx: &mut Context<Self>) {
+        self.model.read(cx).save_view_setting(key, value, cx);
+    }
+
+    fn save_view_size(&self, (width, height): (f64, f64), cx: &mut Context<Self>) {
+        let mut size = pipette_js_json::Object::new();
+        size.insert("width", Value::Number(width.round()));
+        size.insert("height", Value::Number(height.round()));
+        self.save_view_setting("typingTestViewOnlyWindowSize", Value::Object(size), cx);
+    }
+
+    /// The keyboard as designed, with the margins around it, made smaller
+    /// where the screen is too small for it.
+    fn default_view_size(&self, window: &Window, cx: &mut Context<Self>) -> Option<(f64, f64)> {
+        let screen = self.open.as_ref()?.screen.read(cx);
+        let (width, height) = screen.view_only_size(false, window, cx)?;
+        let Some(display) = window.display(cx) else { return Some((width, height)) };
+        let area = display.visible_bounds().size;
+        let across = f64::from(area.width.as_f32()) * MAX_SCREEN_SHARE / width;
+        let down = f64::from(area.height.as_f32()) * MAX_SCREEN_SHARE / height;
+        let share = across.min(down).min(1.);
+        Some(if share < 1. { ((width * share).round(), (height * share).round()) } else { (width, height) })
+    }
+
+    /// Puts the window into the shape of the view on screen: compact at the
+    /// stored size, held to the drawing's ratio, on top and as opaque as the
+    /// settings say in the typing view, and as it was otherwise, also when
+    /// the view ended by a lock or a lost keyboard.
+    fn sync_view_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let open = self.open.as_ref().filter(|open| open.key.1 == TypingView::ViewOnly);
+        let Some(open) = open.filter(|open| open.drawn.is_some()) else {
+            if self.view_window.take().is_some() {
+                set_aspect_ratio(window, cx, 0.);
+                set_always_on_top(window, cx, false);
+                set_opacity(window, 1.);
+                leave_compact_mode(window, cx).detach();
+            }
+            return;
+        };
+        let (screen, settings) = (open.screen.clone(), Arc::clone(&open.settings));
+        let prefs = &settings.prefs;
+        if self.view_window.is_none() {
+            let size = prefs.typing_test_view_only_window_size.or_else(|| {
+                let size = self.default_view_size(window, cx)?;
+                self.save_view_size(size, cx);
+                Some(size)
+            });
+            enter_compact_mode(window, cx, size);
+            self.view_window = Some(ViewWindow { ratio: 0., on_top: false, opacity: 1., save: None });
+        }
+        let on_top = prefs.typing_test_view_only_always_on_top;
+        let opacity = prefs.typing_test_view_only_opacity;
+        let percent = (opacity * 100.).round().clamp(0., 100.) as u8;
+        screen.update(cx, |screen, cx| screen.set_view_window(on_top, percent, cx));
+        let drawing = screen.read(cx).view_only_size(true, window, cx);
+        let Some(given) = &mut self.view_window else { return };
+        if let Some((width, height)) = drawing
+            && height > 0.
+            && (width / height - given.ratio).abs() > 0.001
+        {
+            given.ratio = width / height;
+            set_aspect_ratio(window, cx, given.ratio);
+        }
+        let on_top = on_top && always_on_top_supported();
+        if given.on_top != on_top {
+            given.on_top = on_top;
+            set_always_on_top(window, cx, on_top);
+        }
+        if given.opacity != opacity {
+            given.opacity = opacity;
+            set_opacity(window, opacity);
+        }
+    }
+
+    fn view_resized(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(given) = &mut self.view_window else { return };
+        given.save = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(SAVE_SIZE_AFTER).await;
+            // The window or the view may be gone.
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.save_view_size(content_size(window), cx);
+            });
+        }));
     }
 
     /// Gives the screen what changed outside it.

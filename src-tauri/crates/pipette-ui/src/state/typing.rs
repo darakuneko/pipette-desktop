@@ -166,6 +166,13 @@ impl TypingModel {
         }
     }
 
+    /// Stores a setting of the window in the typing view.
+    pub(crate) fn save_view_setting(&self, key: &str, value: Value, cx: &App) {
+        if let Some((_, uid)) = &self.keyboard {
+            self.write(uid, &[(key, value)], cx);
+        }
+    }
+
     fn set_stored_view(&self, mode: &str, cx: &App) {
         if let Some((_, uid)) = &self.keyboard {
             self.write(uid, &[("viewMode", Value::from(mode))], cx);

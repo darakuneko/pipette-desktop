@@ -60,6 +60,15 @@ impl X11Window {
         Ok(Self { connection, root, window, state, above, extents })
     }
 
+    /// Sends what was asked and waits until the server has read it. A
+    /// connection is opened for a call or two and closed, and a server may
+    /// drop what it has not read from a connection that closes, so a flush
+    /// alone loses requests. The reply to any request shows that those before
+    /// it were read.
+    fn sync(&self) -> Result<(), String> {
+        self.connection.get_input_focus().map_err(text)?.reply().map(drop).map_err(text)
+    }
+
     /// Where the frame is and how large the content is.
     pub fn place(&self) -> Result<Place, String> {
         let size = self.connection.get_geometry(self.window).map_err(text)?.reply().map_err(text)?;
@@ -97,7 +106,7 @@ impl X11Window {
             .width(place.width.max(1))
             .height(place.height.max(1));
         self.connection.configure_window(self.window, &values).map_err(text)?;
-        self.connection.flush().map_err(text)
+        self.sync()
     }
 
     /// Sets the minimum size and aspect ratio of `hints`, keeping the other
@@ -118,7 +127,7 @@ impl X11Window {
         // The ratio applies to the size less this one.
         next.base_size = hints.aspect.map(|_| (0, 0));
         next.set_normal_hints(&self.connection, self.window).map_err(text)?;
-        self.connection.flush().map_err(text)
+        self.sync()
     }
 
     /// Asks the window manager to keep the window above the others, or not
@@ -133,6 +142,6 @@ impl X11Window {
         );
         let mask = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
         self.connection.send_event(false, self.root, mask, message).map_err(text)?;
-        self.connection.flush().map_err(text)
+        self.sync()
     }
 }

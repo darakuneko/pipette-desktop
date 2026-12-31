@@ -2,24 +2,27 @@
 //! The view only mode (the view only parts of TypingTestPane.tsx and
 //! TypingTestPaneViewOnlyMenu.tsx): the keyboard alone, fitted to the room it
 //! has, with a menu a click opens. The window's size, opacity and place above
-//! other windows are the application's.
+//! other windows are the application's: the menu asks for them.
 
 use std::rc::Rc;
 
 use gpui_kit::base::ElementExt as _;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div,
+    AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _,
+    Window, div,
 };
 use pipette_i18n::Args;
 
 use super::screen::{TypingScreen, TypingScreenEvent};
 use super::zoomed::Zoomed;
 use crate::components::{
-    Button, ButtonVariant, RemStyled as _, Select, SelectKind, SelectOption, SelectOptions,
+    Button, ButtonVariant, RemStyled as _, Select, SelectKind, SelectOption, SelectOptions, Slider,
+    SliderEvent, SliderState, SliderValue,
 };
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_XS, RADIUS_LG, RADIUS_XL, REM_PX, TEXT_2XS, TEXT_XS, rem, space};
+use crate::state::window_controls::{always_on_top_supported, opacity_supported};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
 /// The narrowest card of the keyboard (`min-w-keyboard-pane`).
@@ -32,8 +35,143 @@ const CARD_HEIGHT: f32 = 42.;
 /// The heatmap legend under the card.
 const LEGEND_HEIGHT: f32 = 20.;
 const MIN_FIT: f32 = 0.05;
+/// The opacity slider, in percent.
+const OPACITY_MIN: f32 = 50.;
+const OPACITY_MAX: f32 = 100.;
+const OPACITY_STEP: f32 = 5.;
+
+/// What the menu shows of the window.
+#[derive(Default)]
+pub(super) struct ViewMenu {
+    on_top: bool,
+    percent: u8,
+    /// Made only where the window's opacity can be set.
+    opacity: Option<(Entity<SliderState>, Subscription)>,
+}
 
 impl TypingScreen {
+    /// The settings of the window the menu shows: whether it is kept on top
+    /// and its opacity in percent.
+    pub fn set_view_window(&mut self, on_top: bool, percent: u8, cx: &mut Context<Self>) {
+        if (self.view_window.on_top, self.view_window.percent) == (on_top, percent) {
+            return;
+        }
+        self.view_window.on_top = on_top;
+        self.view_window.percent = percent;
+        cx.notify();
+    }
+
+    /// The typing view as large as its drawing is designed: the keyboard in
+    /// its card, the heatmap's legend when `legend` and one shows, and the
+    /// margins around them. `None` before there is a keyboard to draw.
+    pub fn view_only_size(&self, legend: bool, window: &Window, cx: &gpui_kit::App) -> Option<(f64, f64)> {
+        self.board_props.as_ref()?;
+        let zoom = window.rem_size().as_f32() / REM_PX;
+        let drawn = self.board.read(cx).size(window);
+        let legend = if legend && self.heat.shown().is_some() { LEGEND_HEIGHT } else { 0. };
+        let around = |length: f32| (length + 2. * MARGIN) * zoom;
+        let width = drawn.width.as_f32() + around(CARD_WIDTH);
+        let height = drawn.height.as_f32() + around(CARD_HEIGHT + legend);
+        Some((width.into(), height.into()))
+    }
+
+    /// The buttons and the slider that change the window.
+    fn window_controls(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let palette = cx.palette();
+        let screen = cx.entity();
+        let button = |id: &'static str, key: &str, variant, event: TypingScreenEvent, close: bool| {
+            let screen = screen.clone();
+            Button::new(id, cx.t(key)).variant(variant).justify_center().on_click(move |_, _, cx| {
+                screen.update(cx, |this, cx| {
+                    if close {
+                        this.set_menu(false, cx);
+                    }
+                    cx.emit(event);
+                });
+            })
+        };
+        let reset = button(
+            "typing-view-reset-size",
+            "editor.typingTest.resetSize",
+            ButtonVariant::ToggleInactive,
+            TypingScreenEvent::ResetViewSize,
+            true,
+        );
+        let fit = button(
+            "typing-view-fit-size",
+            "editor.typingTest.fitSize",
+            ButtonVariant::ToggleInactive,
+            TypingScreenEvent::FitViewSize,
+            true,
+        );
+        let on_top = always_on_top_supported().then(|| {
+            let on = self.view_window.on_top;
+            let variant = if on { ButtonVariant::ToggleActive } else { ButtonVariant::ToggleInactive };
+            button(
+                "typing-view-on-top",
+                "editor.typingTest.alwaysOnTop",
+                variant,
+                TypingScreenEvent::KeepViewOnTop(!on),
+                false,
+            )
+        });
+        let opacity = opacity_supported().then(|| {
+            let slider = self.opacity_slider(window, cx);
+            div()
+                .flex()
+                .flex_col()
+                .gap(space(1.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(space(1.))
+                        .child(
+                            div().text_color(palette.content_muted).child(cx.t("editor.typingTest.opacity")),
+                        )
+                        .child(
+                            div()
+                                .text_color(palette.content_secondary)
+                                .child(format!("{}%", self.view_window.percent)),
+                        ),
+                )
+                .child(Slider::new("typing-view-opacity", &slider, cx.t("editor.typingTest.opacityAria")))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(space(1.5))
+            .child(reset)
+            .child(fit)
+            .children(opacity)
+            .children(on_top)
+            .into_any_element()
+    }
+
+    /// The opacity slider, at the opacity the settings hold.
+    fn opacity_slider(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<SliderState> {
+        let percent = f32::from(self.view_window.percent);
+        if let Some((slider, _)) = &self.view_window.opacity {
+            let slider = slider.clone();
+            if slider.read(cx).value() != SliderValue::Single(percent) {
+                slider.update(cx, |slider, cx| slider.set_value(percent, window, cx));
+            }
+            return slider;
+        }
+        let slider = cx.new(|_| {
+            SliderState::new().min(OPACITY_MIN).max(OPACITY_MAX).step(OPACITY_STEP).default_value(percent)
+        });
+        let changed = cx.subscribe(&slider, |_, _, event: &SliderEvent, cx| {
+            let SliderEvent::Change(value) = event else { return };
+            if let SliderValue::Single(value) = value {
+                cx.emit(TypingScreenEvent::ViewOpacity(value.round().clamp(0., 100.) as u8));
+            }
+        });
+        self.view_window.opacity = Some((slider.clone(), changed));
+        slider
+    }
+
     /// How much larger or smaller than designed the card with the keyboard is
     /// drawn to fill the room.
     fn fit(&self, window: &Window, cx: &gpui_kit::App) -> f32 {
@@ -89,7 +227,8 @@ impl TypingScreen {
         }
     }
 
-    fn menu(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn menu(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let controls = self.window_controls(window, cx);
         let palette = cx.palette();
         let screen = cx.entity();
         let layers = (self.layers.len() > 1).then(|| {
@@ -165,6 +304,9 @@ impl TypingScreen {
             .text_size(TEXT_XS)
             .line_height(LINE_XS)
             .shadow_lg()
+            .child(controls)
+            // Sets the window's controls apart from the rest.
+            .child(div().mt(space(1.)).border_top_rem(1.).border_color(palette.edge_subtle))
             .children(layers)
             .child(analyze)
             .child(exit)
@@ -216,7 +358,7 @@ impl TypingScreen {
                 .test_support();
             Zoomed::new(self.fit(window, cx), card)
         });
-        let menu = self.menu_open.then(|| self.menu(cx));
+        let menu = self.menu_open.then(|| self.menu(window, cx));
         // Over the keyboard, which takes no pointer of its own here.
         let overlay = div()
             .id("typing-view-overlay")

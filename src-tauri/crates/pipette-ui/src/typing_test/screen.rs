@@ -39,6 +39,7 @@ use super::services::{MONKEYTYPE, TATOEBA, TypingServices};
 use super::settings::{TypingPrefs, TypingSettings, field};
 use super::stats::Compared;
 use super::timeline::TimelinePanel;
+use super::view_only::ViewMenu;
 use super::words::LayoutCache;
 use crate::components::modal_open;
 use crate::keyboard::{KeyboardProps, KeyboardView};
@@ -105,6 +106,14 @@ pub enum TypingScreenEvent {
     ViewAnalytics,
     /// Leave the view only mode.
     ExitViewOnly,
+    /// Give the window the default size of the view only mode.
+    ResetViewSize,
+    /// Give it that size's shape at its width now.
+    FitViewSize,
+    /// Keep the window above the others in the view only mode, or not.
+    KeepViewOnTop(bool),
+    /// How opaque the window is in the view only mode, in percent.
+    ViewOpacity(u8),
 }
 
 /// The typing test of one keyboard: the settings panel, reading window,
@@ -167,6 +176,8 @@ pub struct TypingScreen {
     pub(super) menu_open: bool,
     pub(super) pointer_over: bool,
     pub(super) board_room: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// What its menu shows of the window.
+    pub(super) view_window: ViewMenu,
     pub(super) heat: Heat,
     pub(super) caret_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// Whether the caret is in its visible half while it blinks.
@@ -274,6 +285,7 @@ impl TypingScreen {
             menu_open: false,
             pointer_over: false,
             board_room: Rc::default(),
+            view_window: ViewMenu::default(),
             heat: Heat::default(),
             layer_label: SharedString::default(),
             caret_bounds: Rc::default(),

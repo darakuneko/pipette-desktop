@@ -7,8 +7,8 @@
 #![allow(clippy::unwrap_used)]
 
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use pipette_ui::state::window_geometry::Hints;
@@ -34,6 +34,10 @@ struct Server {
 impl Server {
     /// A server on the first free display from :90.
     fn start() -> Option<Self> {
+        // Held until the server has its lock file, so that the tests do not
+        // pick one number.
+        static PICKING: Mutex<()> = Mutex::new(());
+        let _picking = PICKING.lock().unwrap_or_else(PoisonError::into_inner);
         let number = (90..200).find(|n| {
             !std::path::Path::new(&format!("/tmp/.X11-unix/X{n}")).exists()
                 && !std::path::Path::new(&format!("/tmp/.X{n}-lock")).exists()
@@ -237,4 +241,63 @@ fn a_framed_window_is_placed_hinted_and_kept_above() {
 
     stop.store(true, Ordering::SeqCst);
     managing.join().unwrap();
+}
+
+/// A server may drop what it has not read from a connection that closes, so
+/// each request has to be through when its call returns.
+#[test]
+fn a_request_reaches_the_server_although_its_connection_closes_at_once() {
+    let Some(server) = Server::start() else {
+        eprintln!("skipped: no Xvfb");
+        return;
+    };
+    let (observer, screen) = x11rb::connect(Some(&server.display)).unwrap();
+    let root = observer.setup().roots[screen].root;
+    // In a window manager's place, to see what is asked of one.
+    let mask = ChangeWindowAttributesAux::new()
+        .event_mask(EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY);
+    observer.change_window_attributes(root, &mask).unwrap().check().unwrap();
+    let window = observer.generate_id().unwrap();
+    observer
+        .create_window(
+            x11rb::COPY_DEPTH_FROM_PARENT,
+            window,
+            root,
+            0,
+            0,
+            100,
+            100,
+            0,
+            WindowClass::INPUT_OUTPUT,
+            x11rb::COPY_FROM_PARENT,
+            // Not the observer's to redirect, so that a configure applies.
+            &CreateWindowAux::new().override_redirect(1),
+        )
+        .unwrap()
+        .check()
+        .unwrap();
+    let state = atom(&observer, "_NET_WM_STATE");
+
+    let once = || X11Window::open(Some(&server.display), window).unwrap();
+    let mut asked = 0;
+    for round in 0..100u32 {
+        let width = 200 + round;
+        once().set_place(Place { x: 0, y: 0, width, height: 100 }).unwrap();
+        let geometry = observer.get_geometry(window).unwrap().reply().unwrap();
+        assert_eq!(u32::from(geometry.width), width, "place, round {round}");
+
+        let least = 300 + round as i32;
+        once().set_hints(Hints { min_size: Some((least, 100)), aspect: None }, 1.0).unwrap();
+        let hints = WmSizeHints::get_normal_hints(&observer, window).unwrap().reply().unwrap().unwrap();
+        assert_eq!(hints.min_size, Some((least, 100)), "hints, round {round}");
+
+        once().set_above(round % 2 == 0).unwrap();
+        observer.get_input_focus().unwrap().reply().unwrap();
+        while let Some(event) = observer.poll_for_event().unwrap() {
+            if matches!(event, Event::ClientMessage(message) if message.type_ == state) {
+                asked += 1;
+            }
+        }
+        assert_eq!(asked, round + 1, "above, round {round}");
+    }
 }

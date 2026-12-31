@@ -483,3 +483,32 @@ fn the_status_bar_names_the_key_tester_until_a_test_takes_over(cx: &mut TestAppC
     wait_test(&rig, cx);
     assert!(!rig.exists(cx, "matrix-status"));
 }
+
+/// The platform window's size; a headless window does not tell its view of a
+/// resize, so the content's size stays.
+fn window_size(rig: &Rig, cx: &mut TestAppContext) -> (f64, f64) {
+    rig.with(cx, |window, _| {
+        let size = window.bounds().size;
+        (size.width.as_f32().into(), size.height.as_f32().into())
+    })
+}
+
+#[gpui_kit::test]
+fn the_typing_view_makes_the_window_compact_until_the_keyboard_goes(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    let uid = uid(&rig, cx);
+    let before = window_size(&rig, cx);
+    rig.click(cx, "view-only-button");
+    rig.wait(cx, "the unlock prompt", |rig, cx| rig.exists(cx, "unlock-dialog"));
+    rig.unlock(cx);
+    // The default size is stored as the view is first entered.
+    rig.wait(cx, "the compact window", |rig, cx| {
+        let size = window_size(rig, cx);
+        field(rig, &uid, "typingTestViewOnlyWindowSize").is_some() && size.0 < before.0 && size.1 < before.1
+    });
+
+    rig.plug.unplug();
+
+    rig.wait(cx, "the window as it was", |rig, cx| window_size(rig, cx) == before);
+}
