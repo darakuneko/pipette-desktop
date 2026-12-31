@@ -2,12 +2,13 @@
 //
 // The keyboard's stored data in the Tauri build, on the virtual keyboard:
 // a snapshot saved, overwritten, loaded, renamed and deleted from the
-// Import / Save tab; a pipette setting kept across a restart; the keyboard
+// Import / Save tab; a pipette setting kept across a restart; the stored
+// settings kept when one has a value the app does not know; the keyboard
 // listed under its name in the layout picker; the changes recorded in
 // local/sync-pending.json; and no page errors on the way. The tests share
 // one app session and run in order.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { $, browser, expect } from '@wdio/globals'
 import {
   connectVirtualKeyboard,
@@ -206,6 +207,35 @@ describe('Tauri build keyboard data', () => {
     // Nothing was uploaded, so the restart keeps every unit pending.
     expect(readPendingUnits()).toEqual(expect.arrayContaining(expectedUnits))
     // The open panel covers the right end of the keycode tab bar.
+    await closeKeycodesOverlay()
+  })
+
+  it('keeps the stored settings when one has a value it does not know', async () => {
+    const stored = {
+      ...readSettingsFile(uid),
+      layerNames: ['Base', 'Nav', 'Sym', 'Fn'],
+      analyze: { goalDays: 7, goalKeystrokes: 1234, filters: { heatmap: { normalization: 'zScore', mode: 'speed' } } },
+      newerSetting: { level: 3 },
+      _updatedAt: '2020-01-01T00:00:00.000Z',
+    } as Record<string, unknown>
+    earlierErrors.push(...(await recordedPageErrors()))
+    await restartApp(() => {
+      writeFileSync(userDataPath('sync', 'keyboards', uid, 'pipette_settings.json'), JSON.stringify(stored))
+    })
+    await $(EDITOR_SELECTOR).waitForDisplayed({ timeout: 20_000 })
+    await recordPageErrors()
+
+    await openToolsOverlay()
+    const toggle = '[data-testid="overlay-auto-advance-toggle"]'
+    // The editor reads the settings that surround the unknown value.
+    expect(await $(toggle).getAttribute('aria-checked')).toBe(String(stored.autoAdvance))
+    await $(toggle).click()
+    // The new time tells the app's write from the file put there above.
+    await browser.waitUntil(() => readSettingsFile(uid)?._updatedAt !== stored._updatedAt, {
+      timeoutMsg: 'Auto Move was not stored in the pipette settings',
+    })
+    const written = readSettingsFile(uid)
+    expect(written).toEqual({ ...stored, autoAdvance: !stored.autoAdvance, _updatedAt: written?._updatedAt })
     await closeKeycodesOverlay()
   })
 

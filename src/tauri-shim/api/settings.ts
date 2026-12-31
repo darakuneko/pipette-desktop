@@ -4,7 +4,7 @@
 // text of a keyboard's settings file; the content rules
 // (src/shared/pipette-settings-normalize.ts) are applied here.
 //
-// A patch reads the file with its etag, merges, validates and serializes
+// A patch reads the file with its etag, validates, merges and serializes
 // here, and writes the text back naming that etag. The backend writes it
 // only while the file still has that etag, so a change made in between
 // (a sync merge) is never overwritten: the write answers `conflict` and the
@@ -19,11 +19,12 @@ import type { PipetteSettings, PipetteSettingsPatch, PooledTypingTestResult } fr
 import type { TypingKeyboardSummary } from '../../shared/types/typing-analytics'
 import type { VialAPI } from '../../shared/types/vial-api'
 import {
-  mergeDefined,
+  isValidPatch,
+  needsDefaults,
   newSettingsBase,
-  parsePipetteSettings,
-  settingsToSave,
-  validatePrefs,
+  normalizePipetteSettings,
+  parseSettingsObject,
+  patchedSettings,
 } from '../../shared/pipette-settings-normalize'
 import { isSafePathSegment } from '../../shared/utils/safe-filename'
 import { call } from '../ipc'
@@ -78,16 +79,19 @@ async function patchSettings(uid: string, partial: PipetteSettingsPatch): Promis
     if (typeof partial !== 'object' || partial === null || Array.isArray(partial)) {
       throw new Error('Invalid patch')
     }
-    // Read only for a missing file, and once: the defaults a new file
-    // starts from, as they are after the sets made before this patch.
+    // Read only for a file without a required field (a missing one has
+    // none), and once: the defaults as they are after the sets made before
+    // this patch.
     let config: AppConfig | undefined
     for (let attempt = 1; attempt <= MAX_PATCH_ATTEMPTS; attempt++) {
       const { content, etag } = await readSettingsFile(uid)
-      const existing = content === null ? null : parsePipetteSettings(content)
-      const base = existing ?? newSettingsBase((config ??= await readAppConfigAfterSets()))
-      const merged = mergeDefined(base, partial)
-      validatePrefs(merged)
-      if ((await writeSettingsFile(uid, JSON.stringify(settingsToSave(merged)), etag)) === 'written') {
+      if (!isValidPatch(partial)) throw new Error('Invalid prefs')
+      const stored = content === null ? null : parseSettingsObject(content)
+      const defaults = stored && !needsDefaults(stored)
+        ? undefined
+        : newSettingsBase((config ??= await readAppConfigAfterSets()))
+      const next = patchedSettings(stored, partial, defaults)
+      if ((await writeSettingsFile(uid, JSON.stringify(next), etag)) === 'written') {
         return { success: true }
       }
     }
@@ -106,7 +110,10 @@ export const settingsApi = {
     if (!isSafePathSegment(uid)) return null
     try {
       const { content } = await readSettingsFile(uid)
-      return content === null ? null : parsePipetteSettings(content)
+      const stored = content === null ? null : parseSettingsObject(content)
+      if (!stored) return null
+      const defaults = needsDefaults(stored) ? newSettingsBase(await readAppConfigAfterSets()) : undefined
+      return normalizePipetteSettings(stored, defaults)
     } catch {
       return null
     }
@@ -127,8 +134,9 @@ export const settingsApi = {
     const all: PooledTypingTestResult[] = []
     let analyticsNames: Promise<Map<string, string>> | undefined
     for (const file of await readAllSettingsFiles()) {
-      const prefs = parsePipetteSettings(file.content)
-      if (!prefs?.typingTestResults?.length) continue
+      const stored = parseSettingsObject(file.content)
+      const results = stored && normalizePipetteSettings(stored).typingTestResults
+      if (!results?.length) continue
       // The backend names a keyboard by its meta name, else its snapshots;
       // failing both, the product name the typing analytics recorded, else
       // the uid, as resolveKeyboardDisplayName (keyboard-meta.ts) does.
@@ -137,7 +145,7 @@ export const settingsApi = {
         analyticsNames ??= readAnalyticsNames()
         keyboardName = (await analyticsNames).get(file.uid) || file.uid
       }
-      for (const r of prefs.typingTestResults) all.push({ ...r, keyboardName })
+      for (const r of results) all.push({ ...r, keyboardName })
     }
     return all
   },
