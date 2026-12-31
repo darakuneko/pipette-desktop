@@ -297,6 +297,24 @@ fn the_keyboard_chosen_is_the_one_opened_written_and_restored() {
 }
 
 #[test]
+fn of_two_alike_the_one_in_the_remembered_port_is_restored() {
+    let mut h = unlocked(2);
+    h.plugs[0].set_place("usb-1/input1");
+    h.plugs[1].set_place("usb-2/input1");
+    h.connect_to(1);
+    let stored = h.app.value("lastDevice").unwrap();
+    assert_eq!(stored.as_object().unwrap().get("place"), Some(&Value::from("usb-2/input1")));
+
+    // The next start numbers the nodes the other way round.
+    h.plugs[0].set_place("usb-2/input1");
+    h.plugs[1].set_place("usb-1/input1");
+    h.app.put("restoreLastSession", Value::Bool(true));
+    h.relaunch();
+    h.advance(1_000);
+    assert_eq!(h.snap().connection.device(), Some(&h.snap().devices[0]));
+}
+
+#[test]
 fn a_chosen_keyboard_that_has_gone_is_not_replaced_by_its_twin() {
     let mut h = unlocked(2);
     let second = h.snap().devices[1].clone();

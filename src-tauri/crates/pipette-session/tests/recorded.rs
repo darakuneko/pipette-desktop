@@ -278,36 +278,59 @@ fn device(value: &Value, index: usize) -> Device {
         serial_number: text(&d, "serialNumber"),
         device_type: DeviceType::Vial,
     };
-    Device { info, path: CString::new(index.to_string()).unwrap() }
+    // A device recorded without a path gets one of its own.
+    let path = d.get("path").and_then(Value::as_str).map_or_else(|| index.to_string(), str::to_owned);
+    Device { info, path: CString::new(path).unwrap() }
 }
 
-/// The recorded lists hold one keyboard of a kind: two alike are told apart
-/// by path here, which the hook does not do.
 #[test]
 fn the_last_keyboard_is_restored_as_the_hook_does() {
     let cases = golden("restores");
-    assert!(cases.len() >= 8);
+    assert!(cases.len() >= 16);
     for case in cases {
         let last = optional(&case, "last").and_then(LastDevice::from_value);
         let mut restore = SessionRestore::new(flag(&case, "enabled"), last, 0);
         let mut connected = Vec::new();
         for list in array(field(&case, "lists")).iter().map(object) {
             let at = u64::try_from(int(&list, "at")).unwrap();
-            if optional(&list, "open").is_some_and(|v| *v == Value::Bool(true)) {
+            // Opened, or being opened, by hand.
+            let by_hand = |key| optional(&list, key).is_some_and(|v| *v == Value::Bool(true));
+            if by_hand("open") || by_hand("connecting") {
                 restore.give_up();
             }
-            let devices: Vec<_> =
-                array(field(&list, "devices")).iter().enumerate().map(|(i, d)| device(d, i)).collect();
-            if let Some(found) = restore.on_devices(&devices, at) {
+            let recorded = array(field(&list, "devices"));
+            let devices: Vec<_> = recorded.iter().enumerate().map(|(i, d)| device(d, i)).collect();
+            let places: HashMap<CString, String> = recorded
+                .iter()
+                .zip(&devices)
+                .filter_map(|(value, device)| {
+                    let place = object(value).get("place")?.as_str()?.to_owned();
+                    Some((device.path.clone(), place))
+                })
+                .collect();
+            if let Some(found) = restore.on_devices(&devices, at, &|d| places.get(&d.path).cloned()) {
                 let serial = found.info.serial_number.clone();
-                connected.push((at, i64::from(found.info.vendor_id), serial));
+                let path = found.path.to_string_lossy().into_owned();
+                connected.push((at, i64::from(found.info.vendor_id), serial, path));
             }
         }
         let expected: Vec<_> = array(field(&case, "connected"))
             .iter()
             .map(object)
-            .map(|c| (u64::try_from(int(&c, "at")).unwrap(), int(&c, "vendorId"), text(&c, "serialNumber")))
+            .map(|c| {
+                let path = c.get("path").and_then(Value::as_str).map(str::to_owned);
+                (u64::try_from(int(&c, "at")).unwrap(), int(&c, "vendorId"), text(&c, "serialNumber"), path)
+            })
             .collect();
+        // A device recorded without a path is compared without one.
+        let connected: Vec<_> = connected
+            .into_iter()
+            .zip(&expected)
+            .map(|((at, vendor, serial, path), expected)| {
+                (at, vendor, serial, expected.3.as_ref().map(|_| path))
+            })
+            .collect();
+        assert_eq!(connected.len(), array(field(&case, "connected")).len(), "{case:?}");
         assert_eq!(connected, expected, "{case:?}");
     }
 }

@@ -14,7 +14,6 @@
 mod analytics;
 mod args;
 mod device;
-mod effects;
 #[cfg(test)]
 mod goldens;
 mod json;

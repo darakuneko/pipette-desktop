@@ -24,6 +24,8 @@ type Hook = Box<dyn FnMut() + Send>;
 /// are: only the path differs.
 pub struct Plug {
     path: CString,
+    /// Where it is plugged in; `None` when the system does not tell.
+    place: Mutex<Option<String>>,
     pub device: Mutex<VirtualDevice>,
     pub listed: AtomicBool,
     /// Takes requests and never answers.
@@ -36,6 +38,10 @@ pub struct Plug {
 }
 
 impl Plug {
+    pub fn set_place(&self, place: &str) {
+        *lock(&self.place) = Some(place.to_owned());
+    }
+
     pub fn log(&self) -> Vec<Report> {
         lock(&self.log).clone()
     }
@@ -146,6 +152,52 @@ impl HidBackend for Wire {
     }
 }
 
+/// The service over the wire, with the places of its keyboards, which the
+/// system of the test would not tell.
+struct Ports {
+    hid: HidService,
+    plugs: Vec<Arc<Plug>>,
+}
+
+impl DevicePort for Ports {
+    fn list_devices(&self) -> Result<Vec<Device>, HidError> {
+        DevicePort::list_devices(&self.hid)
+    }
+
+    fn open_device(&self, device: &Device) -> Result<bool, HidError> {
+        DevicePort::open_device(&self.hid, device)
+    }
+
+    fn close_device(&self) {
+        DevicePort::close_device(&self.hid);
+    }
+
+    fn is_device_open(&self) -> Result<bool, HidError> {
+        DevicePort::is_device_open(&self.hid)
+    }
+
+    fn send_receive(&self, data: &[u8], again: &mut dyn FnMut(u32) -> bool) -> Result<Report, HidError> {
+        DevicePort::send_receive(&self.hid, data, again)
+    }
+
+    fn probe_open(&self, device: &Device) -> Result<u32, HidError> {
+        DevicePort::probe_open(&self.hid, device)
+    }
+
+    fn probe_send_receive(&self, id: u32, data: &[u8]) -> Result<Report, HidError> {
+        DevicePort::probe_send_receive(&self.hid, id, data)
+    }
+
+    fn probe_close(&self, id: u32) {
+        DevicePort::probe_close(&self.hid, id);
+    }
+
+    fn place(&self, device: &Device) -> Option<String> {
+        let plug = self.plugs.iter().find(|p| p.path == device.path)?;
+        lock(&plug.place).clone()
+    }
+}
+
 /// A session over the wire.
 pub struct Wired {
     pub clock: Arc<ManualClock>,
@@ -166,6 +218,7 @@ impl Wired {
             .map(|i| {
                 Arc::new(Plug {
                     path: CString::new(format!("/dev/hidraw{i}")).unwrap_or_default(),
+                    place: Mutex::default(),
                     device: Mutex::new(VirtualDevice::new()),
                     listed: AtomicBool::new(true),
                     silent: AtomicBool::new(false),
@@ -278,7 +331,7 @@ fn deps(
     let hid = HidService::with_backend(Box::new(wire), VirtualDeviceMode::Off, timing);
     SessionDeps {
         clock: clock.clone(),
-        device: Arc::new(hid),
+        device: Arc::new(Ports { hid, plugs: plugs.to_vec() }),
         files: files.clone(),
         app: app.clone(),
         cloud: cloud.clone(),

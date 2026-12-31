@@ -18,6 +18,7 @@ mod vil;
 use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
@@ -123,6 +124,9 @@ pub(crate) struct Core {
     reload_after_hold: bool,
 
     unlock: UnlockState,
+    /// Set while the command being run is one its caller may give up on, for
+    /// the writes it queues.
+    pub(crate) giving_up: Option<Arc<AtomicBool>>,
     auto_lock: AutoLock,
     matrix: MatrixState,
     recording: Recording,
@@ -172,6 +176,7 @@ impl Core {
             holds: HashSet::new(),
             reload_after_hold: false,
             unlock: UnlockState::default(),
+            giving_up: None,
             auto_lock: AutoLock::default(),
             matrix: MatrixState::default(),
             recording: Recording::new(),

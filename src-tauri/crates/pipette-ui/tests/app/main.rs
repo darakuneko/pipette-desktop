@@ -12,6 +12,7 @@ mod layout_faults;
 mod layouts;
 mod lifecycle;
 mod lighting;
+mod mcp;
 mod os;
 mod packs;
 mod popover;

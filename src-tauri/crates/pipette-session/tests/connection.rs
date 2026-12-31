@@ -470,8 +470,7 @@ fn restoring(enabled: bool, last: &str) -> Setup {
 
 fn last_of(setup: &Setup) -> String {
     let device = setup.rig.virtual_keyboard();
-    LastDevice::of(&device).to_value().as_object().map(|_| ()).unwrap();
-    pipette_js_json::stringify(&LastDevice::of(&device).to_value())
+    pipette_js_json::stringify(&LastDevice::of(&device, None).to_value())
 }
 
 #[test]
@@ -545,17 +544,18 @@ fn the_remembered_keyboard_is_matched_by_serial_number_and_path() {
         twin
     };
     let devices = [twin("a", "1"), twin("b", "2")];
-    let last = LastDevice::of(&devices[1]);
-    assert_eq!(last.find(&devices), Some(&devices[1]));
+    let none = |_: &Device| None;
+    let last = LastDevice::of(&devices[1], None);
+    assert_eq!(last.find(&devices, &none), Some(&devices[1]));
     // The only one with the serial number, wherever it is plugged in now.
-    assert_eq!(last.find(&[twin("b", "9")]), Some(&twin("b", "9")));
+    assert_eq!(last.find(&[twin("b", "9")], &none), Some(&twin("b", "9")));
     // Of two alike, the one at the path it was at, and none otherwise.
     let alike = [twin("b", "1"), twin("b", "2")];
-    assert_eq!(last.find(&alike), Some(&alike[1]));
-    assert_eq!(last.find(&[twin("b", "3"), twin("b", "4")]), None);
+    assert_eq!(last.find(&alike, &none), Some(&alike[1]));
+    assert_eq!(last.find(&[twin("b", "3"), twin("b", "4")], &none), None);
     let unnumbered = LastDevice { serial_number: None, path: None, ..last };
-    assert_eq!(unnumbered.find(&devices[..1]), Some(&devices[0]));
-    assert_eq!(unnumbered.find(&devices), None);
+    assert_eq!(unnumbered.find(&devices[..1], &none), Some(&devices[0]));
+    assert_eq!(unnumbered.find(&devices, &none), None);
 }
 
 #[test]
@@ -563,7 +563,7 @@ fn a_stored_serial_number_must_match() {
     let setup = Setup::default();
     let mut device = setup.rig.virtual_keyboard();
     device.info.serial_number = "another".into();
-    let stored = pipette_js_json::stringify(&LastDevice::of(&device).to_value());
+    let stored = pipette_js_json::stringify(&LastDevice::of(&device, None).to_value());
     let mut h = restoring(true, &stored).start();
     h.advance(3_000);
     assert_eq!(h.snap().connection, Connection::Disconnected);

@@ -418,27 +418,33 @@ const device = (vendorId: number, serialNumber: string): DeviceInfo => ({
 interface RestoreCase {
   enabled: boolean
   last: LastDeviceInfo | null
-  /** The device lists and when each arrives; `open` is a device the user connects. */
-  lists: { at: number; devices: DeviceInfo[]; open?: boolean }[]
+  /** The device lists and when each arrives; `open` is a device the user
+   *  connects, `connecting` one being opened. */
+  lists: { at: number; devices: DeviceInfo[]; open?: boolean; connecting?: boolean }[]
 }
 
 function restore(input: RestoreCase) {
   const timers = fakeTimers()
-  const connected: { at: number; vendorId: number; serialNumber: string }[] = []
+  const connected: { at: number; vendorId: number; serialNumber: string; path?: string }[] = []
   const props = {
     configLoaded: true,
     restoreEnabled: input.enabled,
     devices: [] as DeviceInfo[],
     connectedDevice: null as DeviceInfo | null,
+    connecting: false,
     lastDevice: input.last,
     connect: (d: DeviceInfo) => {
-      connected.push({ at: timers.now(), vendorId: d.vendorId, serialNumber: d.serialNumber })
+      connected.push({ at: timers.now(), vendorId: d.vendorId, serialNumber: d.serialNumber, ...(d.path ? { path: d.path } : {}) })
     },
   }
   const hook = renderHook((p: typeof props) => useSessionRestore(p), { ...props })
   for (const list of input.lists) {
     timers.advance(list.at - timers.now())
-    Object.assign(props, { devices: list.devices, connectedDevice: list.open ? device(99, 'manual') : props.connectedDevice })
+    Object.assign(props, {
+      devices: list.devices,
+      connectedDevice: list.open ? device(99, 'manual') : props.connectedDevice,
+      connecting: list.connecting ?? false,
+    })
     hook.rerender({ ...props })
   }
   hook.unmount()
@@ -447,6 +453,20 @@ function restore(input: RestoreCase) {
 }
 
 const last = (serialNumber?: string): LastDeviceInfo => ({ vendorId: 1, productId: 2, ...(serialNumber ? { serialNumber } : {}) })
+// Two keyboards of one model, listed at their paths and places.
+const twin = (path: string, place?: string): DeviceInfo => ({
+  ...device(1, 'a'),
+  path,
+  ...(place ? { place } : {}),
+})
+const left = twin('/dev/hidraw0', 'usb-1/input1')
+const right = twin('/dev/hidraw1', 'usb-2/input1')
+const twins = (stored: Partial<LastDeviceInfo>, devices: DeviceInfo[] = [left, right]): RestoreCase => ({
+  enabled: true,
+  last: { ...last('a'), ...stored },
+  lists: [{ at: 0, devices }],
+})
+
 const restores = [
   restore({ enabled: true, last: last('a'), lists: [{ at: 0, devices: [device(1, 'a')] }, { at: 1000, devices: [device(1, 'a')] }] }),
   restore({ enabled: false, last: last('a'), lists: [{ at: 0, devices: [device(1, 'a')] }] }),
@@ -456,6 +476,19 @@ const restores = [
   restore({ enabled: true, last: last('a'), lists: [{ at: 9999, devices: [device(1, 'a')] }] }),
   restore({ enabled: true, last: last('a'), lists: [{ at: 10000, devices: [device(1, 'a')] }] }),
   restore({ enabled: true, last: last('a'), lists: [{ at: 0, devices: [], open: true }, { at: 1000, devices: [device(1, 'a')] }] }),
+  restore({ enabled: true, last: last('a'), lists: [{ at: 0, devices: [], connecting: true }, { at: 1000, devices: [device(1, 'a')] }] }),
+  // A single one is taken wherever it is.
+  restore(twins({ path: '/dev/hidraw9', place: 'usb-9/input1' }, [left])),
+  // The remembered place, whatever the path.
+  restore(twins({ path: left.path, place: right.place })),
+  // No place tells them apart, although one has the remembered path.
+  restore(twins({ path: left.path, place: 'usb-3/input1' })),
+  restore(twins({ path: left.path, place: left.place }, [left, { ...right, place: left.place }])),
+  // Without a place on either side, the path.
+  restore(twins({ path: right.path })),
+  restore(twins({ path: right.path, place: left.place }, [twin('/dev/hidraw0'), twin('/dev/hidraw1')])),
+  restore(twins({})),
+  restore(twins({ path: '/dev/hidraw9' })),
 ]
 
 // --- auto lock ---

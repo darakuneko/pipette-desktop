@@ -16,8 +16,11 @@ pub struct LastDevice {
     pub product_id: u16,
     /// Never empty.
     pub serial_number: Option<String>,
-    /// Where it was plugged in, which tells apart keyboards of one model.
+    /// The path it was listed at, which tells apart keyboards of one model.
     pub path: Option<String>,
+    /// Where it was plugged in, which chooses before the path does: Linux
+    /// numbers its paths anew at each start.
+    pub place: Option<String>,
 }
 
 fn path_of(device: &Device) -> String {
@@ -25,13 +28,14 @@ fn path_of(device: &Device) -> String {
 }
 
 impl LastDevice {
-    pub fn of(device: &Device) -> Self {
+    pub fn of(device: &Device, place: Option<String>) -> Self {
         let serial = Some(device.info.serial_number.clone()).filter(|s| !s.is_empty());
         Self {
             vendor_id: device.info.vendor_id,
             product_id: device.info.product_id,
             serial_number: serial,
             path: Some(path_of(device)).filter(|p| !p.is_empty()),
+            place: place.filter(|p| !p.is_empty()),
         }
     }
 
@@ -48,6 +52,7 @@ impl LastDevice {
             product_id: id("productId")?,
             serial_number: text("serialNumber"),
             path: text("path"),
+            place: text("place"),
         })
     }
 
@@ -61,12 +66,22 @@ impl LastDevice {
         if let Some(path) = &self.path {
             object.insert("path", Value::from(path.as_str()));
         }
+        if let Some(place) = &self.place {
+            object.insert("place", Value::from(place.as_str()));
+        }
         Value::Object(object)
     }
 
     /// The device with these ids, and this serial number when one is stored.
-    /// Of several, only the one at the stored path: none is taken for another.
-    pub fn find<'a>(&self, devices: &'a [Device]) -> Option<&'a Device> {
+    /// Of several, another keyboard of the model is not taken for it: where
+    /// the remembered one and the listed ones have a place, only a sole one at
+    /// that place (over Bluetooth two can report the same one), else only the
+    /// one at the remembered path. `place_of` tells where a device is.
+    pub fn find<'a>(
+        &self,
+        devices: &'a [Device],
+        place_of: &dyn Fn(&Device) -> Option<String>,
+    ) -> Option<&'a Device> {
         let matching: Vec<&Device> = devices
             .iter()
             .filter(|d| {
@@ -75,10 +90,20 @@ impl LastDevice {
                     && self.serial_number.as_ref().is_none_or(|s| *s == d.info.serial_number)
             })
             .collect();
-        match matching[..] {
-            [only] => Some(only),
-            _ => matching.into_iter().find(|d| self.path.as_deref() == Some(path_of(d).as_str())),
+        if let [only] = matching[..] {
+            return Some(only);
         }
+        if let Some(place) = &self.place {
+            let places: Vec<Option<String>> = matching.iter().map(|d| place_of(d)).collect();
+            if places.iter().any(Option::is_some) {
+                let mut there = matching.iter().zip(&places).filter(|(_, at)| at.as_ref() == Some(place));
+                return match (there.next(), there.next()) {
+                    (Some((only, _)), None) => Some(*only),
+                    _ => None,
+                };
+            }
+        }
+        matching.into_iter().find(|d| self.path.as_deref() == Some(path_of(d).as_str()))
     }
 }
 
@@ -95,11 +120,16 @@ impl SessionRestore {
     }
 
     /// The device to connect, at most once.
-    pub fn on_devices(&mut self, devices: &[Device], now_ms: u64) -> Option<Device> {
+    pub fn on_devices(
+        &mut self,
+        devices: &[Device],
+        now_ms: u64,
+        place_of: &dyn Fn(&Device) -> Option<String>,
+    ) -> Option<Device> {
         if now_ms >= self.deadline_ms {
             self.target = None;
         }
-        let found = self.target.as_ref()?.find(devices)?.clone();
+        let found = self.target.as_ref()?.find(devices, place_of)?.clone();
         self.target = None;
         Some(found)
     }

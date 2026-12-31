@@ -16,6 +16,7 @@ mod labels;
 mod layouts;
 mod lifecycle;
 pub mod lighting_writer;
+pub mod mcp;
 pub mod missing_label;
 pub mod os;
 pub mod packs;
@@ -135,6 +136,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
     });
     lifecycle::init(cx);
     typing::init(cx);
+    mcp::init(cx);
 }
 
 fn receive(message: Inbound, cx: &mut App) {

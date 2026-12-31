@@ -209,7 +209,7 @@ impl Core {
     }
 
     fn save_last_device(&mut self, device: &Device) {
-        let last = LastDevice::of(device);
+        let last = LastDevice::of(device, self.deps.device.place(device));
         // The config file is rewritten on every set.
         if self.deps.app.get("lastDevice").as_ref().and_then(LastDevice::from_value).as_ref() == Some(&last) {
             return;
@@ -376,7 +376,8 @@ impl Core {
         }
         if matches!(self.conn, Conn::Idle) && !self.shared.aborting() {
             let now = self.mono();
-            if let Some(device) = self.restore.on_devices(&self.devices, now) {
+            let port = &self.deps.device;
+            if let Some(device) = self.restore.on_devices(&self.devices, now, &|d| port.place(d)) {
                 let (reply, _) = ticket();
                 self.connect(device, reply);
             }

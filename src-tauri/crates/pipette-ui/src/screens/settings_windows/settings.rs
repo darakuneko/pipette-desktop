@@ -4,7 +4,7 @@
 //! caller).
 
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscription, Window};
+use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscription, Task, Window};
 
 use super::{Closed, next_origin};
 use crate::i18n::Translate as _;
@@ -12,6 +12,7 @@ use crate::screens;
 use crate::settings::model::{Features, ToolsConfig};
 use crate::settings::notices::{self, UpdateCheck};
 use crate::settings::{Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
+use crate::state::mcp::mcp_model;
 use crate::state::settings_sync::{self, SyncAnswered, SyncModel, dates};
 use crate::state::{APP_VERSION, BUILTIN_LANGUAGE, app_state, settings_notices};
 
@@ -20,9 +21,8 @@ const ENGLISH: &str = "English";
 const THEMES: [&str; 3] = ["system", "light", "dark"];
 const PACK_PREFIX: &str = "pack:";
 
-/// What this build has of the settings: the MCP bridge and the update check are
-/// not built.
-const FEATURES: Features = Features { mcp: false, pack_windows: true, update_check: false };
+/// What this build has of the settings: the update check is not built.
+const FEATURES: Features = Features { mcp: true, pack_windows: true, update_check: false };
 
 pub(in crate::screens) struct SettingsHost {
     origin: u64,
@@ -31,6 +31,8 @@ pub(in crate::screens) struct SettingsHost {
     notices: Notices,
     /// The notices have been asked for.
     fetched: bool,
+    /// Reads the MCP bridge's state while the window is open.
+    _mcp_status: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -65,7 +67,7 @@ fn props(sync: &Entity<SyncModel>, notices: Notices, cx: &App) -> SettingsProps 
         theme_pack_name,
         layouts: layouts.iter().map(|choice| (choice.id.clone(), choice.name.clone())).collect(),
         layouts_known: true,
-        mcp: None,
+        mcp: mcp_model(cx).and_then(|m| m.read(cx).status().map(screens::mcp::settings_status)),
         notices,
         app_version: APP_VERSION.to_owned(),
     }
@@ -80,7 +82,9 @@ impl SettingsHost {
         let state = app_state(cx);
         let (config, appearance, labels) =
             (state.config.clone(), state.appearance.clone(), state.labels.clone());
-        let subscriptions = vec![
+        let mcp = mcp_model(cx);
+        let mcp_status = mcp.as_ref().map(|mcp| mcp.update(cx, |mcp, cx| mcp.watch_status(cx)));
+        let mut subscriptions = vec![
             cx.subscribe_in(&dialog, window, Self::asked),
             cx.subscribe_in(&sync, window, |this, _, answered: &SyncAnswered, window, cx| {
                 if answered.origin == this.origin {
@@ -95,12 +99,15 @@ impl SettingsHost {
             cx.observe_in(&appearance, window, |this, _, window, cx| this.give(window, cx)),
             cx.observe_in(&labels, window, |this, _, window, cx| this.give(window, cx)),
         ];
+        subscriptions
+            .extend(mcp.map(|mcp| cx.observe_in(&mcp, window, |this, _, window, cx| this.give(window, cx))));
         Self {
             origin: next_origin(),
             dialog,
             sync,
             notices: Notices::Loading,
             fetched: false,
+            _mcp_status: mcp_status,
             _subscriptions: subscriptions,
         }
     }
@@ -149,8 +156,7 @@ impl SettingsHost {
             SettingsEvent::OpenLanguagePacks => screens::open_language_packs(window, cx),
             SettingsEvent::OpenKeyLabels => screens::open_key_labels(window, cx),
             SettingsEvent::OpenThemePacks => screens::open_theme_packs(window, cx),
-            // Its button is off while the bridge is not built.
-            SettingsEvent::InstallMcpCommand => {}
+            SettingsEvent::InstallMcpCommand => screens::mcp::install(self.dialog.clone(), cx),
             SettingsEvent::Sync(request) => {
                 let (origin, request) = (self.origin, request.clone());
                 self.sync.update(cx, |sync, cx| sync.request(origin, request, cx));

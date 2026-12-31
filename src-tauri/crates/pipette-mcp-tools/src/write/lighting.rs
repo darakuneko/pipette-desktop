@@ -4,6 +4,7 @@
 //! written and then saved on the keyboard. Lighting is not part of a keyboard
 //! file, so no backup is saved; the answer gives the previous values instead.
 
+use pipette_keyboard_data::lighting_effects::RGBLIGHT;
 use pipette_session::{Keyboard, LightingChange};
 use pipette_vial::Lighting;
 use serde_json::{Map, Value, json};
@@ -12,7 +13,6 @@ use super::{Act, Plan, Planned, summary};
 use crate::Result;
 use crate::args::{Args, optional_bool, optional_int};
 use crate::device::lighting_kind;
-use crate::effects;
 use crate::ports::{ApprovalRequest, Section, SectionTitle, ValueChange};
 
 /// A lighting value the keyboard holds.
@@ -118,7 +118,7 @@ fn parse(args: &Args, keyboard: &Keyboard) -> Result<Vec<Wanted>> {
         add("rgblight.brightness", Field::RgblightBrightness, byte(args, "rgblight.brightness")?);
         let effect = byte(args, "rgblight.effect")?;
         if let Some(effect) = effect
-            && effect >= effects::RGBLIGHT.len() as i64
+            && effect >= RGBLIGHT.len() as i64
         {
             return Err(format!("rgblight.effect {effect} is not an RGB light effect"));
         }

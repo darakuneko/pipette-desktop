@@ -201,7 +201,7 @@ fn a_macro_waits_for_the_unlock_and_is_written() {
 }
 
 #[test]
-fn a_call_cancelled_during_the_unlock_closes_the_prompt_and_writes_nothing() {
+fn a_call_cancelled_during_the_unlock_writes_nothing_and_leaves_the_prompt() {
     let rig = Rig::connected();
     let cancel = Cancel::new();
     let task = rig.spawn("set_macro", macro_args("hi"), cancel.clone());
@@ -213,8 +213,23 @@ fn a_call_cancelled_during_the_unlock_closes_the_prompt_and_writes_nothing() {
         rig.join(task),
         Err("the unlock was cancelled: the client stopped waiting or the time ran out".into())
     );
-    until("the prompt to close", || rig.snap().unlock.is_none());
+    // The keyboard is still in the sequence and ignores every write, so the
+    // prompt stays and an edit of the user's waits behind it.
+    assert!(rig.snap().unlock.is_some());
+    assert!(rig.device().get_state().unlock_in_progress);
+    let before = rig.key(0, 0, 0);
+    let snapshot = rig.snap();
+    let mut edit = rig.session.on(&snapshot).set_keycode(0, Slot::Key { row: 0, col: 0 }, 0x0007, None);
+    rig.session.flushed().wait().unwrap();
+    assert!(edit.try_take().is_none());
+    assert_eq!(rig.key(0, 0, 0), before);
     assert!(rig.backups().is_empty());
+
+    rig.hold_unlock_keys();
+    edit.wait().unwrap().unwrap();
+    assert_eq!(rig.key(0, 0, 0), 0x0007);
+    let macros = rig.run("get_macros", json!({})).unwrap();
+    assert_ne!(macros["macros"][0]["actions"][0], json!(["text", "hi"]));
 }
 
 #[test]
@@ -295,7 +310,8 @@ fn snapshots_practice_texts_and_exports_are_saved() {
 
     let text = rig.run("save_practice_text", json!({ "name": "one", "text": "alpha beta" })).unwrap();
     assert_eq!(text["wordCount"], 2);
-    assert_eq!(rig.app.changed.lock().unwrap().as_slice(), [Changed::PracticeTexts]);
+    let uid = rig.snap().keyboard.as_ref().unwrap().uid();
+    assert_eq!(rig.app.changed.lock().unwrap().as_slice(), [Changed::Snapshots(uid), Changed::PracticeTexts]);
     assert_eq!(
         rig.run("save_practice_text", json!({ "name": "one", "text": "alpha" })),
         Err("the practice text could not be saved: a practice text with this name already exists; choose another name".into())

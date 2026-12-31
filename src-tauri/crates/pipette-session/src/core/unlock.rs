@@ -4,6 +4,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use pipette_js_json::Value;
@@ -48,7 +49,15 @@ type NeedsAt = Box<dyn Fn(&Core) -> Needs + Send>;
 struct Pending {
     needs: NeedsAt,
     macro_warning: bool,
+    /// True once its caller has given up.
+    stop: Option<Arc<AtomicBool>>,
     job: Job,
+}
+
+impl Pending {
+    fn given_up(&self) -> bool {
+        self.stop.as_ref().is_some_and(|stop| stop.load(Ordering::SeqCst))
+    }
 }
 
 struct Prompt {
@@ -216,7 +225,8 @@ impl Core {
             self.show_prompt();
         }
         let needs = Box::new(needs);
-        self.unlock.waiting.push_back(Pending { needs, macro_warning, job: Box::new(job) });
+        let stop = self.giving_up.clone();
+        self.unlock.waiting.push_back(Pending { needs, macro_warning, stop, job: Box::new(job) });
         self.run_waiting();
     }
 
@@ -231,7 +241,8 @@ impl Core {
             let Some(front) = self.unlock.waiting.front() else { break };
             let macro_warning = front.macro_warning;
             let locked = self.keyboard.as_ref().is_none_or(|k| !k.unlocked());
-            let blocked = match (front.needs)(self) {
+            let needs = if front.given_up() { Needs::Nothing } else { (front.needs)(self) };
+            let blocked = match needs {
                 Needs::Nothing => false,
                 Needs::Send => self.unlock.in_sequence,
                 Needs::Unlock => self.unlock.in_sequence || locked,
@@ -248,7 +259,13 @@ impl Core {
             }
             let Some(next) = self.unlock.waiting.pop_front() else { break };
             // Nothing is sent once a disconnect or a quit is on its way.
-            let gate = if self.shared.aborting() { Err(EditError::NotConnected) } else { Ok(()) };
+            let gate = if self.shared.aborting() {
+                Err(EditError::NotConnected)
+            } else if next.given_up() {
+                Err(EditError::Stopped)
+            } else {
+                Ok(())
+            };
             (next.job)(self, gate);
         }
         self.unlock.draining = false;

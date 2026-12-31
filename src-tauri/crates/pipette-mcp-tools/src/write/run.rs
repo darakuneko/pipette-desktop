@@ -192,15 +192,15 @@ impl McpTools {
         }
     }
 
-    /// Shows the unlock dialog and waits for the keyboard to be unlocked.
+    /// Shows the unlock dialog and waits for the keyboard to be unlocked. A
+    /// caller that stops waiting leaves the dialog: the keyboard ignores every
+    /// other command until the sequence is over.
     async fn wait_unlock(&self, at: &Shown, cancel: &Cancel) -> Result<()> {
-        let commands = self.session.on(&at.snapshot);
-        commands.request_unlock(false);
+        self.session.on(&at.snapshot).request_unlock(false);
         let _ = self.session.flushed().await;
         loop {
             let snapshot = self.session.snapshot();
             if !self.still_shown(at) {
-                commands.cancel_unlock();
                 return Err(UNLOCK_SWITCHED.into());
             }
             let unlocked = snapshot.keyboard.as_ref().is_some_and(|k| k.unlocked());
@@ -208,29 +208,31 @@ impl McpTools {
                 return if unlocked { Ok(()) } else { Err(UNLOCK_REFUSED.into()) };
             }
             if cancel.is_cancelled() || self.app.quitting() {
-                commands.cancel_unlock();
                 return Err(UNLOCK_CANCELLED.into());
             }
             sleep(POLL).await;
         }
     }
 
-    /// The answer of a command. A command that waits for an unlock is taken
-    /// back when the caller stops waiting.
-    async fn settle<T>(
-        &self,
-        commands: &KeyboardCommands<'_>,
-        ticket: Ticket<T>,
-        cancel: &Cancel,
-    ) -> Result<T> {
+    /// The commands on the keyboard of the write, with the flag that takes
+    /// back one that still waits for an unlock.
+    fn commands(&self, at: &Shown) -> (KeyboardCommands<'_>, Arc<AtomicBool>) {
+        let stop = Arc::new(AtomicBool::new(false));
+        (self.session.on(&at.snapshot).until(Arc::clone(&stop)), stop)
+    }
+
+    /// The answer of a command. One that waits behind an unlock when the
+    /// caller stops waiting is not made; the unlock dialog stays.
+    async fn settle<T>(&self, ticket: Ticket<T>, stop: &AtomicBool, cancel: &Cancel) -> Result<T> {
         let mut ticket = ticket;
         loop {
             tokio::select! {
                 answer = &mut ticket => return answer.map_err(|e| e.to_string()),
                 () = sleep(POLL) => {
-                    let waits = self.session.snapshot().unlock.is_some();
-                    if waits && (cancel.is_cancelled() || self.app.quitting()) {
-                        commands.cancel_unlock();
+                    let gone = cancel.is_cancelled() || self.app.quitting();
+                    if gone && self.session.snapshot().unlock.is_some() {
+                        stop.store(true, Ordering::SeqCst);
+                        return Err(UNLOCK_CANCELLED.into());
                     }
                 }
             }
@@ -242,43 +244,45 @@ impl McpTools {
     /// reading the keyboard, and a failed write may still have reached it.
     async fn write_places<T>(
         &self,
-        commands: &KeyboardCommands<'_>,
-        start: impl FnOnce(Arc<AtomicBool>) -> Ticket<T>,
+        at: &Shown,
+        start: impl FnOnce(&KeyboardCommands<'_>, Arc<AtomicBool>) -> Ticket<T>,
         cancel: &Cancel,
     ) -> Result<T> {
-        let stop = Arc::new(AtomicBool::new(false));
-        let ticket = start(Arc::clone(&stop));
-        let written = async {
-            let mut ticket = ticket;
-            loop {
-                tokio::select! {
-                    answer = &mut ticket => return answer.map_err(|e| e.to_string()),
-                    () = sleep(POLL) => {
-                        if self.app.quitting() {
-                            stop.store(true, Ordering::SeqCst);
-                        }
-                        let waits = self.session.snapshot().unlock.is_some();
-                        if waits && (cancel.is_cancelled() || self.app.quitting()) {
-                            commands.cancel_unlock();
-                        }
+        let (commands, stop) = self.commands(at);
+        // Stops between two places; the flag of the commands only before the
+        // first.
+        let between = Arc::new(AtomicBool::new(false));
+        let mut ticket = start(&commands, Arc::clone(&between));
+        let written = loop {
+            tokio::select! {
+                answer = &mut ticket => break answer.map_err(|e| e.to_string()),
+                () = sleep(POLL) => {
+                    if self.app.quitting() {
+                        between.store(true, Ordering::SeqCst);
+                    }
+                    let gone = cancel.is_cancelled() || self.app.quitting();
+                    if gone && self.session.snapshot().unlock.is_some() {
+                        stop.store(true, Ordering::SeqCst);
+                        // Nothing was written, so the history stands.
+                        return Err(UNLOCK_CANCELLED.into());
                     }
                 }
             }
-        }
-        .await;
-        drop(commands.clear_history().await);
+        };
+        let _ = self.session.on(&at.snapshot).clear_history().await;
         written
     }
 
     async fn execute(&self, at: &Shown, act: Act, cancel: &Cancel) -> Result<()> {
-        let commands = self.session.on(&at.snapshot);
+        let (commands, stop) = self.commands(at);
         let failed = |e: pipette_session::EditError| e.to_string();
         match act {
             Act::Keys(writes) => {
                 let count = writes.len();
-                let start =
-                    |stop| commands.set_keys(writes, SetKeysOptions { record: false, stop: Some(stop) });
-                self.write_places(&commands, start, cancel).await?.map_err(|err| {
+                let start = |commands: &KeyboardCommands<'_>, between| {
+                    commands.set_keys(writes, SetKeysOptions { record: false, stop: Some(between) })
+                };
+                self.write_places(at, start, cancel).await?.map_err(|err| {
                     format!(
                         "only {} of {count} keys were written ({}); see list_backups",
                         err.applied, err.cause
@@ -286,41 +290,43 @@ impl McpTools {
                 })
             }
             Act::Encoder(write) => {
-                let start = |stop| commands.set_encoders(vec![write], Some(stop));
-                self.write_places(&commands, start, cancel).await?.map_err(|err| err.cause.to_string())
+                let start = |commands: &KeyboardCommands<'_>, between| {
+                    commands.set_encoders(vec![write], Some(between))
+                };
+                self.write_places(at, start, cancel).await?.map_err(|err| err.cause.to_string())
             }
             Act::LayerName { layer, name } => {
                 let ticket = commands.set_layer_name(layer, name.clone());
-                self.settle(&commands, ticket, cancel).await?.map_err(failed)?;
+                self.settle(ticket, &stop, cancel).await?.map_err(failed)?;
                 self.confirm_layer_name(&at.uid, layer, &name).await
             }
             Act::Fingers(assignments) => self.save_fingers(&at.uid, assignments).await,
             Act::Entry { index, entry } => {
-                self.settle(&commands, commands.set_entry(index, entry), cancel).await?.map_err(failed)
+                self.settle(commands.set_entry(index, entry), &stop, cancel).await?.map_err(failed)
             }
             Act::LayoutOptions(packed) => {
-                self.settle(&commands, commands.set_layout_options(packed), cancel).await?.map_err(failed)
+                self.settle(commands.set_layout_options(packed), &stop, cancel).await?.map_err(failed)
             }
             Act::Macros { buffer, parsed } => {
                 let ticket = commands.set_macros(buffer, Some(parsed));
-                self.settle(&commands, ticket, cancel).await?.map_err(failed)
+                self.settle(ticket, &stop, cancel).await?.map_err(failed)
             }
             Act::Qmk { qsid, data } => {
-                self.settle(&commands, commands.set_qmk_setting(qsid, data), cancel).await?.map_err(failed)
+                self.settle(commands.set_qmk_setting(qsid, data), &stop, cancel).await?.map_err(failed)
             }
             Act::Lighting(changes) => {
                 for change in changes {
                     self.may_go_on(cancel)?;
-                    self.settle(&commands, commands.set_lighting(change), cancel).await?.map_err(failed)?;
+                    self.settle(commands.set_lighting(change), &stop, cancel).await?.map_err(failed)?;
                 }
-                self.settle(&commands, commands.save_lighting(), cancel).await?.map_err(failed)?;
+                self.settle(commands.save_lighting(), &stop, cancel).await?.map_err(failed)?;
                 self.app.changed(Changed::Lighting);
                 Ok(())
             }
             Act::Restore { file, source } => {
                 let ticket = commands.apply_file((*file).into());
                 let size = at.keyboard.data.macro_buffer_size;
-                let applied = self.settle(&commands, ticket, cancel).await?;
+                let applied = self.settle(ticket, &stop, cancel).await?;
                 applied.map(drop).map_err(|err| match err {
                     ApplyError::MacrosTooLarge(_) => source.macros_too_large(size),
                     ApplyError::RolledBack(_) => {

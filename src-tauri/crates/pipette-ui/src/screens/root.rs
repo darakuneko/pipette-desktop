@@ -221,6 +221,7 @@ impl Render for RootView {
             .children(overlay)
             .child(self.record.clone())
             .child(self.unlock.clone())
+            .child(super::mcp::overlay(window, cx))
             .child(super::settings_windows::overlay(window, cx))
             .child(super::pack_windows::overlay(screen == Screen::Connected, window, cx))
             .children(lock_confirm(cx))

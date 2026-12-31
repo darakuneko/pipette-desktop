@@ -7,6 +7,9 @@
 
 mod common;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use common::*;
 use pipette_js_json::Value;
 use pipette_session::*;
@@ -120,6 +123,38 @@ fn writes_run_in_the_order_asked_whether_or_not_they_need_the_unlock() {
     let order: Vec<u8> = h.rig.log().iter().map(|r| r[0]).filter(|&c| c == 0x05 || c == 0x07).collect();
     assert_eq!(order, [0x05, 0x07, 0x05]);
     assert_eq!(h.rig.device_key(1, 0, 0), KC_D);
+}
+
+#[test]
+fn a_write_given_up_while_it_waits_is_not_made_and_the_prompt_stays() {
+    let mut h = Harness::connected();
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut given_up = h.on().until(Arc::clone(&stop)).set_keycode(1, key(0, 0), QK_BOOT_V6, None);
+    let mut kept = h.on().set_keycode(1, key(0, 1), KC_D, None);
+    h.run();
+    assert!(h.snap().unlock.is_some());
+
+    stop.store(true, Ordering::SeqCst);
+    h.run();
+    // Only the unlock or the keyboard ends the sequence.
+    assert!(h.snap().unlock.is_some());
+    assert!(given_up.try_take().is_none());
+
+    h.finish_unlock();
+    assert_eq!(given_up.try_take(), Some(Ok(Err(EditError::Stopped))));
+    assert_eq!(kept.try_take(), Some(Ok(Ok(()))));
+    assert_ne!(h.rig.device_key(1, 0, 0), QK_BOOT_V6);
+    assert_eq!(h.rig.device_key(1, 0, 1), KC_D);
+}
+
+#[test]
+fn a_write_given_up_before_its_turn_asks_for_no_unlock() {
+    let mut h = Harness::connected();
+    let stop = Arc::new(AtomicBool::new(true));
+    let ticket = h.on().until(stop).set_keycode(1, key(0, 0), QK_BOOT_V6, None);
+    assert_eq!(h.answer(ticket), Err(EditError::Stopped));
+    assert!(h.snap().unlock.is_none());
+    assert_eq!(starts_sent(&h), 0);
 }
 
 #[test]

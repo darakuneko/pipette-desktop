@@ -7,6 +7,7 @@
 use pipette_keyboard_data::entries::{
     raw_alt_repeat_key_entry, raw_combo_entry, raw_key_override_entry, raw_tap_dance_entry,
 };
+use pipette_keyboard_data::lighting_effects::{RGBLIGHT, VIALRGB};
 use pipette_keyboard_data::macros::macro_actions_to_value;
 use pipette_keyboard_data::qmk_settings::{QMK_SETTINGS_TABS, QmkFieldKind};
 use pipette_layout::{
@@ -18,7 +19,6 @@ use serde_json::{Map, Value, json};
 
 use crate::Result;
 use crate::args::{as_args, optional_int};
-use crate::effects;
 use crate::json::{from_js, num, round};
 use crate::keycodes::{alt_repeat_key_view, combo_view, key_override_view, qmk_id, tap_dance_view};
 
@@ -229,7 +229,7 @@ pub(crate) fn lighting(keyboard: &Keyboard) -> Value {
             json!({
                 "brightness": values.rgblight_brightness,
                 "effect": values.rgblight_effect,
-                "effectName": effects::name(&effects::RGBLIGHT, u16::from(values.rgblight_effect)),
+                "effectName": RGBLIGHT.get(usize::from(values.rgblight_effect)).map(|&(name, _)| name),
                 "effectSpeed": values.rgblight_effect_speed,
                 "hue": values.rgblight_hue,
                 "saturation": values.rgblight_sat,
@@ -237,7 +237,7 @@ pub(crate) fn lighting(keyboard: &Keyboard) -> Value {
         );
     }
     if kind.vialrgb {
-        let name = |index: u16| effects::name(&effects::VIALRGB, index);
+        let name = |index: u16| VIALRGB.get(usize::from(index)).copied();
         result.insert(
             "vialRGB".into(),
             json!({

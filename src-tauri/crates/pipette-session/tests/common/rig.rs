@@ -273,4 +273,8 @@ impl DevicePort for Rig {
     fn probe_close(&self, _id: u32) {
         self.probed.close_device();
     }
+
+    fn place(&self, _: &Interface) -> Option<String> {
+        None
+    }
 }

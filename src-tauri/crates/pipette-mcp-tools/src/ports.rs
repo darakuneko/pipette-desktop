@@ -124,6 +124,8 @@ pub enum Exported {
 pub enum Changed {
     /// The settings file of a keyboard, as after a sync merge.
     Settings(String),
+    /// The saved layouts of a keyboard.
+    Snapshots(String),
     PracticeTexts,
     /// The lighting of the open keyboard was saved on it.
     Lighting,

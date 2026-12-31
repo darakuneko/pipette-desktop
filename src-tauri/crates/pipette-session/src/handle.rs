@@ -80,7 +80,7 @@ impl SessionHandle {
     /// The commands on the keyboard or file that `snapshot` shows. After
     /// another has been opened they are refused.
     pub fn on(&self, snapshot: &Snapshot) -> KeyboardCommands<'_> {
-        KeyboardCommands { session: self, generation: snapshot.generation }
+        KeyboardCommands { session: self, generation: snapshot.generation, stop: None }
     }
 
     /// Calls `subscriber` with the new snapshots, one call at a time and never
@@ -202,9 +202,20 @@ impl SessionHandle {
 pub struct KeyboardCommands<'a> {
     session: &'a SessionHandle,
     generation: u64,
+    /// Set for the writes of a caller that may give up on them.
+    stop: Option<Arc<AtomicBool>>,
 }
 
 impl KeyboardCommands<'_> {
+    /// The same commands, whose writes are not made once `stop` is true: one
+    /// still waiting for its turn, behind an unlock, is then answered
+    /// [`EditError::Stopped`] when the turn comes. The unlock prompt stays:
+    /// only the unlock or the keyboard ends a sequence.
+    pub fn until(mut self, stop: Arc<AtomicBool>) -> Self {
+        self.stop = Some(stop);
+        self
+    }
+
     /// `stale` is the answer when another connection is open.
     fn call<T: Send + 'static>(
         &self,
@@ -212,9 +223,12 @@ impl KeyboardCommands<'_> {
         command: impl FnOnce(&mut Core, Reply<T>) + Send + 'static,
     ) -> Ticket<T> {
         let generation = self.generation;
+        let stop = self.stop.clone();
         self.session.call(move |core, reply| {
             if core.generation() == generation {
+                core.giving_up = stop;
                 command(core, reply);
+                core.giving_up = None;
             } else {
                 reply.send(stale);
             }

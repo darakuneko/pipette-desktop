@@ -75,7 +75,7 @@ fn an_unlock_prompt_goes_on_after_a_sleep() {
 #[test]
 fn the_last_keyboard_is_still_looked_for_after_a_sleep_at_launch() {
     let setup = Setup::default();
-    let last = stringify(&LastDevice::of(&setup.rig.virtual_keyboard()).to_value());
+    let last = stringify(&LastDevice::of(&setup.rig.virtual_keyboard(), None).to_value());
     setup.app.put("restoreLastSession", Value::Bool(true));
     setup.app.put("lastDevice", pipette_js_json::parse(&last).unwrap());
     setup.rig.unplug();

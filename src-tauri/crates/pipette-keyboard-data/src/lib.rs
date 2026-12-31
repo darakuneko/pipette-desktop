@@ -30,6 +30,7 @@ mod js;
 pub mod json_entry_serializers;
 pub mod keyboard_data;
 pub mod keymap_export;
+pub mod lighting_effects;
 pub mod load_file;
 pub mod macros;
 pub mod pipette_settings;

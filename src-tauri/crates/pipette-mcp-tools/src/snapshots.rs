@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::args::{as_args, optional_string};
 use crate::device::{has_keymap, id_at};
 use crate::json::from_js;
+use crate::ports::Changed;
 use crate::shown::require;
 use crate::{McpTools, Result};
 
@@ -130,6 +131,7 @@ impl McpTools {
             SnapshotError::MaxEntries => "this keyboard already has the most snapshots Pipette keeps; ask the user to delete one in Pipette first".to_owned(),
             err => format!("the snapshot could not be saved ({err})"),
         })?;
+        self.app.changed(Changed::Snapshots(shown.uid.clone()));
         let entry = from_js(&entry.into());
         Ok(json!({ "saved": true, "id": entry["id"], "label": label }))
     }

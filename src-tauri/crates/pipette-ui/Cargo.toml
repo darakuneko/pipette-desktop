@@ -61,6 +61,11 @@ icu_collator = "=2.4.1"
 # The sync password a form sends is zeroed once dropped.
 zeroize = "=1.9.0"
 pipette-pack-stores = { path = "../pipette-pack-stores" }
+# The tools of the MCP integration (src/state/mcp.rs) and the names of what a
+# request shows.
+pipette-mcp-tools = { path = "../pipette-mcp-tools" }
+serde = { workspace = true }
+serde_json = "=1.0.154"
 # The typing test screen (src/typing_test): the engine, its time zone and
 # random draws.
 pipette-typing-test = { path = "../pipette-typing-test" }
@@ -118,6 +123,8 @@ serde_json = "=1.0.154"
 # The virtual keyboard the app tests plug in and pull out.
 pipette-hid = { path = "../pipette-hid", features = ["test-util"] }
 pipette-virtual-device = { workspace = true }
+# The fake client of the MCP tests.
+pipette-mcp-wire = { path = "../pipette-mcp-wire" }
 pipette-protocol = { path = "../pipette-protocol" }
 # The in-memory Drive and key store of the Settings and Data window tests.
 pipette-drive = { path = "../pipette-drive", features = ["test-util"] }

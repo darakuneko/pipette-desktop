@@ -3,7 +3,9 @@
 //! app config, the cloud sync and the typing recorder. None of them may call
 //! back into the session synchronously.
 
-use pipette_hid::{HidError, HidService, Interface};
+use std::path::Path;
+
+use pipette_hid::{HIDRAW_CLASS_DIR, HidError, HidService, Interface, device_place};
 use pipette_js_json::Value;
 use pipette_protocol::Report;
 
@@ -25,6 +27,9 @@ pub trait DevicePort: Send + Sync {
     fn probe_open(&self, device: &Device) -> Result<u32, HidError>;
     fn probe_send_receive(&self, id: u32, data: &[u8]) -> Result<Report, HidError>;
     fn probe_close(&self, id: u32);
+    /// Where `device` is plugged in, when the system tells it. The device is
+    /// not opened.
+    fn place(&self, device: &Device) -> Option<String>;
 }
 
 impl DevicePort for HidService {
@@ -58,6 +63,10 @@ impl DevicePort for HidService {
 
     fn probe_close(&self, id: u32) {
         HidService::probe_close(self, id);
+    }
+
+    fn place(&self, device: &Device) -> Option<String> {
+        device_place(Path::new(HIDRAW_CLASS_DIR), &device.path)
     }
 }
 
