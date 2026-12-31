@@ -179,6 +179,14 @@ variants! {
         not_allowed_when_disabled: false,
         ..small(on(STANDARD))
     },
+    /// An export or import under a list: `rounded border px-4 py-2 text-sm`.
+    FileAction => ButtonLook {
+        pad_x: 16.,
+        pad_y: 8.,
+        border: Some(|p| p.edge),
+        hover_background: Some(|p| p.surface_dim),
+        ..STANDARD
+    },
     /// The two sides of a choice: `rounded-md border px-3 py-1.5 text-sm`.
     ChoiceActive => ButtonLook { radius: 6., ..on(STANDARD) },
     ChoiceInactive => ButtonLook { radius: 6., ..off(STANDARD) },

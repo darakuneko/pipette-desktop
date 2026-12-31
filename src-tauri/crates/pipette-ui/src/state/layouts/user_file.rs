@@ -30,7 +30,7 @@ fn target_of(path: &Path) -> io::Result<PathBuf> {
 }
 
 /// Writes `content` to the file `path`.
-pub(super) fn write(path: &Path, content: &[u8]) -> io::Result<()> {
+pub(crate) fn write(path: &Path, content: &[u8]) -> io::Result<()> {
     let target = target_of(path)?;
     let existing = match fs::metadata(&target) {
         Ok(metadata) => Some(metadata),

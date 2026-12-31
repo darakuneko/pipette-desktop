@@ -6,8 +6,12 @@
 mod board;
 mod browse;
 mod chrome;
+mod dialog_entries;
+mod dialog_favorites;
 mod dialogs;
 mod entry_hover;
+mod favorites;
+mod favorites_entry;
 mod footers;
 mod layers;
 mod layout_panel;

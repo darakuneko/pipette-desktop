@@ -7533,6 +7533,7 @@ dependencies = [
  "pipette-keycodes",
  "pipette-layout",
  "pipette-logger",
+ "pipette-native",
  "pipette-net",
  "pipette-notification",
  "pipette-pack-stores",

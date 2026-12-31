@@ -246,6 +246,10 @@ shot 26-tab-footer
 drive "click id:td-tile-0" >/dev/null
 await td-modal
 shot 25-entry-dialog
+drive "click id:favorite-store-save-input" >/dev/null
+drive "type home row" >/dev/null
+drive "click id:favorite-store-save-submit" >/dev/null
+shot 33-favorites
 drive "click id:td-modal-close" >/dev/null
 drive "click id:tap-hold-settings-btn" >/dev/null
 await editor-qmk-settings

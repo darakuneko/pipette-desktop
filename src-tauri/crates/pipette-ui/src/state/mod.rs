@@ -7,6 +7,7 @@ mod autostart;
 mod backend;
 mod config;
 mod editor;
+pub mod favorites;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod frame;
 mod keymap_view;
@@ -28,7 +29,11 @@ mod typing;
 mod typing_ports;
 pub mod view_matrix;
 mod window;
+pub mod window_controls;
+pub mod window_geometry;
 pub mod window_state;
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+pub mod window_x11;
 
 use std::rc::Rc;
 
@@ -45,7 +50,9 @@ pub use keymap_view::{
     walk as walk_keys,
 };
 pub use labels::{LabelPack, LabelsModel, LayoutChoice, QWERTY_LAYOUT};
-pub use layouts::{ErrorSource, Errors, ExportAs, LayoutsModel, Question, SavedEntry, keeps_layouts};
+pub use layouts::{
+    ErrorSource, Errors, ExportAs, FileWatcher, LayoutsModel, Question, SavedEntry, keeps_layouts,
+};
 pub use lifecycle::{
     Quitting, ending, has_failed, is_quitting, keeps_running_without_windows, quit_finished, request_quit,
     window_failed,

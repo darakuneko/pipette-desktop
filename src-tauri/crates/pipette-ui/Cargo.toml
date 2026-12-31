@@ -66,6 +66,8 @@ pipette-time = { path = "../pipette-time" }
 
 # The tray icon on Windows and macOS.
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+# The window calls GPUI does not make there.
+pipette-native = { path = "../pipette-native" }
 tray-icon = "=0.25.1"
 
 # The position of the pressed key (vendor/gpui_platform_linux).

@@ -38,7 +38,6 @@ use crate::i18n::{self, Args, Translate as _};
 use crate::metrics::{LINE_LG, MODAL_EDITOR, MODAL_HEIGHT_80VH, MODAL_WIDE, TEXT_LG, rem, space, to_pixels};
 use crate::picker::entries::EntryKind;
 use crate::picker::{Field, FieldEditor, FieldEditorEvent, FieldEditorProps};
-use crate::theme::ActivePalette as _;
 
 pub(in crate::editors) mod props;
 mod settings;
@@ -360,7 +359,6 @@ impl Render for EntryDialog {
             self.shown = shown;
             self.sync(window, cx);
         }
-        let palette = cx.palette();
         let kind = self.draft.entry().kind();
         let id = prefix(kind);
         let dummy_tap_dance = kind == EntryKind::TapDance && self.props.dummy;
@@ -433,15 +431,7 @@ impl Render for EntryDialog {
         );
         let body = div().flex().flex_1().min_h_0().overflow_hidden().child(left).children(
             favorites.filter(|_| !selected).map(|column| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_shrink_0()
-                    .min_h_0()
-                    .w(rem(FAVORITES_WIDTH))
-                    .border_l(rem(1.))
-                    .border_color(palette.edge_subtle)
-                    .child(column)
+                div().flex().flex_col().flex_shrink_0().min_h_0().w(rem(FAVORITES_WIDTH)).child(column)
             }),
         );
 

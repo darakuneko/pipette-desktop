@@ -132,6 +132,7 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
             cx.default_global::<Opening>().0 = false;
             cx.set_global(MainWindow(window));
             cx.set_global(LastBounds::default());
+            super::window_controls::reset(cx);
         });
         window.update(cx, |_, window, cx| remember(window, cx))?;
         Ok((window, view))
@@ -142,6 +143,11 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
 /// its frame, and the size of its content.
 pub(crate) fn remember(window: &Window, cx: &mut App) {
     let mut bounds = rect(window.bounds());
+    // Compact mode's size is not the one to open with.
+    if let Some(size) = super::window_controls::normal_size(cx) {
+        bounds.width = size.width;
+        bounds.height = size.height;
+    }
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     if position_known(cx)
         && let Some((left, top)) = cx.default_global::<Frames>().offset(window)

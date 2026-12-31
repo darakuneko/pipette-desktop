@@ -23,7 +23,7 @@ use pipette_session::{Applied, ApplyError, Keyboard, Mode, Snapshot};
 use super::session::SessionModel;
 
 mod files;
-mod user_file;
+pub(crate) mod user_file;
 
 /// Called with each step of reading or writing a file, on the thread that
 /// takes it.
@@ -163,6 +163,8 @@ pub struct LayoutsModel {
     saved: u64,
     exported: u64,
     synced: u64,
+    /// Counts the syncs that changed favorites.
+    favorites_synced: u64,
     _observe: Subscription,
 }
 
@@ -215,6 +217,7 @@ impl LayoutsModel {
                 saved: 0,
                 exported: 0,
                 synced: 0,
+                favorites_synced: 0,
                 _observe: observe,
             }
         })
@@ -329,11 +332,19 @@ impl LayoutsModel {
         if self.uid.as_deref().is_some_and(|uid| snapshots_sync_unit(uid) == unit) {
             self.refresh(cx);
         }
+        if unit.starts_with("favorites/") {
+            self.favorites_synced += 1;
+            cx.notify();
+        }
         // The stored keyboards or their saved layouts may have changed.
         if unit == KEYBOARD_META_SYNC_UNIT || unit.starts_with("keyboards/") {
             self.synced += 1;
             cx.notify();
         }
+    }
+
+    pub fn favorites_synced(&self) -> u64 {
+        self.favorites_synced
     }
 
     /// Counts the syncs that changed a stored keyboard.

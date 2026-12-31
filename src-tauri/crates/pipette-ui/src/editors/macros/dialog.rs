@@ -247,8 +247,6 @@ impl Render for MacroDialog {
                     .flex_shrink_0()
                     .min_h_0()
                     .w(rem(FAVORITES_WIDTH))
-                    .border_l(rem(1.))
-                    .border_color(palette.edge_subtle)
                     // Keeps its room while keys are recorded.
                     .when(recording, |this| this.invisible())
                     .child(favorites)
