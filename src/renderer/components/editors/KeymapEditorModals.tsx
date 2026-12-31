@@ -34,6 +34,7 @@ export interface KeymapEditorModalsProps {
   macroBuffer?: number[]
   macroCount?: number
   macroBufferSize?: number
+  macroSizeKnown?: boolean
   vialProtocol?: number
   onSaveMacros?: (buffer: number[], parsedMacros?: MacroAction[][]) => Promise<void>
   parsedMacros?: MacroAction[][] | null
@@ -87,7 +88,7 @@ export interface KeymapEditorModalsProps {
 
 export function KeymapEditorModals({
   tdModalIndex, tapDanceEntries, onSetTapDanceEntry, handleTdModalSave, handleTdModalClose,
-  macroModalIndex, macroBuffer, macroCount, macroBufferSize, vialProtocol, onSaveMacros,
+  macroModalIndex, macroBuffer, macroCount, macroBufferSize, macroSizeKnown, vialProtocol, onSaveMacros,
   parsedMacros, handleMacroModalClose, unlocked, onUnlock, autoAdvance, layers,
   isDummy, deserializedMacros, quickSelect, splitKeyMode, basicViewType,
   favHubOrigin, favHubNeedsDisplayName, favHubUploading, favHubUploadResult,
@@ -116,7 +117,7 @@ export function KeymapEditorModals({
       )}
 
       {macroModalIndex !== null && macroBuffer && macroCount != null && onSaveMacros && (
-        <MacroModal index={macroModalIndex} macroCount={macroCount} macroBufferSize={macroBufferSize ?? 0}
+        <MacroModal index={macroModalIndex} macroCount={macroCount} macroBufferSize={macroBufferSize ?? 0} macroSizeKnown={macroSizeKnown}
           macroBuffer={macroBuffer} vialProtocol={vialProtocol ?? FALLBACK_VIAL_PROTOCOL} onSaveMacros={onSaveMacros}
           parsedMacros={parsedMacros} onClose={handleMacroModalClose} unlocked={unlocked} onUnlock={onUnlock}
           isDummy={isDummy} tapDanceEntries={tapDanceEntries} deserializedMacros={deserializedMacros}

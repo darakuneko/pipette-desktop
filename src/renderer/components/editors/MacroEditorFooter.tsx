@@ -4,7 +4,7 @@
 // MacroEditor.tsx below the action list and the keycode picker. It holds no
 // state of its own — the confirm actions, the save/commit handlers, and the
 // flags its disabled expressions read (isEditing, isRecording, hasPendingEdit,
-// dirty, hasInvalidText) all arrive from MacroEditor.tsx as props.
+// dirty, hasInvalidText, isTooLarge) all arrive from MacroEditor.tsx as props.
 
 import { useTranslation } from 'react-i18next'
 import { BTN_PRIMARY } from '../../constants/ui-tokens'
@@ -18,6 +18,8 @@ interface Props {
   hasPendingEdit: boolean
   dirty: boolean
   hasInvalidText: boolean
+  /** The macros take more bytes than the keyboard has for them. */
+  isTooLarge: boolean
   clearAction: ReturnType<typeof useConfirmAction>
   revertAction: ReturnType<typeof useConfirmAction>
   editRevertAction: ReturnType<typeof useConfirmAction>
@@ -33,6 +35,7 @@ export function MacroEditorFooter({
   hasPendingEdit,
   dirty,
   hasInvalidText,
+  isTooLarge,
   clearAction,
   revertAction,
   editRevertAction,
@@ -86,7 +89,7 @@ export function MacroEditorFooter({
           // staged edit when this button would also be enabled.
           disabled={isEditing
             ? (isRecording || !hasPendingEdit)
-            : (!dirty || hasInvalidText || isRecording)}
+            : (!dirty || hasInvalidText || isTooLarge || isRecording)}
         >
           {t('common.save')}
         </button>

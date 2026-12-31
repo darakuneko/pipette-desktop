@@ -25,13 +25,16 @@ vi.mock('react-i18next', () => ({
 // Mock MacroEditor to verify props are passed through and let tests toggle
 // recording/editing state from within the editor subtree.
 let capturedInitialMacro: number | undefined
+let capturedSizeKnown: boolean | undefined
 vi.mock('../MacroEditor', () => ({
   MacroEditor: (props: {
     initialMacro?: number
+    macroSizeKnown?: boolean
     onRecordingChange?: (recording: boolean) => void
     onEditingChange?: (editing: boolean) => void
   }) => {
     capturedInitialMacro = props.initialMacro
+    capturedSizeKnown = props.macroSizeKnown
     return (
       <div data-testid="editor-macro">
         <button
@@ -80,6 +83,11 @@ describe('MacroModal', () => {
     render(<MacroModal {...defaultProps} />)
     expect(screen.getByTestId('editor-macro')).toBeInTheDocument()
     expect(capturedInitialMacro).toBe(3)
+  })
+
+  it('passes on whether the macro size is that of a keyboard', () => {
+    render(<MacroModal {...defaultProps} macroSizeKnown={false} />)
+    expect(capturedSizeKnown).toBe(false)
   })
 
   it('calls onClose when clicking backdrop', () => {

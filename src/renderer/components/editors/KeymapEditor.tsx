@@ -43,7 +43,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
     remapLabel, isRemapped, remapKind, pickerRemapLabel, onSetKey, onSetKeysBulk, onSetEncoder,
     rows, cols, getMatrixState, unlocked, onUnlock,
     tapDanceEntries, onSetTapDanceEntry,
-    macroCount, macroBufferSize, macroBuffer, vialProtocol, parsedMacros, onSaveMacros,
+    macroCount, macroBufferSize, macroSizeKnown, macroBuffer, vialProtocol, parsedMacros, onSaveMacros,
     tapHoldSupported, mouseKeysSupported, magicSupported, graveEscapeSupported,
     autoShiftSupported, oneShotKeysSupported, comboSettingsSupported,
     supportedQsids, qmkSettingsGet, qmkSettingsSet, qmkSettingsReset, onSettingsUpdate,
@@ -465,7 +465,7 @@ export const KeymapEditor = forwardRef<import('./keymap-editor-types').KeymapEdi
         tdModalIndex={tdModalIndex} tapDanceEntries={tapDanceEntries} onSetTapDanceEntry={onSetTapDanceEntry}
         handleTdModalSave={handleTdModalSave} handleTdModalClose={handleTdModalClose}
         macroModalIndex={macroModalIndex} macroBuffer={macroBuffer} macroCount={macroCount}
-        macroBufferSize={macroBufferSize} vialProtocol={vialProtocol} onSaveMacros={onSaveMacros}
+        macroBufferSize={macroBufferSize} macroSizeKnown={macroSizeKnown} vialProtocol={vialProtocol} onSaveMacros={onSaveMacros}
         parsedMacros={parsedMacros} handleMacroModalClose={handleMacroModalClose}
         unlocked={unlocked} onUnlock={onUnlock} autoAdvance={autoAdvance} layers={layers}
         isDummy={isDummy} deserializedMacros={deserializedMacros} quickSelect={quickSelect}
