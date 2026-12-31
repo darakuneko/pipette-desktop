@@ -14,6 +14,21 @@
     "response": { "success": false, "error": "Error: Invalid uid" }
   },
   {
+    "member": "snapshotStoreReplace",
+    "args": ["../x", "entry-1", "{}", "GPK60-63R", "My layout", 2, "post-1"],
+    "command": "snapshot_store_replace",
+    "invokeArgs": {
+      "uid": "../x",
+      "entryId": "entry-1",
+      "json": "{}",
+      "deviceName": "GPK60-63R",
+      "label": "My layout",
+      "vilVersion": 2,
+      "hubPostId": "post-1"
+    },
+    "response": { "success": false, "error": "Error: Invalid uid" }
+  },
+  {
     "member": "snapshotStoreLoad",
     "args": ["0xA1B2", "entry-1"],
     "command": "snapshot_store_load",

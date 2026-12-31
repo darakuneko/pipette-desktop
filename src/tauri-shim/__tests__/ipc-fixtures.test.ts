@@ -422,6 +422,13 @@ const CALLERS: Record<string, Caller> = {
     run: ({ snapshots }, [uid, json, deviceName, label, vilVersion]) =>
       snapshots.snapshotsApi.snapshotStoreSave(uid as string, json as string, deviceName as string, label as string, vilVersion as number),
   },
+  snapshotStoreReplace: {
+    run: ({ snapshots }, [uid, entryId, json, deviceName, label, vilVersion, hubPostId]) =>
+      snapshots.snapshotsApi.snapshotStoreReplace(
+        uid as string, entryId as string, json as string, deviceName as string, label as string,
+        vilVersion as number, hubPostId as string,
+      ),
+  },
   snapshotStoreLoad: {
     run: ({ snapshots }, [uid, entryId]) => snapshots.snapshotsApi.snapshotStoreLoad(uid as string, entryId as string),
   },

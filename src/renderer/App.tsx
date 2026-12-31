@@ -231,7 +231,7 @@ export function App() {
     layoutStoreEntries: layoutStore.entries,
     layoutStoreRefreshEntries: layoutStore.refreshEntries,
     layoutStoreDeleteEntry: layoutStore.deleteEntry,
-    layoutStoreSaveLayout: layoutStore.saveLayout,
+    layoutStoreReplaceLayout: layoutStore.replaceLayout,
     layoutStoreRenameEntry: layoutStore.renameEntry,
     deviceName,
     effectiveIsDummy,

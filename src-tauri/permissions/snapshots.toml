@@ -5,10 +5,11 @@
 
 [[set]]
 identifier = "snapshots"
-description = "Lists, saves, loads, updates, renames and deletes the snapshots of a keyboard, and links them to Hub posts."
+description = "Lists, saves, replaces, loads, updates, renames and deletes the snapshots of a keyboard, and links them to Hub posts."
 permissions = [
   "allow-snapshot-store-list",
   "allow-snapshot-store-save",
+  "allow-snapshot-store-replace",
   "allow-snapshot-store-load",
   "allow-snapshot-store-update",
   "allow-snapshot-store-rename",

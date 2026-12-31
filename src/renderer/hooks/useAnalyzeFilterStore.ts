@@ -153,10 +153,9 @@ export function useAnalyzeFilterStore({ uid }: UseAnalyzeFilterStoreOptions) {
 
   /** Overwrite an existing entry while preserving its `hubPostId` so
    * the user's Hub link stays valid after the rewrite. Implemented as
-   * delete + re-save to mirror the keymap save panel
-   * (`useHubState.handleOverwriteSave`) — that approach refreshes
-   * `summary` + `savedAt` automatically and lets us re-stamp the
-   * postId on the freshly created entry. */
+   * delete + re-save — that approach refreshes `summary` + `savedAt`
+   * automatically and lets us re-stamp the postId on the freshly created
+   * entry. */
   const overwriteSnapshot = useCallback(async (
     entryId: string,
     label: string,

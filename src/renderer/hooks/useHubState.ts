@@ -22,7 +22,7 @@ interface Options {
   layoutStoreEntries: SnapshotMeta[]
   layoutStoreRefreshEntries: () => Promise<void>
   layoutStoreDeleteEntry: (id: string) => Promise<boolean>
-  layoutStoreSaveLayout: (label: string) => Promise<string | null>
+  layoutStoreReplaceLayout: (id: string, label: string, hubPostId?: string) => Promise<string | null>
   layoutStoreRenameEntry: (id: string, label: string) => Promise<boolean>
   deviceName: string
   effectiveIsDummy: boolean
@@ -52,7 +52,7 @@ export function useHubState(options: Options) {
     layoutStoreEntries,
     layoutStoreRefreshEntries,
     layoutStoreDeleteEntry,
-    layoutStoreSaveLayout,
+    layoutStoreReplaceLayout,
     layoutStoreRenameEntry,
     deviceName,
     effectiveIsDummy,
@@ -409,34 +409,29 @@ export function useHubState(options: Options) {
     const overwriteEntry = layoutStoreEntries.find((e) => e.id === overwriteEntryId)
     const existingPostId = overwriteEntry ? getHubPostId(overwriteEntry) : undefined
 
-    await layoutStoreDeleteEntry(overwriteEntryId)
-    const newEntryId = await layoutStoreSaveLayout(label)
+    const newEntryId = await layoutStoreReplaceLayout(overwriteEntryId, label, existingPostId)
     if (!newEntryId) return
     pipetteFileSavedActivityRef.current = activityCount
 
-    if (existingPostId) {
-      await persistHubPostId(newEntryId, existingPostId)
-
-      if (hubReady) {
-        await runHubOperation(
-          newEntryId,
-          () => ({ id: newEntryId, label, filename: '', savedAt: '', hubPostId: existingPostId }),
-          async () => {
-            const vilData = await loadEntryVilData(newEntryId)
-            if (!vilData) return { success: false, error: t('hub.updateFailed') }
-            const postParams = await buildHubPostParams({ label }, vilData)
-            const result = await window.vialAPI.hubUpdatePost({ ...postParams, postId: existingPostId })
-            if (result.success) await refreshHubPosts()
-            return result
-          },
-          t('hub.updateSuccess'),
-          t('hub.updateFailed'),
-        )
-      }
+    if (existingPostId && hubReady) {
+      await runHubOperation(
+        newEntryId,
+        () => ({ id: newEntryId, label, filename: '', savedAt: '', hubPostId: existingPostId }),
+        async () => {
+          const vilData = await loadEntryVilData(newEntryId)
+          if (!vilData) return { success: false, error: t('hub.updateFailed') }
+          const postParams = await buildHubPostParams({ label }, vilData)
+          const result = await window.vialAPI.hubUpdatePost({ ...postParams, postId: existingPostId })
+          if (result.success) await refreshHubPosts()
+          return result
+        },
+        t('hub.updateSuccess'),
+        t('hub.updateFailed'),
+      )
     }
-  }, [layoutStoreEntries, getHubPostId, layoutStoreDeleteEntry, layoutStoreSaveLayout,
-      persistHubPostId, hubReady, runHubOperation, loadEntryVilData, buildHubPostParams,
-      refreshHubPosts, t, activityCount, pipetteFileSavedActivityRef])
+  }, [layoutStoreEntries, getHubPostId, layoutStoreReplaceLayout, hubReady, runHubOperation,
+      loadEntryVilData, buildHubPostParams, refreshHubPosts, t, activityCount,
+      pipetteFileSavedActivityRef])
 
   const handleDeleteEntry = useCallback(async (entryId: string) => {
     const entry = layoutStoreEntries.find((e) => e.id === entryId)
