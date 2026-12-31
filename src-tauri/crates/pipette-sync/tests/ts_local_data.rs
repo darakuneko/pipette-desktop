@@ -15,7 +15,7 @@ mod common;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use common::{Tree, get, read_tree, strings, text, tree_of, write_tree};
+use common::{drop_copies, get, read_tree, strings, text, tree_of, write_tree};
 use pipette_entry_store::{FixedClock, WriteLocks};
 use pipette_js_json::{Value, parse};
 use pipette_keyboard_stores::StoreContext;
@@ -111,12 +111,25 @@ fn writes_into(dir: &Path) -> bool {
     wrote
 }
 
+/// The recorded imports over a local index that is not JSON, or `null`. They
+/// are recorded as failing; here the file is copied aside and the import goes
+/// on (tests/unreadable_index.rs).
+const IMPORTS_OVER_NO_INDEX: &[&str] =
+    &["a corrupted local index fails the import and is left as it is", "a null local index fails the import"];
+
+/// The recorded import over indexes of other shapes: here each index it
+/// writes names its keyboard.
+const IMPORT_OVER_OTHER_SHAPES: &str = "local indexes of other shapes";
+
 #[test]
 fn imports_match_the_recorded_golden() {
     let fixture = fixture();
     let now = now(&fixture);
     for scenario in list(get(&fixture, "imports")) {
         let name = text(get(scenario, "name"));
+        if IMPORTS_OVER_NO_INDEX.contains(&name.as_str()) {
+            continue;
+        }
         // A cancelled dialog is the command's.
         let Some(file_text) = get(scenario, "text").as_str() else { continue };
         let root = tempfile::tempdir().unwrap();
@@ -171,8 +184,18 @@ fn imports_match_the_recorded_golden() {
         }
         // The import reports nothing itself: the command reports the units.
         assert!(notified.lock().unwrap().is_empty(), "{name}: notified");
-        let mut after: Tree = tree_of(get(scenario, "after"));
+        let mut after = tree_of(get(scenario, "after"));
         after.remove("picked.json");
-        assert_eq!(read_tree(root.path()), after, "{name}: tree");
+        if name == IMPORT_OVER_OTHER_SHAPES {
+            for uid in ["uid1", "uid3"] {
+                let path = format!("sync/keyboards/{uid}/snapshots/index.json");
+                let index = after.get_mut(&path).and_then(Option::as_mut).unwrap();
+                let named = format!("\"uid\": \"{uid}\",\n  \"entries\"");
+                *index = index.replacen("\"entries\"", &named, 1);
+            }
+        }
+        let mut left = read_tree(root.path());
+        drop_copies(&mut left, &tree_of(get(scenario, "tree")));
+        assert_eq!(left, after, "{name}: tree");
     }
 }

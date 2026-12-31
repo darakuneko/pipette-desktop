@@ -68,29 +68,18 @@ export function useEntryOperations(options: Options) {
       const parsed: unknown = JSON.parse(result.data)
       if (!isVilFile(parsed)) return null
 
-      let vil = parsed
-      let dirty = false
-
-      if (isVilFileV1(parsed) && definition) {
-        vil = migrateVilFileToV2(parsed, {
-          definition,
-          viaProtocol,
-          vialProtocol,
-          featureFlags: dynamicCountsFeatureFlags,
-        })
-        dirty = true
-      }
-
-      if (backfillQmkSettings(vil)) dirty = true
-
-      if (dirty) {
-        window.vialAPI.snapshotStoreUpdate(
-          keyboardUid!,
-          entryId,
-          JSON.stringify(vil, null, 2),
-          vil.version ?? 1,
-        ).then((r) => { if (!r.success) console.warn('[Snapshot] update failed:', r.error) })
-      }
+      // Filled in for the export or the Hub post in memory only: reading an
+      // entry never writes it (useSnapshotMigration.ts upgrades the stored
+      // files).
+      const vil = isVilFileV1(parsed) && definition
+        ? migrateVilFileToV2(parsed, {
+            definition,
+            viaProtocol,
+            vialProtocol,
+            featureFlags: dynamicCountsFeatureFlags,
+          })
+        : parsed
+      backfillQmkSettings(vil)
 
       return vil
     } catch {

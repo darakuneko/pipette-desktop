@@ -4,7 +4,7 @@
 // Entry exports must describe a v2 snapshot's own embedded definition;
 // the live keyboard's definition only backfills v1 snapshots.
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { useEntryOperations } from '../useEntryOperations'
 import type { KeyboardDefinition, VilFile } from '../../../shared/types/protocol'
@@ -111,5 +111,42 @@ describe('useEntryOperations — export definition source', () => {
     expect(context.rows).toBe(1)
     expect(context.cols).toBe(1)
     expect(context.encoderCount).toBe(0)
+  })
+})
+
+describe('useEntryOperations — reading an entry writes nothing', () => {
+  const originalVialAPI = window.vialAPI
+
+  afterEach(() => {
+    window.vialAPI = originalVialAPI
+  })
+
+  it.each<[string, VilFile]>([
+    ['a v1 file', buildVilData()],
+    ['a file without QMK settings', buildVilData({ version: 2, definition: SNAPSHOT_DEFINITION })],
+  ])('fills %s in memory only', async (_, stored) => {
+    const snapshotStoreUpdate = vi.fn().mockResolvedValue({ success: true })
+    window.vialAPI = {
+      ...(window.vialAPI ?? {}),
+      snapshotStoreLoad: vi.fn().mockResolvedValue({ success: true, data: JSON.stringify(stored) }),
+      snapshotStoreUpdate,
+    } as unknown as typeof window.vialAPI
+    const { result } = renderHook(() => useEntryOperations({
+      keyboardUid: 'test-uid',
+      definition: LIVE_DEFINITION,
+      macroCount: 16,
+      vialProtocol: 6,
+      viaProtocol: 12,
+      qmkSettingsValues: { '1': [2] },
+      dynamicCountsFeatureFlags: 0,
+      layoutStoreEntries: [],
+      deviceName: 'Test Keyboard',
+    }))
+
+    const vil = await result.current.loadEntryVilData('entry-1')
+
+    expect(vil?.version).toBe(2)
+    expect(vil?.qmkSettings).toEqual({ '1': [2] })
+    expect(snapshotStoreUpdate).not.toHaveBeenCalled()
   })
 })

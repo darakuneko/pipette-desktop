@@ -169,7 +169,7 @@ impl PackStore {
         change: impl FnOnce(&PackIndex, &mut Entry) -> PackResult<bool>,
     ) -> PackResult<Entry> {
         self.with_lock(ctx, || {
-            let mut index = self.read_index(ctx)?;
+            let mut index = self.read_index_strict(ctx)?;
             let at = index.live_position(id).ok_or_else(|| PackError::not_found(self.not_found))?;
             let mut meta = index.metas[at].clone();
             if change(&index, &mut meta)? {
@@ -217,7 +217,7 @@ impl PackStore {
         hub_updated_at: Cached,
     ) -> PackResult<Entry> {
         self.with_lock(ctx, || {
-            let mut index = self.read_index(ctx)?;
+            let mut index = self.read_index_strict(ctx)?;
             let at = index.position(id).ok_or_else(|| PackError::not_found(self.not_found))?;
             let meta = &mut index.metas[at];
             meta.set_trimmed("hubPostId", hub_post_id);
@@ -247,7 +247,7 @@ impl PackStore {
         prepare: impl FnOnce(&mut Entry, i64) -> PackResult<()>,
     ) -> PackResult<()> {
         self.with_lock(ctx, || {
-            let mut index = self.read_index(ctx)?;
+            let mut index = self.read_index_strict(ctx)?;
             let at = index.position(id).ok_or_else(|| PackError::not_found(self.not_found))?;
             let now = ctx.now_ms();
             let meta = &mut index.metas[at];

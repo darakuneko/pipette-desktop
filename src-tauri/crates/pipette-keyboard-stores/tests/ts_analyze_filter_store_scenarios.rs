@@ -66,6 +66,7 @@ fn the_scenarios_match_the_golden() {
     replay_scenarios(
         "ts_analyze_filter_store_scenarios.json",
         &[],
+        &[],
         |_| Harness::new(),
         &["Error: Invalid uid", "Error: Invalid filename"],
         run_step,

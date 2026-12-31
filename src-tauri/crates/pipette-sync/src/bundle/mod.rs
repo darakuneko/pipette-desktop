@@ -9,11 +9,12 @@ use std::io;
 use std::path::PathBuf;
 
 use pipette_entry_store::{
-    EntryStore, IndexDirRead, gc_tombstones, is_safe_path_segment, read_index_dir_migrated,
+    EntryStore, INDEX_FILE_NAME, IndexDirRead, IndexFile, gc_tombstones, is_safe_path_segment,
+    read_index_dir_migrated, read_index_file,
 };
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::{
-    KEY_LABEL_SYNC_UNIT, StoreContext, TYPING_TEXT_SYNC_UNIT, read_keyboard_meta_index,
+    KEY_LABEL_SYNC_UNIT, StoreContext, TYPING_TEXT_SYNC_UNIT, bundle_keyboard_meta_index,
 };
 use pipette_typing_analytics::deleted_ranges::bundle_deleted_ranges;
 use pipette_typing_analytics::jsonl::{DELETED_RANGES_FILENAME, device_day_jsonl_path};
@@ -21,8 +22,8 @@ use pipette_typing_analytics::jsonl::{DELETED_RANGES_FILENAME, device_day_jsonl_
 pub use collect::{collect_all_sync_units, collect_analytics_sync_units_for_uid};
 
 use crate::units::{
-    entry_store_for_sync_unit, is_keyboard_meta_unit, pack_index_store, parse_deleted_ranges_unit,
-    parse_device_day_unit, parse_pack_body_unit, store_lock_key,
+    entry_store_for_sync_unit, is_index_of, is_keyboard_meta_unit, pack_index_store,
+    parse_deleted_ranges_unit, parse_device_day_unit, parse_pack_body_unit, store_lock_key,
 };
 
 /// Why a unit could not be bundled.
@@ -72,8 +73,10 @@ fn unit_dir(ctx: &StoreContext, parts: &[&str]) -> Option<PathBuf> {
 /// syncs). Each store's files are read under the lock its writes take.
 pub fn bundle_sync_unit(ctx: &StoreContext, unit: &str) -> Result<Option<Object>, BundleError> {
     if is_keyboard_meta_unit(unit) {
-        let index = read_keyboard_meta_index(ctx).map_err(|e| BundleError::Store(e.to_string()))?;
-        return Ok(Some(bundle("keyboard-meta", "keyboard-names", Value::Object(index), Object::new())));
+        let index = bundle_keyboard_meta_index(ctx).map_err(|e| BundleError::Store(e.to_string()))?;
+        return Ok(
+            index.map(|index| bundle("keyboard-meta", "keyboard-names", Value::Object(index), Object::new()))
+        );
     }
     let parts: Vec<&str> = unit.split('/').collect();
     if let Some(store) = pack_index_store(unit) {
@@ -118,7 +121,8 @@ pub fn bundle_sync_unit(ctx: &StoreContext, unit: &str) -> Result<Option<Object>
     let Some(dir) = unit_dir(ctx, &parts) else { return Ok(None) };
     // Under the store's lock, so an entry's clocks and its body bytes come
     // from the same save.
-    let read = ctx.locks().with_write_lock(&store_lock_key(unit), || read_index_bodies(ctx, store, &dir))?;
+    let read =
+        ctx.locks().with_write_lock(&store_lock_key(unit), || read_index_bodies(ctx, store, unit, &dir))?;
     let Some((index, files)) = read else { return Ok(None) };
     let (kind, key) = match (unit, parts.as_slice()) {
         (KEY_LABEL_SYNC_UNIT, _) => ("key-label", KEY_LABEL_SYNC_UNIT),
@@ -136,12 +140,21 @@ pub fn bundle_sync_unit(ctx: &StoreContext, unit: &str) -> Result<Option<Object>
 /// its lock. Entries go out as v2 entries with expired tombstones dropped.
 /// A live entry whose body file is missing is left out: no device may take
 /// a body group from an entry that has no body. Tombstones carry no body.
-/// `None` when the index is missing or unreadable.
+/// `None` when the index is missing or no index of `unit`; one that cannot
+/// be read fails, so the change is sent later.
 fn read_index_bodies(
     ctx: &StoreContext,
     store: EntryStore,
+    unit: &str,
     dir: &std::path::Path,
 ) -> io::Result<Option<(Object, Object)>> {
+    // Told apart before the body filename move, which writes the index.
+    let path = dir.join(INDEX_FILE_NAME);
+    let found = read_index_file(&path, |index| is_index_of(unit, index))
+        .map_err(|err| io::Error::other(format!("{}: {err}", path.display())))?;
+    if !matches!(found, IndexFile::Index(_)) {
+        return Ok(None);
+    }
     let IndexDirRead::Ok { mut index, entries } = read_index_dir_migrated(store, dir)? else {
         return Ok(None);
     };

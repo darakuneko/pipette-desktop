@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use common::{Harness, build, ms, recorded, tree_of};
+use common::{Harness, build, ms, recorded_after, tree_of};
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_stores::{
     FavoriteError, FavoriteImport, FavoriteType, ImportCounts, delete_favorite, import_favorites,
@@ -229,7 +229,8 @@ fn the_scenarios_match_the_golden() {
         let name = text(scenario, "name");
         let h = Harness::new();
         h.clock.set(ms(&text(scenario, "time")));
-        build(h.user_data(), &tree_of(scenario.get("tree").unwrap()));
+        let tree = tree_of(scenario.get("tree").unwrap());
+        build(h.user_data(), &tree);
 
         let list = |key: &str| match scenario.get(key) {
             Some(Value::Array(items)) => items.clone(),
@@ -249,6 +250,6 @@ fn the_scenarios_match_the_golden() {
             list("notified").iter().map(|unit| unit.as_str().unwrap().to_owned()).collect();
         assert_eq!(h.notified(), notified, "{name}: notified units");
         let want: BTreeMap<_, _> = tree_of(scenario.get("after").unwrap()).into_iter().collect();
-        assert_eq!(recorded(h.user_data()), want, "{name}: files");
+        assert_eq!(recorded_after(h.user_data(), &tree), want, "{name}: files");
     }
 }

@@ -16,7 +16,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 
-use pipette_entry_store::{Entry, EntryGroup, EntryStore, is_safe_pack_id, normalize_entries, set_clock};
+use pipette_entry_store::{
+    Entry, EntryGroup, EntryStore, INDEX_FILE_NAME, IndexFile, IndexFileError, is_safe_pack_id,
+    normalize_entries, read_index_file, set_aside_invalid_index, set_clock,
+};
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_stores::StoreContext;
 use pipette_time::iso_8601_millis;
@@ -97,7 +100,7 @@ impl PackStore {
     }
 
     pub fn index_path(&self, ctx: &StoreContext) -> PathBuf {
-        self.store_dir(ctx).join("index.json")
+        self.store_dir(ctx).join(INDEX_FILE_NAME)
     }
 
     /// The body file of the pack `id`, `None` for an id that is not a safe
@@ -140,25 +143,48 @@ impl PackStore {
         ctx.locks().with_write_lock(&self.index_unit(), task)
     }
 
-    /// The index with every meta read as a v2 entry: `{metas: []}` when the
-    /// file is missing, unreadable, not JSON, or not an object with a `metas`
-    /// list; other fields of the file are kept. An index nested deeper than
-    /// pipette-js-json reads (`JSON.parse` reads it) fails instead, so a write
-    /// never replaces it.
+    /// The index with every meta read as a v2 entry, other fields of the
+    /// file kept: `{metas: []}` when the file is missing, and for a reader
+    /// also when it cannot be read or is no index (not JSON, or not an
+    /// object with a `metas` list). Never write what this answers for a
+    /// later write; writers use `read_index_strict`. An index
+    /// nested deeper than pipette-js-json reads (`JSON.parse` reads it)
+    /// fails.
     pub fn read_index(&self, ctx: &StoreContext) -> PackResult<PackIndex> {
-        let path = self.index_path(ctx);
-        let Ok(bytes) = fs::read(&path) else { return Ok(PackIndex::default()) };
-        // readFile(…, 'utf-8') reads each invalid sequence as U+FFFD.
-        let root = match pipette_js_json::parse(&String::from_utf8_lossy(&bytes)) {
-            Ok(Value::Object(root)) => root,
-            Err(err) if err.is_nesting_too_deep() => {
-                return Err(PackError::io(format!("Error: {}: nested too deeply to read", path.display())));
-            }
-            _ => return Ok(PackIndex::default()),
-        };
-        if !matches!(root.get("metas"), Some(Value::Array(_))) {
-            return Ok(PackIndex::default());
+        match self.read_index_file(ctx) {
+            Err(IndexFileError::Io(_)) => Ok(PackIndex::default()),
+            read => self.index_of(ctx, read),
         }
+    }
+
+    /// The index for a writer or a sync bundle, holding the store's lock: a
+    /// file that cannot be read fails, and one that is no index reads as
+    /// `{metas: []}` ([`Self::write_index`] sets it aside).
+    pub(crate) fn read_index_strict(&self, ctx: &StoreContext) -> PackResult<PackIndex> {
+        let read = self.read_index_file(ctx);
+        self.index_of(ctx, read)
+    }
+
+    /// The index for a list that writes what it finds missing in it: `None`
+    /// when the file cannot be read or is no index, so it writes nothing.
+    pub(crate) fn read_listed_index(&self, ctx: &StoreContext) -> PackResult<Option<PackIndex>> {
+        match self.read_index_file(ctx) {
+            Ok(IndexFile::Invalid) | Err(IndexFileError::Io(_)) => Ok(None),
+            read => self.index_of(ctx, read).map(Some),
+        }
+    }
+
+    fn read_index_file(&self, ctx: &StoreContext) -> Result<IndexFile, IndexFileError> {
+        read_index_file(&self.index_path(ctx), is_index)
+    }
+
+    fn index_of(&self, ctx: &StoreContext, read: Result<IndexFile, IndexFileError>) -> PackResult<PackIndex> {
+        let path = self.index_path(ctx);
+        let root = match read {
+            Ok(IndexFile::Index(root)) => root,
+            Ok(IndexFile::Missing | IndexFile::Invalid) => return Ok(PackIndex::default()),
+            Err(err) => return Err(PackError::io(format!("Error: {}: {err}", path.display()))),
+        };
         let metas = self.read_pack_metas(ctx, root.get("metas"));
         Ok(PackIndex { root, metas })
     }
@@ -203,12 +229,14 @@ impl PackStore {
         metas
     }
 
-    /// Writes `index`, atomically.
+    /// Writes `index`, atomically, a file that is no index set aside first.
     pub fn write_index(&self, ctx: &StoreContext, index: &PackIndex) -> PackResult<()> {
         let dir = self.store_dir(ctx);
         fs::create_dir_all(&dir)?;
+        let path = self.index_path(ctx);
+        set_aside_invalid_index(&path, is_index)?;
         let text = pipette_js_json::stringify_with_gap(&Value::Object(index.to_object()), "  ");
-        pipette_fs::write_file_atomic(&dir.join("index.json"), text.as_bytes())?;
+        pipette_fs::write_file_atomic(&path, text.as_bytes())?;
         Ok(())
     }
 
@@ -246,7 +274,7 @@ impl PackStore {
     /// nothing is reported for sync.
     pub fn reorder_active(&self, ctx: &StoreContext, ordered_ids: &[JsString]) -> PackResult<()> {
         self.with_lock(ctx, || {
-            let index = self.read_index(ctx)?;
+            let index = self.read_index_strict(ctx)?;
             let last_by_id = |id: &JsString| index.metas.iter().rev().find(|meta| meta.id() == Some(id));
             let mut seen: Vec<&JsString> = Vec::new();
             let mut reordered = Vec::with_capacity(index.metas.len());
@@ -267,6 +295,10 @@ impl PackStore {
             self.write_index(ctx, &PackIndex::of_metas(reordered))
         })
     }
+}
+
+fn is_index(root: &Object) -> bool {
+    matches!(root.get("metas"), Some(Value::Array(_)))
 }
 
 /// The error for an id that is not a safe pack id.
