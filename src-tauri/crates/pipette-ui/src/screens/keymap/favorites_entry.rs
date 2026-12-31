@@ -136,6 +136,7 @@ impl FavoritesPanel {
                     )
                     .child(export),
             )
+            .children(self.hub_row(entry, cx))
             .into_any_element()
     }
 }

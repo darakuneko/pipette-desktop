@@ -9,6 +9,7 @@ use std::sync::Arc;
 use gpui_kit::{AppContext as _, AsyncApp, Context, PathPromptOptions};
 use pipette_entry_store::sanitize_filename;
 use pipette_fs::write_user_file;
+use pipette_hub::posts::{delete_post, patch_post};
 use pipette_js_json::Value;
 use pipette_keyboard_data::favorite_transfer::{
     build_favorite_export, plan_favorite_import, read_favorite_export_file,
@@ -35,6 +36,8 @@ use super::typing::{self, Days};
 use crate::data::model::{CloudTarget, Scan};
 use crate::data::{DataAnswer, DataRequest, SaveFormat};
 use crate::picker::entries::EntryKind;
+use crate::state::hub::outcome;
+use crate::state::hub::replace::HubLink;
 use crate::state::settings_sync;
 
 /// The protocol a favorites export is written with, and what a save that
@@ -283,6 +286,18 @@ fn store_change(
     change: impl FnOnce(&StoreContext) -> Result<(), String> + Send + 'static,
     cx: &mut Context<DataModel>,
 ) {
+    store_change_then(model, origin, number, change, |_| {}, cx);
+}
+
+/// [`store_change`], with `after` run when the change was made.
+fn store_change_then(
+    model: &mut DataModel,
+    origin: u64,
+    number: u64,
+    change: impl FnOnce(&StoreContext) -> Result<(), String> + Send + 'static,
+    after: impl FnOnce(&mut Context<DataModel>) + 'static,
+    cx: &mut Context<DataModel>,
+) {
     let stores = model.stores.clone();
     let work = async move {
         match tokio::task::spawn_blocking(move || change(&stores)).await {
@@ -291,10 +306,35 @@ fn store_change(
         }
     };
     model.run(cx, work, move |this, result, cx| {
-        if let Err(err) = &result {
-            log::warn!("[data] the change could not be made: {err}");
+        match &result {
+            Ok(()) => after(cx),
+            Err(err) => log::warn!("[data] the change could not be made: {err}"),
         }
         this.answer(origin, number, DataAnswer::Done(result.map_err(|_| None)), cx);
+    });
+}
+
+/// A change of one of the account's posts, after which they are asked for
+/// again.
+fn post_change<T: Send + 'static>(
+    model: &mut DataModel,
+    origin: u64,
+    number: u64,
+    change: impl Future<Output = Result<T, String>> + Send + 'static,
+    cx: &mut Context<DataModel>,
+) {
+    model.run(cx, change, move |this, result, cx| {
+        let answer = match result {
+            Ok(_) => {
+                this.hub().clone().update(cx, |hub, cx| hub.refresh_posts(cx));
+                Ok(())
+            }
+            Err(err) => {
+                log::warn!("[hub] the post could not be changed: {err}");
+                Err(Some(err))
+            }
+        };
+        DataModel::tell(origin, number, DataAnswer::Done(answer), cx);
     });
 }
 
@@ -375,10 +415,31 @@ pub(super) fn run(
 ) {
     match request {
         DataRequest::RenameFavorite { kind, id, label } => {
-            let change = move |stores: &StoreContext| {
-                rename_favorite(stores, favorite_type(kind), &id, &label).map_err(|err| err.to_string())
+            // A public post takes the name with its favorite.
+            let post = match model.favorite_link(&id) {
+                Some(HubLink::Public(post)) => Some((model.hub().clone(), post.clone())),
+                _ => None,
             };
-            store_change(model, origin, number, change, cx);
+            let (renamed, to) = (id.clone(), label.clone());
+            let change = move |stores: &StoreContext| {
+                rename_favorite(stores, favorite_type(kind), &renamed, &to).map_err(|err| err.to_string())
+            };
+            let after = move |cx: &mut Context<DataModel>| {
+                if let Some((hub, post)) = post {
+                    hub.update(cx, |hub, cx| hub.rename_favorite_post(&id, &post, &label, cx));
+                }
+            };
+            store_change_then(model, origin, number, change, after, cx);
+        }
+        DataRequest::RenamePost { post, title } => {
+            let hub = model.hub().read(cx).hub();
+            let work = async move { outcome(patch_post(hub.token(), Some(&post), Some(&title)).await) };
+            post_change(model, origin, number, work, cx);
+        }
+        DataRequest::DeletePost(post) => {
+            let hub = model.hub().read(cx).hub();
+            let work = async move { outcome(delete_post(hub.token(), Some(&post)).await) };
+            post_change(model, origin, number, work, cx);
         }
         DataRequest::DeleteFavorite { kind, id } => {
             let change = move |stores: &StoreContext| {

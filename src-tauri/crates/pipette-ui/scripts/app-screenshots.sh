@@ -472,4 +472,33 @@ drive "click id:quick-settings-key-labels" >/dev/null
 await key-labels-list
 shot 44-key-labels-hub-actions
 drive "click id:key-labels-modal-close" >/dev/null
+drive "click id:disconnect-button" >/dev/null
+await data-button
+drive "click id:data-button" >/dev/null
+await nav-local
+drive "click id:nav-local" >/dev/null
+drive "click id:nav-local-favorites" >/dev/null
+drive "click id:nav-fav-tapDance" >/dev/null
+await fav-hub-upload-btn-scene-3
+shot 45-data-favorite-posts
+drive "click id:fav-hub-upload-btn-scene-3" >/dev/null
+await upload-confirm-submit
+drive "click id:upload-confirm-visibility-private" >/dev/null
+await upload-confirm-expiry-select
+shot 46-upload-confirm
+drive "click id:upload-confirm-cancel" >/dev/null
+drive "click id:nav-hub" >/dev/null
+await nav-hub-keyboards
+drive "click id:nav-hub-keyboards" >/dev/null
+drive "click id:nav-hub-kb-GPK60-63R" >/dev/null
+await hub-post-list
+shot 47-data-hub-posts
+drive "click id:data-modal-close" >/dev/null
+drive "click id:device-button-0" >/dev/null
+await primary-pane
+drive "click id:picker-tab-tapDance" >/dev/null
+await td-tile-0
+drive "click id:td-tile-0" >/dev/null
+await fav-hub-actions-scene-3
+shot 48-column-favorite-posts
 quit

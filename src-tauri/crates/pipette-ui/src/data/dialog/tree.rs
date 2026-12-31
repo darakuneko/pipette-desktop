@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The tree of pages (DataNavTree.tsx).
 
+use std::collections::BTreeSet;
+
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -236,6 +238,31 @@ impl Tree<'_, '_> {
         }
     }
 
+    /// The keyboards the account has posts of.
+    fn hub(&mut self) {
+        let this = self.this;
+        let Some(hub) = &this.props.hub_posts else { return };
+        let title = self.cx.t("dataModal.hub");
+        if !self.branch("hub", title, 0) {
+            return;
+        }
+        let names: BTreeSet<&str> = hub.posts.iter().map(|post| post.keyboard.as_str()).collect();
+        if names.is_empty() {
+            let text = self.cx.t("hub.noPosts");
+            let muted = self.cx.palette().content_muted;
+            self.note("nav-hub-empty", text, 2, muted);
+            return;
+        }
+        let title = self.cx.t("dataModal.keyboards");
+        if !self.branch("hub-keyboards", title, 1) {
+            return;
+        }
+        for name in names {
+            let path = NavPath::Hub { keyboard: name.to_owned() };
+            self.page(format!("nav-hub-kb-{name}"), name.to_owned().into(), 2, path);
+        }
+    }
+
     fn sync_keyboard(&mut self, uid: &str, name: &str) {
         let this = self.this;
         let downloading = this.props.downloading.as_deref() == Some(uid);
@@ -267,6 +294,7 @@ pub(super) fn view(this: &DataDialog, cx: &mut Cx) -> AnyElement {
     let mut tree = Tree { this, cx, rows: Vec::new() };
     tree.local();
     tree.sync();
+    tree.hub();
     div()
         .id("data-nav-tree")
         .test_support()

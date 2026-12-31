@@ -24,6 +24,7 @@ use super::status_bar::Footer;
 use super::typing::TypingPane;
 use super::typing_record::RecordDialog;
 use super::unlock::UnlockDialog;
+use super::upload_confirm::upload_confirm;
 use crate::app::APP_TITLE;
 use crate::components::{cached_view, modal_open};
 use crate::metrics::space;
@@ -68,6 +69,7 @@ impl RootView {
         let layouts = state.layouts.clone();
         let (appearance, labels) = (state.appearance.clone(), state.labels.clone());
         let missing = crate::state::missing_label::model(cx);
+        let upload = crate::state::hub::confirm::model(cx);
         let selector = cx.new(|cx| DeviceSelector::new(window, cx));
         let keymap = cx.new(|cx| KeymapPane::new(window, cx));
         let typing = cx.new(|cx| TypingPane::new(window, cx));
@@ -84,6 +86,7 @@ impl RootView {
             cx.observe(&appearance, |_, _, cx| cx.notify()),
             cx.observe(&labels, |_, _, cx| cx.notify()),
             cx.observe(&missing, |_, _, cx| cx.notify()),
+            cx.observe(&upload, |_, _, cx| cx.notify()),
             cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
             cx.observe_global::<Quitting>(|_, cx| cx.notify()),
             cx.observe_window_bounds(window, |_, window, cx| remember(window, cx)),
@@ -227,5 +230,6 @@ impl Render for RootView {
             .children(lock_confirm(cx))
             .children(missing_label_dialog(&crate::state::missing_label::model(cx), cx))
             .children(file_question(cx))
+            .children(upload_confirm(&crate::state::hub::confirm::model(cx), cx))
     }
 }

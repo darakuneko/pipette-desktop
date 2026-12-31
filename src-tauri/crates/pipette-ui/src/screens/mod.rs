@@ -11,6 +11,7 @@ mod lock_confirm;
 mod mcp;
 mod missing_label;
 mod pack_windows;
+pub(crate) mod post_row;
 mod quitting;
 mod root;
 mod settings_windows;
@@ -20,6 +21,7 @@ mod tracked;
 mod typing;
 mod typing_record;
 mod unlock;
+mod upload_confirm;
 
 pub use keymap::KeymapPane;
 pub use pack_windows::{open_key_labels, open_language_packs, open_theme_packs};

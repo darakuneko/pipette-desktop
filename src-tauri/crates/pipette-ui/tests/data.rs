@@ -109,7 +109,12 @@ fn content(path: &NavPath, stores: &Value) -> Content {
             kind: *kind,
             entries: list(&stores["favorites"])
                 .iter()
-                .map(|f| FavoriteRow { id: text(&f["id"]), label: text(&f["label"]), date: date.clone() })
+                .map(|f| FavoriteRow {
+                    id: text(&f["id"]),
+                    label: text(&f["label"]),
+                    date: date.clone(),
+                    link: None,
+                })
                 .collect(),
         },
         NavPath::Keyboard { uid, .. } => Content::Saves {
@@ -146,7 +151,8 @@ fn content(path: &NavPath, stores: &Value) -> Content {
                 error: None,
             },
         },
-        NavPath::Application | NavPath::CloudData => Content::None,
+        // The recorded cases have no Hub.
+        NavPath::Application | NavPath::CloudData | NavPath::Hub { .. } => Content::None,
         NavPath::Typing { uid, .. } => typing_content(uid, None, days(&stores["days"])),
         NavPath::DeviceTyping { uid, hash, .. } => {
             typing_content(uid, Some(hash), days(&stores["remoteDays"]))
@@ -220,6 +226,8 @@ fn calls_of(request: &DataRequest) -> Value {
         }
         DataRequest::ExportTyping { uid, dates } => json!(["typingExport", uid, dates]),
         DataRequest::ImportTyping => json!(["typingImport"]),
+        DataRequest::RenamePost { post, title } => json!(["hubRename", post, title]),
+        DataRequest::DeletePost(post) => json!(["hubDelete", post]),
     }
 }
 
@@ -284,6 +292,7 @@ impl Owner {
             for event in events {
                 match event {
                     DataEvent::Close => calls.push(json!(["close"])),
+                    DataEvent::FavoritePost { id, .. } => calls.push(json!(["favoritePost", id])),
                     DataEvent::ScanSync => calls.push(json!(["scan"])),
                     DataEvent::Open(path) => {
                         if path == NavPath::Trash {

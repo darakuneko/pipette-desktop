@@ -3,6 +3,8 @@
 
 use super::super::model::{CloudTarget, Keyboard, NavPath, Scan};
 use crate::picker::entries::EntryKind;
+use crate::state::hub::favorites::HubRows;
+use crate::state::hub::replace::HubLink;
 
 /// What the app offers of the window's actions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,6 +20,34 @@ pub struct FavoriteRow {
     pub label: String,
     /// When it was saved, as `formatDate` writes it.
     pub date: String,
+    /// Its post on the Hub.
+    pub link: Option<HubLink>,
+}
+
+/// One of the account's posts on the Hub.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HubPost {
+    pub id: String,
+    pub title: String,
+    pub keyboard: String,
+    /// When it was made, as `formatDate` writes it.
+    pub date: String,
+}
+
+/// The posts of the account and the Hub's address.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HubPosts {
+    /// Those no save here links.
+    pub posts: Vec<HubPost>,
+    pub origin: String,
+}
+
+/// What can be asked of a saved favorite's post.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PostAsk {
+    Upload,
+    Update,
+    Remove,
 }
 
 /// A keyboard's save as it is listed.
@@ -113,6 +143,10 @@ pub struct DataProps {
     pub typing: Vec<Keyboard>,
     /// The other devices of the keyboards asked for, as `(uid, hashes)`.
     pub devices: Vec<(String, Vec<String>)>,
+    /// What the rows of saved favorites show of the Hub, while it is ready.
+    pub hub: Option<HubRows>,
+    /// The account's posts, while the Hub is on and signed in.
+    pub hub_posts: Option<HubPosts>,
 }
 
 /// A file a save can be written to.
@@ -176,6 +210,11 @@ pub enum DataRequest {
         dates: Vec<String>,
     },
     ImportTyping,
+    RenamePost {
+        post: String,
+        title: String,
+    },
+    DeletePost(String),
 }
 
 /// What the window asks of its owner.
@@ -186,6 +225,12 @@ pub enum DataEvent {
     /// A page was opened: give its content.
     Open(NavPath),
     DownloadKeyboard(String),
+    /// Something was asked of the post of the saved favorite `id`.
+    FavoritePost {
+        kind: EntryKind,
+        id: String,
+        ask: PostAsk,
+    },
     /// A keyboard of Sync > Typing was opened: give its devices.
     ShowDevices(String),
     /// Answered with [`DataDialog::answer`] under `number`.

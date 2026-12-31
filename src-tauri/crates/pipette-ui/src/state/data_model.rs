@@ -22,9 +22,12 @@ mod stores;
 mod typing;
 
 use super::app_state;
+use super::hub::favorites::{FALLBACK_VIAL_PROTOCOL, FavoriteAction, ask_upload};
+use super::hub::{self, HubModel};
 use super::settings_sync::{self, SyncModel};
 use crate::data::model::{Keyboard, NavPath, Scan};
-use crate::data::{Content, DataAnswer, DataRequest};
+use crate::data::{Content, DataAnswer, DataRequest, PostAsk};
+use crate::picker::entries::EntryKind;
 use crate::settings::sync::StoredPassword;
 
 /// The error of a download that left no keyboard.
@@ -78,8 +81,14 @@ pub struct DataModel {
     devices_asked: HashSet<String>,
     /// Goes up to drop devices still being read.
     devices_number: u64,
+    /// The Hub posts the saves here link.
+    linked: HashSet<String>,
+    linked_number: u64,
+    hub: Entity<HubModel>,
+    /// The Hub's last change of the favorites that was read.
+    posted: u64,
     sync: Entity<SyncModel>,
-    _sync: Subscription,
+    _sync: [Subscription; 2],
 }
 
 impl EventEmitter<DataOutcome> for DataModel {}
@@ -91,8 +100,13 @@ pub fn model(cx: &mut App) -> Entity<DataModel> {
     }
     let sync = settings_sync::model(cx);
     let services = Arc::clone(&app_state(cx).backend().services);
+    let hub = hub::model(cx);
     let model = cx.new(|cx| {
-        let observe = cx.observe(&sync, |this: &mut DataModel, _, cx| this.follow_sync(cx));
+        let observe = [
+            cx.observe(&sync, |this: &mut DataModel, _, cx| this.follow_sync(cx)),
+            cx.observe(&hub, |this: &mut DataModel, _, cx| this.follow_hub(cx)),
+        ];
+        let posted = hub.read(cx).favorites_changed();
         DataModel {
             stores: services.stores.clone(),
             services,
@@ -114,6 +128,10 @@ pub fn model(cx: &mut App) -> Entity<DataModel> {
             devices: Vec::new(),
             devices_asked: HashSet::new(),
             devices_number: 0,
+            linked: HashSet::new(),
+            linked_number: 0,
+            hub,
+            posted,
             sync: sync.clone(),
             _sync: observe,
         }
@@ -165,6 +183,66 @@ impl DataModel {
 
     pub fn content(&self) -> &Content {
         &self.content
+    }
+
+    pub fn linked_posts(&self) -> &HashSet<String> {
+        &self.linked
+    }
+
+    pub fn hub(&self) -> &Entity<HubModel> {
+        &self.hub
+    }
+
+    /// An action on a post ended, or what is shown of the Hub changed.
+    fn follow_hub(&mut self, cx: &mut Context<Self>) {
+        let posted = self.hub.read(cx).favorites_changed();
+        if posted != self.posted {
+            self.posted = posted;
+            if matches!(self.page, Some(NavPath::Favorites(_))) {
+                self.reread(cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Reads which posts the saves of the stored keyboards link.
+    fn refresh_linked(&mut self, cx: &mut Context<Self>) {
+        self.linked_number += 1;
+        let number = self.linked_number;
+        let uids = self.stored.iter().map(|keyboard| keyboard.uid.clone()).collect();
+        self.run(cx, stores::linked_posts(self.stores.clone(), uids), move |this, linked, cx| {
+            if this.linked_number == number {
+                this.linked = linked;
+                cx.notify();
+            }
+        });
+    }
+
+    /// The link of the saved favorite `id` of the open page.
+    fn favorite_link(&self, id: &str) -> Option<&hub::replace::HubLink> {
+        let Content::Favorites { entries, .. } = &self.content else { return None };
+        entries.iter().find(|row| row.id == id)?.link.as_ref()
+    }
+
+    /// Does what was asked of the post of the saved favorite `id`.
+    pub fn favorite_post(&mut self, kind: EntryKind, id: String, ask: PostAsk, cx: &mut Context<Self>) {
+        // The protocol of the keyboard that is open, if one is.
+        let keyboard = app_state(cx).session.read(cx).snapshot().keyboard.clone();
+        let protocol = keyboard
+            .and_then(|keyboard| u32::try_from(keyboard.data.vial_protocol as i32).ok())
+            .unwrap_or(FALLBACK_VIAL_PROTOCOL);
+        let (ty, hub) = (stores::favorite_type(kind), self.hub.clone());
+        match ask {
+            PostAsk::Upload => ask_upload(hub, ty, id, protocol, None, cx),
+            PostAsk::Update => {
+                if let Some(link) = self.favorite_link(&id).cloned() {
+                    ask_upload(hub, ty, id, protocol, Some(&link), cx);
+                }
+            }
+            PostAsk::Remove => {
+                hub.update(cx, |hub, cx| hub.run_favorite(ty, &id, protocol, FavoriteAction::Remove, cx));
+            }
+        }
     }
 
     pub fn typing_keyboards(&self) -> &[Keyboard] {
@@ -342,6 +420,7 @@ impl DataModel {
                 && let Some(stored) = stored
             {
                 this.stored = stored;
+                this.refresh_linked(cx);
                 cx.notify();
             }
         });
@@ -371,6 +450,7 @@ impl DataModel {
             this.downloading = None;
             if let Some(stored) = stored {
                 this.stored = stored;
+                this.refresh_linked(cx);
             }
             let found = this.stored.iter().find(|keyboard| keyboard.uid == uid);
             match (synced, found) {
@@ -429,6 +509,7 @@ impl DataModel {
                 && let Some(stored) = stored
             {
                 this.stored = stored;
+                this.refresh_linked(cx);
             }
             if this.content_number == content_number
                 && let Some(content) = content

@@ -4,16 +4,21 @@
 //! it from being used. The requests are those of `pipette-hub`, on the Hub
 //! the services hold; they run off the main thread.
 
+pub mod confirm;
 mod errors;
+pub mod favorites;
+pub mod replace;
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription};
 use pipette_hub::account;
 use pipette_hub::posts::{self, MyPostsParams};
-use pipette_hub::token::{HUB_ERROR_ACCOUNT_DEACTIVATED, HUB_ERROR_DISPLAY_NAME_CONFLICT};
+use pipette_hub::token::{
+    HUB_ERROR_ACCOUNT_DEACTIVATED, HUB_ERROR_DISPLAY_NAME_CONFLICT, HUB_ERROR_RATE_LIMITED,
+};
 use pipette_js_json::{Object, Value};
 use pipette_services::Services;
 use pipette_services::hub::Hub;
@@ -22,7 +27,7 @@ pub use errors::localized;
 
 use super::app_state;
 use super::config::ConfigModel;
-use super::packs::PackKind;
+use super::packs::{Message, PackKind};
 use super::settings_sync::{self, SyncModel};
 
 /// The fields of a `{success, ...}` answer, or why it failed.
@@ -41,10 +46,68 @@ fn user_name(answer: &Object) -> Option<Option<String>> {
     Some(user.get("display_name").and_then(Value::as_str).map(str::to_owned))
 }
 
-/// The first page of the account's posts.
-async fn my_posts(hub: &Hub) -> Result<Object, String> {
-    let params = MyPostsParams { page: None, per_page: None };
+/// A page of the account's posts: the Hub's first, unless told otherwise.
+async fn my_posts(hub: &Hub, params: MyPostsParams) -> Result<Object, String> {
     outcome(posts::fetch_my_posts(hub.token(), params).await)
+}
+
+/// One of the account's posts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MyPost {
+    pub id: String,
+    pub title: String,
+    pub keyboard: String,
+    pub created_at: String,
+}
+
+/// The posts of an answer of [`my_posts`].
+fn posts_of(answer: &Object) -> Vec<MyPost> {
+    let post = |value: &Value| {
+        let object = value.as_object()?;
+        let text = |key: &str| object.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+        let id = object.get("id")?.as_str()?.to_owned();
+        Some(MyPost {
+            id,
+            title: text("title"),
+            keyboard: text("keyboard_name"),
+            created_at: text("created_at"),
+        })
+    };
+    let Some(Value::Array(listed)) = answer.get("posts") else { return Vec::new() };
+    listed.iter().filter_map(post).collect()
+}
+
+/// How many posts a page holds once one was renamed or deleted
+/// (`DEFAULT_PER_PAGE`).
+const PER_PAGE: f64 = 10.;
+
+/// The address of the Hub's page `route/post` under `origin`.
+pub fn page_address(origin: &str, route: &str, post: &str) -> String {
+    // As `encodeURIComponent` writes it.
+    let id: String = post
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'!'
+            | b'~'
+            | b'*'
+            | b'\''
+            | b'('
+            | b')' => char::from(byte).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect();
+    format!("{}/{route}/{id}", origin.trim_end_matches('/'))
+}
+
+fn now_ms() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
 }
 
 /// What a change of the display name came to.
@@ -68,6 +131,7 @@ struct Account {
     /// The name of a new account is taken by another.
     conflict: bool,
     deactivated: bool,
+    posts: Vec<MyPost>,
 }
 
 struct Held(Entity<HubModel>);
@@ -82,6 +146,7 @@ pub struct HubModel {
     account: Account,
     /// Kept here so that a window opened again does not ask again at once.
     checked: HashMap<PackKind, Checked>,
+    favorites: favorites::FavoritePosts,
     /// Whether the Hub was on and signed in when last looked at.
     usable: (bool, bool),
     /// Goes up when the account may have changed, so that what was asked for
@@ -116,6 +181,7 @@ pub fn model(cx: &mut App) -> Entity<HubModel> {
             sync,
             account: Account::default(),
             checked: HashMap::new(),
+            favorites: favorites::FavoritePosts::default(),
             usable: (false, false),
             generation: 0,
             _follow: follow,
@@ -157,6 +223,17 @@ impl HubModel {
 
     pub fn deactivated(&self) -> bool {
         self.account.deactivated
+    }
+
+    pub fn my_posts(&self) -> &[MyPost] {
+        &self.account.posts
+    }
+
+    /// Asks for the posts again, after one was changed.
+    pub fn refresh_posts(&mut self, cx: &mut Context<Self>) {
+        let hub = self.hub();
+        let params = MyPostsParams { page: Some(1.), per_page: Some(PER_PAGE) };
+        self.ask(cx, async move { my_posts(&hub, params).await }, |this, posts, _| this.answered(posts));
     }
 
     /// The address of the Hub, for the links to it.
@@ -217,7 +294,7 @@ impl HubModel {
     fn connect(&mut self, cx: &mut Context<Self>) {
         let hub = self.hub();
         let work = async move {
-            let posts = my_posts(&hub).await;
+            let posts = my_posts(&hub, MyPostsParams::default()).await;
             let user = outcome(account::fetch_auth_me(hub.token()).await);
             (posts, user)
         };
@@ -232,13 +309,15 @@ impl HubModel {
     /// Takes how the Hub answered for the account.
     fn answered(&mut self, posts: Result<Object, String>) {
         match posts {
-            Ok(_) => {
+            Ok(answer) => {
+                self.account.posts = posts_of(&answer);
                 self.account.connected = true;
                 self.account.conflict = false;
                 self.account.deactivated = false;
             }
             Err(error) => {
                 self.account.connected = false;
+                self.account.posts.clear();
                 match error.as_str() {
                     HUB_ERROR_DISPLAY_NAME_CONFLICT => self.account.conflict = true,
                     HUB_ERROR_ACCOUNT_DEACTIVATED => self.account.deactivated = true,
@@ -271,7 +350,7 @@ impl HubModel {
             // While the name is still set: a token asked for without it
             // would meet the same conflict.
             let posts = match &user {
-                Ok(_) => Some(my_posts(&hub).await),
+                Ok(_) => Some(my_posts(&hub, MyPostsParams::default()).await),
                 Err(_) => None,
             };
             account::set_auth_display_name(hub.token(), None);
@@ -327,10 +406,25 @@ impl HubModel {
         self.checked.get(&kind)?.times.get(post).map(Option::as_deref)
     }
 
+    /// What a failed action on a post is told as (hub-result-error.ts): the
+    /// Hub's own words, or `fallback`. A deactivated account is taken note of.
+    pub(super) fn result_message(&mut self, error: &str, fallback: &str, cx: &mut Context<Self>) -> Message {
+        match error {
+            HUB_ERROR_ACCOUNT_DEACTIVATED => {
+                self.mark_deactivated(cx);
+                Message::Key("hub.accountDeactivated".to_owned())
+            }
+            HUB_ERROR_RATE_LIMITED => Message::Key("hub.rateLimited".to_owned()),
+            "" => Message::Key(fallback.to_owned()),
+            text => Message::Text(text.to_owned()),
+        }
+    }
+
     /// An action found the account deactivated.
     pub fn mark_deactivated(&mut self, cx: &mut Context<Self>) {
         self.account.connected = false;
         self.account.deactivated = true;
+        self.account.posts.clear();
         cx.notify();
     }
 }

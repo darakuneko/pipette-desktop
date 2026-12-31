@@ -67,7 +67,11 @@ fn translated(cx: &mut TestAppContext, key: &str) -> String {
 
 /// Opens a window from the footer of the connected view.
 fn open(rig: &Rig, cx: &mut TestAppContext, button: &str, window: &str) {
-    rig.click(cx, "quick-edit-button");
+    // The bar stays in its Edit state once a window was opened from it.
+    rig.frame(cx);
+    if !rig.exists(cx, name(button)) {
+        rig.click(cx, "quick-edit-button");
+    }
     rig.click(cx, name(button));
     let list = name(&format!("{window}-list"));
     rig.wait(cx, "the window", |rig, cx| rig.exists(cx, list.clone()));

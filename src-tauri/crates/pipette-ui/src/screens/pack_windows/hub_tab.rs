@@ -11,6 +11,7 @@ use super::window::PackWindow;
 use crate::components::{Button, ButtonVariant, RemStyled as _, TextInput, with_scrollbar};
 use crate::i18n::{Translate as _, catalog};
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS, TEXT_SM, TEXT_XS, space};
+use crate::state::hub;
 use crate::state::packs::{HubItem, PackKind};
 use crate::theme::ActivePalette as _;
 
@@ -21,26 +22,7 @@ pub(super) fn post_url(origin: &str, kind: PackKind, post: &str) -> String {
         PackKind::Theme => "theme-packs",
         PackKind::KeyLabels => "key-labels",
     };
-    // As `encodeURIComponent` writes it.
-    let id: String = post
-        .bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z'
-            | b'a'..=b'z'
-            | b'0'..=b'9'
-            | b'-'
-            | b'_'
-            | b'.'
-            | b'!'
-            | b'~'
-            | b'*'
-            | b'\''
-            | b'('
-            | b')' => char::from(byte).to_string(),
-            _ => format!("%{byte:02X}"),
-        })
-        .collect();
-    format!("{}/{route}/{id}", origin.trim_end_matches('/'))
+    hub::page_address(origin, route, post)
 }
 
 /// The Hub's list of everything of `kind`.

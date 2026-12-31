@@ -5,6 +5,7 @@
 mod application;
 mod cloud;
 mod favorites;
+mod hub;
 mod saves;
 mod trash;
 mod tree;
@@ -27,8 +28,8 @@ use crate::i18n::Translate as _;
 use crate::metrics::{LINE_XS, MODAL_DATA, MODAL_DATA_MAX_HEIGHT, MODAL_HEIGHT_80VH, TEXT_XS, rem, space};
 use crate::theme::ActivePalette as _;
 pub use types::{
-    Content, DataAnswer, DataEvent, DataProps, DataRequest, DayRow, FavoriteRow, Features, SaveFormat,
-    SaveRow, TrashRow, TypingImport,
+    Content, DataAnswer, DataEvent, DataProps, DataRequest, DayRow, FavoriteRow, Features, HubPost, HubPosts,
+    PostAsk, SaveFormat, SaveRow, TrashRow, TypingImport,
 };
 
 /// The longest name a saved entry can be given.
@@ -38,6 +39,8 @@ const NAME_LIMIT: usize = 200;
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Confirming {
     Entry(String),
+    /// The removal of a saved entry's post.
+    Removal(String),
     Target(CloudTarget),
     File(String),
 }
@@ -57,6 +60,8 @@ struct Page {
     /// The request being waited for.
     waiting: Option<(u64, DataRequest)>,
     error: Option<String>,
+    /// The post a rename or delete failed on, and what is said of it.
+    post_error: Option<(String, &'static str)>,
     imported: Option<(usize, usize)>,
     rename: Option<Rename>,
     /// The chosen days of the typing records, in the order they were chosen.
@@ -136,6 +141,11 @@ impl DataDialog {
             self.page.selected.clear();
             self.page.confirming_days = false;
         }
+        // The Hub's pages go with the Hub.
+        if matches!(self.path, Some(NavPath::Hub { .. })) && self.props.hub_posts.is_none() {
+            self.path = None;
+            self.page = Page::default();
+        }
         // A keyboard's page takes the name it has now.
         if let Some(NavPath::Keyboard { uid, name }) = &mut self.path
             && let Some(keyboard) = self.props.stored.iter().find(|keyboard| keyboard.uid == *uid)
@@ -149,13 +159,17 @@ impl DataDialog {
     /// A rename or confirmation whose row is gone goes too.
     fn drop_vanished(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids: Vec<&str> = match &self.props.content {
+            _ if matches!(self.path, Some(NavPath::Hub { .. })) => {
+                self.props.hub_posts.iter().flat_map(|hub| &hub.posts).map(|post| post.id.as_str()).collect()
+            }
             Content::Favorites { entries, .. } => entries.iter().map(|row| row.id.as_str()).collect(),
             Content::Saves { entries, .. } => entries.iter().flatten().map(|row| row.id.as_str()).collect(),
             Content::Trash { entries, .. } => entries.iter().flatten().map(|row| row.id.as_str()).collect(),
             Content::None | Content::Typing { .. } => Vec::new(),
         };
         let gone = |id: &String| !ids.contains(&id.as_str());
-        if matches!(&self.page.confirming, Some(Confirming::Entry(id)) if gone(id)) {
+        if matches!(&self.page.confirming, Some(Confirming::Entry(id) | Confirming::Removal(id)) if gone(id))
+        {
             self.page.confirming = None;
         }
         if self.page.rename.as_ref().is_some_and(|rename| gone(&rename.id)) {
@@ -182,6 +196,13 @@ impl DataDialog {
         self.page.waiting = None;
         match (request, answer) {
             (DataRequest::ImportFavorites(_), DataAnswer::Imported(result)) => self.page.imported = result,
+            (DataRequest::RenamePost { post, .. }, DataAnswer::Done(Err(_))) => {
+                self.page.post_error = Some((post, "hub.renameFailed"));
+            }
+            (DataRequest::DeletePost(post), DataAnswer::Done(result)) => match result {
+                Ok(()) => self.page.confirming = None,
+                Err(_) => self.page.post_error = Some((post, "hub.deleteFailed")),
+            },
             (DataRequest::DeleteKeyboard(_), DataAnswer::Done(Ok(()))) => {
                 // The keyboard's page has nothing left to show.
                 self.path = None;
@@ -256,6 +277,7 @@ impl DataDialog {
             return;
         }
         self.page.error = None;
+        self.page.post_error = None;
         let number = self.send(request.clone(), cx);
         self.page.waiting = Some((number, request));
     }
@@ -279,13 +301,16 @@ impl DataDialog {
 
     fn commit_rename(&mut self, cx: &mut Context<Self>) {
         let Some(rename) = self.page.rename.take() else { return };
-        let Content::Favorites { kind, .. } = self.props.content else { return };
         let typed: String = rename.input.read(cx).value().chars().take(NAME_LIMIT).collect();
         let typed = typed.trim();
         // An emptied or unchanged name keeps the old one.
         if !typed.is_empty() && typed != rename.before {
-            let request = DataRequest::RenameFavorite { kind, id: rename.id, label: typed.to_owned() };
-            self.send(request, cx);
+            let label = typed.to_owned();
+            if matches!(self.path, Some(NavPath::Hub { .. })) {
+                self.ask(DataRequest::RenamePost { post: rename.id, title: label }, cx);
+            } else if let Content::Favorites { kind, .. } = self.props.content {
+                self.send(DataRequest::RenameFavorite { kind, id: rename.id, label }, cx);
+            }
         }
         cx.notify();
     }
@@ -381,6 +406,7 @@ impl Render for DataDialog {
                 NavPath::Application => application::view(self, cx).into(),
                 NavPath::CloudData => cloud::view(self, cx).into(),
                 NavPath::Trash => trash::view(self, cx).into(),
+                NavPath::Hub { keyboard } => hub::view(self, keyboard, cx).into(),
             },
         };
         let breadcrumb = self.path.clone().map(|path| self.breadcrumb(&path, cx));

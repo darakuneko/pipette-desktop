@@ -6,6 +6,7 @@
 
 mod appearance;
 mod dialogs;
+mod favorite_hub;
 mod favorites;
 mod hub;
 mod keymap;

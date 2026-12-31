@@ -18,13 +18,19 @@ mod wire;
 
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use pipette_app_config::AppConfigStore;
 use pipette_drive::fake::InMemoryDrive;
+use pipette_entry_store::IdGen;
 use pipette_hub::IdTokenSource;
 use pipette_hub::fake::{FakeHub, PackKind};
 use pipette_js_json::Value;
+use pipette_keyboard_data::favorite_transfer::favorite_body;
+use pipette_keyboard_stores::{
+    FavoriteType, StoreContext, save_favorite, set_favorite_hub_post_id, set_favorite_hub_private,
+};
 use pipette_net::{HttpError, HttpRequest, HttpRequester};
 use pipette_pack_stores::{Field, i18n as language_packs, theme as theme_packs};
 use pipette_secret_store::MemoryKeystore;
@@ -107,7 +113,41 @@ fn hub_with_posts(user_data: &Path) -> Arc<FakeHub> {
         };
         language_packs::save_pack(&stores, input).expect("a language pack");
     }
+    saved_favorites(&stores, &hub);
+    for title in ["Work", "Gaming"] {
+        hub.seed_post("alice@example.com", title, Some("GPK60-63R"), None);
+    }
     hub
+}
+
+/// Ids in the order they are asked for: `scene-1`, `scene-2`, ...
+#[derive(Default)]
+struct SceneIds(AtomicU32);
+
+impl IdGen for SceneIds {
+    fn new_id(&self) -> String {
+        format!("scene-{}", self.0.fetch_add(1, Ordering::Relaxed) + 1)
+    }
+}
+
+/// Tap dance favorites: one without a post, one public, one private.
+fn saved_favorites(stores: &StoreContext, hub: &FakeHub) {
+    let stores = stores.clone().with_ids(Arc::new(SceneIds::default()));
+    let data =
+        pipette_js_json::parse(r#"{"onTap":4,"onHold":5,"onDoubleTap":0,"onTapHold":0,"tappingTerm":200}"#)
+            .expect("JSON");
+    let body = favorite_body(FavoriteType::TapDance, &data);
+    for label in ["Window switcher", "Copy and paste", "Home row"] {
+        save_favorite(&stores, FavoriteType::TapDance, &body, label).expect("a favorite");
+    }
+    let public = hub.seed_post("alice@example.com", "Copy and paste", None, None);
+    let public = public.as_object().and_then(|post| post.get("id")).and_then(Value::as_str);
+    set_favorite_hub_post_id(&stores, FavoriteType::TapDance, "scene-2", public).expect("the link");
+    let private = pipette_js_json::parse(
+        r#"{"id":"p","url":"/private/post/p?token=t","expiresAt":"2027-03-01T00:00:00.000Z"}"#,
+    )
+    .expect("JSON");
+    set_favorite_hub_private(&stores, FavoriteType::TapDance, "scene-1", Some(private)).expect("the link");
 }
 
 /// The services signed in as alice, with `hub` for the Hub and everything

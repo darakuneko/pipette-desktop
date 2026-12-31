@@ -35,6 +35,7 @@ struct ButtonLook {
     border: Option<Color>,
     hover_text: Option<Color>,
     hover_background: Option<Color>,
+    hover_border: Option<Color>,
     /// The opacity of the disabled button; `None` when it has no disabled look.
     disabled_opacity: Option<f32>,
     not_allowed_when_disabled: bool,
@@ -55,6 +56,7 @@ const STANDARD: ButtonLook = ButtonLook {
     border: None,
     hover_text: None,
     hover_background: None,
+    hover_border: None,
     disabled_opacity: Some(0.5),
     not_allowed_when_disabled: true,
     hover_underline: false,
@@ -196,6 +198,19 @@ variants! {
     /// The two sides of a choice: `rounded-md border px-3 py-1.5 text-sm`.
     ChoiceActive => ButtonLook { radius: 6., ..on(STANDARD) },
     ChoiceInactive => ButtonLook { radius: 6., ..off(STANDARD) },
+    /// An action on a saved entry's post (`HUB_BTN`).
+    HubRow => ButtonLook {
+        pad_x: 8.,
+        pad_y: 2.,
+        text_size: 12.,
+        line_height: 16.,
+        weight: 500.,
+        border: Some(|p| with_alpha(p.accent, 0.3)),
+        hover_background: Some(|p| with_alpha(p.accent, 0.2)),
+        hover_border: Some(|p| with_alpha(p.accent, 0.5)),
+        not_allowed_when_disabled: false,
+        ..on(STANDARD)
+    },
     /// A small action in a panel's row (`IMPORT_BTN`).
     OutlineXs => ButtonLook {
         text: Some(|p| p.content_muted),
@@ -382,6 +397,7 @@ impl RenderOnce for Button {
         let of = |color: Option<Color>| color.map(|color| color(&palette));
         let hover_text = of(look.hover_text);
         let hover_background = of(look.hover_background);
+        let hover_border = of(look.hover_border);
         let has_text = self.label.is_some();
 
         let mut button = BaseButton::new(self.id)
@@ -414,6 +430,9 @@ impl RenderOnce for Button {
                     }
                     if let Some(color) = hover_text {
                         style = style.text_color(color);
+                    }
+                    if let Some(color) = hover_border {
+                        style = style.border_color(color);
                     }
                     if look.hover_underline {
                         style = style.underline();

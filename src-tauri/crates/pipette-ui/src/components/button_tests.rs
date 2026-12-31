@@ -56,7 +56,7 @@ fn distinct() -> Palette {
 struct Seen {
     sizes: [f32; 6],
     nowrap: bool,
-    colors: [Option<Rgba>; 5],
+    colors: [Option<Rgba>; 6],
     disabled_opacity: Option<f32>,
     not_allowed: bool,
 }
@@ -72,6 +72,7 @@ fn seen(look: ButtonLook, palette: &Palette) -> Seen {
             of(look.border),
             of(look.hover_text),
             of(look.hover_background),
+            of(look.hover_border),
         ],
         disabled_opacity: look.disabled_opacity,
         not_allowed: look.not_allowed_when_disabled,
@@ -83,12 +84,12 @@ fn described(classes: &str, palette: &Palette) -> Seen {
     let mut seen = Seen {
         sizes: [0., 0., 0., 14., 20., 400.],
         nowrap: false,
-        colors: [None; 5],
+        colors: [None; 6],
         disabled_opacity: None,
         not_allowed: false,
     };
     let [radius, pad_x, pad_y, text_size, line_height, weight] = &mut seen.sizes;
-    let [text, background, border, hover_text, hover_background] = &mut seen.colors;
+    let [text, background, border, hover_text, hover_background, hover_border] = &mut seen.colors;
     let color = |value: &str| {
         let (token, alpha) = match value.split_once('/') {
             Some((token, percent)) => (token, percent.parse::<f32>().expect("percent") / 100.),
@@ -123,6 +124,8 @@ fn described(classes: &str, palette: &Palette) -> Seen {
                     (*pad_x, *pad_y) = (spacing(value), spacing(value));
                 } else if let Some(value) = class.strip_prefix("hover:bg-") {
                     *hover_background = Some(color(value).expect(class));
+                } else if let Some(value) = class.strip_prefix("hover:border-") {
+                    *hover_border = Some(color(value).expect(class));
                 } else if let Some(value) = class.strip_prefix("hover:text-") {
                     *hover_text = Some(color(value).expect(class));
                 } else if let Some(value) = class.strip_prefix("bg-") {
@@ -164,6 +167,14 @@ fn the_token_variants_match() {
     ] {
         assert_eq!(seen(variant.look(), &palette), described(&tokens[name], &palette), "{name}");
     }
+}
+
+#[test]
+fn the_hub_row_variant_matches() {
+    let tokens = constants(&source("components/editors/FavoriteHubActions.tsx"));
+    let palette = distinct();
+    let want = described(&tokens["HUB_BTN"], &palette);
+    assert_eq!(seen(ButtonVariant::HubRow.look(), &palette), want);
 }
 
 #[test]

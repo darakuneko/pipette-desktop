@@ -51,6 +51,10 @@ pub enum NavPath {
     Application,
     CloudData,
     Trash,
+    /// The account's Hub posts of the keyboards named so.
+    Hub {
+        keyboard: String,
+    },
 }
 
 /// A part of the breadcrumb: a text key, or a name as it is.
@@ -68,6 +72,7 @@ impl NavPath {
             Self::Keyboard { name: keyboard, .. } => {
                 vec![key("dataModal.local"), key("dataModal.keyboards"), name(keyboard)]
             }
+            Self::Hub { keyboard } => vec![key("dataModal.hub"), key("dataModal.keyboards"), name(keyboard)],
             Self::Favorites(kind) => vec![
                 key("dataModal.local"),
                 key("dataModal.favorites"),

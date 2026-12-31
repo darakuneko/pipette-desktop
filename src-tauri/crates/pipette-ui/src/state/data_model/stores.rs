@@ -3,6 +3,7 @@
 //! keyboard's saves and the Trash on Google Drive. Each runs on the services'
 //! runtime.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use pipette_entry_store::Entry;
@@ -17,6 +18,7 @@ use super::typing;
 use crate::data::model::{Keyboard, NavPath};
 use crate::data::{Content, FavoriteRow, SaveRow, TrashRow};
 use crate::picker::entries::EntryKind;
+use crate::state::hub::favorites::link_of;
 use crate::state::settings_sync::dates;
 
 pub(super) fn favorite_type(kind: EntryKind) -> FavoriteType {
@@ -46,6 +48,20 @@ pub(super) async fn keyboards(stores: StoreContext) -> Option<Vec<Keyboard>> {
     Some(listed.into_iter().map(keyboard).collect())
 }
 
+/// The Hub posts the saves of the keyboards `uids` link.
+pub(super) async fn linked_posts(stores: StoreContext, uids: Vec<String>) -> HashSet<String> {
+    let read = move || {
+        let saves = |uid: &String| {
+            list_snapshots(&stores, uid)
+                .inspect_err(|err| log::warn!("The saved layouts could not be listed: {err}"))
+                .unwrap_or_default()
+        };
+        let post = |entry: &Entry| Some(text(entry, "hubPostId")).filter(|post| !post.is_empty());
+        uids.iter().flat_map(saves).filter_map(|entry| post(&entry)).collect()
+    };
+    tokio::task::spawn_blocking(read).await.unwrap_or_default()
+}
+
 /// What `page` shows before it has been read.
 pub(super) fn unread(page: &NavPath) -> Content {
     match page {
@@ -53,7 +69,9 @@ pub(super) fn unread(page: &NavPath) -> Content {
         NavPath::Trash => Content::Trash { entries: None, error: None },
         NavPath::Typing { uid, .. } => unread_typing(uid, None),
         NavPath::DeviceTyping { uid, hash, .. } => unread_typing(uid, Some(hash.clone())),
-        NavPath::Favorites(_) | NavPath::Application | NavPath::CloudData => Content::None,
+        NavPath::Favorites(_) | NavPath::Application | NavPath::CloudData | NavPath::Hub { .. } => {
+            Content::None
+        }
     }
 }
 
@@ -74,6 +92,7 @@ fn favorite_row(entry: &Entry) -> Option<FavoriteRow> {
         id: id_of(entry)?,
         label: text(entry, "label"),
         date: dates::seconds(&text(entry, "savedAt")),
+        link: link_of(entry),
     })
 }
 
@@ -137,6 +156,7 @@ fn read(stores: &StoreContext, page: &NavPath) -> Content {
             Content::Saves { uid: uid.clone(), entries: Some(entries.iter().filter_map(save_row).collect()) }
         }
         NavPath::Application
+        | NavPath::Hub { .. }
         | NavPath::CloudData
         | NavPath::Trash
         | NavPath::Typing { .. }

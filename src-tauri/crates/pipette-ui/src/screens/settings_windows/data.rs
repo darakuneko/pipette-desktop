@@ -9,9 +9,10 @@ use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscrip
 
 use super::{Closed, next_origin};
 use crate::data::model::NavPath;
-use crate::data::{DataDialog, DataEvent, DataProps, Features};
+use crate::data::{DataDialog, DataEvent, DataProps, Features, HubPost, HubPosts};
 use crate::state::data_model::{self, DataModel, DataOutcome};
-use crate::state::settings_sync;
+use crate::state::hub::MyPost;
+use crate::state::settings_sync::{self, dates};
 
 /// Where a window was: its open page and the open groups of its tree.
 pub(in crate::screens) type Place = (Option<NavPath>, HashSet<String>);
@@ -25,9 +26,28 @@ pub(in crate::screens) struct DataHost {
 
 impl EventEmitter<Closed> for DataHost {}
 
+/// The account's posts that no save here links, while the Hub is on and
+/// signed in.
+fn hub_posts(data: &DataModel, cx: &App) -> Option<HubPosts> {
+    let hub = data.hub().read(cx);
+    if !hub.enabled(cx) || !hub.authenticated(cx) {
+        return None;
+    }
+    let post = |post: &MyPost| HubPost {
+        id: post.id.clone(),
+        title: post.title.clone(),
+        keyboard: post.keyboard.clone(),
+        date: dates::seconds(&post.created_at),
+    };
+    let unlinked = hub.my_posts().iter().filter(|post| !data.linked_posts().contains(&post.id));
+    Some(HubPosts { posts: unlinked.map(post).collect(), origin: hub.origin() })
+}
+
 fn props(data: &Entity<DataModel>, cx: &App) -> DataProps {
     let data = data.read(cx);
     DataProps {
+        hub: data.hub().read(cx).favorite_rows(cx),
+        hub_posts: hub_posts(data, cx),
         stored: data.stored().to_vec(),
         sync_enabled: data.sync_enabled(cx),
         scanning: data.scanning(),
@@ -94,6 +114,10 @@ impl DataHost {
             DataEvent::Open(page) => {
                 let page = page.clone();
                 self.data.update(cx, |data, cx| data.show(page, cx));
+            }
+            DataEvent::FavoritePost { kind, id, ask } => {
+                let (kind, id, ask) = (*kind, id.clone(), *ask);
+                self.data.update(cx, |data, cx| data.favorite_post(kind, id, ask, cx));
             }
             DataEvent::ShowDevices(uid) => {
                 let uid = uid.clone();

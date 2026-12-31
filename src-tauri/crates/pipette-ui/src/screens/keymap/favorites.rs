@@ -16,8 +16,10 @@ use gpui_kit::{
 use crate::components::{Button, ButtonVariant, TextInput};
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{LINE_SM, LINE_XS, TEXT_2XS, TEXT_SM, TEXT_XS, rem, space};
+use crate::screens::post_row::{PostRowEvent, post_row};
 use crate::screens::tracked::tracked;
 use crate::state::favorites::{Favorite, FavoritesModel};
+use crate::state::hub::favorites::{FavoriteAction, ask_upload};
 use crate::theme::ActivePalette as _;
 
 /// The longest label a favorite takes.
@@ -39,6 +41,8 @@ pub(super) struct FavoritesPanel {
     pub(super) rename: Option<Rename>,
     /// The entry whose delete is to be confirmed.
     pub(super) confirm: Option<String>,
+    /// The entry whose post's removal is to be confirmed.
+    hub_confirm: Option<String>,
     saved_seen: u64,
     exported_seen: u64,
     imported_seen: u64,
@@ -93,6 +97,7 @@ impl FavoritesPanel {
             label,
             rename: None,
             confirm: None,
+            hub_confirm: None,
             saved_seen: 0,
             exported_seen: 0,
             imported_seen: 0,
@@ -126,6 +131,39 @@ impl FavoritesPanel {
         if imported != self.imported_seen {
             self.imported_seen = imported;
             self.imported_flash = Some(Self::flash(cx, |this| this.imported_flash = None));
+        }
+        cx.notify();
+    }
+
+    /// What the Hub row of the favorite `entry` draws; nothing while the Hub
+    /// is not ready.
+    pub(super) fn hub_row(&self, entry: &Favorite, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let rows = self.model.read(cx).hub_rows(cx)?;
+        let confirming = self.hub_confirm.as_deref() == Some(entry.id.as_str());
+        let (id, this) = (entry.id.clone(), cx.entity());
+        let on = move |event: PostRowEvent, _: &mut Window, cx: &mut App| {
+            this.update(cx, |this, cx| this.hub_asked(&id, event, cx));
+        };
+        Some(post_row(&entry.id, entry.link.as_ref(), &rows, confirming, on, cx))
+    }
+
+    fn hub_asked(&mut self, id: &str, event: PostRowEvent, cx: &mut Context<Self>) {
+        let model = self.model.read(cx);
+        let (hub, ty, protocol) = (model.hub(), model.ty(), model.vial_protocol());
+        let link = model.entries().iter().find(|entry| entry.id == id).and_then(|entry| entry.link.clone());
+        match event {
+            PostRowEvent::AskRemove => self.hub_confirm = Some(id.to_owned()),
+            PostRowEvent::Keep => self.hub_confirm = None,
+            PostRowEvent::Remove => {
+                self.hub_confirm = None;
+                hub.update(cx, |hub, cx| hub.run_favorite(ty, id, protocol, FavoriteAction::Remove, cx));
+            }
+            PostRowEvent::Upload => ask_upload(hub, ty, id.to_owned(), protocol, None, cx),
+            PostRowEvent::Update => {
+                if let Some(link) = link {
+                    ask_upload(hub, ty, id.to_owned(), protocol, Some(&link), cx);
+                }
+            }
         }
         cx.notify();
     }

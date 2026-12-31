@@ -4,14 +4,17 @@
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, FontWeight, IntoElement, SharedString, TestSupportExt as _, div};
+use gpui_kit::{
+    AnyElement, App, Context, FontWeight, IntoElement, SharedString, TestSupportExt as _, Window, div,
+};
 
-use super::{Confirming, Content, DataDialog, DataRequest, FavoriteRow, Shown};
+use super::{Confirming, Content, DataDialog, DataEvent, DataRequest, FavoriteRow, PostAsk, Shown};
 use crate::components::{Button, ButtonVariant, RemStyled as _};
 use crate::i18n::{Args, Translate as _};
 use crate::metrics::{LINE_SM, RADIUS_LG, TEXT_SM, space};
 use crate::picker::entries::EntryKind;
 use crate::rows::{text_sm, text_xs, with_text};
+use crate::screens::post_row::{PostRowEvent, post_row};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
 type Cx<'a> = Context<'a, DataDialog>;
@@ -67,31 +70,46 @@ pub(super) fn delete_buttons(
     ]
 }
 
+/// The field the row `id` is renamed in, while it is; its element id is
+/// `{prefix}-{id}` and its name `label`.
+pub(super) fn rename_input(
+    this: &DataDialog,
+    id: &str,
+    prefix: &str,
+    label: &str,
+    cx: &mut Cx,
+) -> Option<AnyElement> {
+    let palette = cx.palette();
+    let rename = this.page.rename.as_ref().filter(|rename| rename.id == id)?;
+    let input = Input::new(&rename.input)
+        .id(SharedString::from(format!("{prefix}-{id}")))
+        .aria_label(cx.t(label))
+        .w_full()
+        .px(space(1.))
+        .border_b_1()
+        .border_color(palette.accent)
+        .text_size(TEXT_SM)
+        .line_height(LINE_SM)
+        .text_color(palette.content);
+    let entity = cx.entity();
+    let input = div()
+        // Escape gives the edit up and leaves the window open.
+        .capture_action(move |_: &Escape, _, cx| {
+            cx.stop_propagation();
+            entity.update(cx, |this, cx| {
+                this.page.rename = None;
+                cx.notify();
+            });
+        })
+        .child(input);
+    Some(input.into_any_element())
+}
+
 fn name(this: &DataDialog, row: &FavoriteRow, cx: &mut Cx) -> AnyElement {
     let palette = cx.palette();
-    if let Some(rename) = this.page.rename.as_ref().filter(|rename| rename.id == row.id) {
-        let input = Input::new(&rename.input)
-            .id(SharedString::from(format!("data-modal-fav-rename-input-{}", row.id)))
-            .aria_label(cx.t("favoriteStore.title"))
-            .w_full()
-            .px(space(1.))
-            .border_b_1()
-            .border_color(palette.accent)
-            .text_size(TEXT_SM)
-            .line_height(LINE_SM)
-            .text_color(palette.content);
-        let entity = cx.entity();
-        return div()
-            // Escape gives the edit up and leaves the window open.
-            .capture_action(move |_: &Escape, _, cx| {
-                cx.stop_propagation();
-                entity.update(cx, |this, cx| {
-                    this.page.rename = None;
-                    cx.notify();
-                });
-            })
-            .child(input)
-            .into_any_element();
+    if let Some(input) = rename_input(this, &row.id, "data-modal-fav-rename-input", "favoriteStore.title", cx)
+    {
+        return input;
     }
     let label: SharedString =
         if row.label.is_empty() { cx.t("common.noLabel") } else { row.label.clone().into() };
@@ -156,7 +174,32 @@ fn entry(this: &DataDialog, kind: EntryKind, row: &FavoriteRow, cx: &mut Cx) -> 
                 )
                 .child(export),
         )
+        .children(hub_row(this, kind, row, cx))
         .into_any_element()
+}
+
+/// The row of a favorite's post, while the Hub is ready.
+fn hub_row(this: &DataDialog, kind: EntryKind, row: &FavoriteRow, cx: &mut Cx) -> Option<AnyElement> {
+    let hub = this.props.hub.as_ref()?;
+    let confirming = this.page.confirming == Some(Confirming::Removal(row.id.clone()));
+    let (id, entity) = (row.id.clone(), cx.entity());
+    let on = move |event: PostRowEvent, _: &mut Window, cx: &mut App| {
+        entity.update(cx, |this, cx| {
+            let ask = |ask| DataEvent::FavoritePost { kind, id: id.clone(), ask };
+            match event {
+                PostRowEvent::AskRemove => this.page.confirming = Some(Confirming::Removal(id.clone())),
+                PostRowEvent::Keep => this.page.confirming = None,
+                PostRowEvent::Remove => {
+                    this.page.confirming = None;
+                    cx.emit(ask(PostAsk::Remove));
+                }
+                PostRowEvent::Upload => cx.emit(ask(PostAsk::Upload)),
+                PostRowEvent::Update => cx.emit(ask(PostAsk::Update)),
+            }
+            cx.notify();
+        });
+    };
+    Some(post_row(&row.id, row.link.as_ref(), hub, confirming, on, cx))
 }
 
 fn footer(this: &DataDialog, kind: EntryKind, cx: &mut Cx) -> AnyElement {

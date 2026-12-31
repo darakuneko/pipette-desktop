@@ -28,5 +28,5 @@ pub mod model;
 
 pub use dialog::{
     Content, DataAnswer, DataDialog, DataEvent, DataProps, DataRequest, DayRow, FavoriteRow, Features,
-    SaveFormat, SaveRow, TrashRow, TypingImport,
+    HubPost, HubPosts, PostAsk, SaveFormat, SaveRow, TrashRow, TypingImport,
 };

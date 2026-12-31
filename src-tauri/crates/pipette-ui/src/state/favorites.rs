@@ -29,6 +29,9 @@ use pipette_keyboard_stores::{
 };
 use pipette_keycodes::KeycodeTable;
 
+use super::hub::favorites::{FALLBACK_VIAL_PROTOCOL, HubRows, link_of};
+use super::hub::replace::HubLink;
+use super::hub::{self, HubModel};
 use super::{FileWatcher, LayoutsModel, app_state};
 use crate::editors::model::Entry;
 
@@ -39,6 +42,8 @@ pub struct Favorite {
     pub label: String,
     /// The `savedAt` text of the store.
     pub saved_at: String,
+    /// Its post on the Hub.
+    pub link: Option<HubLink>,
 }
 
 /// What the dialog edits, as a favorite holds it.
@@ -78,7 +83,10 @@ pub struct FavoritesModel {
     exported_current: u64,
     imported_current: u64,
     synced: u64,
-    _observe: Subscription,
+    hub: Entity<HubModel>,
+    /// The Hub's last change of the favorites that was read.
+    posted: u64,
+    _observe: [Subscription; 2],
 }
 
 impl EventEmitter<Loaded> for FavoritesModel {}
@@ -122,6 +130,7 @@ fn listed(stores: &StoreContext, ty: FavoriteType) -> Option<Vec<Favorite>> {
             id: entry.id()?.to_string_lossy().into_owned(),
             label: text("label"),
             saved_at: text("savedAt"),
+            link: link_of(entry),
         })
     };
     Some(entries.iter().filter_map(favorite).collect())
@@ -142,10 +151,12 @@ impl FavoritesModel {
         let state = app_state(cx);
         let layouts = state.layouts.clone();
         let stores = state.backend().services.stores.clone();
+        let hub = hub::model(cx);
         cx.new(|cx| {
             let files = layouts.read(cx).file_watcher();
             let synced = layouts.read(cx).favorites_synced();
-            let observe = cx.observe(&layouts, Self::follow_sync);
+            let observe = [cx.observe(&layouts, Self::follow_sync), cx.observe(&hub, Self::follow_hub)];
+            let posted = hub.read(cx).favorites_changed();
             let mut model = Self {
                 ty,
                 stores,
@@ -164,6 +175,8 @@ impl FavoritesModel {
                 exported_current: 0,
                 imported_current: 0,
                 synced,
+                hub,
+                posted,
                 _observe: observe,
             };
             model.refresh(cx);
@@ -228,6 +241,34 @@ impl FavoritesModel {
             self.synced = synced;
             self.refresh(cx);
         }
+    }
+
+    /// An action on a post ended, or what the rows show of the Hub changed.
+    fn follow_hub(&mut self, hub: Entity<HubModel>, cx: &mut Context<Self>) {
+        let posted = hub.read(cx).favorites_changed();
+        if posted != self.posted {
+            self.posted = posted;
+            self.refresh(cx);
+        }
+        cx.notify();
+    }
+
+    /// What the rows show of the Hub, if anything.
+    pub fn hub_rows(&self, cx: &App) -> Option<HubRows> {
+        self.hub.read(cx).favorite_rows(cx)
+    }
+
+    /// The Vial protocol of the keyboard the dialog edits.
+    pub fn vial_protocol(&self) -> u32 {
+        u32::try_from(self.vial_protocol).unwrap_or(FALLBACK_VIAL_PROTOCOL)
+    }
+
+    pub fn ty(&self) -> FavoriteType {
+        self.ty
+    }
+
+    pub fn hub(&self) -> Entity<HubModel> {
+        self.hub.clone()
     }
 
     /// Runs `op` on the stores off the main thread.
@@ -332,15 +373,27 @@ impl FavoritesModel {
         cx.notify();
     }
 
+    /// Gives the favorite `id` the label `label`, and its public post with
+    /// it.
     pub fn rename(&mut self, id: &str, label: &str, cx: &mut Context<Self>) {
         let (id, label, ty) = (id.to_owned(), label.to_owned(), self.ty);
+        let post = self.entries.iter().find(|entry| entry.id == id).and_then(|entry| match &entry.link {
+            Some(HubLink::Public(post)) => Some(post.clone()),
+            _ => None,
+        });
         self.error = None;
+        let (renamed, to) = (id.clone(), label.clone());
         self.store(
             cx,
-            move |stores| rename_favorite(stores, ty, &id, &label),
-            |this, result, cx| {
-                if let Err(err) = result {
-                    this.fail("favoriteStore.saveFailed", &err, cx);
+            move |stores| rename_favorite(stores, ty, &renamed, &to),
+            move |this, result, cx| {
+                match result {
+                    Ok(()) => {
+                        if let Some(post) = &post {
+                            this.hub.update(cx, |hub, cx| hub.rename_favorite_post(&id, post, &label, cx));
+                        }
+                    }
+                    Err(err) => this.fail("favoriteStore.saveFailed", &err, cx),
                 }
                 this.refresh(cx);
             },

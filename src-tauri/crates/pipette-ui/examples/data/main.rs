@@ -81,6 +81,7 @@ fn page(scene: &str) -> (NavPath, Content) {
                 id: id.to_owned(),
                 label: label.to_owned(),
                 date: date.clone(),
+                link: None,
             };
             let kind = EntryKind::TapDance;
             let entries = vec![row("1", "Copy and paste"), row("2", "Window switcher")];
