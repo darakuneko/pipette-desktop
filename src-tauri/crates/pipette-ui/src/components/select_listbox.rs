@@ -122,7 +122,7 @@ fn render(list: List, trigger: Bounds<Pixels>, window: &mut Window, cx: &mut App
     .track_scroll(&scroll);
 
     let (text, line) = if footer { (TEXT_XS, LINE_XS) } else { (TEXT_SM, LINE_SM) };
-    surface_text(div(), text, line, cx)
+    surface_text(div(), text, line, window, cx)
         .id(child_id(&id, "listbox"))
         .test_support()
         .role(Role::ListBox)

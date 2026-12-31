@@ -7,6 +7,7 @@
 //! - [`i18n`]: the UI texts;
 //! - [`metrics`] and [`zoom`]: sizes in rem and the UI zoom;
 //! - [`components`]: the controls;
+//! - [`editors`]: the editors of the keyboard's dynamic entries;
 //! - [`keyboard`]: the keyboard widget and keycode tiles;
 //! - [`picker`]: the keycode picker, its popover and dialog parts;
 //! - [`shell`]: the window's frame and status bar;
@@ -30,6 +31,7 @@ pub mod app;
 pub mod assets;
 pub mod components;
 pub mod data_dir;
+pub mod editors;
 pub mod i18n;
 pub mod keyboard;
 pub mod metrics;

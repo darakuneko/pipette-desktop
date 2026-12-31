@@ -249,7 +249,7 @@ impl RenderOnce for Modal {
 
         let seen = composing_flag.clone();
         let released = composing_flag.clone();
-        let panel = surface_text(div(), TEXT_BASE, relative(1.5), cx)
+        let panel = surface_text(div(), TEXT_BASE, relative(1.5), window, cx)
             .id(self.id.clone())
             .test_support()
             .role(Role::Dialog)

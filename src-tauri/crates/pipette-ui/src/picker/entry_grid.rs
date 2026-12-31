@@ -14,7 +14,6 @@ use gpui_kit::{
 
 use super::bubbles::EntryBubble;
 use super::entries::{EntryKind, EntryTile, TILE_COLUMNS, entry_tile};
-use super::one_line;
 use super::view::{Picker, PickerEvent, PickerProps};
 use crate::components::RemStyled as _;
 use crate::i18n::Translate as _;
@@ -102,8 +101,9 @@ impl EntryGrid {
             let width = prefix_width(&tile.lines, window, cx);
             let more = (tile.more > 0).then(|| {
                 let args = crate::i18n::Args::new().with("count", tile.more as f64);
-                one_line(div())
+                div()
                     .w_full()
+                    .truncate()
                     .text_center()
                     .text_color(faint)
                     .child(cx.t_args("keycodes.macroMoreActions", &args))
@@ -131,9 +131,10 @@ impl EntryGrid {
                         )
                         // One line, as `white-space: nowrap` shows a text.
                         .child(
-                            one_line(div())
+                            div()
                                 .min_w_0()
                                 .flex_1()
+                                .truncate()
                                 .child(SharedString::from(value.replace('\n', " "))),
                         )
                 }))

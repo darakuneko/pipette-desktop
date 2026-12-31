@@ -3,7 +3,6 @@
 
 use gpui_kit::component::input::Escape;
 
-use super::super::one_line;
 use super::*;
 
 impl KeyboardTab {
@@ -198,7 +197,7 @@ impl KeyboardTab {
                         .min_w(space(7.))
                         .max_w(space(20.))
                         .flex_shrink_0()
-                        .map(one_line)
+                        .truncate()
                         .text_center()
                         .rounded(RADIUS_MD)
                         .border_rem(1.)

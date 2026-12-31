@@ -66,6 +66,17 @@ impl NumberState {
         self.value
     }
 
+    /// The text as typed.
+    pub fn text(&self, cx: &App) -> SharedString {
+        self.input.read(cx).value()
+    }
+
+    /// Takes the value an owner read from the text by rules of its own, and
+    /// leaves the text as typed.
+    pub fn hold(&mut self, value: i64) {
+        self.value = value;
+    }
+
     /// Shows a value from outside; nothing is reported.
     pub fn set_value(&mut self, value: i64, window: &mut Window, cx: &mut Context<Self>) {
         self.value = value;
@@ -113,6 +124,8 @@ pub struct NumberInput {
     label: SharedString,
     width: Rems,
     disabled: bool,
+    /// The number at the left, as in a field that fills its row.
+    start: bool,
 }
 
 impl NumberInput {
@@ -122,7 +135,20 @@ impl NumberInput {
         label: impl Into<SharedString>,
     ) -> Self {
         // `w-20`.
-        Self { id: id.into(), state: state.clone(), label: label.into(), width: space(20.), disabled: false }
+        Self {
+            id: id.into(),
+            state: state.clone(),
+            label: label.into(),
+            width: space(20.),
+            disabled: false,
+            start: false,
+        }
+    }
+
+    /// Aligns the number to the left.
+    pub fn align_start(mut self) -> Self {
+        self.start = true;
+        self
     }
 
     pub fn width(mut self, width: Rems) -> Self {
@@ -183,7 +209,7 @@ impl RenderOnce for NumberInput {
             .text_size(TEXT_SM)
             .line_height(LINE_SM)
             .text_color(palette.content)
-            .text_right();
+            .map(|this| if self.start { this.text_left() } else { this.text_right() });
 
         let up = self.state.clone();
         let down = self.state.clone();

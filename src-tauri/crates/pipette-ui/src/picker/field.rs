@@ -32,7 +32,7 @@ use crate::theme::ActivePalette as _;
 const DOUBLE_CLICK_DELAY: Duration = Duration::from_millis(250);
 
 /// The side of the field in design pixels: the face of a 1u key.
-pub const FIELD_SIZE: f64 = 44.;
+pub const FIELD_SIZE: f64 = 48.;
 
 const SLOT: Slot = Slot::Key(MatrixPos { row: 0, col: 0 });
 

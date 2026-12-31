@@ -178,7 +178,7 @@ impl RenderOnce for Popover {
         // the modal; the modal's backdrop sees to that itself.
         let consume = self.consume;
 
-        let mut surface = surface_text(div(), TEXT_BASE, relative(1.5), cx)
+        let mut surface = surface_text(div(), TEXT_BASE, relative(1.5), window, cx)
             .id(self.id.clone())
             .test_support()
             .role(Role::Dialog)

@@ -102,7 +102,7 @@ pub(crate) fn bubble(
     cx: &App,
 ) -> AnyElement {
     let palette = cx.palette();
-    surface_text(div(), TEXT_XS, LINE_XS, cx)
+    surface_text(div(), TEXT_XS, LINE_XS, window, cx)
         .id(id)
         .test_support()
         .role(Role::Tooltip)

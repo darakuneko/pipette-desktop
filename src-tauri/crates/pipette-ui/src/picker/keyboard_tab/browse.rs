@@ -2,7 +2,6 @@
 //! The lists to choose another keyboard from: connected devices and saved
 //! keymaps.
 
-use super::super::one_line;
 use super::*;
 
 impl KeyboardTab {
@@ -46,7 +45,12 @@ impl KeyboardTab {
     }
 
     pub(super) fn row_name(name: SharedString, cx: &App) -> gpui_kit::Div {
-        one_line(div()).min_w_0().font_weight(FontWeight::MEDIUM).text_color(cx.palette().content).child(name)
+        div()
+            .min_w_0()
+            .truncate()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(cx.palette().content)
+            .child(name)
     }
 
     pub(super) fn chevron(cx: &App) -> gpui_kit::Div {

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Runs the picker example under a virtual X server and saves screenshots.
+# Runs the picker and editor examples under a virtual X server and saves
+# screenshots.
 #
 #   picker-screenshots.sh [output directory]
 #
@@ -44,7 +45,7 @@ if ! free "$number"; then
 fi
 
 # CARGO_BUILD names a wrapper to build with, such as one that limits memory.
-(cd "$workspace" && "${CARGO_BUILD:-cargo}" build -p pipette-ui --example picker --target-dir "$target")
+(cd "$workspace" && "${CARGO_BUILD:-cargo}" build -p pipette-ui --example picker --example editors --target-dir "$target")
 example="$target/debug/examples/picker"
 
 Xvfb ":$number" -screen 0 1440x1024x24 -nolisten tcp >"$out/xvfb.log" 2>&1 &
@@ -97,3 +98,11 @@ for scene in iso jis list modifiers system combo keyoverride behavior bubble reo
   shot "$scene-light" --theme light --scene "$scene"
 done
 shot "basic-zoom-150" --theme light --scene basic --zoom 150
+
+example="$target/debug/examples/editors"
+for theme in light dark; do
+  for scene in tapdance combo ko ar; do
+    shot "dialog-$scene-$theme" --theme "$theme" --scene "$scene"
+  done
+done
+shot "dialog-combo-field-light" --theme light --scene combo-field

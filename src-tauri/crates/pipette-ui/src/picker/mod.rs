@@ -46,10 +46,3 @@ pub use keyboard_tab::{
 pub use mask_pickers::{LayerPicker, ModifierPicker};
 pub use pack_tabs::{KeymapPackApplyButton, KeymapPackTabs};
 pub use view::{Footer, Picker, PickerEvent, PickerProps};
-
-/// Keeps a text on one line that ends in an ellipsis when cut. The line clamp
-/// is needed inside a dialog, popover or list, whose text allows many lines
-/// before it cuts.
-fn one_line<E: gpui_kit::Styled>(element: E) -> E {
-    element.truncate().line_clamp(1)
-}

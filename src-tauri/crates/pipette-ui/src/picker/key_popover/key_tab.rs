@@ -2,7 +2,6 @@
 //! The Key tab: the wrapper mode, layer and modifier rows, the search box and
 //! its results.
 
-use super::super::one_line;
 use super::*;
 
 impl KeyPopover {
@@ -182,9 +181,10 @@ impl KeyPopover {
                     .child(label),
             )
             .child(
-                one_line(div())
+                div()
                     .id("detail")
                     .min_w_0()
+                    .truncate()
                     .text_color(palette.content_secondary)
                     .on_prepaint(move |bounds, _, _| measure.set(bounds))
                     .on_hover(move |hovered, window, cx| {

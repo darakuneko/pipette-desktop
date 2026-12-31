@@ -82,7 +82,7 @@ impl ModifierPicker {
 impl RenderOnce for ModifierPicker {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let names: Vec<SharedString> = MODIFIER_NAMES.into_iter().map(SharedString::from).collect();
-        let grid = boxes(&self.id, self.value.into(), &names, 4, 4., &self.on_change).w(rem(360.));
+        let grid = boxes(&self.id, self.value.into(), &names, 4, 4., &self.on_change).w(rem(292.));
         let root = div().id(self.id.clone()).test_support().role(Role::Group).aria_label(self.label.clone());
         if self.horizontal {
             root.flex()
