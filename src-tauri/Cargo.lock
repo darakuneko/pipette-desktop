@@ -3246,6 +3246,7 @@ name = "pipette-entry-store"
 version = "0.0.0"
 dependencies = [
  "indexmap 2.14.2",
+ "log",
  "pipette-entry-store",
  "pipette-fifo",
  "pipette-fs",

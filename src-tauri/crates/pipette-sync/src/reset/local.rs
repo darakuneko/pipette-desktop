@@ -96,7 +96,7 @@ impl Resets {
                 // Best effort: a failure leaves the files for another reset.
                 let _ = self.drive().delete_files_by_prefix(&format!("keyboards_{uid}_")).await;
             }
-            if self.tombstone_keyboard(uid).await? == TombstoneOutcome::Tombstoned {
+            if self.tombstone_keyboard(uid).await == TombstoneOutcome::Tombstoned {
                 self.ctx.notify(KEYBOARD_META_SYNC_UNIT);
             }
             Ok(())
@@ -158,6 +158,12 @@ impl Resets {
             }
             if targets.theme_packs {
                 remove_all(sync_dir.join("themes")).await?;
+            }
+            // With every target gone the keyboard names go too: nothing they
+            // name is left, and a file of them that cannot be read goes with
+            // the rest.
+            if targets.all_selected() {
+                remove_all(sync_dir.join("meta")).await?;
             }
             if targets.app_settings {
                 self.hooks.clear_app_config().map_err(DataError::Other)?;

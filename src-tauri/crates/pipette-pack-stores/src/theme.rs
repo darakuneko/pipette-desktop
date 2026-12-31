@@ -117,7 +117,7 @@ pub fn save_pack(ctx: &StoreContext, input: SaveThemeInput) -> PackResult<Entry>
         return Err(PackError::new(ErrorCode::InvalidFile, checked.joined_errors().to_string_lossy()));
     };
     THEME_PACKS.with_lock(ctx, || {
-        let mut index = THEME_PACKS.read_index(ctx)?;
+        let mut index = THEME_PACKS.read_index_strict(ctx)?;
         let (id, name) = THEME_PACKS.save_target(ctx, &index, input.id.as_ref(), &header_name)?;
         let pack = input.pack.as_ref().unwrap_or(&Value::Null);
         THEME_PACKS.write_body(ctx, &id, &pipette_js_json::stringify_with_gap(pack, "  "))?;

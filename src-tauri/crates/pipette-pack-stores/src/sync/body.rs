@@ -4,8 +4,8 @@
 use std::cmp::Ordering;
 
 use pipette_entry_store::{
-    EPOCH_ISO, EntryGroup, body_fields_of, body_hash, clock_ms, compare_bodies, is_safe_pack_id, set_clock,
-    valid_clock,
+    EPOCH_ISO, EntryGroup, body_fields_of, body_hash, clock_ms, compare_bodies, has_set_aside_index,
+    is_safe_pack_id, keep_differing_body, set_clock, valid_clock,
 };
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::StoreContext;
@@ -84,7 +84,7 @@ impl PackStore {
         }
 
         self.with_lock(ctx, || {
-            let mut index = self.read_index(ctx)?;
+            let mut index = self.read_index_strict(ctx)?;
             let Some(at) = index.position(&id.into()) else {
                 if roster_merged {
                     return Ok(ApplyPackBodyOutcome::Skipped);
@@ -137,6 +137,14 @@ impl PackStore {
                     Ordering::Equal => return Ok(ApplyPackBodyOutcome::Same),
                     Ordering::Less => {}
                 }
+            }
+            // A meta the roster brought back has body clock 0, so nothing says
+            // whether the body here is newer than the remote one.
+            if clock_ms(local.clock(EntryGroup::Body)) == 0
+                && has_set_aside_index(&self.store_dir(ctx))
+                && let Some(path) = self.pack_path(ctx, &id.into())
+            {
+                keep_differing_body(&path, content.as_bytes())?;
             }
             self.write_body(ctx, &id.into(), &content)?;
             index.metas[at] = candidate;

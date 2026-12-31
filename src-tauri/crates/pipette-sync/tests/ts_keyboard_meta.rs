@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use common::{NoWaits, get, opt, read_tree, text, tree_of, write_tree};
+use common::{NoWaits, drop_copies, get, opt, read_tree, text, tree_of, write_tree};
 use pipette_drive::canonical::Listing;
 use pipette_drive::client::DriveClient;
 use pipette_drive::{DriveApi, DriveError, DriveFile, DriveFuture, FileList, ListQuery, UploadedFile};
@@ -208,7 +208,9 @@ async fn tombstones_and_backfills_match_the_recorded_golden() {
             assert_eq!(stringify(&events), stringify(get(step, "events")), "{label}: events");
             let expected: Vec<String> = items(get(step, "downloads")).iter().map(text).collect();
             assert_eq!(downloads, expected, "{label}: downloads");
-            assert_eq!(read_tree(root.path()), tree_of(get(step, "tree")), "{label}: tree");
+            let mut left = read_tree(root.path());
+            drop_copies(&mut left, &tree_of(get(&scenario, "tree")));
+            assert_eq!(left, tree_of(get(step, "tree")), "{label}: tree");
         }
     }
 }

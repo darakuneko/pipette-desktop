@@ -139,7 +139,7 @@ pub struct KeyboardSettingsFile {
 /// Fails only when the keyboard names file has a `null` entry, as the
 /// handler throws then.
 pub fn read_all_pipette_settings(ctx: &StoreContext) -> Result<Vec<KeyboardSettingsFile>, StoreError> {
-    let names = read_active_names(ctx)?;
+    let names = read_active_names(ctx)?.unwrap_or_default();
     let keyboards_dir = ctx.sync_dir().join("keyboards");
     let mut files = Vec::new();
     for uid in keyboard_dirs(&keyboards_dir, is_safe_path_segment) {

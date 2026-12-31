@@ -11,7 +11,7 @@ use pipette_js_json::{Object, Value};
 use pipette_time::date_value_ms;
 
 use crate::keyboard_meta::{
-    MetaIndex, drop_expired_tombstones, field, meta_file_path, read_index, write_index,
+    MetaIndex, drop_expired_tombstones, field, meta_file_path, read_index, read_usable_index, write_index,
 };
 use crate::{StoreContext, StoreError};
 
@@ -35,13 +35,24 @@ pub struct KeyboardMetaMerge {
     pub remote_needs_update: bool,
 }
 
-/// The index as the bundle sends it: the file's object, or the empty index
-/// when the file is missing or not a keyboard-meta index. Read without the
+fn object_of(index: MetaIndex) -> Object {
+    let MetaIndex { mut root, entries } = index;
+    root.insert("entries", Value::Array(entries));
+    root
+}
+
+/// The file's object, or the empty index when the file is missing or not a
+/// keyboard-meta index. Fails when it cannot be read. Read without the
 /// lock.
 pub fn read_keyboard_meta_index(ctx: &StoreContext) -> Result<Object, StoreError> {
-    let MetaIndex { mut root, entries } = read_index(&meta_file_path(ctx))?;
-    root.insert("entries", Value::Array(entries));
-    Ok(root)
+    Ok(object_of(read_index(&meta_file_path(ctx))?))
+}
+
+/// The index as the bundle sends it: [`read_keyboard_meta_index`], but
+/// `None` for a file that is no index, which must not be uploaded as an
+/// empty one.
+pub fn bundle_keyboard_meta_index(ctx: &StoreContext) -> Result<Option<Object>, StoreError> {
+    Ok(read_usable_index(&meta_file_path(ctx))?.map(object_of))
 }
 
 /// A JavaScript `Map` key by SameValueZero: an object or array is a key of
