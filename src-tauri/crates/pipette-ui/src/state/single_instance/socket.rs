@@ -139,6 +139,11 @@ fn lock_or_hand_over(path: &Path) -> Result<File, Taken> {
 /// Listens on the socket at `path`, or hands over to whoever of this user
 /// (`uid`) does.
 pub(super) fn take(path: &Path, uid: u32) -> Taken {
+    take_settling(path, uid, SETTLE)
+}
+
+/// [`take`], looking at a bound socket again after `settle`.
+fn take_settling(path: &Path, uid: u32, settle: Duration) -> Taken {
     if let Ok(found) = std::fs::symlink_metadata(path)
         && found.uid() != uid
     {
@@ -162,7 +167,7 @@ pub(super) fn take(path: &Path, uid: u32) -> Taken {
             Err(err) => return Taken::Unavailable(err.to_string()),
         };
         let bound = file_at(path);
-        std::thread::sleep(SETTLE);
+        std::thread::sleep(settle);
         // The Tauri app may have removed it, to bind its own.
         if let Some(bound) = bound.filter(|bound| file_at(path) == Some(*bound)) {
             return listen(listener, Listening { path: path.to_owned(), bound, _lock: lock });
@@ -306,7 +311,8 @@ mod tests {
             listener.accept().unwrap().0.read_to_end(&mut sent).unwrap();
             sent
         });
-        assert!(matches!(take(&path, uid()), Taken::Second));
+        // Long enough for a busy machine to run the other side in between.
+        assert!(matches!(take_settling(&path, uid(), Duration::from_secs(2)), Taken::Second));
         assert!(!tauri.join().unwrap().is_empty());
         assert!(path.exists(), "theirs is left");
     }

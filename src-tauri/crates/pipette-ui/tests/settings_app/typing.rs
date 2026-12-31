@@ -46,15 +46,6 @@ fn typed_on_two_days(cx: &mut TestAppContext) -> (TempDir, World) {
     cx.quit();
     seed_day(dir.path(), &hash, "2026-04-14", FIRST);
     seed_day(dir.path(), &hash, "2026-04-15", SECOND);
-    let cache = dir.path().join("local");
-    for name in [
-        "typing-analytics/sync_state.json",
-        "typing-analytics.db",
-        "typing-analytics.db-wal",
-        "typing-analytics.db-shm",
-    ] {
-        let _ = std::fs::remove_file(cache.join(name));
-    }
     (dir, world)
 }
 

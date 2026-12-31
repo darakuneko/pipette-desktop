@@ -108,7 +108,8 @@ impl StorePanel {
     /// about first.
     pub(super) fn submit(&mut self, cx: &mut Context<Self>) {
         let label = self.typed(cx);
-        if label.is_empty() || self.saving {
+        // The key that saves is taken too while there is nothing to save yet.
+        if label.is_empty() || self.saving || !self.ready {
             return;
         }
         let same = self.entries.iter().find(|e| e.label == label).map(|e| e.id.clone());

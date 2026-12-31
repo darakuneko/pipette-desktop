@@ -98,8 +98,9 @@ pub struct StorePanel {
     toggle: Rc<Cell<Bounds<Pixels>>>,
     uid: Option<String>,
     open: bool,
-    /// Whether there is something to export.
-    exportable: bool,
+    /// The screen has the shown keyboard's conditions: they can be saved,
+    /// loaded and exported.
+    ready: bool,
     entries: Vec<SavedCondition>,
     label: Entity<InputState>,
     /// The label asks to take the place of this entry.
@@ -165,7 +166,7 @@ impl StorePanel {
             toggle,
             uid: None,
             open: false,
-            exportable: false,
+            ready: false,
             entries: Vec::new(),
             label,
             overwrite: None,
@@ -215,9 +216,9 @@ impl StorePanel {
         cx.notify();
     }
 
-    pub fn set_exportable(&mut self, exportable: bool, cx: &mut Context<Self>) {
-        if self.exportable != exportable {
-            self.exportable = exportable;
+    pub fn set_ready(&mut self, ready: bool, cx: &mut Context<Self>) {
+        if self.ready != ready {
+            self.ready = ready;
             cx.notify();
         }
     }

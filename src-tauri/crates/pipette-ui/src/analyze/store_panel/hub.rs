@@ -37,7 +37,8 @@ impl StorePanel {
             writes: true,
             orphan: None,
             busy: hub.busy.as_deref(),
-            disabled: self.loading,
+            // An upload and an update read the condition into the screen.
+            disabled: self.loading || !self.ready,
             confirming: self.hub_confirm.as_deref() == Some(entry.id.as_str()),
             result: result.map(|result| (result.failed, &result.message)),
             needs_name: false,

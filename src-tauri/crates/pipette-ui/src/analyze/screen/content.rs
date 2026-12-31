@@ -113,7 +113,7 @@ impl AnalyzeScreen {
         if self.syncing.is_some() {
             return Content::Loading("analyze.loading.syncing");
         }
-        let ready = self.restored.is_some() && self.snapshots_taken.is_some();
+        let ready = self.ready();
         let Some(input) = ready.then(|| self.rows(wanted)).flatten().and_then(|rows| self.input(rows)) else {
             if !ready {
                 return Content::Loading("analyze.loading.preparing");
@@ -215,7 +215,7 @@ impl AnalyzeScreen {
             selected: state.uid.is_some(),
             tab: state.tab,
             chip: Some(labels),
-            busy: state.uid.is_some() && (state.filters.is_none() || self.syncing.is_some()),
+            busy: state.uid.is_some() && (!self.ready() || self.syncing.is_some()),
             filters: state.filters.clone(),
             show_benchmark: pane_prefs(analyze).show_benchmark,
             section: state.section(),

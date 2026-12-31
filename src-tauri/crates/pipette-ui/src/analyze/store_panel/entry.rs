@@ -31,7 +31,7 @@ impl StorePanel {
                     cx.t("analyzeFilterStore.confirmOverwrite"),
                 )
                 .variant(ButtonVariant::DangerXs)
-                .disabled(self.saving)
+                .disabled(self.saving || !self.ready)
                 .on_click(submit)
                 .into_any_element(),
                 Button::new("analyze-filter-store-overwrite-cancel", cx.t("common.cancel"))
@@ -46,7 +46,7 @@ impl StorePanel {
             vec![
                 Button::new("analyze-filter-store-save-submit", cx.t("common.save"))
                     .variant(ButtonVariant::PrimaryXs)
-                    .disabled(self.saving || self.typed(cx).is_empty())
+                    .disabled(self.saving || !self.ready || self.typed(cx).is_empty())
                     .on_click(submit)
                     .into_any_element(),
             ]
@@ -69,7 +69,7 @@ impl StorePanel {
                 .aria_label(text)
                 .test_support()
         });
-        let export = self.exportable.then(|| {
+        let export = self.ready.then(|| {
             Button::new("analyze-filter-store-export-current-csv", cx.t("analyzeFilterStore.csv"))
                 .variant(ButtonVariant::Format)
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(StoreEvent::ExportShown)))
@@ -172,7 +172,7 @@ impl StorePanel {
             vec![
                 Button::new(part("load"), cx.t("common.load"))
                     .variant(ButtonVariant::RowPlain)
-                    .disabled(self.loading)
+                    .disabled(self.loading || !self.ready)
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(StoreEvent::Load(load.clone()))))
                     .into_any_element(),
                 Button::new(part("delete"), cx.t("common.delete"))
@@ -199,7 +199,7 @@ impl StorePanel {
                 .into_any_element();
             div().mb(space(1.)).child(Tooltip::new(part("summary-tooltip"), text, line))
         });
-        let export = self.exportable.then(|| {
+        let export = self.ready.then(|| {
             let export = entry.id.clone();
             Button::new(part("csv"), cx.t("analyzeFilterStore.csv"))
                 .variant(ButtonVariant::Format)

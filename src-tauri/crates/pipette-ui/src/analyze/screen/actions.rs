@@ -220,7 +220,7 @@ impl AnalyzeScreen {
 
     fn open_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // There is nothing to edit until the keyboard's filters are read.
-        if self.state.uid.is_some() && self.state.filters.is_none() {
+        if self.state.uid.is_some() && !self.ready() {
             return;
         }
         let filters = self.state.filters.clone().unwrap_or_else(|| AnalyzeFilters::defaults(""));

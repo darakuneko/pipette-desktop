@@ -309,13 +309,21 @@ impl Rig {
     }
 }
 
+/// Whether a next launch does without the file `name`: what the running app
+/// holds (Windows refuses to copy what is locked) and makes anew. The typing
+/// records' database is built again from the day files when its sync state is
+/// missing, so both go together.
+fn made_anew(name: &str) -> bool {
+    name == "owner.lock" || name == "sync_state.json" || name.starts_with("typing-analytics.db")
+}
+
 fn copy(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap().flatten() {
         let target = to.join(entry.file_name());
         if entry.path().is_dir() {
             copy(&entry.path(), &target);
-        } else if entry.path().is_file() {
+        } else if entry.path().is_file() && !made_anew(&entry.file_name().to_string_lossy()) {
             std::fs::copy(entry.path(), target).unwrap();
         }
     }

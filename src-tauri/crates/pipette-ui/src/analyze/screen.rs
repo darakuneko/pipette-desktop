@@ -378,6 +378,15 @@ impl AnalyzeScreen {
         }
     }
 
+    /// Whether the shown keyboard's settings and keymap times are read: until
+    /// then there are no conditions to edit, save or load. Keymap times that
+    /// cannot be read hold nothing up.
+    fn ready(&self) -> bool {
+        let unreadable = |uid: &str| self.queries.error(&Query::Snapshots { uid: uid.to_owned() }).is_some();
+        self.restored.is_some()
+            && (self.snapshots_taken.is_some() || self.state.uid.as_deref().is_some_and(unreadable))
+    }
+
     /// Changes the shown keyboard and pulls its data.
     fn select(&mut self, uid: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         if self.state.uid == uid {

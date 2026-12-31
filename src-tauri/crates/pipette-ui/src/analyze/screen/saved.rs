@@ -76,10 +76,10 @@ impl AnalyzeScreen {
     /// Brings the panel and an open export dialog up to what is shown.
     pub(super) fn follow_saved(&mut self, cx: &mut Context<Self>) {
         let uid = self.state.uid.clone();
-        let exportable = uid.is_some() && self.state.filters.is_some();
+        let ready = uid.is_some() && self.ready();
         self.store.update(cx, |store, cx| {
             store.set_keyboard(uid, cx);
-            store.set_exportable(exportable, cx);
+            store.set_ready(ready, cx);
         });
         if let Some(modal) = self.export.upgrade()
             && let Some(context) = self.export_context()

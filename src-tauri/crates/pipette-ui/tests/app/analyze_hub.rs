@@ -26,9 +26,13 @@ fn asked(hub: &FakeHub, route: &str) -> Vec<LoggedRequest> {
     hub.requests().into_iter().filter(|request| request.op == Some(route)).collect()
 }
 
+/// Clicks the element once it is shown and takes clicks: the panel's buttons
+/// are off until the page has read the keyboard's conditions.
 fn click(rig: &Rig, cx: &mut TestAppContext, id: &str) {
     let (what, id) = (id.to_owned(), name(id));
-    rig.wait(cx, &what, |rig, cx| rig.exists(cx, id.clone()));
+    rig.wait(cx, &what, |rig, cx| {
+        rig.exists(cx, id.clone()) && rig.find(cx, id.clone()).disabled() != Some(true)
+    });
     rig.click(cx, id);
 }
 

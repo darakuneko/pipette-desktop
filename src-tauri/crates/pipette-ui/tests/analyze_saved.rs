@@ -87,6 +87,32 @@ fn a_condition_is_saved_under_a_label_and_overwritten_after_asking(cx: &mut Test
 }
 
 #[gpui_kit::test]
+fn nothing_is_saved_or_loaded_before_the_conditions_are_read(cx: &mut TestAppContext) {
+    let stub = Stub { hold: Mutex::new(true), ..with_saved() };
+    let fixture = analyze_support::open_with(cx, stub);
+    // The keyboard is chosen; its settings and keymap times are still read.
+    fixture.stub.release(|query| matches!(query, Query::Keyboards));
+    fixture.frame(cx);
+    fixture.click(cx, "analyze-filter-store-toggle");
+    type_into(&fixture, cx, "analyze-filter-store-save-input", "Mine");
+    let disabled = |cx: &mut TestAppContext, id: ElementId| {
+        fixture.with(cx, |window, _| window.find(id.clone()).disabled()) == Some(true)
+    };
+    assert!(disabled(cx, "analyze-filter-store-save-submit".into()));
+    assert!(disabled(cx, part("load", "a")));
+    press(&fixture, cx, "enter");
+    fixture.click(cx, "analyze-filter-store-save-submit");
+    assert!(lock(&fixture.stub.changes).is_empty());
+
+    *lock(&fixture.stub.hold) = false;
+    fixture.stub.release(|_| true);
+    fixture.frame(cx);
+    assert!(!disabled(cx, part("load", "a")));
+    fixture.click(cx, "analyze-filter-store-save-submit");
+    assert_eq!(lock(&fixture.stub.changes).len(), 1);
+}
+
+#[gpui_kit::test]
 fn an_entry_is_renamed_and_deleted_after_asking(cx: &mut TestAppContext) {
     let fixture = open_with_saved(cx);
     fixture.click(cx, part("entry-label", "a"));
