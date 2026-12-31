@@ -37,7 +37,7 @@ export interface SettingsDataTabProps {
   passwordFeedback: string[]
   passwordError: string | null
   passwordMode: PasswordMode
-  setPasswordMode: (mode: PasswordMode) => void
+  startChangePassword: () => void
   startReenterPassword: () => void
   passwordMismatch: boolean
   syncDisabled: boolean
@@ -74,7 +74,7 @@ export function SettingsDataTab({
   passwordFeedback,
   passwordError,
   passwordMode,
-  setPasswordMode,
+  startChangePassword,
   startReenterPassword,
   passwordMismatch,
   syncDisabled,
@@ -203,7 +203,7 @@ export function SettingsDataTab({
               onSetPassword={handleSetPassword}
               onStartChange={() => {
                 setPasswordChangeError(null)
-                setPasswordMode('change')
+                startChangePassword()
               }}
               onCancelChange={clearPasswordForm}
               onStartReenter={() => {

@@ -69,7 +69,7 @@ export interface UseDevicePrefsReturn {
   setSplitKeyMode: (mode: SplitKeyMode) => void
   setQuickSelect: (enabled: boolean) => void
   setKeymapScale: (scale: number) => void
-  setLayerNames: (names: string[]) => void
+  setLayerNames: (names: string[], uid?: string) => void
   addTypingTestResult: (result: TypingTestResult) => void
   renameTypingTestResult: (date: string, name: string) => void
   deleteTypingTestResult: (date: string) => void

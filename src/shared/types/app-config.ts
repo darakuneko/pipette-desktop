@@ -44,6 +44,11 @@ export interface LastDeviceInfo {
   vendorId: number
   productId: number
   serialNumber?: string
+  /** Path it was listed at, to choose between keyboards of one model. */
+  path?: string
+  /** Where it was plugged in (`DeviceInfo.place`), which chooses before the
+   *  path does. */
+  place?: string
 }
 
 export interface AppConfig {

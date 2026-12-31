@@ -111,10 +111,13 @@ export function useDevicePrefs(): UseDevicePrefsReturn {
     savePrefs({ keymapScale: rounded })
   }, [savePrefs, updateKeymapScale])
 
-  const setLayerNames = useCallback((names: string[]) => {
+  /** `uid` is the keyboard the names are of. While the preferences are still
+   *  another keyboard's, saving would write the names under that one. */
+  const setLayerNames = useCallback((names: string[], uid?: string) => {
+    if (uid !== undefined && uid !== uidRef.current) return
     updateLayerNames(names)
     savePrefs({ layerNames: names })
-  }, [savePrefs, updateLayerNames])
+  }, [savePrefs, updateLayerNames, uidRef])
 
   const {
     addTypingTestResult,

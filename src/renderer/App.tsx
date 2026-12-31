@@ -19,7 +19,7 @@ import { useEntryOperations } from './hooks/useEntryOperations'
 import { useHubState } from './hooks/useHubState'
 import { useSnapshotMigration } from './hooks/useSnapshotMigration'
 import { useDeviceLifecycle } from './hooks/useDeviceLifecycle'
-import { useSessionRestore } from './hooks/useSessionRestore'
+import { useSessionRestore, toLastDevice, sameLastDevice } from './hooks/useSessionRestore'
 import { useBootHiddenWindow } from './hooks/useBootHiddenWindow'
 import { useMissingKeyLabelNotice } from './hooks/useMissingKeyLabelNotice'
 import { useTypingRecordingTray } from './hooks/use-typing-recording-tray'
@@ -185,16 +185,9 @@ export function App() {
     // when reconnecting the same keyboard / disconnecting with nothing
     // remembered.
     saveLastDevice: (dev) => {
-      const cur = appConfig.config.lastDevice
-      if (cur &&
-          cur.vendorId === dev.vendorId &&
-          cur.productId === dev.productId &&
-          cur.serialNumber === (dev.serialNumber || undefined)) return
-      appConfig.set('lastDevice', {
-        vendorId: dev.vendorId,
-        productId: dev.productId,
-        ...(dev.serialNumber ? { serialNumber: dev.serialNumber } : {}),
-      })
+      const next = toLastDevice(dev)
+      if (sameLastDevice(appConfig.config.lastDevice, next)) return
+      appConfig.set('lastDevice', next)
     },
     clearLastDevice: () => {
       if (appConfig.config.lastDevice == null) return
@@ -207,6 +200,7 @@ export function App() {
     restoreEnabled: appConfig.config.restoreLastSession === true,
     devices: device.devices,
     connectedDevice: device.connectedDevice,
+    connecting: device.connecting,
     lastDevice: appConfig.config.lastDevice ?? null,
     connect: lifecycle.handleConnect,
   })

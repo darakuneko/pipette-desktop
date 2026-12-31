@@ -36,7 +36,7 @@ function makeOptions(overrides: Partial<{
   reloadUid: string | undefined
   // When set, keyboardReload resolves to this failure instead of the
   // default success — replaces hand-building a keyboardReload mock per test.
-  reloadFailure: 'notVial' | 'loadFailed'
+  reloadFailure: 'notVial' | 'loadFailed' | 'cancelled'
   // Defaults to true so the suite below doesn't need to account for an
   // extra syncNow('download', 'packs') call it never asserts on. The
   // dedicated "packs auto-fire" describe block below overrides this to false.
@@ -220,6 +220,22 @@ describe('useDeviceLifecycle.handleConnect — reload failure message split', ()
     expect(result.current.deviceLoadError).toBe(message)
     expect(options.keyboardReset).toHaveBeenCalled()
     expect(mocks.disconnectDevice).toHaveBeenCalled()
+  })
+})
+
+describe('useDeviceLifecycle.handleConnect — a reload that gave up', () => {
+  // Whoever reset the keyboard or started another connect owns what is shown.
+  it('neither disconnects nor shows an error', async () => {
+    const { options, mocks } = makeOptions({ reloadFailure: 'cancelled' })
+    const { result } = renderHook(() => useDeviceLifecycle(options))
+
+    await act(async () => {
+      await result.current.handleConnect(mockDevice)
+    })
+
+    expect(result.current.deviceLoadError).toBeNull()
+    expect(mocks.disconnectDevice).not.toHaveBeenCalled()
+    expect(mocks.applyDevicePrefs).not.toHaveBeenCalled()
   })
 })
 

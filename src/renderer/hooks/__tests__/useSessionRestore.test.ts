@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import { useSessionRestore } from '../useSessionRestore'
+import { useSessionRestore, toLastDevice, sameLastDevice } from '../useSessionRestore'
 import type { DeviceInfo } from '../../../shared/types/protocol'
 import type { LastDeviceInfo } from '../../../shared/types/app-config'
 
@@ -39,6 +39,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [wrongSerial, rightSerial],
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }))
@@ -57,6 +58,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }))
@@ -75,6 +77,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices,
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { devices: [device] } })
@@ -97,6 +100,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices,
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { devices: [] as DeviceInfo[] } })
@@ -119,6 +123,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices,
       connectedDevice,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { connectedDevice: userDevice as DeviceInfo | null, devices: [] as DeviceInfo[] } })
@@ -138,6 +143,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: false,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: { vendorId: 0x1234, productId: 0x5678 },
       connect,
     }))
@@ -154,6 +160,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: null,
       connect,
     }))
@@ -173,6 +180,7 @@ describe('useSessionRestore', () => {
       restoreEnabled,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { restoreEnabled: false } })
@@ -199,6 +207,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice,
       connect,
     }), { initialProps: { lastDevice: null as LastDeviceInfo | null } })
@@ -223,6 +232,7 @@ describe('useSessionRestore', () => {
       restoreEnabled: true,
       devices: [device],
       connectedDevice: null,
+      connecting: false,
       lastDevice: stored,
       connect,
     }), { initialProps: { configLoaded: false } })
@@ -233,5 +243,111 @@ describe('useSessionRestore', () => {
 
     expect(connect).toHaveBeenCalledTimes(1)
     expect(connect).toHaveBeenCalledWith(device)
+  })
+})
+
+describe('useSessionRestore with two keyboards of one model', () => {
+  const left = makeDevice({ path: '/dev/hidraw0' })
+  const right = makeDevice({ path: '/dev/hidraw1' })
+
+  function restore(stored: LastDeviceInfo, devices: DeviceInfo[]) {
+    const connect = vi.fn()
+    renderHook(() => useSessionRestore({
+      configLoaded: true, restoreEnabled: true, devices, connectedDevice: null, connecting: false, lastDevice: stored, connect,
+    }))
+    return connect
+  }
+
+  const remembered: LastDeviceInfo = { vendorId: 0x1234, productId: 0x5678, serialNumber: 'SN001' }
+
+  it('connects the one at the remembered path', () => {
+    const connect = restore({ ...remembered, path: right.path }, [left, right])
+    expect(connect).toHaveBeenCalledWith(right)
+  })
+
+  it.each([
+    { name: 'no path is remembered', stored: remembered },
+    { name: 'neither is at the remembered path', stored: { ...remembered, path: '/dev/hidraw9' } },
+  ])('connects neither when $name', ({ stored }) => {
+    expect(restore(stored, [left, right])).not.toHaveBeenCalled()
+  })
+
+  // A path changes with the port the keyboard is in.
+  it('opens the only one of the model although it is at another path', () => {
+    const connect = restore({ ...remembered, path: '/dev/hidraw9' }, [left])
+    expect(connect).toHaveBeenCalledWith(left)
+  })
+
+  // Linux numbers the paths in the order the keyboards appear; the place says
+  // where each is plugged in.
+  const here = { ...left, place: 'usb-1/input1' }
+  const there = { ...right, place: 'usb-2/input1' }
+
+  it('takes the one at the remembered place, whatever its path', () => {
+    const connect = restore({ ...remembered, path: here.path, place: there.place }, [here, there])
+    expect(connect).toHaveBeenCalledWith(there)
+  })
+
+  it.each([
+    { name: 'none is at the remembered place', devices: [here, there], place: 'usb-3/input1' },
+    { name: 'both report that place', devices: [here, { ...there, place: here.place }], place: here.place },
+  ])('connects neither when $name, although one has the remembered path', ({ devices, place }) => {
+    expect(restore({ ...remembered, path: here.path, place }, devices)).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { name: 'no place was remembered', stored: { ...remembered, path: there.path }, devices: [here, there] },
+    { name: 'the system tells no place', stored: { ...remembered, path: right.path, place: here.place }, devices: [left, right] },
+  ])('goes by the path when $name', ({ stored, devices }) => {
+    expect(restore(stored, devices)).toHaveBeenCalledWith(devices[1])
+  })
+})
+
+describe('toLastDevice', () => {
+  it('keeps the ids and, when the device has them, the serial number and the path', () => {
+    expect(toLastDevice(makeDevice({ path: '/dev/hidraw0' }))).toEqual({
+      vendorId: 0x1234, productId: 0x5678, serialNumber: 'SN001', path: '/dev/hidraw0',
+    })
+    expect(toLastDevice(makeDevice({ serialNumber: '' }))).toEqual({ vendorId: 0x1234, productId: 0x5678 })
+  })
+
+  it('keeps the place when the system tells one', () => {
+    expect(toLastDevice(makeDevice({ path: '/dev/hidraw0', place: 'usb-1/input1' })).place).toBe('usb-1/input1')
+  })
+})
+
+describe('sameLastDevice', () => {
+  const stored = toLastDevice(makeDevice({ path: '/dev/hidraw0', place: 'usb-1/input1' }))
+
+  it.each(['vendorId', 'productId', 'serialNumber', 'path', 'place'] as const)('tells a changed %s', (key) => {
+    expect(sameLastDevice(stored, { ...stored, [key]: undefined as never })).toBe(false)
+  })
+
+  it('finds an equal one the same, and nothing remembered different', () => {
+    expect(sameLastDevice(stored, { ...stored })).toBe(true)
+    expect(sameLastDevice(null, stored)).toBe(false)
+  })
+})
+
+describe('useSessionRestore while the user is connecting', () => {
+  it('leaves the choice to the user, also when their keyboard fails to open', () => {
+    const connect = vi.fn()
+    const chosen = makeDevice({ productId: 0x9999 })
+    const remembered = makeDevice()
+    const lastDevice: LastDeviceInfo = { vendorId: 0x1234, productId: 0x5678, serialNumber: 'SN001' }
+    const { rerender } = renderHook(
+      ({ devices, connecting }) => useSessionRestore({
+        configLoaded: true, restoreEnabled: true, devices, connectedDevice: null, connecting, lastDevice, connect,
+      }),
+      { initialProps: { devices: [chosen], connecting: false } },
+    )
+
+    // The open of the chosen one is under way when the remembered one appears.
+    rerender({ devices: [chosen], connecting: true })
+    rerender({ devices: [chosen, remembered], connecting: true })
+    expect(connect).not.toHaveBeenCalled()
+
+    rerender({ devices: [chosen, remembered], connecting: false })
+    expect(connect).not.toHaveBeenCalled()
   })
 })

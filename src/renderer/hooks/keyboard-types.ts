@@ -175,7 +175,9 @@ export type SetState = React.Dispatch<React.SetStateAction<KeyboardState>>
 
 export type ReloadResult =
   | { ok: true; uid: string }
-  | { ok: false; reason: 'notVial' | 'loadFailed' }
+  /** `cancelled`: a reload waiting for an unlock gave up because the keyboard
+   *  was reset or read anew; there is nothing to report. */
+  | { ok: false; reason: 'notVial' | 'loadFailed' | 'cancelled' }
 
 /** Outcome of `applyVilFile`. `reason: 'macrosTooLarge'` means the file was
  *  refused before anything was written. `rolledBack` is only meaningful when
