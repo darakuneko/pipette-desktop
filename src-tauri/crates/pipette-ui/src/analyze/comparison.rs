@@ -15,7 +15,6 @@ use pipette_analyze::color::{Color, Token};
 use pipette_analyze::layout_comparison::{
     BUILTIN_QWERTY_LAYOUT_ID, BUILTIN_QWERTY_LAYOUT_NAME, MetricSection, TargetResult, column_labels,
     diff_tick_label, finger_diff_bars, heatmap_diff_colors, heatmap_diff_legend, max_skip_rate, metric_table,
-    skip_warning,
 };
 use pipette_analyze::snapshot::SnapshotLayout;
 use pipette_layout::{LayoutOptionValues, MatrixPos, visible_keys};
@@ -41,8 +40,8 @@ pub struct Shown {
     /// The column names of the metric table.
     pub columns: Vec<SharedString>,
     pub table: Vec<MetricSection>,
-    /// Said when many presses could not be placed; empty without that.
-    pub warning: SharedString,
+    /// The largest share of presses a layout could not place.
+    pub skip_rate: f64,
 }
 
 pub enum ComparisonModel {
@@ -53,6 +52,13 @@ pub enum ComparisonModel {
 }
 
 impl ComparisonModel {
+    pub fn skip_rate(&self) -> Option<f64> {
+        match self {
+            Self::Shown(shown) => Some(shown.skip_rate),
+            _ => None,
+        }
+    }
+
     pub fn board(&self) -> Option<KeyboardProps> {
         match self {
             Self::Shown(shown) => shown.board.clone(),
@@ -126,7 +132,7 @@ pub fn build(input: &Input, format: &Format) -> ComparisonModel {
         finger: Arc::new(finger),
         columns: columns.into_iter().map(SharedString::from).collect(),
         table: metric_table(catalog, targets),
-        warning: skip_warning(catalog, Some(max_skip_rate(targets)), None, false).into(),
+        skip_rate: max_skip_rate(targets),
     }))
 }
 
@@ -269,8 +275,6 @@ impl PaneView {
             .gap(space(1.))
             .child(heading(title, cx))
             .child(chart.h(rem(FINGER_HEIGHT)));
-        let warning = (!shown.warning.is_empty())
-            .then(|| message("analyze-layout-comparison-skip-warning", shown.warning.clone(), cx));
         let left = div()
             .id("analyze-layout-comparison-charts")
             .test_support()
@@ -282,8 +286,7 @@ impl PaneView {
             .min_w_0()
             .overflow_y_scroll()
             .child(keys)
-            .child(fingers)
-            .children(warning);
+            .child(fingers);
         let right = div()
             .id("analyze-layout-comparison-metrics")
             .test_support()

@@ -243,9 +243,59 @@ pub trait AnalyzeSettings: Send + Sync {
     fn change(&self, uid: &str, update: AnalyzeUpdate);
 }
 
+/// A saved search condition, as listed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SavedCondition {
+    pub id: String,
+    pub label: String,
+    /// The conditions it holds, in words; empty when none were written.
+    pub summary: String,
+    pub saved_at: String,
+}
+
+/// Why a saved condition could not be read or written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConditionError {
+    /// The keyboard holds as many as it may.
+    Full,
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConditionChange {
+    /// A new condition, or one in the place of `replace`, which keeps its Hub
+    /// link.
+    Save {
+        json: String,
+        label: String,
+        summary: String,
+        replace: Option<String>,
+    },
+    Rename {
+        id: String,
+        label: String,
+    },
+    Delete {
+        id: String,
+    },
+}
+
+/// The saved search conditions of each keyboard.
+pub trait SavedConditions: Send + Sync {
+    /// Newest first.
+    fn list(&self, uid: String) -> Answer<Result<Vec<SavedCondition>, ConditionError>>;
+
+    /// The stored text of the condition `id`.
+    fn load(&self, uid: String, id: String) -> Answer<Result<String, ConditionError>>;
+
+    fn change(&self, uid: String, change: ConditionChange) -> Answer<Result<(), ConditionError>>;
+}
+
+#[derive(Clone)]
 pub struct AnalyzePorts {
     pub services: Arc<dyn AnalyzeServices>,
     pub settings: Arc<dyn AnalyzeSettings>,
+    pub conditions: Arc<dyn SavedConditions>,
     pub clock: Arc<dyn Clock>,
     pub zone: LocalZone,
     /// How numbers are grouped, the system's.

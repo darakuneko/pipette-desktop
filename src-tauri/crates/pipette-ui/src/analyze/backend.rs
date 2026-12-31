@@ -17,7 +17,11 @@ use pipette_analyze::snapshot::KeymapSnapshot;
 use pipette_entry_store::Entry;
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_data::pipette_settings::parse_pipette_settings;
-use pipette_keyboard_stores::{StoreContext, get_key_label, list_key_labels, read_pipette_settings};
+use pipette_keyboard_stores::{
+    AnalyzeFilterError, StoreContext, delete_analyze_filter, get_key_label, list_analyze_filters,
+    list_key_labels, load_analyze_filter, read_pipette_settings, rename_analyze_filter,
+    replace_analyze_filter, save_analyze_filter,
+};
 use pipette_services::Services;
 use pipette_session::{AnalyzeUpdate, SessionHandle, SettingsChange};
 use pipette_stats::results::TypingTestResult;
@@ -33,7 +37,10 @@ use pipette_typing_analytics::layout_comparison;
 use pipette_typing_analytics_db::{AppAggregate, Gram, RemoteDeviceInfo, ScopeFilters, TypingAnalyticsDb};
 use tokio::runtime::Handle;
 
-use super::ports::{AnalyzeServices, AnalyzeSettings, Answer, Data, Filters, Query, Scope, StoredSettings};
+use super::ports::{
+    AnalyzeServices, AnalyzeSettings, Answer, ConditionChange, ConditionError, Data, Filters, Query,
+    SavedCondition, SavedConditions, Scope, StoredSettings,
+};
 
 /// Pulls and pushes a keyboard's typing data.
 pub type Sync = Arc<dyn Fn(String) -> Answer<bool> + Send + std::marker::Sync>;
@@ -350,6 +357,57 @@ fn read_files(
         }
         _ => return None,
     })
+}
+
+impl Backend {
+    /// Runs a read or a write of the store files off the window's thread.
+    fn stored<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&StoreContext) -> Result<T, AnalyzeFilterError> + Send + 'static,
+    ) -> Answer<Result<T, ConditionError>> {
+        let stores = self.stores.clone();
+        let task = self.runtime.spawn_blocking(move || {
+            work(&stores).map_err(|err| {
+                log::warn!("[analyze] a saved condition could not be read or written: {err}");
+                match err {
+                    AnalyzeFilterError::MaxEntries => ConditionError::Full,
+                    _ => ConditionError::Failed,
+                }
+            })
+        });
+        Box::pin(async move { task.await.unwrap_or(Err(ConditionError::Failed)) })
+    }
+}
+
+fn saved_condition(entry: &Entry) -> Option<SavedCondition> {
+    let text = |key| entry.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let id = entry.get("id").and_then(Value::as_str)?.to_owned();
+    Some(SavedCondition { id, label: text("label"), summary: text("summary"), saved_at: text("savedAt") })
+}
+
+impl SavedConditions for Backend {
+    fn list(&self, uid: String) -> Answer<Result<Vec<SavedCondition>, ConditionError>> {
+        self.stored(move |stores| {
+            Ok(list_analyze_filters(stores, &uid)?.iter().filter_map(saved_condition).collect())
+        })
+    }
+
+    fn load(&self, uid: String, id: String) -> Answer<Result<String, ConditionError>> {
+        self.stored(move |stores| load_analyze_filter(stores, &uid, &id))
+    }
+
+    fn change(&self, uid: String, change: ConditionChange) -> Answer<Result<(), ConditionError>> {
+        self.stored(move |stores| match change {
+            ConditionChange::Save { json, label, summary, replace } => match replace {
+                Some(old) => {
+                    replace_analyze_filter(stores, &uid, &old, &json, &label, Some(&summary)).map(drop)
+                }
+                None => save_analyze_filter(stores, &uid, &json, &label, Some(&summary)).map(drop),
+            },
+            ConditionChange::Rename { id, label } => rename_analyze_filter(stores, &uid, &id, &label),
+            ConditionChange::Delete { id } => delete_analyze_filter(stores, &uid, &id),
+        })
+    }
 }
 
 impl AnalyzeServices for Backend {

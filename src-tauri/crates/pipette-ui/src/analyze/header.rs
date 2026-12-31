@@ -3,13 +3,14 @@
 //! filters of the shown tab. Drawing it reads only what
 //! [`HeaderView::show`] was last given.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::base::Button as BaseButton;
+use gpui_kit::base::{Button as BaseButton, ElementExt as _};
 use gpui_kit::{
-    App, Context, EventEmitter, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Role, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div,
-    prelude::*,
+    App, Bounds, Context, EventEmitter, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Pixels, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
+    Window, div, prelude::*,
 };
 use pipette_analyze::export::{GRANULARITY_OPTIONS, WPM_MIN_SAMPLE_OPTIONS};
 use pipette_analyze::filters::{
@@ -21,7 +22,8 @@ use pipette_analyze::layout_comparison::layout_options;
 
 use crate::assets::IconName;
 use crate::components::{
-    Checkbox, Icon, RemStyled as _, Select, SelectOption, SelectOptions, Tooltip, focus_ring, keyed_focus,
+    Button, ButtonVariant, Checkbox, Icon, IconButton, RemStyled as _, Select, SelectOption, SelectOptions,
+    Tooltip, focus_ring, keyed_focus,
 };
 use crate::i18n::Translate as _;
 use crate::metrics::{
@@ -44,6 +46,15 @@ const TABS: [AnalysisTab; 10] = [
     AnalysisTab::LayoutComparison,
 ];
 
+/// Which part a [`HeaderView`] draws. They are views of their own, so that
+/// the panel of the saved conditions can open between them, over the filters
+/// and not over the tabs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum HeaderPart {
+    Tabs,
+    Filters,
+}
+
 /// What the header shows.
 #[derive(Clone, Default, PartialEq)]
 pub struct HeaderState {
@@ -61,9 +72,17 @@ pub struct HeaderState {
     pub sections: Vec<DistributionSection>,
     /// The id and name of every stored key label layout.
     pub layouts: Vec<(String, String)>,
+    /// Whether the finger assignment can be opened from the tab.
+    pub fingers: bool,
+    /// Whether the saved conditions are shown.
+    pub store_open: bool,
 }
 
 pub enum HeaderEvent {
+    /// Opens or closes the saved conditions.
+    ToggleStore,
+    /// Opens the finger assignment dialog.
+    Fingers,
     Tab(AnalysisTab),
     OpenFilters,
     ShowBenchmark(bool),
@@ -80,14 +99,17 @@ fn named<T: Copy>(all: &[T], name: fn(T) -> &'static str) -> Choices<T> {
 }
 
 pub struct HeaderView {
+    part: HeaderPart,
     state: HeaderState,
+    /// Where the button of the saved conditions is drawn.
+    toggle: Rc<Cell<Bounds<Pixels>>>,
 }
 
 impl EventEmitter<HeaderEvent> for HeaderView {}
 
 impl HeaderView {
-    pub fn new() -> Self {
-        Self { state: HeaderState::default() }
+    pub fn new(part: HeaderPart, toggle: Rc<Cell<Bounds<Pixels>>>) -> Self {
+        Self { part, state: HeaderState::default(), toggle }
     }
 
     pub fn show(&mut self, state: HeaderState, cx: &mut Context<Self>) {
@@ -114,7 +136,6 @@ impl HeaderView {
                     .aria_selected(active)
                     .relative()
                     .cursor_pointer()
-                    .whitespace_nowrap()
                     .rounded(RADIUS_MD)
                     .px(space(3.))
                     .py(space(1.5))
@@ -132,18 +153,43 @@ impl HeaderView {
                     .children(focus_ring(&focus, 6., window, cx))
             })
             .collect();
-        div()
+        let tabs = div()
             .id("analyze-tabs")
             .test_support()
             .role(Role::TabList)
             .aria_label(cx.t("analyze.tablistLabel"))
             .flex()
-            .flex_shrink_0()
+            // Scrolls where the tabs do not fit, as in the split view.
+            .min_w_0()
+            .overflow_x_scroll()
             .gap(space(1.))
+            .children(tabs);
+        let open = self.state.store_open;
+        let bounds = Rc::clone(&self.toggle);
+        let store = IconButton::new(
+            "analyze-filter-store-toggle",
+            IconName::SlidersHorizontal,
+            cx.t("analyzeFilterStore.title"),
+        )
+        .expanded(open)
+        .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::ToggleStore)));
+        let store = div()
+            .flex_shrink_0()
+            .rounded(RADIUS_MD)
+            .when(open, |this| this.bg(palette.surface))
+            .on_prepaint(move |drawn, _, _| bounds.set(drawn))
+            .child(store);
+        div()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .justify_between()
+            .gap(space(2.))
             .rounded(RADIUS_LG)
             .bg(palette.surface_dim)
             .p(space(1.))
-            .children(tabs)
+            .child(tabs)
+            .child(store)
     }
 
     fn chip(&self, labels: &FilterConditionLabels, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -479,8 +525,12 @@ impl HeaderView {
 
 impl Render for HeaderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.part == HeaderPart::Tabs {
+            // Without a keyboard there are no tabs.
+            let tabs = self.state.selected.then(|| self.tabs(window, cx));
+            return div().flex().flex_col().flex_shrink_0().children(tabs);
+        }
         let palette = cx.palette();
-        let tabs = self.state.selected.then(|| self.tabs(window, cx));
         let chip = self.state.chip.clone().map(|labels| self.chip(&labels, cx));
         let filters = self.state.filters.clone().filter(|_| self.state.selected);
         let controls = filters.map(|filters| match self.state.tab {
@@ -491,10 +541,25 @@ impl Render for HeaderView {
             AnalysisTab::LayoutComparison => self.layout_filters(&filters, cx),
             _ => Vec::new(),
         });
-        let row = controls
-            .filter(|controls| !controls.is_empty())
-            .map(|controls| div().flex().items_center().gap(space(3.)).children(controls));
-        div().flex().flex_col().flex_shrink_0().gap(space(3.)).children(tabs).child(
+        let fingers = (self.state.fingers && self.state.selected).then(|| {
+            Button::new("analyze-finger-assignment-open", cx.t("analyze.fingerAssignment.button"))
+                .variant(ButtonVariant::OutlineXs)
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(HeaderEvent::Fingers)))
+        });
+        let controls = controls.unwrap_or_default();
+        let row = (!controls.is_empty() || fingers.is_some()).then(|| {
+            let controls = div().flex().items_center().gap(space(3.)).children(controls);
+            let fingers = fingers.map(|button| div().ml_auto().flex_shrink_0().child(button));
+            div()
+                .id("analyze-filter-row")
+                .flex()
+                .w_full()
+                .items_center()
+                .overflow_x_scroll()
+                .child(controls)
+                .children(fingers)
+        });
+        div().flex().flex_col().flex_shrink_0().child(
             div()
                 .id("analyze-filters")
                 .test_support()

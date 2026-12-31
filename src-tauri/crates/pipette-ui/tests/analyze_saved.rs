@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The saved conditions, the export, the finger assignment, the split view
+//! and the footer of the Analyze screen.
+
+mod analyze_support;
+
+use std::sync::{Arc, Mutex};
+
+use analyze_support::{Fixture, Stub, lock, open, open_page};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{ElementId, TestAppContext, point, px, size};
+use pipette_analyze::filters::{AnalysisTab, DeviceScope};
+use pipette_js_json::Value;
+use pipette_ui::analyze::{ConditionChange, PageEvent, SavedCondition};
+
+/// Types `text` into the box `id`.
+fn type_into(fixture: &Fixture, cx: &mut TestAppContext, id: &'static str, text: &'static str) {
+    fixture.click(cx, id);
+    fixture.with(cx, |window, cx| window.input(text, cx));
+    fixture.frame(cx);
+}
+
+fn press(fixture: &Fixture, cx: &mut TestAppContext, key: &'static str) {
+    fixture.with(cx, |window, cx| window.press(key, cx));
+    fixture.frame(cx);
+}
+
+fn part(name: &str, id: &str) -> ElementId {
+    ElementId::Name(format!("analyze-filter-store-{name}-{id}").into())
+}
+
+/// A condition of the WPM tab over all devices.
+fn saved(id: &str, label: &str) -> (SavedCondition, String) {
+    let json = r#"{"version":1,"analysisTab":"wpm","range":{"fromMs":1000,"toMs":2000},
+"filters":{"deviceScopes":["all"],"appScopes":["Code"],"filterDimension":"app"}}"#;
+    let entry = SavedCondition {
+        id: id.to_owned(),
+        label: label.to_owned(),
+        summary: "All devices".to_owned(),
+        saved_at: "2026-10-18T12:00:00.000Z".to_owned(),
+    };
+    (entry, json.to_owned())
+}
+
+fn with_saved() -> Stub {
+    Stub { conditions: Mutex::new(vec![saved("a", "Work")]), ..Stub::default() }
+}
+
+#[gpui_kit::test]
+fn a_condition_is_saved_under_a_label_and_overwritten_after_asking(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-filter-store-toggle");
+    assert!(fixture.exists(cx, "analyze-filter-store-empty"));
+    type_into(&fixture, cx, "analyze-filter-store-save-input", "Mine");
+    fixture.click(cx, "analyze-filter-store-save-submit");
+    assert!(fixture.exists(cx, "analyze-filter-store-saved-flash"));
+    let saved = lock(&fixture.stub.changes).clone();
+    let [ConditionChange::Save { json, label, summary, replace: None }] = saved.as_slice() else {
+        panic!("{saved:?}")
+    };
+    assert_eq!(label, "Mine");
+    assert!(json.contains(r#""analysisTab": "summary""#), "{json}");
+    assert!(summary.contains("All apps, Current keymap, ") || summary.contains("All apps, —, "), "{summary}");
+    type_into(&fixture, cx, "analyze-filter-store-save-input", "Mine");
+    fixture.click(cx, "analyze-filter-store-save-submit");
+    assert_eq!(lock(&fixture.stub.changes).len(), 1);
+    fixture.click(cx, "analyze-filter-store-overwrite-confirm");
+    let changes = lock(&fixture.stub.changes).clone();
+    assert!(
+        matches!(&changes[1], ConditionChange::Save { replace: Some(id), .. } if id == "saved-1"),
+        "{changes:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn an_entry_is_renamed_and_deleted_after_asking(cx: &mut TestAppContext) {
+    let fixture = open_with_saved(cx);
+    fixture.click(cx, part("entry-label", "a"));
+    press(&fixture, cx, "ctrl-a");
+    fixture.with(cx, |window, cx| window.input("Home", cx));
+    press(&fixture, cx, "enter");
+    let renamed = ConditionChange::Rename { id: "a".into(), label: "Home".into() };
+    assert_eq!(*lock(&fixture.stub.changes), [renamed]);
+    fixture.click(cx, part("delete", "a"));
+    fixture.click(cx, part("delete-confirm", "a"));
+    assert!(fixture.exists(cx, "analyze-filter-store-empty"));
+}
+
+fn open_with_saved(cx: &mut TestAppContext) -> Fixture {
+    let fixture = analyze_support::open_with(cx, with_saved());
+    fixture.click(cx, "analyze-filter-store-toggle");
+    fixture
+}
+
+#[gpui_kit::test]
+fn loading_a_condition_shows_its_filters_on_the_summary(cx: &mut TestAppContext) {
+    let fixture = open_with_saved(cx);
+    let screen = fixture.screen.clone();
+    fixture.with(cx, |window, cx| {
+        screen.update(cx, |screen, cx| screen.show_tab(AnalysisTab::Layer, window, cx));
+    });
+    fixture.frame(cx);
+    fixture.click(cx, part("load", "a"));
+    fixture.with(cx, |_, cx| {
+        let state = screen.read(cx).state();
+        assert_eq!(state.tab, AnalysisTab::Summary);
+        let filters = state.filters.as_ref().expect("filters");
+        assert_eq!(filters.device_scopes, [DeviceScope::All]);
+        assert_eq!(filters.app_scopes, ["Code"]);
+    });
+    let written = pipette_js_json::stringify(&fixture.stub.last_written());
+    assert!(written.contains(r#""appScopes":["Code"]"#), "{written}");
+}
+
+#[gpui_kit::test]
+fn the_panel_closes_on_a_press_outside_and_on_escape(cx: &mut TestAppContext) {
+    let fixture = open_with_saved(cx);
+    assert!(fixture.exists(cx, "analyze-filter-store-panel"));
+    fixture.click(cx, "analyze-tab-wpm");
+    assert!(!fixture.exists(cx, "analyze-filter-store-panel"));
+    fixture.click(cx, "analyze-filter-store-toggle");
+    fixture.click(cx, "analyze-filter-store-toggle");
+    assert!(!fixture.exists(cx, "analyze-filter-store-panel"));
+    fixture.click(cx, "analyze-filter-store-toggle");
+    press(&fixture, cx, "escape");
+    assert!(!fixture.exists(cx, "analyze-filter-store-panel"));
+}
+
+#[gpui_kit::test]
+fn an_export_writes_a_file_for_each_picked_category(cx: &mut TestAppContext) {
+    let fixture = open_with_saved(cx);
+    fixture.click(cx, "analyze-filter-store-export-current-csv");
+    let header = fixture.label(cx, "analyze-export-common");
+    assert!(header.contains("All apps"), "{header}");
+    fixture.click(cx, "analyze-export-toggle-byApp");
+    fixture.click(cx, "analyze-export-confirm");
+    assert!(cx.did_prompt_for_paths());
+    let directory = tempfile::tempdir().expect("a directory");
+    let chosen = directory.path().to_path_buf();
+    cx.simulate_path_prompt_response(move |_| Some(vec![chosen]));
+    fixture.frame(cx);
+    assert!(!fixture.exists(cx, "analyze-export-modal"));
+    let mut names: Vec<String> = std::fs::read_dir(directory.path())
+        .expect("listed")
+        .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    let kinds: Vec<&str> = names.iter().filter_map(|name| name.split('_').next_back()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "analyze-activity-keystrokes.csv",
+            "analyze-bigrams.csv",
+            "analyze-ergonomics.csv",
+            "analyze-heatmap-ranking.csv",
+            "analyze-interval.csv",
+            "analyze-layer.csv",
+            "analyze-summary.csv",
+            "analyze-wpm.csv",
+        ]
+    );
+    assert!(names[0].starts_with("Board_One_aaaaaaaaaaaa_"), "{names:?}");
+}
+
+#[gpui_kit::test]
+fn a_cancelled_export_closes_the_dialog(cx: &mut TestAppContext) {
+    let fixture = open_with_saved(cx);
+    fixture.click(cx, part("csv", "a"));
+    fixture.click(cx, "analyze-export-confirm");
+    cx.simulate_path_prompt_response(|_| None);
+    fixture.frame(cx);
+    assert!(!fixture.exists(cx, "analyze-export-modal"));
+}
+
+#[gpui_kit::test]
+fn a_finger_is_assigned_to_a_key_and_saved(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-ergonomics");
+    fixture.click(cx, "analyze-finger-assignment-open");
+    fixture.with(cx, |window, cx| {
+        window.click_at("analyze-finger-board", point(px(20.), px(20.)), cx);
+    });
+    fixture.frame(cx);
+    fixture.click(cx, "finger-select-right-index");
+    fixture.click(cx, "finger-assignment-save");
+    assert!(!fixture.exists(cx, "finger-assignment-modal"));
+    let written = pipette_js_json::stringify(&fixture.stub.last_written());
+    assert!(written.contains(r#""fingerAssignments":{"0,0":"right-index"}"#), "{written}");
+}
+
+#[gpui_kit::test]
+fn the_second_pane_keeps_filters_of_its_own(cx: &mut TestAppContext) {
+    let (fixture, page) = open_page(cx, Stub::default());
+    fixture.click(cx, "analyze-split-toggle");
+    assert!(fixture.exists(cx, "analyze-pane-b"));
+    fixture.with(cx, |window, cx| window.within("analyze-pane-b").click("analyze-tab-wpm", cx));
+    fixture.frame(cx);
+    fixture.with(cx, |window, cx| {
+        window.within("analyze-pane-b").click("analyze-filter-wpm-view-mode", cx);
+    });
+    fixture.frame(cx);
+    press(&fixture, cx, "down");
+    press(&fixture, cx, "enter");
+    let written = fixture.stub.last_written();
+    let field = |name| written.as_object().and_then(|o| o.get(name));
+    assert!(matches!(field("compareFilters"), Some(Value::Object(_))), "{written:?}");
+    assert!(field("filters").is_none(), "{written:?}");
+    // A window too narrow for two panes shows one.
+    cx.simulate_window_resize(fixture.window.into(), size(px(1200.), px(900.)));
+    fixture.frame(cx);
+    assert!(!fixture.exists(cx, "analyze-pane-b"));
+    cx.simulate_window_resize(fixture.window.into(), size(px(1440.), px(900.)));
+    fixture.frame(cx);
+    cx.update(|cx| assert!(page.read(cx).second_pane().is_some()));
+}
+
+#[gpui_kit::test]
+fn the_footer_warns_of_a_comparison_and_asks_to_go_back(cx: &mut TestAppContext) {
+    let (fixture, page) = open_page(cx, Stub::default());
+    let backs = Arc::new(Mutex::new(0));
+    let counted = Arc::clone(&backs);
+    cx.update(|cx| {
+        cx.subscribe(&page, move |_, _: &PageEvent, _| *lock(&counted) += 1).detach();
+    });
+    assert_eq!(fixture.label(cx, "analyze-skip-warning"), "");
+    fixture.click(cx, "analyze-tab-layoutComparison");
+    fixture.choose(cx, "analyze-layout-comparison-target-select", &["down", "enter"]);
+    let warning = fixture.label(cx, "analyze-skip-warning");
+    assert!(warning.starts_with("10.0% of events"), "{warning}");
+    fixture.click(cx, "analyze-tab-summary");
+    assert_eq!(fixture.label(cx, "analyze-skip-warning"), "");
+    fixture.click(cx, "analyze-back");
+    assert_eq!(*lock(&backs), 1);
+}

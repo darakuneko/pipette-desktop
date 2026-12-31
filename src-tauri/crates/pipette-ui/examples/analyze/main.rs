@@ -7,8 +7,9 @@
 //! pointer over a chart; `summary`, `wpm`, `hours`, `interval`, `histogram`,
 //! `duration`, `tapping`, `activity`, `sessions`, `calendar`, `byapp`,
 //! `heatmap`, `bonded`, `speed`, `ergonomics`, `learning`, `bigrams`,
-//! `trigram`, `layer`, `comparison` and `dialog` show the screen, `dark-`
-//! before one of them in the dark theme.
+//! `trigram`, `layer`, `comparison`, `store`, `export`, `fingers`, `popover`,
+//! `split` and `dialog` show the page, `dark-` before one of them in the dark
+//! theme.
 
 mod seed;
 
@@ -33,7 +34,7 @@ use pipette_stats::locale::Locale;
 use pipette_typing_analytics::identity::MachineIdentity;
 use pipette_typing_analytics::{RebuildCache, TypingAnalytics, rebuild_cache_from_master_files};
 use pipette_ui::analyze::{
-    AnalyzePorts, AnalyzeScreen, AnalyzeSettings, Backend, Filters, Query, Scope, Window,
+    AnalyzePage, AnalyzePorts, AnalyzeScreen, AnalyzeSettings, Backend, Filters, Query, Scope, Window,
 };
 use pipette_ui::assets::Assets;
 use pipette_ui::{app, theme, theme::ThemeSelection};
@@ -64,8 +65,10 @@ fn stores(user_data: &Path) -> StoreContext {
 
 fn ports(runtime: &tokio::runtime::Runtime, user_data: &Path) -> AnalyzePorts {
     let backend = Backend::new(runtime.handle().clone(), analytics(user_data), stores(user_data), None);
+    let backend = Arc::new(backend);
     AnalyzePorts {
-        services: Arc::new(backend),
+        conditions: backend.clone(),
+        services: backend,
         settings: Arc::new(Discard),
         clock: Arc::new(SystemClock::default()),
         zone: LocalZone::system(),
@@ -126,11 +129,19 @@ fn colemak(user_data: &Path) -> std::io::Result<()> {
 
 type Shown = (AnyWindowHandle, Entity<AnalyzeScreen>);
 
+/// Opens the page and answers its first pane.
 fn open(ports: AnalyzePorts, cx: &mut App) -> gpui_kit::Task<gpui_kit::Result<Shown>> {
     let bounds = Bounds::new(point(px(0.), px(0.)), size(px(SIZE.0), px(SIZE.1)));
     let options =
         WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..app::window_options(cx) };
-    app::open_window(options, cx, move |window, cx| cx.new(|cx| AnalyzeScreen::new(None, ports, window, cx)))
+    let opened = app::open_window(options, cx, move |window, cx| {
+        cx.new(|cx| AnalyzePage::new(None, ports, window, cx))
+    });
+    cx.spawn(async move |cx| {
+        let (window, page) = opened.await?;
+        let pane = cx.update(|cx| page.read(cx).first_pane().clone());
+        Ok((window, pane))
+    })
 }
 
 /// Waits until the shown view is drawn from all of its rows.
@@ -318,6 +329,26 @@ fn steps(shown: &str) -> Vec<Step> {
         "bigrams" => vec![tab(AnalysisTab::Bigrams)],
         "trigram" => vec![tab(AnalysisTab::Bigrams), act(click("analyze-bigrams-gram-toggle-3"))],
         "layer" => vec![tab(AnalysisTab::Layer)],
+        "store" => vec![
+            act(click("analyze-filter-store-toggle")),
+            act(click("analyze-filter-store-save-input")),
+            act(|window, cx| window.input("Work week", cx)),
+            act(click("analyze-filter-store-save-submit")),
+        ],
+        "export" => vec![
+            act(click("analyze-filter-store-toggle")),
+            act(click("analyze-filter-store-export-current-csv")),
+        ],
+        "fingers" => vec![tab(AnalysisTab::Ergonomics), act(click("analyze-finger-assignment-open"))],
+        "popover" => vec![
+            tab(AnalysisTab::Ergonomics),
+            act(click("analyze-finger-assignment-open")),
+            act(|window, cx| {
+                window.render_frame(cx);
+                window.click_at("analyze-finger-board", point(px(80.), px(80.)), cx);
+            }),
+        ],
+        "split" => vec![tab(AnalysisTab::Wpm), act(click("analyze-split-toggle"))],
         "comparison" => {
             vec![tab(AnalysisTab::LayoutComparison), view("analyze-layout-comparison-target-select", 1)]
         }

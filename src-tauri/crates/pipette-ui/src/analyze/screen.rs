@@ -5,40 +5,58 @@
 //! came, sends the queries the screen still lacks and, once a view has all of
 //! its rows, builds it off the window's thread.
 
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::{
-    AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, SharedString, StyleRefinement, Styled as _, Subscription, Task, TestSupportExt as _, Window, div,
+    AnyView, AppContext as _, Bounds, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, Render, SharedString, StyleRefinement, Styled as _, Subscription, Task,
+    TestSupportExt as _, WeakEntity, Window, div,
 };
 use pipette_analyze::color::Theme;
-use pipette_analyze::filters::{AnalysisTab, AnalyzeFilters, pane_prefs, snapshot_applies};
-use pipette_analyze::labels::{
-    DeviceInfos, FilterConditionInput, filter_condition_labels, run_label, run_label_map,
+use pipette_analyze::filters::{
+    AnalysisTab, AnalyzeFilters, DeviceScope, FilterSnapshotPayload, FingerAssignments,
+    apply_filter_snapshot, filter_snapshot_json, filter_snapshot_summary, pane_prefs, parse_filter_snapshot,
+    snapshot_applies,
 };
-use pipette_analyze::snapshot::MAX_SNAPSHOT_LAYERS;
+use pipette_analyze::labels::{
+    DeviceInfos, FilterConditionInput, FilterConditionLabels, filter_condition_labels, run_label,
+    run_label_map,
+};
+use pipette_analyze::snapshot::{KeymapSnapshot, MAX_SNAPSHOT_LAYERS};
 use pipette_analyze::streak::{GoalPair, GoalSettings, to_local_date, to_local_month};
 use pipette_analyze::tapping_term::{ConnectedTappingTerm, tap_hold_position_keys};
-use pipette_js_json::{Object, Value};
+use pipette_i18n::Args;
+use pipette_js_json::{JsString, Object, Value};
 use pipette_keycodes::KeycodeTable;
+use pipette_layout::{KleKey, LayoutOptionValues, visible_keys};
 use pipette_session::AnalyzeUpdate;
+use pipette_stats::format::format_date_time_ms;
 use pipette_typing_analytics_db::KeyboardSummary;
 
 use super::bigrams::BigramSorts;
 use super::chart::{ChartTip, color_theme};
+use super::export::{Conditions, ExportContext};
+use super::export_modal::{ExportEvent, ExportModal};
 use super::filter_modal::{Draft, FilterModal, ModalEvent};
-use super::header::{HeaderEvent, HeaderState, HeaderView};
+use super::finger_modal::{FingerEvent, FingerModal};
+use super::header::{HeaderEvent, HeaderPart, HeaderState, HeaderView};
 use super::model::{self, Format, Input, Model, Rows};
 use super::pane::{Content, PaneEvent, PaneView};
 use super::ports::{AnalyzePorts, Data, Query, StoredSettings};
 use super::queries::Queries;
-use super::state::PaneState;
+use super::state::{PaneState, fingers_of, whole};
+use super::store_panel::{StoreEvent, StorePanel, Written};
 use crate::components::cached_view;
 use crate::i18n::catalog;
 use crate::metrics::space;
+
+mod actions;
+mod content;
+mod saved;
 
 /// How long a sync that succeeded counts for a keyboard.
 const SYNC_AGAIN_AFTER_MS: u64 = 5 * 60_000;
@@ -50,15 +68,29 @@ pub enum AnalyzeEvent {
     Keyboard(Option<String>),
 }
 
+/// A dialog over the pane, closed by dropping it.
+struct Dialog {
+    view: AnyView,
+    _events: Subscription,
+}
+
 pub struct AnalyzeScreen {
     ports: AnalyzePorts,
     format: Format,
     state: PaneState,
     queries: Queries,
+    /// The tab bar.
+    tabs: Entity<HeaderView>,
+    /// The chip and the filters of the tab.
     header: Entity<HeaderView>,
     pane: Entity<PaneView>,
     tip: Entity<ChartTip>,
-    modal: Option<(Entity<FilterModal>, Subscription)>,
+    modal: Option<Dialog>,
+    /// The saved conditions, over the pane while open.
+    store: Entity<StorePanel>,
+    store_open: bool,
+    /// The export dialog, while it is open.
+    export: WeakEntity<ExportModal>,
     /// The keyboard to show once the list has it.
     wanted_uid: Option<String>,
     /// The filters saved for a keyboard that is still being read.
@@ -72,6 +104,8 @@ pub struct AnalyzeScreen {
     sorts: BigramSorts,
     built: Option<(Input, Arc<Model>)>,
     builds: usize,
+    /// Of the shown layout comparison.
+    skip_rate: Option<f64>,
     building: Option<(Input, Task<()>)>,
     syncing: Option<(String, Task<()>)>,
     /// When each keyboard last synced.
@@ -82,41 +116,13 @@ pub struct AnalyzeScreen {
     /// The connected keyboard and its TAPPING_TERM.
     connected: Option<(String, ConnectedTappingTerm)>,
     _clock: Task<()>,
-    _events: [Subscription; 2],
+    _events: [Subscription; 4],
 }
 
 impl EventEmitter<AnalyzeEvent> for AnalyzeScreen {}
 
-/// The patch of `analyze` that saves `filters`, made from the stored one.
-fn filters_patch(filters: &AnalyzeFilters, analyze: Option<&Value>, month: &str) -> Option<Value> {
-    let stored = analyze.and_then(Value::as_object).and_then(|o| o.get("filters"));
-    let mut patch = Object::new();
-    patch.insert("filters", filters.write_back(stored, month)?);
-    Some(patch.into())
-}
-
-/// `analyze` with the fields of `patch`, as a write merges them.
-fn merged(analyze: Option<&Value>, patch: &Value) -> Value {
-    let mut out = analyze.and_then(Value::as_object).cloned().unwrap_or_default();
-    if let Some(fields) = patch.as_object() {
-        for (key, value) in fields.iter() {
-            out.insert(key.clone(), value.clone());
-        }
-    }
-    out.into()
-}
-
 fn settings_query(uid: &str) -> Query {
     Query::Settings { uid: uid.to_owned() }
-}
-
-/// What a tab says while its rows are read.
-fn loading_key(tab: AnalysisTab) -> &'static str {
-    match tab {
-        AnalysisTab::Bigrams => "analyze.bigrams.loading",
-        AnalysisTab::LayoutComparison => "analyze.layoutComparison.loading",
-        _ => "common.loading",
-    }
 }
 
 impl AnalyzeScreen {
@@ -127,12 +133,44 @@ impl AnalyzeScreen {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        Self::pane(uid, ports, false, window, cx)
+    }
+
+    /// The second pane of the split view, which keeps filters of its own.
+    pub fn compare(
+        uid: Option<String>,
+        ports: AnalyzePorts,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::pane(uid, ports, true, window, cx)
+    }
+
+    fn pane(
+        uid: Option<String>,
+        ports: AnalyzePorts,
+        second: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let tip = cx.new(|_| ChartTip::default());
-        let header = cx.new(|_| HeaderView::new());
+        let toggle: Rc<Cell<Bounds<Pixels>>> = Rc::default();
+        let part = |part| {
+            let toggle = Rc::clone(&toggle);
+            move |_: &mut Context<HeaderView>| HeaderView::new(part, toggle)
+        };
+        let tabs = cx.new(part(HeaderPart::Tabs));
+        let header = cx.new(part(HeaderPart::Filters));
+        let store = cx.new(|cx| {
+            let conditions = Arc::clone(&ports.conditions);
+            StorePanel::new(conditions, ports.zone.clone(), toggle, window, cx)
+        });
         let pane = cx.new(|cx| PaneView::new(tip.clone(), ports.zone.clone(), window, cx));
         let events = [
+            cx.subscribe_in(&tabs, window, Self::on_header),
             cx.subscribe_in(&header, window, Self::on_header),
             cx.subscribe_in(&pane, window, Self::on_pane),
+            cx.subscribe_in(&store, window, Self::on_store),
         ];
         let format = Format {
             catalog: catalog(cx).clone(),
@@ -153,14 +191,20 @@ impl AnalyzeScreen {
             }
         });
         let now = ports.clock.now_ms() as f64;
+        let mut state = PaneState::new(now);
+        state.second = second;
         let mut this = Self {
             format,
-            state: PaneState::new(now),
+            state,
             queries: Queries::default(),
+            tabs,
             header,
             pane,
             tip,
             modal: None,
+            store,
+            store_open: false,
+            export: WeakEntity::new_invalid(),
             wanted_uid: uid,
             staged: None,
             restored: None,
@@ -169,6 +213,7 @@ impl AnalyzeScreen {
             sorts: BigramSorts::default(),
             built: None,
             builds: 0,
+            skip_rate: None,
             building: None,
             syncing: None,
             synced: HashMap::new(),
@@ -198,6 +243,12 @@ impl AnalyzeScreen {
             && self.syncing.is_none()
             && self.built.is_some()
             && self.state.queries(&self.format.zone, &self.today).iter().all(|q| !self.queries.is_running(q))
+    }
+
+    /// The share of presses the shown layout comparison could not place;
+    /// `None` while none is shown.
+    pub fn skip_rate(&self) -> Option<f64> {
+        self.skip_rate
     }
 
     /// How many views have been built from rows.
@@ -239,6 +290,7 @@ impl AnalyzeScreen {
         self.queries.clear();
         self.built = None;
         self.building = None;
+        self.store.update(cx, |store, cx| store.read(cx));
         self.refresh(window, cx);
     }
 
@@ -261,6 +313,16 @@ impl AnalyzeScreen {
         let uid = self.state.uid.as_deref()?;
         match self.queries.get(&settings_query(uid)).map(Arc::as_ref) {
             Some(Data::Settings(stored)) => Some(stored),
+            _ => None,
+        }
+    }
+
+    /// The keymap of the shown period, once read.
+    fn keymap(&self) -> Option<&KeymapSnapshot> {
+        let uid = self.state.uid.clone()?;
+        let window = self.state.range.into();
+        match self.queries.get(&Query::Snapshot { uid, window }).map(Arc::as_ref) {
+            Some(Data::Snapshot(snapshot)) => snapshot.as_deref(),
             _ => None,
         }
     }
@@ -378,11 +440,7 @@ impl AnalyzeScreen {
             self.state.layers = snapshot.as_deref().map_or(0, |k| k.layers.min(MAX_SNAPSHOT_LAYERS) as u32);
         }
         let analyze = self.stored().and_then(|s| s.analyze.as_ref());
-        let assigned = pane_prefs(analyze).finger_assignments;
-        let mut fingers: Vec<(String, String)> =
-            assigned.into_iter().map(|(pos, finger)| (pos, finger.as_str().to_owned())).collect();
-        fingers.sort();
-        self.state.fingers = fingers;
+        self.state.fingers = fingers_of(&pane_prefs(analyze).finger_assignments);
         self.state.connected_term =
             self.connected.as_ref().filter(|(connected, _)| *connected == uid).map(|(_, term)| *term);
         let devices = self.queries.get(&Query::Devices { uid }).cloned();
@@ -392,50 +450,6 @@ impl AnalyzeScreen {
                 self.save_filters(cx);
             }
         }
-    }
-
-    /// Writes a change of `analyze` and shows it at once. `make` is given the
-    /// stored `analyze` and answers the fields to set.
-    fn save_analyze(&mut self, make: impl Fn(Option<&Value>) -> Option<Value> + Send + Sync + 'static) {
-        let Some(uid) = self.state.uid.clone() else { return };
-        if let Some(stored) = self.stored()
-            && let Some(patch) = make(stored.analyze.as_ref())
-        {
-            let analyze = Some(merged(stored.analyze.as_ref(), &patch));
-            let changed = StoredSettings { analyze, ..stored.clone() };
-            let query = settings_query(&uid);
-            self.queries.replace(&query, Data::Settings(changed));
-            // The state already holds what was written.
-            self.restored = self.queries.get(&query).cloned();
-        }
-        self.ports.settings.change(&uid, AnalyzeUpdate::new(make));
-    }
-
-    fn save_filters(&mut self, cx: &mut Context<Self>) {
-        let Some(filters) = self.state.filters.clone() else { return };
-        let month = to_local_month(&self.format.zone, self.now_ms());
-        self.save_analyze(move |analyze| filters_patch(&filters, analyze, &month));
-        cx.notify();
-    }
-
-    fn change_filters(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut AnalyzeFilters)) {
-        let Some(filters) = &mut self.state.filters else { return };
-        let before = filters.clone();
-        change(filters);
-        if *filters != before {
-            self.save_filters(cx);
-        }
-    }
-
-    fn edit_filters(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        change: impl FnOnce(&mut AnalyzeFilters),
-    ) {
-        self.change_filters(cx, change);
-        self.clamp();
-        self.refresh(window, cx);
     }
 
     /// Takes the answers, sends what is missing and shows what there is.
@@ -467,309 +481,20 @@ impl AnalyzeScreen {
             self.send(&wanted, window, cx);
         }
         let content = self.content(&wanted, window, cx);
+        self.skip_rate = match &content {
+            Content::Model(model) => match model.as_ref() {
+                Model::Comparison(comparison) => comparison.skip_rate(),
+                _ => None,
+            },
+            _ => None,
+        };
+        self.follow_saved(cx);
         let header = self.header_state();
-        self.header.update(cx, |view, cx| view.show(header, cx));
+        for part in [&self.tabs, &self.header] {
+            part.update(cx, |view, cx| view.show(header.clone(), cx));
+        }
         self.pane.update(cx, |pane, cx| pane.show(content, window, cx));
         cx.notify();
-    }
-
-    /// The rows of the view among the answers; `None` while one is missing.
-    fn rows(&self, wanted: &[Query]) -> Option<Rows> {
-        let mut rows = Rows::default();
-        for query in wanted {
-            let answer = self.queries.get(query).cloned();
-            let slot = match query {
-                Query::Settings { .. } => &mut rows.settings,
-                Query::Snapshot { .. } => &mut rows.snapshot,
-                Query::Daily { .. } => &mut rows.daily,
-                Query::Minutes { .. } => &mut rows.minutes,
-                Query::Backspaces { .. } => &mut rows.backspaces,
-                Query::Peaks { .. } => &mut rows.peaks,
-                Query::Bigrams { .. } => &mut rows.bigrams,
-                Query::Rollover { .. } => &mut rows.rollover,
-                Query::DurationCells { .. } => &mut rows.durations,
-                Query::MatrixCells { .. } => &mut rows.matrix,
-                Query::Sessions { .. } => &mut rows.sessions,
-                Query::AppUsage { .. } => &mut rows.usage,
-                Query::WpmByApp { .. } => &mut rows.wpm_by_app,
-                Query::LayerUsage { .. } => &mut rows.layer_usage,
-                Query::MatrixDays { .. } => &mut rows.matrix_days,
-                Query::KeyLabels => &mut rows.key_labels,
-                Query::Comparison { .. } => &mut rows.comparison,
-                Query::LayerHeat { layer, .. } => {
-                    rows.layers.push((*layer, answer?));
-                    continue;
-                }
-                // They name things; the view does not wait for them.
-                Query::Keyboards | Query::Devices { .. } | Query::Runs { .. } => continue,
-                Query::Snapshots { .. } | Query::Apps { .. } | Query::TypingTests { .. } => continue,
-            };
-            // A view is drawn without the parts that have a loading state of
-            // their own, and again once they are in.
-            let later = match query {
-                Query::Backspaces { .. } | Query::Peaks { .. } | Query::Rollover { .. } => true,
-                Query::AppUsage { .. } | Query::WpmByApp { .. } => true,
-                // The typing profile of the Summary.
-                Query::Minutes { .. } => self.state.tab == AnalysisTab::Summary,
-                // Also the tables of the Bigrams tab, under its toggle.
-                Query::Bigrams { .. } => {
-                    matches!(self.state.tab, AnalysisTab::Summary | AnalysisTab::Bigrams)
-                }
-                _ => false,
-            };
-            if answer.is_none() && !later {
-                return None;
-            }
-            *slot = answer;
-        }
-        Some(rows)
-    }
-
-    fn input(&self, rows: Rows) -> Option<Input> {
-        let filters = self.state.filters.as_ref()?;
-        let effective = filters.effective(Some(self.state.tab));
-        Some(Input {
-            tab: self.state.tab,
-            rows,
-            range: self.state.range,
-            today: self.today.clone(),
-            wpm: effective.wpm.clone(),
-            interval: effective.interval.clone(),
-            activity: effective.activity.clone(),
-            heatmap: effective.heatmap.clone(),
-            ergonomics: effective.ergonomics.clone(),
-            bigrams: effective.bigrams.clone(),
-            sorts: self.sorts,
-            base_layer: effective.layer.base_layer,
-            layout_comparison: effective.layout_comparison.clone(),
-            section: self.state.section(),
-            connected_term: self.state.connected_term,
-            app_filtered: !effective.app_scopes.is_empty(),
-            typing_test_scopes: effective.typing_test_scopes,
-            run_id_scopes: effective.run_id_scopes,
-            snapshot_applies: snapshot_applies(&effective.device_scopes),
-            hidden: self.hidden.clone(),
-            theme: self.theme,
-        })
-    }
-
-    fn content(&mut self, wanted: &[Query], window: &mut Window, cx: &mut Context<Self>) -> Content {
-        let error = wanted.iter().find_map(|q| self.queries.error(q));
-        if let Some(error) = error {
-            return Content::Error(SharedString::from(error.to_owned()));
-        }
-        if self.keyboards().is_none() {
-            return Content::Loading("analyze.loading.keyboards");
-        }
-        if self.state.uid.is_none() {
-            return Content::SelectKeyboard;
-        }
-        if self.syncing.is_some() {
-            return Content::Loading("analyze.loading.syncing");
-        }
-        let ready = self.restored.is_some() && self.snapshots_taken.is_some();
-        let Some(input) = ready.then(|| self.rows(wanted)).flatten().and_then(|rows| self.input(rows)) else {
-            if !ready {
-                return Content::Loading("analyze.loading.preparing");
-            }
-            // The keyboards stay while the counts of another layer or mode
-            // are read.
-            return match &self.built {
-                Some((built, model))
-                    if built.tab == AnalysisTab::KeyHeatmap
-                        && self.state.tab == built.tab
-                        && self.state.range == built.range =>
-                {
-                    Content::Model(Arc::clone(model))
-                }
-                _ => Content::Loading(loading_key(self.state.tab)),
-            };
-        };
-        if let Some((built, model)) = &self.built
-            && built.same(&input)
-        {
-            self.building = None;
-            return Content::Model(Arc::clone(model));
-        }
-        if !self.building.as_ref().is_some_and(|(building, _)| building.same(&input)) {
-            self.build(input.clone(), window, cx);
-        }
-        // The view of the same tab stays until the next one is built.
-        match &self.built {
-            Some((built, model)) if built.tab == input.tab => Content::Model(Arc::clone(model)),
-            _ => Content::Loading(loading_key(self.state.tab)),
-        }
-    }
-
-    fn build(&mut self, input: Input, window: &mut Window, cx: &mut Context<Self>) {
-        let (given, format) = (input.clone(), self.format.clone());
-        let model = cx.background_executor().spawn(async move { model::build(&given, &format) });
-        let task = cx.spawn_in(window, async move |this, cx| {
-            let model = model.await;
-            this.update_in(cx, |this, window, cx| {
-                if let Some((input, _)) = this.building.take() {
-                    this.built = Some((input, Arc::new(model)));
-                    this.builds += 1;
-                    this.refresh(window, cx);
-                }
-            })
-            .ok();
-        });
-        self.building = Some((input, task));
-    }
-
-    fn header_state(&self) -> HeaderState {
-        let state = &self.state;
-        let effective = state.filters.as_ref().map(|f| f.effective(Some(state.tab)));
-        let chip = effective.as_ref().map_or_else(|| AnalyzeFilters::defaults(""), Clone::clone);
-        let no_devices = DeviceInfos::default();
-        let devices = state.uid.clone().and_then(|uid| self.queries.get(&Query::Devices { uid }));
-        let devices = match devices.map(Arc::as_ref) {
-            Some(Data::Devices(devices)) => devices,
-            _ => &no_devices,
-        };
-        let name = state.uid.as_deref().and_then(|uid| {
-            let kb = self.keyboards()?.iter().find(|kb| kb.uid == uid)?;
-            Some(if kb.product_name.is_empty() { kb.uid.as_str() } else { kb.product_name.as_str() })
-        });
-        let history = run_label_map(&self.format.zone, self.stored().map_or(&[][..], |s| &s.results));
-        let first_ms = |run_id: &str| {
-            state.queries(&self.format.zone, &self.today).iter().find_map(|query| {
-                let Some(Data::Runs(runs)) = self.queries.get(query).map(Arc::as_ref) else { return None };
-                runs.iter().find(|r| r.run_id == run_id).map(|r| r.first_ms)
-            })
-        };
-        let run_labels: Vec<String> = chip
-            .run_id_scopes
-            .iter()
-            .map(|id| run_label(&self.format.zone, &history, first_ms(id), id))
-            .collect();
-        let labels = filter_condition_labels(
-            &self.format.catalog,
-            &self.format.zone,
-            &FilterConditionInput {
-                keyboard_name: name,
-                device_scope: &pipette_analyze::filters::primary_device_scope(&chip.device_scopes),
-                devices,
-                filter_dimension: chip.filter_dimension,
-                app_scopes: &chip.app_scopes,
-                typing_test_scopes: &chip.typing_test_scopes,
-                run_labels: &run_labels,
-                range: state.range,
-            },
-        );
-        let analyze = self.stored().and_then(|s| s.analyze.as_ref());
-        HeaderState {
-            selected: state.uid.is_some(),
-            tab: state.tab,
-            chip: Some(labels),
-            busy: state.uid.is_some() && (state.filters.is_none() || self.syncing.is_some()),
-            filters: state.filters.clone(),
-            show_benchmark: pane_prefs(analyze).show_benchmark,
-            section: state.section(),
-            sections: state.sections(),
-            layouts: match self.queries.get(&Query::KeyLabels).map(Arc::as_ref) {
-                Some(Data::KeyLabels(layouts)) => layouts.clone(),
-                _ => Vec::new(),
-            },
-        }
-    }
-
-    fn on_header(
-        &mut self,
-        _: &Entity<HeaderView>,
-        event: &HeaderEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match *event {
-            HeaderEvent::Tab(tab) => self.show_tab(tab, window, cx),
-            HeaderEvent::OpenFilters => self.open_filters(window, cx),
-            HeaderEvent::Edit(ref edit) => {
-                let edit = Rc::clone(edit);
-                self.edit_filters(window, cx, move |filters| edit(filters));
-            }
-            HeaderEvent::ShowBenchmark(on) => {
-                self.save_analyze(move |_| {
-                    let mut patch = Object::new();
-                    patch.insert("showBenchmark", Value::Bool(on));
-                    Some(patch.into())
-                });
-                self.refresh(window, cx);
-            }
-        }
-    }
-
-    fn on_pane(
-        &mut self,
-        _: &Entity<PaneView>,
-        event: &PaneEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match event {
-            PaneEvent::ToggleSeries(key) => {
-                if !self.hidden.remove(key.as_ref()) {
-                    self.hidden.insert(key.to_string());
-                }
-                self.refresh(window, cx);
-            }
-            PaneEvent::Sort(sorts) => {
-                self.sorts = *sorts;
-                self.refresh(window, cx);
-            }
-            PaneEvent::SaveGoal(goal) => self.save_goal(*goal, window, cx),
-            PaneEvent::Edit(edit) => {
-                let edit = Rc::clone(edit);
-                self.edit_filters(window, cx, move |filters| edit(filters));
-            }
-        }
-    }
-
-    fn save_goal(&mut self, goal: GoalPair, window: &mut Window, cx: &mut Context<Self>) {
-        let zone = self.format.zone.clone();
-        let now = pipette_time::iso_8601_millis(i64::try_from(self.ports.clock.now_ms()).unwrap_or(i64::MAX));
-        self.save_analyze(move |analyze| GoalSettings::patch(analyze, &zone, goal, &now));
-        self.refresh(window, cx);
-    }
-
-    fn open_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // There is nothing to edit until the keyboard's filters are read.
-        if self.state.uid.is_some() && self.state.filters.is_none() {
-            return;
-        }
-        let filters = self.state.filters.clone().unwrap_or_else(|| AnalyzeFilters::defaults(""));
-        let draft =
-            Draft::new(self.state.uid.clone(), &filters, self.state.snapshot_saved_at, self.state.range);
-        let keyboards = self.keyboards().map(<[_]>::to_vec).unwrap_or_default();
-        let (services, format, now, tab) =
-            (Arc::clone(&self.ports.services), self.format.clone(), self.now_ms(), self.state.tab);
-        let modal = cx.new(|cx| FilterModal::new(services, format, now, tab, keyboards, draft, window, cx));
-        let events = cx.subscribe_in(&modal, window, |this, _, event: &ModalEvent, window, cx| {
-            this.modal = None;
-            if let ModalEvent::Apply(draft) = event {
-                this.apply(draft.clone(), window, cx);
-            }
-            cx.notify();
-        });
-        self.modal = Some((modal, events));
-        self.tip.update(cx, ChartTip::clear);
-        cx.notify();
-    }
-
-    fn apply(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Self>) {
-        if draft.uid != self.state.uid {
-            // The other keyboard's own period and view settings stay; the
-            // edited filters go on top once its settings are read.
-            self.wanted_uid = draft.uid.clone();
-            self.staged = draft.uid.is_some().then(|| draft.clone());
-            self.select(draft.uid, window, cx);
-            self.refresh(window, cx);
-            return;
-        }
-        self.state.snapshot_saved_at = draft.snapshot_saved_at;
-        self.state.range = draft.range;
-        self.edit_filters(window, cx, |filters| draft.apply(filters));
     }
 }
 
@@ -780,19 +505,30 @@ impl Render for AnalyzeScreen {
             cx.defer_in(window, Self::refresh);
         }
         let pane = cached_view(&self.pane, StyleRefinement::default().flex_1().min_h_0().w_full(), window);
+        let under_tabs = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .relative()
+            .pt(space(3.))
+            .gap(space(3.))
+            .child(self.header.clone())
+            .child(pane)
+            // Over the filters and the view.
+            .children(
+                self.store_open
+                    .then(|| div().absolute().top_0().bottom_0().right_0().child(self.store.clone())),
+            );
         div()
             .id("analyze-view")
             .test_support()
             .flex()
             .flex_col()
             .size_full()
-            .gap(space(3.))
-            .px(space(8.))
-            .pt(space(8.))
-            .pb(space(4.))
-            .child(self.header.clone())
-            .child(pane)
+            .child(self.tabs.clone())
+            .child(under_tabs)
             .child(self.tip.clone())
-            .children(self.modal.as_ref().map(|(modal, _)| modal.clone()))
+            .children(self.modal.as_ref().map(|dialog| dialog.view.clone()))
     }
 }

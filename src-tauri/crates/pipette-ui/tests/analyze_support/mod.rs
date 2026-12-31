@@ -30,7 +30,8 @@ use pipette_typing_analytics_db::{
     MinuteStatsRow, NamedTotals, PeakRecords, RemoteDeviceInfo, RolloverMinuteRow, SessionRow,
 };
 use pipette_ui::analyze::{
-    AnalyzePorts, AnalyzeScreen, AnalyzeServices, AnalyzeSettings, Answer, Data, Query, StoredSettings,
+    AnalyzePage, AnalyzePorts, AnalyzeScreen, AnalyzeServices, AnalyzeSettings, Answer, ConditionChange,
+    ConditionError, Data, Query, SavedCondition, SavedConditions, StoredSettings,
 };
 use tokio::sync::oneshot;
 
@@ -101,7 +102,7 @@ fn target(id: &str, left: f64) -> TargetResult {
         layout_id: id.into(),
         total_events: 100.,
         skipped_events: 0.,
-        skip_rate: 0.,
+        skip_rate: if id == "colemak-id" { 0.1 } else { 0. },
         finger_load: Some(shares(&[("left-pinky", left), ("right-pinky", 1. - left)])),
         hand_balance: Some((left, 1. - left)),
         row_dist: Some(shares(&[("home", 1.)])),
@@ -236,6 +237,9 @@ pub struct Stub {
     pub pairs: Mutex<bool>,
     pub analyze: Mutex<Option<Value>>,
     pub written: Mutex<Vec<String>>,
+    /// The saved conditions and their texts.
+    pub conditions: Mutex<Vec<(SavedCondition, String)>>,
+    pub changes: Mutex<Vec<ConditionChange>>,
 }
 
 impl Stub {
@@ -285,6 +289,38 @@ impl AnalyzeServices for Stub {
     }
 }
 
+impl SavedConditions for Stub {
+    fn list(&self, _: String) -> Answer<Result<Vec<SavedCondition>, ConditionError>> {
+        let list = lock(&self.conditions).iter().map(|(entry, _)| entry.clone()).collect();
+        Box::pin(async move { Ok(list) })
+    }
+
+    fn load(&self, _: String, id: String) -> Answer<Result<String, ConditionError>> {
+        let found = lock(&self.conditions).iter().find(|(entry, _)| entry.id == id).map(|(_, j)| j.clone());
+        Box::pin(async move { found.ok_or(ConditionError::Failed) })
+    }
+
+    fn change(&self, _: String, change: ConditionChange) -> Answer<Result<(), ConditionError>> {
+        lock(&self.changes).push(change.clone());
+        let mut list = lock(&self.conditions);
+        match change {
+            ConditionChange::Save { json, label, summary, replace } => {
+                list.retain(|(entry, _)| Some(&entry.id) != replace.as_ref());
+                let id = format!("saved-{}", lock(&self.changes).len());
+                let saved_at = "2026-10-19T02:49:00.000Z".to_owned();
+                list.insert(0, (SavedCondition { id, label, summary, saved_at }, json));
+            }
+            ConditionChange::Rename { id, label } => {
+                for (entry, _) in list.iter_mut().filter(|(entry, _)| entry.id == id) {
+                    entry.label.clone_from(&label);
+                }
+            }
+            ConditionChange::Delete { id } => list.retain(|(entry, _)| entry.id != id),
+        }
+        Box::pin(async { Ok(()) })
+    }
+}
+
 /// One settings file in memory.
 struct File(Mutex<Option<String>>);
 
@@ -327,20 +363,27 @@ impl AnalyzeSettings for Stub {
 
 pub struct Fixture {
     pub window: WindowHandle<Root>,
+    /// The pane, or the page's first one.
     pub screen: Entity<AnalyzeScreen>,
     pub stub: Arc<Stub>,
 }
 
-pub fn open_with(cx: &mut TestAppContext, stub: Stub) -> Fixture {
+fn ports(cx: &mut TestAppContext, stub: Stub) -> (Arc<Stub>, AnalyzePorts) {
     cx.update(pipette_ui::app::init);
     let stub = Arc::new(stub);
     let ports = AnalyzePorts {
         services: Arc::clone(&stub) as Arc<dyn AnalyzeServices>,
         settings: Arc::clone(&stub) as Arc<dyn AnalyzeSettings>,
+        conditions: Arc::clone(&stub) as Arc<dyn SavedConditions>,
         clock: Arc::new(ManualClock::new(NOW)),
         zone: LocalZone::utc(),
         locale: Locale::from_tag("en-US"),
     };
+    (stub, ports)
+}
+
+pub fn open_with(cx: &mut TestAppContext, stub: Stub) -> Fixture {
+    let (stub, ports) = ports(cx, stub);
     let mut screen = None;
     let window = cx.open_window(size(px(1440.), px(1024.)), |window, cx| {
         let view = cx.new(|cx| AnalyzeScreen::new(None, ports, window, cx));
@@ -355,6 +398,23 @@ pub fn open_with(cx: &mut TestAppContext, stub: Stub) -> Fixture {
 
 pub fn open(cx: &mut TestAppContext) -> Fixture {
     open_with(cx, Stub::default())
+}
+
+/// The whole page, with its footer.
+pub fn open_page(cx: &mut TestAppContext, stub: Stub) -> (Fixture, Entity<AnalyzePage>) {
+    let (stub, ports) = ports(cx, stub);
+    let mut page = None;
+    let window = cx.open_window(size(px(1440.), px(1024.)), |window, cx| {
+        let view = cx.new(|cx| AnalyzePage::new(None, ports, window, cx));
+        page = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    let page = page.expect("built");
+    let screen = cx.update(|cx| page.read(cx).first_pane().clone());
+    let fixture = Fixture { window, screen, stub };
+    VisualTestContext::from_window(window.into(), cx).update(|window, _| window.activate_window());
+    fixture.frame(cx);
+    (fixture, page)
 }
 
 impl Fixture {

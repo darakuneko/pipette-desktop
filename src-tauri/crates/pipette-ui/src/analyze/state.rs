@@ -6,9 +6,9 @@ use pipette_analyze::bigram::ALL_PAIRS_LIMIT;
 use pipette_analyze::calendar::{CalendarWindow, calendar_window};
 use pipette_analyze::filters::{
     ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, DeviceScope, DistributionSection,
-    ErgonomicsViewMode, HeatmapMode, IntervalViewMode, WpmViewMode, available_distribution_sections,
-    default_range, effective_distribution_section, primary_device_scope, prune_stale_scopes,
-    snapshot_applies,
+    ErgonomicsViewMode, FingerAssignments, HeatmapMode, IntervalViewMode, WpmViewMode,
+    available_distribution_sections, default_range, effective_distribution_section, filter_settings_field,
+    primary_device_scope, prune_stale_scopes, snapshot_applies,
 };
 use pipette_analyze::profile::profile_window;
 use pipette_analyze::range::{clamp_range_to_boundaries, snapshot_boundaries};
@@ -23,6 +23,9 @@ pub const PROFILE_BIGRAM_LIMIT: u32 = 5_000;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PaneState {
+    /// Whether this is the second pane of the split view, which keeps filters
+    /// of its own.
+    pub second: bool,
     pub uid: Option<String>,
     pub tab: AnalysisTab,
     /// Restored once the keyboard's settings are read.
@@ -44,6 +47,15 @@ pub struct PaneState {
     auto_ranged: bool,
 }
 
+/// The assigned fingers as a comparison's query holds them: in the positions'
+/// order, so that equal assignments give equal queries.
+pub fn fingers_of(assigned: &FingerAssignments) -> Vec<(String, String)> {
+    let mut fingers: Vec<(String, String)> =
+        assigned.iter().map(|(pos, finger)| (pos.clone(), finger.as_str().to_owned())).collect();
+    fingers.sort();
+    fingers
+}
+
 /// A range in whole milliseconds, as the queries take it.
 pub fn whole(range: RangeMs) -> RangeMs {
     RangeMs::new(range.from_ms.floor(), range.to_ms.floor())
@@ -52,6 +64,7 @@ pub fn whole(range: RangeMs) -> RangeMs {
 impl PaneState {
     pub fn new(now_ms: f64) -> Self {
         Self {
+            second: false,
             uid: None,
             tab: AnalysisTab::Summary,
             filters: None,
@@ -79,9 +92,15 @@ impl PaneState {
         self.auto_ranged = false;
     }
 
+    /// The field of `analyze` that holds this pane's filters.
+    pub fn filters_field(&self) -> &'static str {
+        filter_settings_field(self.second)
+    }
+
     /// Takes the filters of the keyboard's `analyze` settings.
     pub fn restore(&mut self, analyze: Option<&Value>, current_month: &str) {
-        let saved = analyze.and_then(Value::as_object).and_then(|o| o.get("filters"));
+        let field = self.filters_field();
+        let saved = analyze.and_then(Value::as_object).and_then(|o| o.get(field));
         self.filters = Some(AnalyzeFilters::restore(saved, current_month));
     }
 
