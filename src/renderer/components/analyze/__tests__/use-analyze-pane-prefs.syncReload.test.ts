@@ -123,4 +123,39 @@ describe('useAnalyzePanePrefs with settings that cannot be read', () => {
       analyze: { fingerAssignments: { '0,0': 'left-pinky', '0,1': 'left-ring' } },
     })
   })
+
+  it('keeps what was not saved while another keyboard is shown', async () => {
+    let failures = 2
+    getSpy.mockImplementation(async (uid) => {
+      if (uid === 'kb' && failures-- > 0) throw new Error('unreadable')
+      return STORED
+    })
+    const { result, rerender } = renderHook(({ uid }) => useAnalyzePanePrefs(uid), { initialProps: { uid: 'kb' } })
+    await waitFor(() => expect(result.current.fingersLoading).toBe(false))
+    await act(async () => { await result.current.handleFingerAssignmentsSave({ '0,1': 'left-ring' }) })
+    await act(async () => { rerender({ uid: 'other' }) })
+    await act(async () => { rerender({ uid: 'kb' }) })
+
+    const fingers = { '0,0': 'left-pinky', '0,1': 'left-ring' }
+    await waitFor(() => expect(result.current.fingerAssignments).toEqual(fingers))
+    expect(patchSpy).toHaveBeenCalledExactlyOnceWith('kb', { analyze: { fingerAssignments: fingers } })
+  })
+
+  it('saves to its keyboard a read that ends after another one is shown', async () => {
+    getSpy.mockRejectedValueOnce(new Error('unreadable'))
+    const { result, rerender } = renderHook(({ uid }) => useAnalyzePanePrefs(uid), { initialProps: { uid: 'kb' } })
+    await waitFor(() => expect(result.current.fingersLoading).toBe(false))
+    let release!: () => void
+    getSpy.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(STORED) }))
+    let saving!: Promise<void>
+    act(() => { saving = result.current.handleFingerAssignmentsSave({ '0,1': 'left-ring' }) })
+    getSpy.mockResolvedValueOnce(settings({ fingerAssignments: { '1,1': 'right-ring' } }))
+    await act(async () => { rerender({ uid: 'other' }) })
+    await act(async () => { release(); await saving })
+
+    expect(patchSpy).toHaveBeenCalledExactlyOnceWith('kb', {
+      analyze: { fingerAssignments: { '0,0': 'left-pinky', '0,1': 'left-ring' } },
+    })
+    expect(result.current.fingerAssignments).toEqual({ '1,1': 'right-ring' })
+  })
 })

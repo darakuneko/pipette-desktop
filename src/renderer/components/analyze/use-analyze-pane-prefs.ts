@@ -28,13 +28,6 @@ interface PaneChanges {
   showBenchmark?: boolean
 }
 
-/** A keyboard whose settings could not be read, and the changes made to
- *  them that are not saved yet. */
-interface Unread {
-  uid: string
-  changes: PaneChanges
-}
-
 export function useAnalyzePanePrefs(selectedUid: string | null): UseAnalyzePanePrefsReturn {
   const [fingerAssignments, setFingerAssignments] = useState<Record<string, FingerType>>({})
   const [fingersLoading, setFingersLoading] = useState(false)
@@ -51,9 +44,10 @@ export function useAnalyzePanePrefs(selectedUid: string | null): UseAnalyzePaneP
     if (selectedUid) setFingersLoading(true)
   }, [selectedUid])
 
-  // Set while the shown keyboard's settings could not be read: what is shown
-  // is not what is stored, so the file is read again before a save.
-  const unreadRef = useRef<Unread | null>(null)
+  // By uid, the changes not saved of a keyboard whose settings could not be
+  // read. What is shown for one is not what is stored, so the file is read
+  // again before a save. An entry stays until a read of that uid takes it.
+  const unreadRef = useRef(new Map<string, PaneChanges>())
   const selectedUidRef = useLatestRef(selectedUid)
 
   const show = useCallback((prefs: PipetteSettings | null) => {
@@ -64,35 +58,50 @@ export function useAnalyzePanePrefs(selectedUid: string | null): UseAnalyzePaneP
     setTypingTestResults((prev) => keepIfSame(prev, nextResults))
   }, [])
 
-  // Shows the stored settings with the changes made meanwhile on top of
-  // them, and answers those changes as they are to be saved.
-  const takeStored = useCallback((uid: string, prefs: PipetteSettings | null, unread: Unread): PaneChanges => {
-    const changes = { ...unread.changes }
+  const showChanges = useCallback((changes: PaneChanges) => {
+    if (changes.fingerAssignments) setFingerAssignments(changes.fingerAssignments)
+    if (changes.showBenchmark !== undefined) setShowBenchmark(changes.showBenchmark)
+  }, [])
+
+  // Takes what waits for `uid`, now that its settings are read, and answers
+  // it as it is to be saved. The pane shows it on the stored settings when it
+  // shows that keyboard.
+  const takeStored = useCallback((uid: string, prefs: PipetteSettings | null): PaneChanges => {
+    const waiting = unreadRef.current.get(uid)
+    if (!waiting) return {}
+    unreadRef.current.delete(uid)
+    const changes = { ...waiting }
     if (changes.fingerAssignments) {
       changes.fingerAssignments = { ...prefs?.analyze?.fingerAssignments, ...changes.fingerAssignments }
     }
-    if (selectedUidRef.current !== uid) return changes
-    if (unreadRef.current === unread) unreadRef.current = null
-    show(prefs)
-    if (changes.fingerAssignments) setFingerAssignments(changes.fingerAssignments)
-    if (changes.showBenchmark !== undefined) setShowBenchmark(changes.showBenchmark)
+    if (selectedUidRef.current === uid) {
+      show(prefs)
+      showChanges(changes)
+    }
     return changes
-  }, [selectedUidRef, show])
+  }, [selectedUidRef, show, showChanges])
 
   // Re-read when a sync merge rewrote this keyboard's settings;
   // `fingersLoading` covers only the first read for a uid.
   const { trackWrite } = useKeyboardSettingsReader(selectedUid, (prefs, failed) => {
     setFingersLoading(false)
-    const unread = unreadRef.current
-    if (selectedUid && prefs && unread?.uid === selectedUid) {
-      const changes = takeStored(selectedUid, prefs, unread)
-      if (Object.keys(changes).length > 0) {
-        void trackWrite(window.vialAPI.pipetteSettingsPatch(selectedUid, { analyze: changes })).catch(() => {})
-      }
+    if (selectedUid && failed) {
+      const waiting = unreadRef.current.get(selectedUid) ?? {}
+      unreadRef.current.set(selectedUid, waiting)
+      show(prefs)
+      showChanges(waiting)
       return
     }
-    unreadRef.current = selectedUid && failed ? { uid: selectedUid, changes: {} } : null
-    show(prefs)
+    if (!selectedUid || !unreadRef.current.has(selectedUid)) {
+      show(prefs)
+      return
+    }
+    const changes = takeStored(selectedUid, prefs)
+    if (Object.keys(changes).length === 0) {
+      show(prefs)
+      return
+    }
+    void trackWrite(window.vialAPI.pipetteSettingsPatch(selectedUid, { analyze: changes })).catch(() => {})
   })
 
   // PATCH only the changed sub-fields; the main-side deep merge on `analyze`
@@ -100,13 +109,16 @@ export function useAnalyzePanePrefs(selectedUid: string | null): UseAnalyzePaneP
   const save = useCallback(
     async (change: PaneChanges) => {
       if (!selectedUid) return
-      const unread = unreadRef.current?.uid === selectedUid ? unreadRef.current : null
-      if (unread) Object.assign(unread.changes, change)
+      const waiting = unreadRef.current.get(selectedUid)
+      if (waiting) Object.assign(waiting, change)
       const write = async (): Promise<void> => {
-        // Fails the save while the file still cannot be read.
-        const analyze = unread
-          ? takeStored(selectedUid, await window.vialAPI.pipetteSettingsGet(selectedUid), unread)
-          : change
+        let analyze = change
+        if (waiting) {
+          // Fails the save while the file still cannot be read.
+          analyze = takeStored(selectedUid, await window.vialAPI.pipetteSettingsGet(selectedUid))
+          // Another read took them meanwhile and saves them.
+          if (Object.keys(analyze).length === 0) return
+        }
         await window.vialAPI.pipetteSettingsPatch(selectedUid, { analyze })
       }
       try {

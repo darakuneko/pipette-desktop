@@ -93,3 +93,18 @@ fn a_write_removes_the_copies_that_have_expired() {
     assert!(!old.exists());
     assert!(recent.exists());
 }
+
+/// A file nested too deeply to check here is a settings object to the app
+/// that reads it, so it is written over as one.
+#[test]
+fn a_write_over_a_file_nested_too_deeply_is_not_refused() {
+    let h = Harness::new();
+    let deep = format!(r#"{{"_rev":1,"newer":{}{}}}"#, "[".repeat(1001), "]".repeat(1001));
+    h.write(FILE, &deep);
+    let read = read_pipette_settings(&h.ctx, UID).unwrap();
+
+    let written = write_pipette_settings(&h.ctx, UID, NEW, &read.etag).unwrap();
+
+    assert_eq!(written, SettingsWrite::Written);
+    assert!(copies(&h).is_empty());
+}

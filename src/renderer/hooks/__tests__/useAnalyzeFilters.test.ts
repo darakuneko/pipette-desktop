@@ -73,6 +73,56 @@ describe('useAnalyzeFilters', () => {
     expect(result.current.filters.wpm.viewMode).toBe('timeOfDay')
   })
 
+  const STORED_FILTERS = {
+    _rev: 1 as const, keyboardLayout: 'qwerty', autoAdvance: true, layerNames: [],
+    analyze: { filters: { layer: { baseLayer: 2 } } },
+  }
+  const wait = () => act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+
+  it('lets the saves of a keyboard it could not read land in the order made', async () => {
+    let answer!: () => void
+    getSpy.mockRejectedValueOnce(new Error('unreadable'))
+    getSpy.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve(STORED_FILTERS) }))
+    getSpy.mockResolvedValue(STORED_FILTERS)
+    const { result } = renderHook(() => useAnalyzeFilters('uid-a'))
+    await waitFor(() => expect(result.current.ready).toBe(true))
+
+    act(() => { result.current.setWpm({ minActiveMs: 5000 }) })
+    await wait()
+    act(() => { result.current.setWpm({ minActiveMs: 9000 }) })
+    await wait()
+    await act(async () => { answer() })
+    await wait()
+
+    const last = patchSpy.mock.calls.at(-1)?.[1].analyze?.filters
+    expect(last).toMatchObject({ wpm: { minActiveMs: 9000 }, layer: { baseLayer: 2 } })
+    expect(result.current.filters.wpm.minActiveMs).toBe(9000)
+  })
+
+  it('keeps filters not saved while another keyboard is shown', async () => {
+    let failures = 2
+    getSpy.mockImplementation(async (uid) => {
+      if (uid === 'uid-a' && failures-- > 0) throw new Error('unreadable')
+      return STORED_FILTERS
+    })
+    const { result, rerender } = renderHook(({ uid }) => useAnalyzeFilters(uid), { initialProps: { uid: 'uid-a' } })
+    await waitFor(() => expect(result.current.ready).toBe(true))
+    act(() => { result.current.setWpm({ minActiveMs: 5000 }) })
+    await wait()
+    expect(patchSpy).not.toHaveBeenCalled()
+
+    await act(async () => { rerender({ uid: 'uid-b' }) })
+    await wait()
+    await act(async () => { rerender({ uid: 'uid-a' }) })
+    await wait()
+
+    expect(result.current.filters.wpm.minActiveMs).toBe(5000)
+    expect(result.current.filters.layer.baseLayer).toBe(2)
+    expect(patchSpy).toHaveBeenCalledExactlyOnceWith('uid-a', {
+      analyze: { filters: expect.objectContaining({ wpm: expect.objectContaining({ minActiveMs: 5000 }) }) },
+    })
+  })
+
   it('starts ready when uid is null and never hits IPC', () => {
     const { result } = renderHook(() => useAnalyzeFilters(null))
     expect(result.current.ready).toBe(true)

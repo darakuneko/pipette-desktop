@@ -524,6 +524,7 @@ describe.each(BACKENDS)('$name', (backend) => {
           _rev: 1 as const, keyboardLayout: 'german', autoAdvance: false,
           layerNames: ['Base', 'Nav'], typingTestResults: [OLD],
           typingTestComparisonBaselines: { 'words|30': BASELINE },
+          viewMatrix: { '0,0': { row: 3, col: 3 } },
         }
 
         /** Connects a keyboard whose first `failures` reads fail. */
@@ -584,6 +585,62 @@ describe.each(BACKENDS)('$name', (backend) => {
 
           await act(async () => { result.current.setAutoAdvance(true) })
           expect(sent()).toEqual([expect.objectContaining({ autoAdvance: true, typingTestResults: [NEW, OLD] })])
+        })
+
+        // Taking an entry back and Reset both leave no entry to send.
+        it('keeps the stored view matrix when the one change made is taken back', async () => {
+          const { result } = await connectUnread(2)
+          await act(async () => { result.current.setViewMatrix({ '1,1': { row: 2, col: 1 } }) })
+          await act(async () => { result.current.setViewMatrix(undefined) })
+
+          // Nothing is left to save, and what is stored shows.
+          expect(sent()).toEqual([])
+          expect(result.current.viewMatrix).toEqual(STORED.viewMatrix)
+        })
+
+        it('clears the stored view matrix on Reset, keeping entries made after it', async () => {
+          const { result } = await connectUnread(3)
+          await act(async () => { result.current.setViewMatrix(undefined, true) })
+          await act(async () => { result.current.setViewMatrix({ '1,1': { row: 2, col: 1 } }) })
+          expect(sent()).toEqual([])
+          await act(async () => { result.current.setAutoAdvance(true) })
+
+          expect(sent()).toEqual([expect.objectContaining({ viewMatrix: { '1,1': { row: 2, col: 1 } } })])
+        })
+
+        it('takes the changes still waiting when the keyboard is connected again', async () => {
+          const { result } = await connectUnread(2)
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+          await act(async () => { await result.current.applyDevicePrefs('0xAABB') })
+
+          expect(sent()).toEqual([expect.objectContaining({ typingTestResults: [NEW, OLD] })])
+          expect(result.current.typingTestResults).toEqual([NEW, OLD])
+        })
+
+        it('keeps the changes waiting over a connect whose read fails too', async () => {
+          const { result } = await connectUnread(3)
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+          await act(async () => { await result.current.applyDevicePrefs('0xAABB') })
+          expect(sent()).toEqual([])
+          expect(result.current.typingTestResults).toEqual([NEW])
+          await act(async () => { await result.current.applyDevicePrefs('0xAABB') })
+
+          expect(sent()).toEqual([expect.objectContaining({ typingTestResults: [NEW, OLD] })])
+        })
+
+        it('saves to its keyboard a read that ends after another one is shown', async () => {
+          const { result } = await connectUnread(1)
+          let release!: () => void
+          mockPipetteSettingsGet.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(STORED as never) }))
+          await act(async () => { result.current.addTypingTestResult(NEW) })
+          mockPipetteSettingsGet.mockResolvedValueOnce(null)
+          await act(async () => { await result.current.applyDevicePrefs('0xOTHER') })
+          await act(async () => { release() })
+
+          const calls = mockPipetteSettingsPatch.mock.calls
+          expect(calls.map(([uid]) => uid)).toEqual(['0xAABB'])
+          expect(calls[0][1].typingTestResults).toEqual([NEW, OLD])
+          expect(result.current.typingTestResults).toEqual([])
         })
 
         it('saves the changes on top when a sync merge brings the file', async () => {

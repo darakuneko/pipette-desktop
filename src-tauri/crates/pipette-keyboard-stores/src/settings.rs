@@ -14,7 +14,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use pipette_entry_store::{expire_copies, is_safe_path_segment, set_aside_invalid_index};
+use pipette_entry_store::{
+    IndexFileError, expire_copies, is_safe_path_segment, read_index_file, set_aside_invalid_index,
+};
 use pipette_js_json::{Object, Value};
 use sha2::{Digest, Sha256};
 
@@ -111,7 +113,11 @@ pub fn write_pipette_settings(
             return Ok(SettingsWrite::Conflict);
         }
         fs::create_dir_all(&dir)?;
-        set_aside_invalid_index(&path, |_| true)?;
+        // `JSON.parse` reads any depth, so a file nested too deeply to check
+        // here is written over as a settings object is.
+        if !matches!(read_index_file(&path, |_| true), Err(IndexFileError::TooDeep)) {
+            set_aside_invalid_index(&path, |_| true)?;
+        }
         expire_copies(&dir);
         pipette_fs::write_file_atomic(&path, content.as_bytes())?;
         ctx.notify(&settings_sync_unit(uid));

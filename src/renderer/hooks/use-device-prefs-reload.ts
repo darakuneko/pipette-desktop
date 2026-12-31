@@ -63,10 +63,10 @@ interface Args {
   patchTrackerRef: React.RefObject<PatchTracker>
   validate: (raw: PipetteSettings | null) => ValidatedPrefs | null
   applyValidated: (resolved: ValidatedPrefs, options?: ApplyValidatedOptions) => (keyof ValidatedPrefs)[]
-  unreadRef: React.RefObject<UnreadSettings | null>
+  unreadRef: React.RefObject<Map<string, UnreadSettings>>
   /** Given the reload, for a save that has to read the file first. */
   readAgainRef: React.RefObject<() => void>
-  savePrefs: (partial: PipetteSettingsPatch) => void
+  writePrefs: (uid: string, partial: PipetteSettingsPatch) => void
 }
 
 interface ReloadState {
@@ -80,10 +80,12 @@ interface ReloadState {
   afterHold: boolean
 }
 
-/** The patch that puts `changes`, made without knowing the stored settings,
- *  on top of them: a list or a map adds to the stored one, any other value
- *  replaces it. */
-function onStored(stored: ValidatedPrefs, changes: PipetteSettingsPatch): PipetteSettingsPatch {
+/** The patch that puts the changes of `unread`, made without knowing the
+ *  stored settings, on top of them: a list or a map adds to the stored one,
+ *  any other value replaces it. Without stored settings, the changes as they
+ *  are. */
+function onStored(stored: ValidatedPrefs | null, { changes, matrixReset }: UnreadSettings): PipetteSettingsPatch {
+  if (!stored) return changes
   const { typingTestResults: results, typingTestComparisonBaselines: baselines, layerNames: names, viewMatrix } = changes
   const patch = { ...changes }
   if (results) {
@@ -95,12 +97,30 @@ function onStored(stored: ValidatedPrefs, changes: PipetteSettingsPatch): Pipett
     const length = Math.max(names.length, stored.layerNames.length)
     patch.layerNames = Array.from({ length }, (_, i) => names[i] || (stored.layerNames[i] ?? ''))
   }
-  if (viewMatrix) patch.viewMatrix = { ...stored.viewMatrix, ...viewMatrix }
+  // Reset replaces the stored entries. Without it, no entry left means that
+  // the ones made were taken back.
+  if (!matrixReset) {
+    if (viewMatrix) patch.viewMatrix = { ...stored.viewMatrix, ...viewMatrix }
+    else delete patch.viewMatrix
+  }
   return patch
 }
 
+/** Takes what waits for `uid`, now that its settings are read, as the patch
+ *  to save; empty without any. */
+export function takeWaiting(
+  waiting: Map<string, UnreadSettings>,
+  uid: string,
+  stored: ValidatedPrefs | null,
+): PipetteSettingsPatch {
+  const unread = waiting.get(uid)
+  if (!unread) return {}
+  waiting.delete(uid)
+  return onStored(stored, unread)
+}
+
 /** `stored` as it reads once `patch` is saved (`null` removes a field). */
-function patched(stored: ValidatedPrefs, patch: PipetteSettingsPatch): ValidatedPrefs {
+export function patched(stored: ValidatedPrefs, patch: PipetteSettingsPatch): ValidatedPrefs {
   const changed = Object.entries(patch).map(([name, value]) => [name, value ?? undefined])
   return { ...stored, ...Object.fromEntries(changed) } as ValidatedPrefs
 }
@@ -114,7 +134,7 @@ function wake(state: ReloadState, currentUid: string, reload: () => void): void 
 }
 
 export function useDevicePrefsReload({
-  uidRef, applySeqRef, appliedUid, patchTrackerRef, validate, applyValidated, unreadRef, readAgainRef, savePrefs,
+  uidRef, applySeqRef, appliedUid, patchTrackerRef, validate, applyValidated, unreadRef, readAgainRef, writePrefs,
 }: Args) {
   const validateRef = useLatestRef(validate)
   const appliedUidRef = useLatestRef(appliedUid)
@@ -146,26 +166,23 @@ export function useDevicePrefsReload({
     void (async () => {
       try {
         const raw = await window.vialAPI.pipetteSettingsGet(uid)
-        // Another keyboard (or a fresh connect) took over: drop the result.
-        // A notification for the new keyboard that arrived meanwhile stays
-        // pending and waits for its connect-time read to be applied.
-        if (uidRef.current !== uid || applySeqRef.current !== seq) return
-        if (patchTrackerRef.current.generation !== generation) {
+        // Another keyboard took over: nothing of the result is shown, but
+        // what waits for this one is still saved to it. A notification for
+        // the new keyboard that arrived meanwhile stays pending and waits
+        // for its connect-time read to be applied.
+        const shown = uidRef.current === uid
+        // A newer connect of this keyboard reads for itself.
+        if (shown && applySeqRef.current !== seq) return
+        if (shown && patchTrackerRef.current.generation !== generation) {
           state.pendingUid = uid
           return
         }
         const prefs = validateRef.current(raw)
-        const unread = unreadRef.current
-        if (unread?.uid !== uid) {
-          if (prefs) apply(prefs)
-          return
-        }
         // The stored values show, the changes made meanwhile stay on top
         // of them and are saved now.
-        unreadRef.current = null
-        const changes = prefs ? onStored(prefs, unread.changes) : unread.changes
-        if (prefs) apply(patched(prefs, changes))
-        if (Object.keys(changes).length > 0) savePrefs(changes)
+        const changes = takeWaiting(unreadRef.current, uid, prefs)
+        if (shown && prefs) apply(patched(prefs, changes))
+        if (Object.keys(changes).length > 0) writePrefs(uid, changes)
       } catch {
         // IPC failure — keep what is shown
       } finally {
@@ -173,7 +190,7 @@ export function useDevicePrefsReload({
         wake(state, uidRef.current, reload)
       }
     })()
-  }, [apply, savePrefs])
+  }, [apply, writePrefs])
 
   readAgainRef.current = reload
 
