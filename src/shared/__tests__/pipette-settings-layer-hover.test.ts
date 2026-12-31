@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // The layer hover preview's timing fields: the file rules only check their
-// type (a value out of range must not drop the whole file), and the clamps
-// the renderer applies on read and on save.
+// type (a value out of range is read as it is), and the clamps the renderer
+// applies on read and on save.
 
 import { describe, it, expect } from 'vitest'
-import { isValidPrefs, normalizePipetteSettings } from '../pipette-settings-normalize'
+import { isValidPatch, normalizePipetteSettings } from '../pipette-settings-normalize'
 import { clampMs, LAYER_HOVER_PREVIEW_DELAY_MS, LAYER_HOVER_AUTO_SWITCH_MS } from '../types/pipette-settings'
 
 const clampDelay = (raw: unknown): number => clampMs(raw, LAYER_HOVER_PREVIEW_DELAY_MS)
@@ -32,12 +32,13 @@ describe('pipette settings — layer hover timing fields', () => {
     ['layerHoverPreviewDelayMs', '300'],
     ['layerHoverAutoSwitch', 'yes'],
     ['layerHoverAutoSwitchMs', true],
-  ])('rejects %s of the wrong type', (field, value) => {
-    expect(isValidPrefs({ ...BASE, [field]: value })).toBe(false)
+  ])('reads %s of the wrong type as absent and refuses it in a patch', (field, value) => {
+    expect(normalizePipetteSettings({ ...BASE, [field]: value })).toMatchObject({ ...BASE, [field]: undefined })
+    expect(isValidPatch({ [field]: value })).toBe(false)
   })
 
   it('accepts null as an absent value', () => {
-    expect(isValidPrefs({ ...BASE, layerHoverPreviewDelayMs: null, layerHoverAutoSwitch: null, layerHoverAutoSwitchMs: null })).toBe(true)
+    expect(isValidPatch({ layerHoverPreviewDelayMs: null, layerHoverAutoSwitch: null, layerHoverAutoSwitchMs: null })).toBe(true)
   })
 })
 

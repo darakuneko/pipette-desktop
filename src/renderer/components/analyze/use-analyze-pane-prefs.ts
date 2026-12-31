@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { keepIfSame, useKeyboardSettingsReader } from '../../hooks/use-keyboard-settings-reader'
 import type { FingerType } from '../../../shared/kle/kle-ergonomics'
 import type { TypingTestResult } from '../../../shared/types/pipette-settings'
-import { isValidTypingTestResult, sanitizeTypingTestResult } from '../../typing-test/typing-test-result-sanitize'
+import { isValidTypingTestResult } from '../../../shared/types/pipette-settings'
+import { sanitizeTypingTestResult } from '../../typing-test/typing-test-result-sanitize'
 
 export interface UseAnalyzePanePrefsReturn {
   fingerAssignments: Record<string, FingerType>

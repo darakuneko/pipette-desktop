@@ -6,12 +6,20 @@
 // patches of one keyboard run one at a time from read to write.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
 import { DEFAULT_APP_CONFIG } from '../../shared/types/app-config'
+import type { TypingTestResult } from '../../shared/types/pipette-settings'
+import { validateIpcPrefs, type ValidatedPrefs } from '../../renderer/hooks/device-prefs-validate'
+import { useAnalyzeFilters } from '../../renderer/hooks/useAnalyzeFilters'
+import type { RomajiDetailSettings, TypingTestConfig } from '../../renderer/typing-test/types'
+import { sanitizeTypingTestResult } from '../../renderer/typing-test/typing-test-result-sanitize'
+import { TYPING_TEST_CONFIG_FIELDS } from '../../shared/typing-test-config-rules'
 import { appConfigApi } from '../api/app-config'
 import { MAX_PATCH_ATTEMPTS, settingsApi } from '../api/settings'
 
 afterEach(() => {
+  cleanup()
   clearMocks()
   vi.restoreAllMocks()
   vi.useRealTimers()
@@ -73,7 +81,7 @@ describe('pipetteSettingsPatch', () => {
     atFixedTime()
     const { files, log } = storeBackend({ '0xA': '{"_rev":1,"keyboardLayout":"german","autoAdvance":true,"layerNames":[],"extra":1}' })
     await settingsApi.pipetteSettingsPatch('0xA', { autoAdvance: false, keymapScale: 1.5 })
-    expect(files['0xA']).toBe(`{"_rev":1,"keyboardLayout":"german","autoAdvance":false,"keymapScale":1.5,"layerNames":[],"_updatedAt":"${T}"}`)
+    expect(files['0xA']).toBe(`{"_rev":1,"keyboardLayout":"german","autoAdvance":false,"keymapScale":1.5,"layerNames":[],"extra":1,"_updatedAt":"${T}"}`)
     expect(log).toEqual(['pipette_settings_read 0xA', 'pipette_settings_write 0xA'])
   })
 
@@ -249,10 +257,16 @@ describe('pipetteSettingsPatch', () => {
 
 describe('pipetteSettingsGet', () => {
   it('reads the settings through the content rules', async () => {
-    storeBackend({ '0xA': '{"keyboardLayout":"german","autoAdvance":false,"unknown":1}', '0xB': '{"keyboardLayout":5}', '0xC': 'not json' })
+    const { log } = storeBackend(
+      { '0xA': '{"keyboardLayout":"german","autoAdvance":false,"unknown":1}', '0xB': '{"keyboardLayout":5}', '0xC': 'not json', '0xE': '[1]' },
+      { ...DEFAULT_APP_CONFIG, defaultKeyboardLayout: 'dvorak', defaultAutoAdvance: false },
+    )
     await expect(settingsApi.pipetteSettingsGet('0xA')).resolves.toMatchObject({ _rev: 1, keyboardLayout: 'german', autoAdvance: false, layerNames: [] })
     expect(await settingsApi.pipetteSettingsGet('0xA')).not.toHaveProperty('unknown')
-    await expect(settingsApi.pipetteSettingsGet('0xB')).resolves.toBeNull()
+    expect(log).not.toContain('app_config_get_all')
+    await expect(settingsApi.pipetteSettingsGet('0xB')).resolves.toMatchObject({ keyboardLayout: 'dvorak', autoAdvance: false })
+    expect(log).toContain('app_config_get_all')
+    await expect(settingsApi.pipetteSettingsGet('0xE')).resolves.toBeNull()
     await expect(settingsApi.pipetteSettingsGet('0xC')).resolves.toBeNull()
     await expect(settingsApi.pipetteSettingsGet('0xD')).resolves.toBeNull()
   })
@@ -276,19 +290,20 @@ describe('pipetteSettingsEnsureDir', () => {
 })
 
 describe('pipetteSettingsListAllTypingResults', () => {
-  it('pools the typing test results of every valid file with its keyboard name', async () => {
+  it('pools the typing test results of every settings file with its keyboard name', async () => {
     const result = (wpm: number) => ({ date: '2026-01-01T00:00:00.000Z', wpm, accuracy: 90, wordCount: 10, correctChars: 50, incorrectChars: 1, durationSeconds: 15 })
     mockIPC((cmd) => {
       if (cmd !== 'pipette_settings_read_all') throw new Error(cmd)
       return [
         { uid: 'a', name: 'Board A', content: JSON.stringify({ keyboardLayout: 'q', autoAdvance: true, typingTestResults: [result(1), result(2)] }) },
         { uid: 'b', name: 'b', content: JSON.stringify({ keyboardLayout: 'q', autoAdvance: true }) },
-        { uid: 'c', name: 'Board C', content: JSON.stringify({ keyboardLayout: 5, typingTestResults: [result(3)] }) },
+        { uid: 'c', name: 'Board C', content: JSON.stringify({ keyboardLayout: 5, typingTestResults: [result(3), { date: 'x' }] }) },
         { uid: 'd', name: 'Board D', content: JSON.stringify({ keyboardLayout: 'q', autoAdvance: true, typingTestResults: [result(4)] }) },
+        { uid: 'e', name: 'Board E', content: '[]' },
       ]
     })
     const pooled = await settingsApi.pipetteSettingsListAllTypingResults()
-    expect(pooled.map((r) => [r.wpm, r.keyboardName])).toEqual([[1, 'Board A'], [2, 'Board A'], [4, 'Board D']])
+    expect(pooled.map((r) => [r.wpm, r.keyboardName])).toEqual([[1, 'Board A'], [2, 'Board A'], [3, 'Board C'], [4, 'Board D']])
   })
 
   it('names a keyboard known only by its uid after the product the typing analytics recorded', async () => {
@@ -332,5 +347,139 @@ describe('pipetteSettingsListAllTypingResults', () => {
     })
     const pooled = await settingsApi.pipetteSettingsListAllTypingResults()
     expect(pooled.map((r) => r.keyboardName)).toEqual(['b'])
+  })
+})
+
+describe('a settings file with values a read cannot use', () => {
+  const LAYERS = ['Base', 'Fn', 'Num', 'Sym']
+  const newerFile = JSON.stringify({
+    _rev: 1,
+    keyboardLayout: 'jis',
+    autoAdvance: true,
+    layerNames: LAYERS,
+    analyze: { goalDays: 3, filters: { heatmap: { normalization: 'zScore' } } },
+  })
+  const stored = (files: Record<string, string>): Record<string, unknown> =>
+    JSON.parse(files['0xA']) as Record<string, unknown>
+
+  it('reads every other field and keeps the whole file through an unrelated patch', async () => {
+    atFixedTime()
+    const { files } = storeBackend({ '0xA': newerFile })
+    await expect(settingsApi.pipetteSettingsGet('0xA')).resolves.toMatchObject({
+      keyboardLayout: 'jis', layerNames: LAYERS, analyze: { goalDays: 3 },
+    })
+    await expect(settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, quickSelect: true })).resolves.toEqual({ success: true })
+    expect(stored(files)).toEqual({ ...JSON.parse(newerFile), quickSelect: true, _updatedAt: T })
+  })
+
+  it('keeps it through an edit of another filter, and replaces it on an edit of its own', async () => {
+    const { files, written } = storeBackend({ '0xA': newerFile })
+    Object.defineProperty(window, 'vialAPI', { value: settingsApi, writable: true, configurable: true })
+    const heatmap = (): unknown => (stored(files).analyze as { filters: { heatmap: unknown } }).filters.heatmap
+    const { result } = renderHook(() => useAnalyzeFilters('0xA'))
+    await waitFor(() => expect(result.current.ready).toBe(true))
+    expect(result.current.filters.heatmap.normalization).toBe('absolute')
+
+    act(() => result.current.setWpm({ viewMode: 'timeOfDay' }))
+    await waitFor(() => expect(written['0xA']).toHaveLength(1))
+    expect(heatmap()).toMatchObject({ normalization: 'zScore' })
+
+    act(() => result.current.setHeatmap({ normalization: 'perHour' }))
+    await waitFor(() => expect(written['0xA']).toHaveLength(2))
+    expect(heatmap()).toMatchObject({ normalization: 'perHour' })
+    expect(stored(files)).toMatchObject({ layerNames: LAYERS, analyze: { goalDays: 3 } })
+  })
+
+  it('keeps what the typing test results hold while the renderer rewrites them', async () => {
+    const result = (day: number, extra: Record<string, unknown> = {}): TypingTestResult & Record<string, unknown> => ({
+      date: `2026-01-0${day}T00:00:00.000Z`, wpm: day, accuracy: 90, wordCount: 10,
+      correctChars: 50, incorrectChars: 1, durationSeconds: 15, ...extra,
+    })
+    const kept = result(1, { name: 'first', mistakes: 'many', newMetric: 3, weakSpotTrainingMode: true })
+    const odd = { date: 5 }
+    const { files } = storeBackend({
+      '0xA': JSON.stringify({ keyboardLayout: 'q', autoAdvance: true, typingTestResults: [kept, odd, result(2)] }),
+    })
+    const shown = async (): Promise<TypingTestResult[]> =>
+      ((await settingsApi.pipetteSettingsGet('0xA'))?.typingTestResults ?? []).map(sanitizeTypingTestResult)
+    const save = async (next: TypingTestResult[]): Promise<unknown[]> => {
+      await expect(settingsApi.pipetteSettingsPatch('0xA', { typingTestResults: next })).resolves.toEqual({ success: true })
+      return stored(files).typingTestResults as unknown[]
+    }
+    expect((await shown()).map((r) => r.wpm)).toEqual([1, 2])
+
+    await expect(save([result(3), ...await shown()])).resolves.toEqual([result(3), odd, kept, result(2)])
+
+    const renamed = (await shown()).map((r) => (r.wpm === 1 ? { ...r, name: undefined } : r))
+    const { name: _name, ...unnamed } = kept
+    await expect(save(renamed)).resolves.toEqual([result(3), odd, unnamed, result(2)])
+
+    await expect(save((await shown()).filter((r) => r.wpm !== 1))).resolves.toEqual([result(3), odd, result(2)])
+    await expect(save([])).resolves.toEqual([odd])
+  })
+
+  it('keeps what a typing test config holds while the user edits it', async () => {
+    const config = {
+      mode: 'words', wordCount: 30, punctuation: false, numbers: false, newerOption: 5, romajiInput: 'auto',
+      romaji: { caseStyle: 'future', guideStyles: ['kunrei', 'newStyle'], guideWordCount: 2, newer: 1 },
+      weakSpot: { missThreshold: 7, biasRatio: 0.6, newerKnob: 2 },
+    }
+    const { files } = storeBackend({ '0xA': JSON.stringify({ keyboardLayout: 'q', autoAdvance: true, typingTestConfig: config }) })
+    const shown = async (): Promise<Extract<TypingTestConfig, { mode: 'words' }>> => {
+      const prefs = validateIpcPrefs(await settingsApi.pipetteSettingsGet('0xA'), 'q', true, true, 'ansi', 'split', false) as ValidatedPrefs
+      return prefs.typingTestConfig as Extract<TypingTestConfig, { mode: 'words' }>
+    }
+    const save = async (next: TypingTestConfig): Promise<unknown> => {
+      await expect(settingsApi.pipetteSettingsPatch('0xA', { typingTestConfig: next as Record<string, unknown> })).resolves.toEqual({ success: true })
+      return stored(files).typingTestConfig
+    }
+    expect(await shown()).toEqual({
+      mode: 'words', wordCount: 30, punctuation: false, numbers: false,
+      romaji: { guideStyles: ['kunrei'], guideLineCount: 2 }, weakSpot: { biasRatio: 0.6 },
+    })
+
+    // Only the older name of the guide setting changes besides the edit.
+    const { guideWordCount: _old, ...romaji } = config.romaji
+    const edited = { ...config, numbers: true, romaji: { ...romaji, guideLineCount: 2 } }
+    await expect(save({ ...await shown(), numbers: true })).resolves.toEqual(edited)
+
+    // The modals leave a key at its default out.
+    const { romaji: _romaji, weakSpot: _weakSpot, ...cleared } = await shown()
+    await expect(save(cleared)).resolves.toEqual({
+      ...edited,
+      romaji: { caseStyle: 'future', guideStyles: ['newStyle'], newer: 1 },
+      weakSpot: { missThreshold: 7, newerKnob: 2 },
+    })
+    await expect(save({ ...cleared, romaji: { caseStyle: 'upper' } })).resolves.toMatchObject({
+      romaji: { caseStyle: 'upper', guideStyles: ['newStyle'], newer: 1 },
+    })
+  })
+
+  it('knows every key of a typing test config', () => {
+    // A key missing here would stay in the file after the user cleared it;
+    // the types make that a compile error.
+    type KeysOf<T> = T extends unknown ? keyof T : never
+    const known = TYPING_TEST_CONFIG_FIELDS satisfies Record<KeysOf<TypingTestConfig>, unknown>
+    expect(known.romaji.fields satisfies Record<keyof RomajiDetailSettings, unknown>).toHaveProperty('caseStyle')
+  })
+
+  it('fills a missing required field from the app config and keeps an invalid one', async () => {
+    atFixedTime()
+    const config = { ...DEFAULT_APP_CONFIG, defaultKeyboardLayout: 'colemak', defaultAutoAdvance: false }
+    const { files } = storeBackend({ '0xA': '{}', '0xB': '{"keyboardLayout":5}', '0xC': '[1]' }, config)
+    for (const uid of ['0xA', '0xB', '0xC']) await settingsApi.pipetteSettingsPatch(uid, { quickSelect: true })
+    expect(files['0xA']).toBe(`{"_rev":1,"keyboardLayout":"colemak","autoAdvance":false,"quickSelect":true,"layerNames":[],"_updatedAt":"${T}"}`)
+    expect(files['0xB']).toBe(`{"_rev":1,"keyboardLayout":5,"autoAdvance":false,"quickSelect":true,"layerNames":[],"_updatedAt":"${T}"}`)
+    expect(files['0xC']).toBe(`{"_rev":1,"keyboardLayout":"colemak","autoAdvance":false,"layerNames":[],"quickSelect":true,"_updatedAt":"${T}"}`)
+  })
+
+  it.each<[string, Parameters<typeof settingsApi.pipetteSettingsPatch>[1]]>([
+    ['a null required field', { autoAdvance: null }],
+    ['an odd filter', { analyze: { filters: { heatmap: { normalization: 'zScore' as 'absolute' } } } }],
+    ['an odd result', { typingTestResults: [{ date: 'x' } as TypingTestResult] }],
+  ])('writes nothing for a patch with %s', async (_name, patch) => {
+    const { files } = storeBackend({ '0xA': newerFile })
+    await expect(settingsApi.pipetteSettingsPatch('0xA', patch)).resolves.toEqual({ success: false, error: 'Error: Invalid prefs' })
+    expect(files['0xA']).toBe(newerFile)
   })
 })

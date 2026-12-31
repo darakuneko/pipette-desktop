@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Per-keyboard Analyze-tab filter settings (persisted via PipetteSettings).
-// Literal unions live here so both the main-process validator and the
+// Literal unions live here so both the settings file rules and the
 // renderer hook can depend on a single source of truth without the
 // shared -> renderer direction the codebase forbids.
+
+import { accepts, field, section, type Rule } from '../settings-rules'
 
 /** Static "all-hash" options. Dynamic per-hash selections live under
  * `HashDeviceScope` — the select UI mixes both. Keep this export name
@@ -424,12 +426,7 @@ export function normalizeAppScopes(value: unknown): string[] {
   return out
 }
 
-/** Shared primitive guards. Exported so the main-process store
- * validator can reuse them instead of re-defining its own copy. */
-export function includesAs<T extends string>(arr: readonly T[], v: unknown): v is T {
-  return typeof v === 'string' && (arr as readonly string[]).includes(v)
-}
-
+/** Shared primitive guards, also used by the settings file rules. */
 export function isNonNegativeInt(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v >= 0
 }
@@ -438,123 +435,18 @@ export function isPositiveInt(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v >= 1
 }
 
-function isGranularity(v: unknown): v is GranularityChoice {
-  if (v === 'auto') return true
-  return isPositiveInt(v)
-}
+const oneOf = <T extends string | number>(options: readonly T[]): Rule =>
+  field((v) => (options as readonly unknown[]).includes(v))
+const isString = (v: unknown): boolean => typeof v === 'string'
+const textArray = field((v) => Array.isArray(v) && v.every(isString))
 
 function isLayerArray(v: unknown): v is number[] {
-  if (!Array.isArray(v)) return false
-  return v.every((n) => isNonNegativeInt(n))
-}
-
-function isLayerGroups(v: unknown): v is number[][] {
-  if (!Array.isArray(v)) return false
-  return v.every(isLayerArray)
-}
-
-function isValidHeatmapFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.selectedLayers !== undefined && !isLayerArray(o.selectedLayers)) return false
-  if (o.groups !== undefined && !isLayerGroups(o.groups)) return false
-  if (o.frequentUsedN !== undefined && !isPositiveInt(o.frequentUsedN)) return false
-  if (o.aggregateMode !== undefined && !includesAs(AGGREGATE_MODES, o.aggregateMode)) return false
-  if (o.normalization !== undefined && !includesAs(HEATMAP_NORMALIZATIONS, o.normalization)) return false
-  if (o.keyGroupFilter !== undefined && !includesAs(KEY_GROUPS, o.keyGroupFilter)) return false
-  if (o.mode !== undefined && !includesAs(HEATMAP_MODES, o.mode)) return false
-  return true
-}
-
-function isValidWpmFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.viewMode !== undefined && !includesAs(WPM_VIEW_MODES, o.viewMode)) return false
-  if (o.minActiveMs !== undefined && !isPositiveInt(o.minActiveMs)) return false
-  if (o.granularity !== undefined && !isGranularity(o.granularity)) return false
-  return true
-}
-
-function isValidIntervalFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.unit !== undefined && !includesAs(INTERVAL_UNITS, o.unit)) return false
-  if (o.viewMode !== undefined && !includesAs(INTERVAL_VIEW_MODES, o.viewMode)) return false
-  if (o.distributionSection !== undefined && !includesAs(DISTRIBUTION_SECTIONS, o.distributionSection)) return false
-  return true
-}
-
-function isValidActivityCalendarFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.normalization !== undefined && !includesAs(ACTIVITY_CALENDAR_NORMALIZATIONS, o.normalization)) return false
-  if (o.monthsToShow !== undefined && !(ACTIVITY_CALENDAR_MONTHS_TO_SHOW as readonly number[]).includes(o.monthsToShow as number)) return false
-  // `YYYY-MM`. Strict shape so future date arithmetic can't blow up on
-  // a stray free-form string. Year/month plausibility is left to the
-  // UI clamp (no future months) — the validator just gates the parse.
-  if (o.endMonthIso !== undefined && (typeof o.endMonthIso !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(o.endMonthIso))) return false
-  return true
-}
-
-function isValidActivityFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.metric !== undefined && !includesAs(ACTIVITY_METRICS, o.metric)) return false
-  if (o.view !== undefined && !includesAs(ACTIVITY_VIEWS, o.view)) return false
-  if (!isValidActivityCalendarFilters(o.calendar)) return false
-  return true
-}
-
-function isValidLayerFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.viewMode !== undefined && !includesAs(LAYER_VIEW_MODES, o.viewMode)) return false
-  if (o.baseLayer !== undefined && !isNonNegativeInt(o.baseLayer)) return false
-  return true
-}
-
-function isValidErgonomicsFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.viewMode !== undefined && !includesAs(ERGONOMICS_VIEW_MODES, o.viewMode)) return false
-  if (o.period !== undefined && !includesAs(ERGONOMICS_LEARNING_PERIODS, o.period)) return false
-  if (o.minSampleKeystrokes !== undefined && !isNonNegativeInt(o.minSampleKeystrokes)) return false
-  return true
-}
-
-function isValidBigramFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.topLimit !== undefined && !isPositiveInt(o.topLimit)) return false
-  if (o.slowLimit !== undefined && !isPositiveInt(o.slowLimit)) return false
-  if (o.fingerLimit !== undefined && !isPositiveInt(o.fingerLimit)) return false
-  if (o.pairIntervalThresholdMs !== undefined && !isNonNegativeInt(o.pairIntervalThresholdMs)) return false
-  if (o.gram !== undefined && o.gram !== 2 && o.gram !== 3) return false
-  return true
-}
-
-function isValidLayoutComparisonFilters(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.sourceLayoutId !== undefined && typeof o.sourceLayoutId !== 'string') return false
-  if (o.targetLayoutId !== undefined && o.targetLayoutId !== null && typeof o.targetLayoutId !== 'string') return false
-  return true
+  return Array.isArray(v) && v.every(isNonNegativeInt)
 }
 
 /** Validates the persisted multi-select shape. Anything that survives
  * here is already in the form `normalizeDeviceScopes` would produce —
- * reject malformed data outright instead of silently reshaping it so
- * a downstream consumer can't accidentally rely on the old single-
- * scope shape. */
+ * malformed data is invalid rather than silently reshaped. */
 function isValidDeviceScopesArray(value: unknown): boolean {
   if (!Array.isArray(value)) return false
   if (value.length === 0 || value.length > MAX_DEVICE_SCOPES) return false
@@ -578,40 +470,68 @@ function isValidDeviceScopesArray(value: unknown): boolean {
   return true
 }
 
-export function isValidAnalyzeFilterSettings(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const o = value as Record<string, unknown>
-  if (o.deviceScopes !== undefined && !isValidDeviceScopesArray(o.deviceScopes)) return false
-  // appScopes: string[] | undefined — anything else (number, object,
-  // string, null) rejects the whole settings object so a malformed
-  // write can't leak through. Empty arrays validate as "no filter";
-  // entries that aren't strings are caught here and the normalizer
+/** The rules of a pane's persisted filters (`AnalyzeFilterSettings`). */
+export const ANALYZE_FILTER_RULES: Rule = section({
+  deviceScopes: field(isValidDeviceScopesArray),
+  // Entries that are not strings invalidate the list; the normalizer
   // additionally trims / dedups on read.
-  if (o.appScopes !== undefined) {
-    if (!Array.isArray(o.appScopes)) return false
-    if (!o.appScopes.every((v) => typeof v === 'string')) return false
-  }
-  if (o.typingTestScopes !== undefined) {
-    if (!Array.isArray(o.typingTestScopes)) return false
-    if (!o.typingTestScopes.every((v) => typeof v === 'string')) return false
-  }
-  if (o.runIdScopes !== undefined) {
-    if (!Array.isArray(o.runIdScopes)) return false
-    if (!o.runIdScopes.every((v) => typeof v === 'string')) return false
-  }
-  if (o.filterDimension !== undefined
-    && o.filterDimension !== 'app'
-    && o.filterDimension !== 'typingTest') {
-    return false
-  }
-  if (!isValidHeatmapFilters(o.heatmap)) return false
-  if (!isValidWpmFilters(o.wpm)) return false
-  if (!isValidIntervalFilters(o.interval)) return false
-  if (!isValidActivityFilters(o.activity)) return false
-  if (!isValidLayerFilters(o.layer)) return false
-  if (!isValidErgonomicsFilters(o.ergonomics)) return false
-  if (!isValidBigramFilters(o.bigrams)) return false
-  if (!isValidLayoutComparisonFilters(o.layoutComparison)) return false
-  return true
+  appScopes: textArray,
+  typingTestScopes: textArray,
+  runIdScopes: textArray,
+  filterDimension: oneOf(FILTER_DIMENSIONS),
+  heatmap: section({
+    selectedLayers: field(isLayerArray),
+    groups: field((v) => Array.isArray(v) && v.every(isLayerArray)),
+    frequentUsedN: field(isPositiveInt),
+    aggregateMode: oneOf(AGGREGATE_MODES),
+    normalization: oneOf(HEATMAP_NORMALIZATIONS),
+    keyGroupFilter: oneOf(KEY_GROUPS),
+    mode: oneOf(HEATMAP_MODES),
+  }),
+  wpm: section({
+    viewMode: oneOf(WPM_VIEW_MODES),
+    minActiveMs: field(isPositiveInt),
+    granularity: field((v) => v === 'auto' || isPositiveInt(v)),
+  }),
+  interval: section({
+    unit: oneOf(INTERVAL_UNITS),
+    viewMode: oneOf(INTERVAL_VIEW_MODES),
+    distributionSection: oneOf(DISTRIBUTION_SECTIONS),
+  }),
+  activity: section({
+    metric: oneOf(ACTIVITY_METRICS),
+    view: oneOf(ACTIVITY_VIEWS),
+    calendar: section({
+      normalization: oneOf(ACTIVITY_CALENDAR_NORMALIZATIONS),
+      monthsToShow: oneOf(ACTIVITY_CALENDAR_MONTHS_TO_SHOW),
+      // `YYYY-MM`. Strict shape so future date arithmetic can't blow up on
+      // a stray free-form string. Year/month plausibility is left to the
+      // UI clamp (no future months) — the rule just gates the parse.
+      endMonthIso: field((v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)),
+    }),
+  }),
+  layer: section({
+    viewMode: oneOf(LAYER_VIEW_MODES),
+    baseLayer: field(isNonNegativeInt),
+  }),
+  ergonomics: section({
+    viewMode: oneOf(ERGONOMICS_VIEW_MODES),
+    period: oneOf(ERGONOMICS_LEARNING_PERIODS),
+    minSampleKeystrokes: field(isNonNegativeInt),
+  }),
+  bigrams: section({
+    topLimit: field(isPositiveInt),
+    slowLimit: field(isPositiveInt),
+    fingerLimit: field(isPositiveInt),
+    pairIntervalThresholdMs: field(isNonNegativeInt),
+    gram: oneOf([2, 3]),
+  }),
+  layoutComparison: section({
+    sourceLayoutId: field(isString),
+    targetLayoutId: field((v) => v === null || isString(v)),
+  }),
+})
+
+export function isValidAnalyzeFilterSettings(value: unknown): boolean {
+  return accepts(ANALYZE_FILTER_RULES, value)
 }
