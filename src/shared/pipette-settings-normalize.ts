@@ -245,11 +245,14 @@ export function patchedSettings(
   // from what was changed since. It names those fields and the time of the
   // last change, and has no time of its own until the sync merge has put them
   // on Drive's settings (pipette-sync).
-  const named = damaged ? [] : stored && isUnmerged(stored) ? stored._afterDamage.fields : undefined
+  const marker = damaged ? { fields: [] } : stored && isUnmerged(stored) ? stored._afterDamage : undefined
   const now = new Date().toISOString()
   merged.delete(AFTER_DAMAGE)
   merged.delete('_updatedAt')
-  if (named) merged.set(AFTER_DAMAGE, { fields: [...new Set([...named, ...changedNames(patch)])], at: now })
+  if (marker) {
+    // An import has left its time in it (pipette-sync, local_data/import.rs).
+    merged.set(AFTER_DAMAGE, { ...marker, fields: [...new Set([...marker.fields, ...changedNames(patch)])], at: now })
+  }
   else merged.set('_updatedAt', now)
   return Object.fromEntries(merged)
 }

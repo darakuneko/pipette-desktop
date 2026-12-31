@@ -99,8 +99,11 @@ async function patchSettings(uid: string, partial: PipetteSettingsPatch): Promis
       // There is a file, and it holds no settings.
       const damaged = content !== null && stored === null
       const unmerged = damaged || (stored !== null && isUnmerged(stored))
-      // The merge has landed since: the lists are added to what it brought.
-      const change = withoutStored && stored && !unmerged ? addPatchLists(stored, partial) : partial
+      // The merge has landed since: the lists are added to what it brought
+      // that can be read; patchedSettings keeps the entries that cannot.
+      const change = withoutStored && stored && !unmerged
+        ? addPatchLists(normalizePipetteSettings(stored), partial)
+        : partial
       withoutStored ||= unmerged
       const next = patchedSettings(stored, change, defaults, damaged)
       if ((await writeSettingsFile(uid, JSON.stringify(next), etag)) === 'written') {

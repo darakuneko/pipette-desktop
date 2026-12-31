@@ -14,7 +14,7 @@ use pipette_entry_store::{IndexFile, read_index_file, set_aside_invalid_index};
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::StoreContext;
 
-use super::after_damage::{MARKER, merged, settled, time_of, unmerged};
+use super::after_damage::{MARKER, imported_at, merged, settled, time_of, unmerged};
 use super::{MergeEnv, MergeError, prop};
 
 /// What `fs.writeFile` writes for a value that is not a string: an array is
@@ -100,7 +100,14 @@ pub(super) fn merge_settings(
         {
             let now = env.ctx.now_ms();
             let all = match remote_settings {
-                Some(remote) => merged(remote, settings, &named, at, now),
+                Some(remote) => {
+                    let remote_time = time_of(remote.get("_updatedAt"));
+                    if imported_at(settings) > remote_time {
+                        settled(settings.clone(), now.max(remote_time as i64 + 1))
+                    } else {
+                        merged(remote, settings, &named, at, now)
+                    }
+                }
                 None => settled(settings.clone(), now),
             };
             write_settings(&path, all)?;

@@ -36,7 +36,7 @@ use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_stores::StoreContext;
 use pipette_time::date_value_ms;
 
-use crate::merge::{for_others, merge_after_damage, unmerged};
+use crate::merge::{for_others, imported, imported_at, time_of, unmerged};
 
 /// Why an import failed.
 #[derive(Debug, thiserror::Error)]
@@ -363,12 +363,15 @@ fn plan_settings_bundle(dir: &Path, bundle: &Value, now_ms: i64) -> Result<Vec<P
         match pipette_js_json::parse(&lossy(bytes)) {
             Ok(Value::Object(local)) if unmerged(&local).is_some() => {
                 // The file has no time, which must not let any import replace
-                // what was changed since the damage: that is put on it.
+                // what was changed since the damage: that is put on it, and
+                // the file still waits for the merge with Drive's copy.
                 if let Some((named, at)) = unmerged(&local)
                     && let Value::Object(base) = remote
+                    // Not under a newer one imported before.
+                    && imported_at(&local) <= time_of(base.get("_updatedAt"))
                 {
-                    let merged = merge_after_damage(base, &local, &named, at, now_ms);
-                    let content = pipette_js_json::stringify(&Value::Object(merged));
+                    let file = imported(base, &local, &named, at);
+                    let content = pipette_js_json::stringify(&Value::Object(file));
                     writes.push(PlannedWrite::new(path, content, Some(bytes.clone())));
                 }
                 return Ok(writes);

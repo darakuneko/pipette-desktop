@@ -297,6 +297,8 @@ describe('pipetteSettingsPatch over a damaged file', () => {
     const merged = {
       _rev: 1, keyboardLayout: 'german', autoAdvance: false, layerNames: ['Base', 'Nav'],
       typingTestResults: [{ ...RESULT, date: '2026-01-01T00:00:00.000Z' }],
+      // Not readable, and kept as it is.
+      layerHoverPreviewDelayMs: 'soon',
       viewMatrix: { '0,0': { row: 3, col: 3 } },
       analyze: { fingerAssignments: { '0,0': 'left-pinky' } },
       _updatedAt: '2026-10-01T00:00:00.000Z',
@@ -332,6 +334,46 @@ describe('pipetteSettingsPatch over a damaged file', () => {
     expect(stored.typingTestResults.map((r) => r.date)).toEqual([added.date, merged.typingTestResults[0].date])
     expect(stored.viewMatrix).toEqual(merged.viewMatrix)
     expect(stored.analyze.fingerAssignments).toEqual({ '0,0': 'left-pinky', '0,1': 'left-ring' })
+  })
+
+  it('takes a stored list with an entry that cannot be read', async () => {
+    let content = '{"_rev":1,'
+    const good = { ...RESULT, date: '2026-01-01T00:00:00.000Z' }
+    let reads = 0
+    mockIPC((cmd, payload) => {
+      const a = payload as Args
+      if (cmd === 'app_config_get_all') return DEFAULT_APP_CONFIG
+      if (cmd === 'pipette_settings_read') {
+        const read = { content, etag: content }
+        if (++reads === 1) {
+          content = JSON.stringify({
+            _rev: 1, keyboardLayout: 'german', autoAdvance: false, layerNames: [],
+            typingTestResults: [null, good, { date: 5 }], _updatedAt: '2026-10-01T00:00:00.000Z',
+          })
+        }
+        return read
+      }
+      if (a.etag !== content) return 'conflict'
+      content = a.content as string
+      return 'written'
+    })
+    const added = { ...RESULT, date: '2026-02-02T00:00:00.000Z' }
+    await expect(settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, typingTestResults: [added] }))
+      .resolves.toEqual({ success: true })
+
+    const { typingTestResults } = JSON.parse(content) as { typingTestResults: unknown[] }
+    expect(typingTestResults.filter((r) => (r as { date?: unknown } | null)?.date === 5)).toHaveLength(1)
+    expect(typingTestResults).toContainEqual(added)
+    expect(typingTestResults).toContainEqual(good)
+  })
+
+  it('keeps the time of an import in the marker', async () => {
+    const base = '2026-03-01T00:00:00.000Z'
+    const { files } = storeBackend({
+      '0xA': `{"_rev":1,"keyboardLayout":"german","autoAdvance":true,"_afterDamage":{"fields":["layerNames"],"at":"x","base":"${base}"}}`,
+    })
+    await settingsApi.pipetteSettingsPatch('0xA', { _rev: 1, keymapScale: 1.5 })
+    expect(JSON.parse(files['0xA'])).toMatchObject({ _afterDamage: { fields: ['layerNames', 'keymapScale'], base } })
   })
 
   it('marks no new file and no healthy one', async () => {

@@ -10,6 +10,10 @@
 //! taken whole, so the defaults a filter object or the untouched half of the
 //! goal holds go with it.
 //!
+//! An export imported over such a file is put under it in the same way. The
+//! file stays unmerged, with the time of the export as `base` in the marker,
+//! and the merge takes the newer of the export and Drive's copy as the base.
+//!
 //! The marker counts only without `_updatedAt`: a version that does not know
 //! it writes a time and keeps it. It never leaves this computer.
 
@@ -137,7 +141,7 @@ fn put(target: &mut Object, key: &str, name: &str, changed: &Object) {
 }
 
 /// The time of `value` in ms, 0 for a missing, falsy or invalid one.
-pub(super) fn time_of(value: Option<&Value>) -> f64 {
+pub(crate) fn time_of(value: Option<&Value>) -> f64 {
     value.filter(|v| v.is_truthy()).and_then(date_value_ms).unwrap_or(0.0)
 }
 
@@ -150,6 +154,14 @@ pub(crate) fn unmerged(settings: &Object) -> Option<(Vec<Value>, f64)> {
     let Some(Value::Object(marker)) = settings.get(MARKER) else { return None };
     let Some(Value::Array(fields)) = marker.get("fields") else { return None };
     Some((fields.clone(), time_of(marker.get("at"))))
+}
+
+/// The time of the export imported over a file not merged yet, else 0.
+pub(crate) fn imported_at(settings: &Object) -> f64 {
+    match settings.get(MARKER) {
+        Some(Value::Object(marker)) => time_of(marker.get("base")),
+        _ => 0.0,
+    }
 }
 
 /// `file` as the stored settings from `ms` on: without the marker, and with
@@ -165,7 +177,10 @@ pub(super) fn settled(mut file: Object, ms: i64) -> Object {
 /// a file not merged yet with the time of its last change.
 pub(crate) fn for_others(mut settings: Object, now_ms: i64) -> Object {
     match unmerged(&settings) {
-        Some((_, at)) => settled(settings, if at > 0.0 { at as i64 } else { now_ms }),
+        Some((_, at)) => {
+            let at = at.max(imported_at(&settings));
+            settled(settings, if at > 0.0 { at as i64 } else { now_ms })
+        }
         None => {
             settings.remove(MARKER);
             settings
@@ -175,7 +190,30 @@ pub(crate) fn for_others(mut settings: Object, now_ms: i64) -> Object {
 
 /// `base` with the fields `named` of `local`, last changed at `at`, put on it.
 /// The result is newer than `base`, whatever this clock says.
-pub(crate) fn merged(base: Object, local: &Object, named: &[Value], at: f64, now_ms: i64) -> Object {
+pub(super) fn merged(base: Object, local: &Object, named: &[Value], at: f64, now_ms: i64) -> Object {
+    let base_time = time_of(base.get("_updatedAt"));
+    settled(put_on(base, local, named, at), now_ms.max(base_time as i64 + 1))
+}
+
+/// The export `base` with the fields `named` of `local` put on it, not merged
+/// with Drive's copy yet.
+pub(crate) fn imported(base: Object, local: &Object, named: &[Value], at: f64) -> Object {
+    let time = base.get("_updatedAt").cloned();
+    let mut marker = match local.get(MARKER) {
+        Some(Value::Object(marker)) => marker.clone(),
+        _ => Object::new(),
+    };
+    marker.remove("base");
+    if let Some(time) = time {
+        marker.insert("base", time);
+    }
+    let mut file = put_on(base, local, named, at);
+    file.remove("_updatedAt");
+    file.insert(MARKER, Value::Object(marker));
+    file
+}
+
+fn put_on(base: Object, local: &Object, named: &[Value], at: f64) -> Object {
     let base_time = time_of(base.get("_updatedAt"));
     // Changed elsewhere after the last change here.
     let base_is_newer = base_time > at;
@@ -206,5 +244,5 @@ pub(crate) fn merged(base: Object, local: &Object, named: &[Value], at: f64, now
     if analyze_named {
         merged.insert("analyze", Value::Object(analyze));
     }
-    settled(merged, now_ms.max(base_time as i64 + 1))
+    merged
 }

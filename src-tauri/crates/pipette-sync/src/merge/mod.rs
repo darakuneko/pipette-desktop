@@ -24,7 +24,7 @@ use pipette_keyboard_stores::{KeyboardMetaMergeError, StoreContext, apply_remote
 use pipette_sync_runtime::RemoteMemory;
 
 pub use after_damage::add_to_stored;
-pub(crate) use after_damage::{for_others, merged as merge_after_damage, unmerged};
+pub(crate) use after_damage::{for_others, imported, imported_at, time_of, unmerged};
 pub use analytics_day::merge_device_day_bundle;
 pub use deleted_ranges::{
     AnalyticsMerge, merge_typing_deleted_ranges_bundle, queue_own_deleted_ranges_apply,

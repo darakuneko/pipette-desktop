@@ -238,8 +238,44 @@ async fn an_import_over_a_marked_file_puts_its_changes_on_the_imported_settings(
     let settings = object(&world.read(FILE).unwrap());
     assert_eq!(settings["keyboardLayout"], "german");
     assert_eq!(settings["keymapScale"], 1.5);
-    assert!(settings.get("_afterDamage").is_none(), "{settings}");
-    assert!(settings["_updatedAt"].is_string(), "{settings}");
+    // Drive has not been seen yet, so the file still must not outrank it.
+    assert_eq!(settings["_afterDamage"]["fields"], serde_json::json!(["keymapScale"]));
+    assert_eq!(settings["_afterDamage"]["base"], "2025-01-01T00:00:00.000Z");
+    assert!(settings.get("_updatedAt").is_none(), "{settings}");
+}
+
+async fn imported_and_synced(import_time: &str) -> serde_json::Value {
+    let world = world(format!(r#"{{"_rev":1,"keymapScale":1.5,{}}}"#, marker(r#""keymapScale""#))).await;
+    world.seed_unit(UNIT, &bundle(DRIVE)).await;
+    let old = serde_json::json!({
+        "_rev": 1, "keyboardLayout": "french", "layerNames": ["Old"], "keymapScale": 0.7, "_updatedAt": import_time,
+    });
+    let file = serde_json::json!({
+        "version": 1,
+        "settings": { "0xA": { "files": { "pipette_settings.json": old.to_string() } } },
+    });
+    import_local_data(&world.ctx, &parse(&file.to_string()).unwrap()).unwrap();
+    // An older export than the one taken changes nothing.
+    let older = file.to_string().replace("french", "older").replace(import_time, "2020-01-01T00:00:00.000Z");
+    assert!(import_local_data(&world.ctx, &parse(&older).unwrap()).unwrap().is_empty());
+    assert_eq!(world.upload(SyncScope::All).await, SyncExecuteResult::Completed);
+    synced(&world)
+}
+
+#[tokio::test]
+async fn an_imported_export_older_than_drive_does_not_replace_what_drive_holds() {
+    let settings = imported_and_synced("2025-01-01T00:00:00.000Z").await;
+    assert_eq!(settings["keyboardLayout"], "german");
+    assert_eq!(settings["layerNames"], serde_json::json!(["Base", "Nav"]));
+    assert_eq!(settings["keymapScale"], 1.5);
+}
+
+#[tokio::test]
+async fn an_imported_export_newer_than_drive_replaces_what_drive_holds() {
+    let settings = imported_and_synced("2026-03-01T00:00:00.000Z").await;
+    assert_eq!(settings["keyboardLayout"], "french");
+    assert_eq!(settings["layerNames"], serde_json::json!(["Old"]));
+    assert_eq!(settings["keymapScale"], 1.5);
 }
 
 #[test]
