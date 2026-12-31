@@ -29,8 +29,10 @@ fn each_button_clicks_or_double_clicks_its_part(cx: &mut TestAppContext) {
     let keyboard = keyboard.expect("the window was built");
     let slot = Slot::Key(MatrixPos::new(0, 0));
     keyboard.update(cx, |view, cx| {
-        view.press_node(0, Part::Inner, false, cx);
-        view.press_node(0, Part::Outer, true, cx);
+        view.press_node((0, slot), Part::Inner, false, cx);
+        view.press_node((0, slot), Part::Outer, true, cx);
+        // A button made for a key that has given its place to another.
+        view.press_node((0, Slot::Key(MatrixPos::new(1, 0))), Part::Outer, true, cx);
     });
     let done: Vec<_> = events
         .borrow()

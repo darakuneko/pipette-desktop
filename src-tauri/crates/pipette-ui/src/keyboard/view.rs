@@ -17,7 +17,7 @@ use gpui_kit::{
 
 use super::cache::Cache;
 use super::canvas::Canvas;
-use super::data::{ClickModifiers, KeyMarks, KeyboardEvent, KeyboardProps, Slot};
+use super::data::{ClickModifiers, KeyMarks, KeyboardEvent, KeyboardOptions, KeyboardProps, Slot};
 use super::draw::Frame;
 use super::fill::Part;
 use super::flash::FLASH_HOLD;
@@ -153,7 +153,8 @@ impl KeyboardView {
         if keys_changed {
             self.cursor = cursor.and_then(|slot| self.scene.find(slot));
         }
-        if old.options.read_only != self.props.options.read_only {
+        let answers = |options: &KeyboardOptions| (options.read_only, options.hover_outer_part_only);
+        if answers(&old.options) != answers(&self.props.options) {
             self.end_hover(cx);
         }
         self.focus = self.focus.clone().tab_stop(self.takes_keys());
@@ -312,8 +313,18 @@ impl KeyboardView {
         }
     }
 
-    /// What one of a screen reader's buttons does.
-    pub(super) fn press_node(&mut self, shape: usize, part: Part, double: bool, cx: &mut Context<Self>) {
+    /// What one of a screen reader's buttons does. `slot` is the key the button
+    /// was made for: the keys may have changed since.
+    pub(super) fn press_node(
+        &mut self,
+        (shape, slot): (usize, Slot),
+        part: Part,
+        double: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.scene.shapes.get(shape).and_then(|shape| shape.slot) != Some(slot) {
+            return;
+        }
         if double {
             self.double_click(shape, part, cx);
         } else {
@@ -347,7 +358,7 @@ impl KeyboardView {
                 self.node((id, index), label, shape, part, window).on_a11y_action(AccessibleAction::Click, {
                     let view = cx.entity();
                     move |_, _, cx| {
-                        view.update(cx, |view, cx| view.press_node(index, part, double, cx));
+                        view.update(cx, |view, cx| view.press_node((index, slot), part, double, cx));
                     }
                 })
             };

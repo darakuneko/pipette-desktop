@@ -266,6 +266,7 @@ impl KeyboardView {
         }
         let Some(press) = self.pointer.press.take() else { return };
         if !over {
+            self.end_hover(cx);
             return;
         }
         let same_key = press

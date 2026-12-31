@@ -69,3 +69,28 @@ fn a_double_click_needs_both_clicks_on_the_same_key_and_part(cx: &mut TestAppCon
     let double = kb.double_clicked(cx, MASKED, Part::Inner);
     assert_eq!(doubles(kb.events(cx)), [double]);
 }
+
+#[gpui_kit::test]
+fn the_hover_ends_when_a_press_is_released_outside_without_a_move(cx: &mut TestAppContext) {
+    init(cx);
+    let kb = Kb::open(cx, props());
+    let at = kb.at(cx, PLAIN, Part::Outer);
+    kb.move_to(cx, at, None);
+    kb.down(cx, at, MouseButton::Left);
+    kb.events(cx);
+    let outside = gpui_kit::point(gpui_kit::px(1.), gpui_kit::px(1.));
+    kb.up(cx, outside, MouseButton::Left);
+    assert_eq!(kb.events(cx), [KeyboardEvent::HoverEnd]);
+    assert_eq!(kb.read(cx, |view| view.hovered()), None);
+}
+
+#[gpui_kit::test]
+fn the_hover_of_an_inner_part_ends_when_only_outer_parts_count(cx: &mut TestAppContext) {
+    init(cx);
+    let kb = Kb::open(cx, props());
+    let inner = kb.at(cx, MASKED, Part::Inner);
+    kb.move_to(cx, inner, None);
+    assert_eq!(kb.events(cx), [kb.hover_start(cx, MASKED, Part::Inner)]);
+    kb.set_props(cx, |props| props.options.hover_outer_part_only = true);
+    assert_eq!(kb.events(cx), [KeyboardEvent::HoverEnd]);
+}
