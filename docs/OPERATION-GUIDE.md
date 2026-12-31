@@ -1074,6 +1074,8 @@ Opening a macro action brings up the Macro Modal with two display modes that sha
 
 Empty keycode actions are tolerated while editing; they are normalized out silently when the macro is saved or exported to a favorite. `KC_NO` sends nothing in a macro, so it is left out when the macro is saved to the keyboard.
 
+All macros share the keyboard's macro memory; the **Memory** line at the top of the modal shows how much of it they take. When they no longer fit, the line turns red and **Save** stays disabled until you shorten a macro.
+
 When the macro contains a **Text** action, a note below the header reads: "Text is typed with the firmware's keyboard layout (usually US). If your OS layout differs, some characters may come out different." It stays visible while a row is being edited.
 
 #### Recording Lock

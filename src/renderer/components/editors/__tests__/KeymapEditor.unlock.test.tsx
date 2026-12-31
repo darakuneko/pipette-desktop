@@ -105,7 +105,9 @@ vi.mock('../TapDanceModal', () => ({
 }))
 
 vi.mock('../MacroModal', () => ({
-  MacroModal: () => <div data-testid="macro-modal">MacroModal</div>,
+  MacroModal: ({ macroSizeKnown }: { macroSizeKnown?: boolean }) => (
+    <div data-testid="macro-modal" data-size-known={String(macroSizeKnown)}>MacroModal</div>
+  ),
 }))
 
 import { KeymapEditor } from './keymap-editor-harness'
@@ -295,6 +297,23 @@ describe('KeymapEditor — macro unlock gate', () => {
 
     expect(onUnlock).not.toHaveBeenCalled()
     expect(screen.getByTestId('macro-modal')).toBeInTheDocument()
+  })
+
+  it('tells the macro modal when the macro size is not that of a keyboard', () => {
+    render(
+      <KeymapEditor
+        {...macroProps}
+        macroSizeKnown={false}
+        unlocked={true}
+        onUnlock={onUnlock}
+      />,
+    )
+
+    // No key selected — clicking M0 opens macro modal
+    fireEvent.click(screen.getByTestId('kc-m0'))
+
+    expect(onUnlock).not.toHaveBeenCalled()
+    expect(screen.getByTestId('macro-modal')).toHaveAttribute('data-size-known', 'false')
   })
 
   it('does not open macro modal when unlocked is undefined (backwards compat)', () => {

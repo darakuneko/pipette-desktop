@@ -14,6 +14,7 @@ interface Props {
   index: number
   macroCount: number
   macroBufferSize: number
+  macroSizeKnown?: boolean
   macroBuffer: number[]
   vialProtocol: number
   onSaveMacros: (buffer: number[], parsedMacros?: MacroAction[][]) => Promise<void>
@@ -44,6 +45,7 @@ export function MacroModal({
   index,
   macroCount,
   macroBufferSize,
+  macroSizeKnown,
   macroBuffer,
   vialProtocol,
   onSaveMacros,
@@ -105,6 +107,7 @@ export function MacroModal({
           <MacroEditor
             macroCount={macroCount}
             macroBufferSize={macroBufferSize}
+            macroSizeKnown={macroSizeKnown}
             macroBuffer={macroBuffer}
             vialProtocol={vialProtocol}
             onSaveMacros={onSaveMacros}

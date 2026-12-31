@@ -8,6 +8,9 @@ import type { BasicViewType, SplitKeyMode } from '../../../shared/types/app-conf
 export interface Props {
   macroCount: number
   macroBufferSize: number
+  /** False for a keyboard opened from a file: `macroBufferSize` is then only
+   *  what its macros took there. */
+  macroSizeKnown?: boolean
   macroBuffer: number[]
   vialProtocol: number
   onSaveMacros: (buffer: number[], parsedMacros?: MacroAction[][]) => Promise<void>

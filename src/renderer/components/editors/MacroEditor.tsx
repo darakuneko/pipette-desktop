@@ -10,7 +10,6 @@ import { KeyPopover } from '../keycodes/KeyPopover'
 import {
   type MacroAction,
   serializeAllMacros,
-  serializeMacro,
   macroActionsToJson,
   parseMacroInput,
   isValidMacroText,
@@ -29,6 +28,7 @@ import { MacroFavoritesPanel } from './MacroFavoritesPanel'
 export function MacroEditor({
   macroCount,
   macroBufferSize,
+  macroSizeKnown = true,
   macroBuffer,
   vialProtocol,
   onSaveMacros,
@@ -277,13 +277,12 @@ export function MacroEditor({
     editRevertAction.reset()
   }, [activeMacro])
 
-  const memoryUsed = useMemo(() => {
-    let total = 0
-    for (const macro of macros) {
-      total += serializeMacro(macro, vialProtocol).length + 1 // +1 for NUL terminator
-    }
-    return total
-  }, [macros, vialProtocol])
+  // The bytes Save writes, each macro's terminator included.
+  const memoryUsed = useMemo(
+    () => serializeAllMacros(normalizeMacros(macros), vialProtocol).length,
+    [macros, vialProtocol],
+  )
+  const isTooLarge = macroSizeKnown && memoryUsed > macroBufferSize
 
   const hasInvalidText = useMemo(
     () => macros.some((macro) =>
@@ -311,7 +310,7 @@ export function MacroEditor({
         {/* Fixed header: memory + action buttons (the paired fixed footer
             is MacroEditorFooter.tsx, rendered below) */}
           <div className={`shrink-0 px-6 pt-2 pb-3 flex items-center gap-2 ${isEditing ? 'hidden' : ''}`}>
-            <span className="text-xs text-content-muted" data-testid="macro-memory">
+            <span className={`text-xs ${isTooLarge ? 'text-danger' : 'text-content-muted'}`} data-testid="macro-memory">
               {t('editor.macro.memoryUsage', {
                 used: memoryUsed,
                 total: macroBufferSize,
@@ -412,6 +411,7 @@ export function MacroEditor({
           hasPendingEdit={hasPendingEdit}
           dirty={dirty}
           hasInvalidText={hasInvalidText}
+          isTooLarge={isTooLarge}
           clearAction={clearAction}
           revertAction={revertAction}
           editRevertAction={editRevertAction}
