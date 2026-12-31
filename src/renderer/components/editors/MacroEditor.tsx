@@ -9,7 +9,7 @@ import { TabbedKeycodes } from '../keycodes/TabbedKeycodes'
 import { KeyPopover } from '../keycodes/KeyPopover'
 import {
   type MacroAction,
-  serializeAllMacros,
+  serializeMacrosOver,
   macroActionsToJson,
   parseMacroInput,
   isValidMacroText,
@@ -236,12 +236,12 @@ export function MacroEditor({
   const handleSave = useCallback(async () => {
     await guardAll(async () => {
       const current = normalizeMacros(macrosRef.current)
-      const buffer = serializeAllMacros(current, vialProtocol)
+      const buffer = serializeMacrosOver(macroBuffer, current, vialProtocol)
       await onSaveMacros(buffer, current)
       setDirty(false)
       onClose?.()
     })
-  }, [vialProtocol, onSaveMacros, guardAll, onClose])
+  }, [macroBuffer, vialProtocol, onSaveMacros, guardAll, onClose])
 
   const clearAction = useConfirmAction(useCallback(() => {
     updateActions([])
@@ -279,8 +279,8 @@ export function MacroEditor({
 
   // The bytes Save writes, each macro's terminator included.
   const memoryUsed = useMemo(
-    () => serializeAllMacros(normalizeMacros(macros), vialProtocol).length,
-    [macros, vialProtocol],
+    () => serializeMacrosOver(macroBuffer, normalizeMacros(macros), vialProtocol).length,
+    [macroBuffer, macros, vialProtocol],
   )
   const isTooLarge = macroSizeKnown && memoryUsed > macroBufferSize
 

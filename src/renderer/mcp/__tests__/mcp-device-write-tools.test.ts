@@ -205,6 +205,14 @@ describe('the other entries', () => {
 })
 
 describe('set_macro', () => {
+  it('writes the macros it was not given back byte for byte', async () => {
+    // A line feed, which the firmware types, and a control sequence that no
+    // action stands for.
+    const h = harness({ ...deviceState(), macroBuffer: [0x61, 0x0a, 1, 8, 0, 0], parsedMacros: null })
+    await setMacro({ index: 1, actions: [['text', 'x']] }, h.context)
+    expect(h.state().macroBuffer).toEqual([0x61, 0x0a, 1, 8, 0, 0x78, 0])
+  })
+
   it('shows the old and new macro and always unlocks a locked keyboard', async () => {
     const h = harness()
     const result = await setMacro({ index: 1, actions: [['tap', 'KC_A', 'KC_B'], ['delay', 100], ['text', 'ok']] }, h.context)

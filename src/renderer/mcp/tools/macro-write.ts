@@ -10,7 +10,7 @@ import { VIAL_PROTOCOL_ADVANCED_MACROS } from '../../../shared/constants/protoco
 import {
   isValidMacroText,
   macroActionsToJson,
-  serializeAllMacros,
+  serializeMacrosOver,
   MAX_MACRO_DELAY_MS,
   type MacroAction,
 } from '../../../shared/macro'
@@ -90,7 +90,7 @@ export async function setMacro(args: unknown, context: McpToolContext): Promise<
   const next = raw.map((action: unknown, i) => parseAction(action, protocol, `actions[${i}]`))
   const macros = currentMacros(state)
   const updated = macros.map((m, i) => (i === index ? next : m))
-  const buffer = serializeAllMacros(updated, protocol)
+  const buffer = serializeMacrosOver(state.macroBuffer ?? [], updated, protocol)
   if (buffer.length > state.macroBufferSize) {
     throw new Error(`the macros would take ${buffer.length} bytes; this keyboard has ${state.macroBufferSize}`)
   }

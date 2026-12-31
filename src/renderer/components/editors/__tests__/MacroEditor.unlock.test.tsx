@@ -37,6 +37,7 @@ vi.mock('../../../../shared/macro', () => ({
   deserializeAllMacros: (_buf: number[], _proto: number, count: number) =>
     Array.from({ length: count }, () => [{ type: 'text', text: 'a' }]),
   serializeAllMacros: () => [0x61, 0],
+  serializeMacrosOver: () => [0x61, 0],
   serializeMacro: () => [0x61],
   macroActionsToJson: () => '[]',
   isValidMacroText: (text: string) => /^[\x20-\x7e]*$/.test(text),

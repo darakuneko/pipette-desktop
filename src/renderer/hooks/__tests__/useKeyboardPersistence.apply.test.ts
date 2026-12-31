@@ -229,3 +229,13 @@ describe('applyVilFile with a file of another size than the keyboard', () => {
     expect(state.macroBuffer).toEqual(FILE.macros)
   })
 })
+
+describe('applyVilFile – macro text that only the bytes hold', () => {
+  it('shows it as the keyboard holds it, not as an empty macro', async () => {
+    const { result } = renderHook(() => useHarness())
+    await act(async () => {
+      await result.current.applyVilFile({ ...FILE, macros: [0x61, 0x0a, 0, 0], macroJson: [[['text', 'a\n']], []] })
+    })
+    expect(result.current.state.parsedMacros?.[0]).toEqual([{ type: 'text', text: 'a\n' }])
+  })
+})

@@ -7,7 +7,7 @@ import type {
   KeyOverrideEntry,
   AltRepeatKeyEntry,
 } from '../../shared/types/protocol'
-import { storableMacro, type MacroAction } from '../../shared/macro'
+import { heldMacros, type MacroAction } from '../../shared/macro'
 import type { BootGuardRef, BulkKeyEntry, SetState, KeyboardState } from './keyboard-types'
 import { BulkKeyWriteError } from './keyboard-types'
 import { isResetKeycode } from '../../shared/keycodes/keycodes'
@@ -206,7 +206,7 @@ export function useKeyboardSetters(
     setState((s) => ({
       ...s,
       macroBuffer: buffer,
-      parsedMacros: parsedMacros?.map((macro) => storableMacro(macro, s.vialProtocol)) ?? null,
+      parsedMacros: parsedMacros ? heldMacros(buffer, parsedMacros, s.vialProtocol) : null,
     }))
     bumpActivity()
   }, [setState, stateRef, bumpActivity, writeMacroBufferToDevice])
