@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Bars lying down, one to a named row, over a number axis.
+//! Bars lying down, one row to a name, over a number axis.
 
 use std::sync::Arc;
 
@@ -16,26 +16,46 @@ use super::tip::{ChartTip, Hover};
 use crate::metrics::{REM_PX, rem};
 use crate::theme::ActivePalette as _;
 
-/// The room of the names, above the plot, right of it and below it.
-const LEFT: f32 = 160.;
+/// The room above the plot, right of it and below it.
 const TOP: f32 = 8.;
 const RIGHT: f32 = 16.;
 const BOTTOM: f32 = 38.;
-const FONT: f32 = 14.;
+/// The room a label at a bar's end takes right of the plot.
+const END: f32 = 40.;
 /// The share of a row left free above and below its bar.
 const BAR_GAP: f32 = 0.1;
 
+/// A stretch of a row from one value to another.
+pub struct HBar {
+    pub from: f64,
+    pub to: f64,
+    pub color: Color,
+}
+
 pub struct HBarData {
+    /// The row names; a line break gives a name two lines.
     pub names: Vec<SharedString>,
-    pub values: Vec<f64>,
+    /// The bars of each row.
+    pub bars: Vec<Vec<HBar>>,
     pub axis: Axis,
     /// The names of the axis' ticks.
     pub ticks: Vec<SharedString>,
-    pub color: Color,
     pub tooltips: Vec<Tooltip>,
+    /// The room of the names.
+    pub names_width: f32,
+    /// The size of the names and the ticks.
+    pub font: f32,
+    /// What is written after each row's bars; empty writes nothing.
+    pub ends: Vec<SharedString>,
+    /// Whether every row has a grid line.
+    pub row_lines: bool,
 }
 
 impl HBarData {
+    fn right(&self) -> f32 {
+        if self.ends.is_empty() { RIGHT } else { RIGHT + END }
+    }
+
     /// The row at `y` of a chart `height` high.
     pub fn row_at(&self, height: f32, y: f32) -> Option<usize> {
         let band = (height - TOP - BOTTOM) / self.names.len().max(1) as f32;
@@ -58,26 +78,44 @@ fn line(frame: Frame, from: (f32, f32), to: (f32, f32), dashed: bool, window: &m
 
 fn paint(data: &HBarData, (width, height): (f32, f32), frame: Frame, window: &mut Window, cx: &mut App) {
     let muted = cx.palette().content_muted;
-    let (right, bottom) = (width - RIGHT, height - BOTTOM);
+    let (left, font) = (data.names_width, data.font);
+    let (right, bottom) = (width - data.right(), height - BOTTOM);
     let band = (bottom - TOP) / data.names.len().max(1) as f32;
-    let across = |value: f64| LEFT + (right - LEFT) * data.axis.position(value) as f32;
+    let across = |value: f64| left + (right - left) * data.axis.position(value) as f32;
     for (value, name) in data.axis.ticks.iter().zip(&data.ticks) {
         let x = across(*value);
         line(frame, (x, TOP), (x, bottom), true, window, cx);
         line(frame, (x, bottom), (x, bottom + 6.), false, window, cx);
-        text(name, (x, bottom + 8. + FONT / 2.), 0.5, FONT, muted, width, frame, window, cx);
+        text(name, (x, bottom + 8. + font / 2.), 0.5, font, muted, width, frame, window, cx);
     }
-    for (row, (name, value)) in data.names.iter().zip(&data.values).enumerate() {
+    for (row, name) in data.names.iter().enumerate() {
         let middle = TOP + band * (row as f32 + 0.5);
-        line(frame, (LEFT, middle), (right, middle), true, window, cx);
-        line(frame, (LEFT - 6., middle), (LEFT, middle), false, window, cx);
-        text(name, (LEFT - 8., middle), 1., FONT, muted, width, frame, window, cx);
+        if data.row_lines {
+            line(frame, (left, middle), (right, middle), true, window, cx);
+        }
+        line(frame, (left - 6., middle), (left, middle), false, window, cx);
+        let lines: Vec<&str> = name.split('\n').collect();
+        let tall = font + 2.;
+        for (index, part) in lines.iter().enumerate() {
+            let y = middle + tall * (index as f32 - (lines.len() - 1) as f32 / 2.);
+            let part = SharedString::from((*part).to_owned());
+            text(&part, (left - 8., y), 1., font, muted, width, frame, window, cx);
+        }
         let thick = band * (1. - 2. * BAR_GAP);
-        let bounds = frame.bounds(LEFT, middle - thick / 2., across(*value) - LEFT, thick);
-        window.paint_quad(fill(bounds, resolve(data.color, cx)));
+        let mut end = left;
+        for bar in data.bars.get(row).into_iter().flatten() {
+            let (a, b) = (across(bar.from), across(bar.to));
+            let (from, to) = (a.min(b), a.max(b));
+            end = end.max(to);
+            let bounds = frame.bounds(from, middle - thick / 2., to - from, thick);
+            window.paint_quad(fill(bounds, resolve(bar.color, cx)));
+        }
+        if let Some(label) = data.ends.get(row) {
+            text(label, (end + 5., middle), 0., font, muted, width, frame, window, cx);
+        }
     }
-    line(frame, (LEFT, TOP), (LEFT, bottom), false, window, cx);
-    line(frame, (LEFT, bottom), (right, bottom), false, window, cx);
+    line(frame, (left, TOP), (left, bottom), false, window, cx);
+    line(frame, (left, bottom), (right, bottom), false, window, cx);
 }
 
 /// The bars `data` in a chart `height` design pixels high. `id` names it; its
@@ -111,7 +149,8 @@ pub fn hbar(
                 };
                 if !tip.read(cx).is_at(&owner, row) {
                     let band = (size.1 - TOP - BOTTOM) / data.names.len().max(1) as f32;
-                    let cursor = frame.bounds(LEFT, TOP + band * row as f32, size.0 - LEFT - RIGHT, band);
+                    let (left, width) = (data.names_width, size.0 - data.names_width - data.right());
+                    let cursor = frame.bounds(left, TOP + band * row as f32, width, band);
                     let hover = Hover {
                         owner: owner.clone(),
                         row,

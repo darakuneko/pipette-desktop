@@ -87,12 +87,13 @@ pub struct Series {
     pub hidden: bool,
 }
 
-/// A dashed line across the plot with its name.
+/// A line across the plot with its name.
 pub struct Reference {
     pub side: Side,
     pub y: f64,
     pub color: Color,
     pub name: SharedString,
+    pub dashed: bool,
 }
 
 /// The tooltip of a row.

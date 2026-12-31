@@ -2,9 +2,11 @@
 //! The tooltip under the pointer over a chart, with the marks of the row it
 //! is about. It is a view of its own: a pointer move changes only it.
 
+use std::time::Duration;
+
 use gpui_kit::{
     AnyElement, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    Pixels, Point, Render, Rgba, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Pixels, Point, Render, Rgba, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Task,
     TestSupportExt as _, Window, anchored, deferred, div, point, prelude::*,
 };
 use pipette_analyze::chart::Tooltip;
@@ -35,23 +37,44 @@ pub struct Hover {
 #[derive(Default)]
 pub struct ChartTip {
     hover: Option<Hover>,
+    /// A bubble that is about to open: its chart, row and timer.
+    pending: Option<(SharedString, usize, Task<()>)>,
 }
 
 impl ChartTip {
+    /// Whether the bubble of `row` of `owner` is shown or about to be.
     pub fn is_at(&self, owner: &str, row: usize) -> bool {
         self.hover.as_ref().is_some_and(|h| h.owner == owner && h.row == row)
+            || self.pending.as_ref().is_some_and(|(o, r, _)| *o == owner && *r == row)
     }
 
     pub fn show(&mut self, hover: Hover, cx: &mut Context<Self>) {
+        self.pending = None;
         self.hover = Some(hover);
         cx.notify();
     }
 
+    /// Shows `hover` once the pointer has stayed on its row for `delay`; the
+    /// bubble shown until now closes at once.
+    pub fn show_after(&mut self, hover: Hover, delay: Duration, cx: &mut Context<Self>) {
+        if self.hover.take().is_some() {
+            cx.notify();
+        }
+        let (owner, row) = (hover.owner.clone(), hover.row);
+        let timer = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            this.update(cx, |this, cx| this.show(hover, cx)).ok();
+        });
+        self.pending = Some((owner, row, timer));
+    }
+
     pub fn is_owned_by(&self, owner: &str) -> bool {
         self.hover.as_ref().is_some_and(|h| h.owner == owner)
+            || self.pending.as_ref().is_some_and(|(o, ..)| *o == owner)
     }
 
     pub fn clear(&mut self, cx: &mut Context<Self>) {
+        self.pending = None;
         if self.hover.take().is_some() {
             cx.notify();
         }

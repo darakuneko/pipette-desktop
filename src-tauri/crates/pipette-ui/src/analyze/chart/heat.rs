@@ -3,6 +3,7 @@
 //! such as the activity of each weekday and hour.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::{
     App, Bounds, Entity, HitboxBehavior, InteractiveElement as _, IntoElement, MouseMoveEvent,
@@ -15,7 +16,7 @@ use super::TooltipFor;
 use super::paint::{Frame, text};
 use super::resolve;
 use super::tip::{ChartTip, Hover};
-use crate::metrics::{REM_PX, rem};
+use crate::metrics::{REM_PX, TOOLTIP_DELAY_MS, rem};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
 const CORNER: f32 = 2.;
@@ -176,7 +177,8 @@ pub fn heat_grid(
                         dots: Vec::new(),
                         cursor: None,
                     };
-                    tip.update(cx, |tip, cx| tip.show(hover, cx));
+                    let delay = Duration::from_millis(TOOLTIP_DELAY_MS);
+                    tip.update(cx, |tip, cx| tip.show_after(hover, delay, cx));
                 }
             });
         },

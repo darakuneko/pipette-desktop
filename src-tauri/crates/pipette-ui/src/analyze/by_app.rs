@@ -11,7 +11,7 @@ use pipette_analyze::chart::Axis;
 use pipette_analyze::color::{Color, Token};
 use pipette_stats::wpm::format_wpm;
 
-use super::chart::{HBarData, PieData, PieSlice, hbar, pie};
+use super::chart::{HBar, HBarData, PieData, PieSlice, hbar, pie};
 use super::model::{Format, Input};
 use super::pane::{PaneView, message};
 use crate::components::RemStyled as _;
@@ -22,11 +22,26 @@ use crate::theme::ActivePalette as _;
 /// The height of each of the two charts.
 const HEIGHT: f32 = 256.;
 
+/// One of the two charts, each read on its own.
+pub enum Part<T> {
+    Loading,
+    Empty,
+    Shown(Arc<T>),
+}
+
 pub struct ByAppModel {
-    /// `None` without a keystroke.
-    pub usage: Option<Arc<PieData>>,
-    /// `None` without an app with typing time.
-    pub speeds: Option<Arc<HBarData>>,
+    /// Empty without a keystroke.
+    pub usage: Part<PieData>,
+    /// Empty without an app with typing time.
+    pub speeds: Part<HBarData>,
+}
+
+fn part<T>(read: bool, shown: Option<Arc<T>>) -> Part<T> {
+    match (read, shown) {
+        (false, _) => Part::Loading,
+        (true, None) => Part::Empty,
+        (true, Some(data)) => Part::Shown(data),
+    }
 }
 
 pub fn build(input: &Input, format: &Format) -> ByAppModel {
@@ -43,16 +58,23 @@ pub fn build(input: &Input, format: &Format) -> ByAppModel {
     let speeds = (!bars.is_empty()).then(|| {
         let axis = Axis::from_zero(bars.iter().map(|b| b.wpm), true).unwrap_or_else(|| Axis::fixed(0., 1.));
         let ticks = axis.ticks.iter().map(|&v| format_wpm(v).into()).collect();
+        let color = Color::Token(Token::Accent);
         Arc::new(HBarData {
             names: bars.iter().map(|b| SharedString::from(b.name.clone())).collect(),
-            values: bars.iter().map(|b| b.wpm).collect(),
+            bars: bars.iter().map(|b| vec![HBar { from: 0., to: b.wpm, color }]).collect(),
             axis,
             ticks,
-            color: Color::Token(Token::Accent),
             tooltips: bars.into_iter().map(|b| b.tooltip).collect(),
+            names_width: 160.,
+            font: 14.,
+            ends: Vec::new(),
+            row_lines: true,
         })
     });
-    ByAppModel { usage, speeds }
+    ByAppModel {
+        usage: part(input.rows.usage.is_some(), usage),
+        speeds: part(input.rows.wpm_by_app.is_some(), speeds),
+    }
 }
 
 impl PaneView {
@@ -76,15 +98,18 @@ impl PaneView {
                 .child(message(id, cx.t(key), cx))
                 .into_any_element()
         };
+        let loading = |id, key: &str, cx: &Context<Self>| message(id, cx.t(key), cx);
         let usage = match &model.usage {
-            None => empty("analyze-app-usage-empty", "analyze.appUsage.empty", cx),
-            Some(data) => section("analyze.appUsage.title", cx)
+            Part::Loading => loading("analyze-app-usage-loading", "analyze.appUsage.loading", cx),
+            Part::Empty => empty("analyze-app-usage-empty", "analyze.appUsage.empty", cx),
+            Part::Shown(data) => section("analyze.appUsage.title", cx)
                 .child(pie("analyze-app-usage".into(), data, HEIGHT, &self.tip, cx))
                 .into_any_element(),
         };
         let speeds = match &model.speeds {
-            None => empty("analyze-wpm-by-app-empty", "analyze.wpmByApp.empty", cx),
-            Some(data) => section("analyze.wpmByApp.title", cx)
+            Part::Loading => loading("analyze-wpm-by-app-loading", "analyze.wpmByApp.loading", cx),
+            Part::Empty => empty("analyze-wpm-by-app-empty", "analyze.wpmByApp.empty", cx),
+            Part::Shown(data) => section("analyze.wpmByApp.title", cx)
                 .child(hbar("analyze-wpm-by-app".into(), data, HEIGHT, &self.tip))
                 .into_any_element(),
         };

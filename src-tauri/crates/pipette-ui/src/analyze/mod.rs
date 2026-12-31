@@ -9,15 +9,20 @@
 
 mod activity;
 mod backend;
+mod bigrams;
+mod bigrams_view;
 mod by_app;
 mod calendar;
 pub mod chart;
+mod comparison;
+mod ergonomics;
 mod filter_modal;
 mod goal;
 mod header;
 mod heatmap;
 mod heatmap_view;
 mod interval;
+mod layer;
 mod model;
 mod pane;
 mod ports;

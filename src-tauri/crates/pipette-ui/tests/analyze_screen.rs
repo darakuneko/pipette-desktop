@@ -5,12 +5,15 @@
 mod analyze_support;
 
 use analyze_support::{Stub, lock, open, open_with};
+use std::time::Duration;
+
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt as _;
 use pipette_analyze::filters::{DeviceScope, WpmViewMode};
 use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_js_json::Value;
 use pipette_ui::analyze::Query;
+use pipette_ui::metrics::TOOLTIP_DELAY_MS;
 
 fn stat(key: &str) -> gpui_kit::SharedString {
     format!("analyze-stat-{key}").into()
@@ -187,8 +190,11 @@ fn the_trend_does_not_wait_for_the_backspaces(cx: &mut TestAppContext) {
     fixture.hover(cx, "analyze-wpm-chart-plot");
     let tip = fixture.label(cx, "analyze-chart-tip");
     assert!(tip.ends_with("Bksp %: —"), "{tip}");
-    fixture.stub.release(slow);
-    fixture.frame(cx);
+    // The backspaces are asked for once the peaks are in.
+    for _ in 0..2 {
+        fixture.stub.release(slow);
+        fixture.frame(cx);
+    }
     assert_eq!(fixture.label(cx, bksp), "Total Bksp: 7");
 }
 
@@ -273,4 +279,53 @@ fn the_heatmap_tab_shows_a_keyboard_for_each_picked_layer(cx: &mut TestAppContex
     fixture.click(cx, "analyze-keyheatmap-mode-duration");
     assert!(fixture.label(cx, "analyze-keyheatmap-notes").contains('5'));
     assert!(fixture.label(cx, "analyze-keyheatmap-rank-0-0").contains("400"));
+}
+
+#[gpui_kit::test]
+fn the_cells_of_the_grid_wait_before_their_tooltip(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    fixture.click(cx, "analyze-tab-activity");
+    // The middle of the grid: Wednesday noon.
+    fixture.hover(cx, "analyze-activity-grid");
+    assert!(!fixture.exists(cx, "analyze-chart-tip"));
+    cx.executor().advance_clock(Duration::from_millis(TOOLTIP_DELAY_MS));
+    fixture.frame(cx);
+    let tip = fixture.label(cx, "analyze-chart-tip");
+    assert!(tip.starts_with("Wed 1") && tip.ends_with("keys"), "{tip}");
+}
+
+#[gpui_kit::test]
+fn each_app_chart_shows_when_its_own_rows_are_in(cx: &mut TestAppContext) {
+    let fixture = open_with(cx, Stub { hold: true.into(), ..Stub::default() });
+    let slow = |q: &Query| matches!(q, Query::WpmByApp { .. });
+    let answer_the_rest = |cx: &mut TestAppContext| {
+        for _ in 0..4 {
+            fixture.stub.release(|q| !slow(q));
+            fixture.frame(cx);
+        }
+    };
+    answer_the_rest(cx);
+    fixture.click(cx, "analyze-tab-byApp");
+    answer_the_rest(cx);
+    assert!(fixture.exists(cx, "analyze-app-usage"));
+    assert_eq!(fixture.label(cx, "analyze-wpm-by-app-loading"), "Loading WPM by app…");
+    fixture.stub.release(slow);
+    fixture.frame(cx);
+    assert!(fixture.exists(cx, "analyze-wpm-by-app"));
+}
+
+#[gpui_kit::test]
+fn the_slowest_read_is_sent_after_the_others(cx: &mut TestAppContext) {
+    let fixture = open_with(cx, Stub { hold: true.into(), ..Stub::default() });
+    let slow = |q: &Query| matches!(q, Query::Backspaces { .. });
+    for _ in 0..4 {
+        fixture.stub.release(|_| true);
+        fixture.frame(cx);
+    }
+    fixture.click(cx, "analyze-tab-wpm");
+    assert_eq!(fixture.stub.asked(slow), 0);
+    fixture.stub.release(|_| true);
+    fixture.frame(cx);
+    assert_eq!(fixture.stub.asked(slow), 1);
+    assert!(fixture.exists(cx, "analyze-wpm-chart"));
 }

@@ -166,6 +166,40 @@ fn x_ticks(data: &ChartData, plot: &Plot) -> Vec<(f32, SharedString)> {
     }
 }
 
+/// Which of the labels `spans` (centre and width, left to right) are written:
+/// from the last one back, each that ends left of the one written after it,
+/// as the web app's chart library drops names that would run into each other.
+fn apart(spans: &[(f32, f32)]) -> Vec<bool> {
+    let mut left = f32::INFINITY;
+    let mut shown: Vec<bool> = spans
+        .iter()
+        .rev()
+        .map(|&(centre, width)| {
+            let fits = centre + width / 2. + TICK_GAP <= left;
+            if fits {
+                left = centre - width / 2.;
+            }
+            fits
+        })
+        .collect();
+    shown.reverse();
+    shown
+}
+
+/// The width of `content` in design pixels.
+fn text_width(content: &SharedString, size: f32, frame: Frame, window: &Window) -> f32 {
+    let run = TextRun {
+        len: content.len(),
+        font: window.text_style().font(),
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let line = window.text_system().shape_line(content.clone(), px(size * frame.zoom), &[run], None);
+    line.width.as_f32() / frame.zoom
+}
+
 fn grid(data: &ChartData, plot: &Plot, width: f32, frame: Frame, window: &mut Window, cx: &mut App) {
     let palette = cx.palette();
     let (thin, dash) = (px(frame.zoom), Some(px(3. * frame.zoom)));
@@ -196,8 +230,23 @@ fn grid(data: &ChartData, plot: &Plot, width: f32, frame: Frame, window: &mut Wi
         let ends = [frame.at(plot.right(), plot.top), frame.at(plot.right(), plot.bottom())];
         line(&ends, thin, palette.edge, None, window);
     }
-    for (x, name) in &ticks {
+    // Only names of bands can run into each other; the ticks of a number
+    // axis are few.
+    let named = match data.x {
+        XAxis::Bands { .. } => {
+            let spans: Vec<(f32, f32)> = ticks
+                .iter()
+                .map(|(x, name)| (*x, text_width(name, CHART_TICK_FONT_SIZE, frame, window)))
+                .collect();
+            apart(&spans)
+        }
+        XAxis::Values { .. } => vec![true; ticks.len()],
+    };
+    for ((x, name), named) in ticks.iter().zip(named) {
         line(&[frame.at(*x, plot.top), frame.at(*x, plot.bottom())], thin, palette.edge, dash, window);
+        if !named {
+            continue;
+        }
         line(
             &[frame.at(*x, plot.bottom()), frame.at(*x, plot.bottom() + TICK)],
             thin,
@@ -242,7 +291,8 @@ pub(super) fn paint(
         let y = plot.y(axis, reference.y);
         let color = resolve(reference.color, cx);
         let ends = [frame.at(plot.left, y), frame.at(plot.right(), y)];
-        line(&ends, px(frame.zoom), color, Some(px(4. * frame.zoom)), window);
+        let dash = reference.dashed.then(|| px(4. * frame.zoom));
+        line(&ends, px(frame.zoom), color, dash, window);
         let at = (plot.right() - 5., y + 4. + CHART_TICK_FONT_SIZE / 2.);
         text(&reference.name, at, 1., CHART_TICK_FONT_SIZE, color, width, frame, window, cx);
     }
@@ -293,10 +343,17 @@ pub(super) fn hover_marks(
 
 #[cfg(test)]
 mod tests {
-    use super::slopes;
+    use super::{apart, slopes};
 
     #[test]
     fn a_flat_stretch_stays_flat() {
         assert_eq!(slopes(&[(0., 5.), (10., 5.), (20., 9.)])[..2], [0., 0.]);
+    }
+
+    #[test]
+    fn names_that_would_touch_are_left_out_from_the_right() {
+        assert_eq!(apart(&[(10., 30.), (30., 20.), (70., 20.)]), [false, true, true]);
+        assert_eq!(apart(&[(10., 10.), (30., 10.)]), [true, true]);
+        assert!(apart(&[]).is_empty());
     }
 }

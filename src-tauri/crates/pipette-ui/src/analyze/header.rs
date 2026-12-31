@@ -14,9 +14,10 @@ use gpui_kit::{
 use pipette_analyze::export::{GRANULARITY_OPTIONS, WPM_MIN_SAMPLE_OPTIONS};
 use pipette_analyze::filters::{
     ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, CalendarNormalization, DistributionSection,
-    IntervalUnit, IntervalViewMode, WpmViewMode,
+    ErgonomicsViewMode, IntervalUnit, IntervalViewMode, LearningPeriod, WpmViewMode,
 };
 use pipette_analyze::labels::FilterConditionLabels;
+use pipette_analyze::layout_comparison::layout_options;
 
 use crate::assets::IconName;
 use crate::components::{
@@ -58,6 +59,8 @@ pub struct HeaderState {
     /// The shown section of the interval distribution, and the offered ones.
     pub section: DistributionSection,
     pub sections: Vec<DistributionSection>,
+    /// The id and name of every stored key label layout.
+    pub layouts: Vec<(String, String)>,
 }
 
 pub enum HeaderEvent {
@@ -339,6 +342,89 @@ impl HeaderView {
         row
     }
 
+    fn ergonomics_filters(&self, filters: &AnalyzeFilters, cx: &mut Context<Self>) -> Vec<gpui_kit::Div> {
+        let mut row = vec![self.select(
+            ("analyze-filter-ergonomics-view-mode", "analyze.filters.ergonomicsViewMode"),
+            named(ErgonomicsViewMode::ALL, ErgonomicsViewMode::as_str),
+            "analyze.filters.ergonomicsViewModeOption",
+            filters.ergonomics.view_mode,
+            |f, mode| f.ergonomics.view_mode = mode,
+            cx,
+        )];
+        if filters.ergonomics.view_mode == ErgonomicsViewMode::Learning {
+            row.push(self.select(
+                ("analyze-filter-ergonomics-period", "analyze.filters.ergonomicsPeriod"),
+                named(LearningPeriod::ALL, LearningPeriod::as_str),
+                "analyze.filters.ergonomicsPeriodOption",
+                filters.ergonomics.period,
+                |f, period| f.ergonomics.period = period,
+                cx,
+            ));
+        }
+        row
+    }
+
+    /// A select of key label layouts; `none` offers no layout under that
+    /// name.
+    fn layout_select(
+        &self,
+        (id, label): (&'static str, &str),
+        layouts: Vec<(String, String)>,
+        none: Option<SharedString>,
+        value: Option<&str>,
+        set: fn(&mut AnalyzeFilters, Option<String>),
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::Div {
+        /// The value of the choice of no layout.
+        const NONE: &str = "__none__";
+        let label = cx.t(label);
+        let options = none
+            .map(|name| SelectOption::new(NONE, name))
+            .into_iter()
+            .chain(layouts.into_iter().map(|(id, name)| SelectOption::new(id, name)))
+            .collect();
+        let value = value.unwrap_or(NONE).to_owned();
+        let view = cx.entity();
+        let select = Select::new(id, label.clone(), SelectOptions::new(options), value).on_change(
+            move |picked: &SharedString, _, cx| {
+                let picked = (picked.as_ref() != NONE).then(|| picked.to_string());
+                let edit: Rc<dyn Fn(&mut AnalyzeFilters)> =
+                    Rc::new(move |filters| set(filters, picked.clone()));
+                view.update(cx, |_, cx| cx.emit(HeaderEvent::Edit(edit)));
+            },
+        );
+        Self::labelled(label, select, cx)
+    }
+
+    fn layout_filters(&self, filters: &AnalyzeFilters, cx: &mut Context<Self>) -> Vec<gpui_kit::Div> {
+        let chosen = &filters.layout_comparison;
+        let source = chosen.source_layout_id.as_str();
+        let layouts = layout_options(&self.state.layouts, Some(source), false);
+        let targets = layouts.iter().filter(|(id, _)| id != source).cloned().collect();
+        let from = self.layout_select(
+            ("analyze-layout-comparison-source-select", "analyze.layoutComparison.sourceLabel"),
+            layouts,
+            None,
+            Some(source),
+            |f, id| {
+                if let Some(id) = id {
+                    f.layout_comparison.source_layout_id = id;
+                }
+            },
+            cx,
+        );
+        let none = cx.t("analyze.layoutComparison.noTargetOption");
+        let to = self.layout_select(
+            ("analyze-layout-comparison-target-select", "analyze.layoutComparison.targetLabel"),
+            targets,
+            Some(none),
+            chosen.target_layout_id.as_deref(),
+            |f, id| f.layout_comparison.target_layout_id = id,
+            cx,
+        );
+        vec![from, to]
+    }
+
     fn interval_filters(&self, filters: &AnalyzeFilters, cx: &mut Context<Self>) -> Vec<gpui_kit::Div> {
         let time_series = filters.interval.view_mode == IntervalViewMode::TimeSeries;
         let mut row = vec![self.select(
@@ -401,6 +487,8 @@ impl Render for HeaderView {
             AnalysisTab::Wpm => self.wpm_filters(&filters, cx),
             AnalysisTab::Activity => self.activity_filters(&filters, cx),
             AnalysisTab::Interval => self.interval_filters(&filters, cx),
+            AnalysisTab::Ergonomics => self.ergonomics_filters(&filters, cx),
+            AnalysisTab::LayoutComparison => self.layout_filters(&filters, cx),
             _ => Vec::new(),
         });
         let row = controls

@@ -5,9 +5,10 @@
 use pipette_analyze::bigram::ALL_PAIRS_LIMIT;
 use pipette_analyze::calendar::{CalendarWindow, calendar_window};
 use pipette_analyze::filters::{
-    ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, DeviceScope, DistributionSection, HeatmapMode,
-    IntervalViewMode, WpmViewMode, available_distribution_sections, default_range,
-    effective_distribution_section, primary_device_scope, prune_stale_scopes, snapshot_applies,
+    ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, DeviceScope, DistributionSection,
+    ErgonomicsViewMode, HeatmapMode, IntervalViewMode, WpmViewMode, available_distribution_sections,
+    default_range, effective_distribution_section, primary_device_scope, prune_stale_scopes,
+    snapshot_applies,
 };
 use pipette_analyze::profile::profile_window;
 use pipette_analyze::range::{clamp_range_to_boundaries, snapshot_boundaries};
@@ -33,6 +34,10 @@ pub struct PaneState {
     /// Whether the keymap in use has tap-hold keys, which the tapping term
     /// advisor needs.
     pub tap_hold_keys: bool,
+    /// The layers of the keymap in use; 0 without one.
+    pub layers: u32,
+    /// The assigned fingers by `"row,col"`, in the positions' order.
+    pub fingers: Vec<(String, String)>,
     /// The TAPPING_TERM of the shown keyboard while it is connected.
     pub connected_term: Option<ConnectedTappingTerm>,
     /// Whether the period was set to the keyboard's latest keymap.
@@ -53,6 +58,8 @@ impl PaneState {
             range: whole(default_range(now_ms)),
             snapshot_saved_at: None,
             tap_hold_keys: false,
+            layers: 0,
+            fingers: Vec::new(),
             connected_term: None,
             auto_ranged: false,
         }
@@ -67,6 +74,8 @@ impl PaneState {
         self.filters = None;
         self.snapshot_saved_at = None;
         self.tap_hold_keys = false;
+        self.layers = 0;
+        self.fingers = Vec::new();
         self.auto_ranged = false;
     }
 
@@ -147,8 +156,8 @@ impl PaneState {
     fn interval_queries(&self, filters: &AnalyzeFilters, scope: Scope, window: Window, out: &mut Vec<Query>) {
         if filters.interval.view_mode == IntervalViewMode::TimeSeries {
             out.push(Query::Minutes { scope: scope.clone(), window });
-            out.push(Query::Rollover { scope: scope.clone(), window });
-            out.push(Query::Peaks { scope, window });
+            out.push(Query::Peaks { scope: scope.clone(), window });
+            out.push(Query::Rollover { scope, window });
             return;
         }
         // The distributions are of this device, whose keymap they are read
@@ -188,13 +197,15 @@ impl PaneState {
                 let profile = profile_window(zone, today).range.into();
                 out.push(Query::Daily { scope: scope.clone() });
                 out.push(Query::Minutes { scope: scope.clone(), window: profile });
-                out.push(Query::Bigrams { scope, window: profile, limit: PROFILE_BIGRAM_LIMIT });
+                let limit = PROFILE_BIGRAM_LIMIT;
+                out.push(Query::Bigrams { scope, window: profile, limit, trigram: false });
             }
             AnalysisTab::Wpm => {
                 out.push(Query::Minutes { scope: scope.clone(), window });
                 if filters.wpm.view_mode == WpmViewMode::TimeSeries {
-                    out.push(Query::Backspaces { scope: scope.clone(), window });
-                    out.push(Query::Peaks { scope, window });
+                    out.push(Query::Peaks { scope: scope.clone(), window });
+                    // The slowest to read, so asked for last.
+                    out.push(Query::Backspaces { scope, window });
                 }
             }
             AnalysisTab::Interval => self.interval_queries(filters, scope, window, &mut out),
@@ -231,14 +242,51 @@ impl PaneState {
                         }));
                     }
                     HeatmapMode::Speed => {
-                        out.push(Query::Bigrams { scope, window, limit: ALL_PAIRS_LIMIT as u32 });
+                        let limit = ALL_PAIRS_LIMIT as u32;
+                        out.push(Query::Bigrams { scope, window, limit, trigram: false });
                     }
                     HeatmapMode::Duration => out.push(Query::DurationCells { scope, window }),
+                }
+            }
+            AnalysisTab::Ergonomics if self.keymap_applies(filters) => {
+                if filters.ergonomics.view_mode == ErgonomicsViewMode::Learning {
+                    out.push(Query::MatrixDays { scope, window });
+                } else {
+                    let layers = 0..self.layers;
+                    let cells = layers.map(|layer| Query::LayerHeat { scope: scope.clone(), window, layer });
+                    out.extend(cells);
+                }
+            }
+            AnalysisTab::Bigrams => {
+                let limit = ALL_PAIRS_LIMIT as u32;
+                let trigram = filters.bigrams.gram == 3;
+                out.push(Query::Bigrams { scope, window, limit, trigram });
+            }
+            AnalysisTab::Layer => {
+                out.push(Query::LayerUsage { scope: scope.clone(), window });
+                if self.keymap_applies(filters) {
+                    out.push(Query::MatrixCells { scope, window });
+                }
+            }
+            AnalysisTab::LayoutComparison => {
+                out.push(Query::KeyLabels);
+                let comparison = &filters.layout_comparison;
+                if let Some(target) = comparison.target_layout_id.clone()
+                    && self.keymap_applies(filters)
+                {
+                    let source = comparison.source_layout_id.clone();
+                    let fingers = self.fingers.clone();
+                    out.push(Query::Comparison { scope, window, source, target, fingers });
                 }
             }
             _ => {}
         }
         out
+    }
+
+    /// Whether there is a keymap and the shown devices are those it is of.
+    fn keymap_applies(&self, filters: &AnalyzeFilters) -> bool {
+        self.layers > 0 && snapshot_applies(&filters.device_scopes)
     }
 }
 

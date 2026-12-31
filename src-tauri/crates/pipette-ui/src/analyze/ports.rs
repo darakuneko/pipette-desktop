@@ -10,6 +10,7 @@ use pipette_analyze::bigram::BigramEntry;
 use pipette_analyze::ergonomics::HeatmapByCell;
 use pipette_analyze::filters::DeviceScope;
 use pipette_analyze::labels::DeviceInfos;
+use pipette_analyze::layout_comparison::TargetResult;
 use pipette_analyze::snapshot::KeymapSnapshot;
 use pipette_js_json::Value;
 use pipette_session::{AnalyzeUpdate, Clock};
@@ -18,8 +19,8 @@ use pipette_stats::results::TypingTestResult;
 use pipette_stats::{LocalZone, RangeMs};
 use pipette_typing_analytics::bigram_aggregate::DurationTotal;
 use pipette_typing_analytics_db::{
-    BksMinuteRow, DailySummary, KeyboardSummary, MatrixCellRow, MinuteStatsRow, NamedTotals, PeakRecords,
-    RolloverMinuteRow, SessionRow, TypingTestRun,
+    BksMinuteRow, DailySummary, KeyboardSummary, LayerUsageRow, MatrixCellDailyRow, MatrixCellRow,
+    MinuteStatsRow, NamedTotals, PeakRecords, RolloverMinuteRow, SessionRow, TypingTestRun,
 };
 
 /// What a service answers later.
@@ -114,11 +115,33 @@ pub enum Query {
         scope: Scope,
         window: Window,
     },
-    /// The most frequent key pairs, `limit` at most.
+    /// The most frequent key pairs or triples, `limit` at most.
     Bigrams {
         scope: Scope,
         window: Window,
         limit: u32,
+        trigram: bool,
+    },
+    /// The keystrokes of each layer.
+    LayerUsage {
+        scope: Scope,
+        window: Window,
+    },
+    /// The presses of each cell of each layer, day by day.
+    MatrixDays {
+        scope: Scope,
+        window: Window,
+    },
+    /// The id and name of every stored key label layout.
+    KeyLabels,
+    /// The recorded presses of layer 0 placed on the layouts `source` and
+    /// `target`, with the fingers assigned by `"row,col"`.
+    Comparison {
+        scope: Scope,
+        window: Window,
+        source: String,
+        target: String,
+        fingers: Vec<(String, String)>,
     },
     /// How many key pairs of each minute overlapped.
     Rollover {
@@ -167,6 +190,8 @@ pub enum Query {
 pub struct StoredSettings {
     pub analyze: Option<Value>,
     pub results: Vec<TypingTestResult>,
+    /// The names given to the layers, by number.
+    pub layer_names: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -188,6 +213,12 @@ pub enum Data {
         entries: Vec<BigramEntry>,
         truncated: bool,
     },
+    LayerUsage(Vec<LayerUsageRow>),
+    MatrixDays(Vec<MatrixCellDailyRow>),
+    KeyLabels(Vec<(String, String)>),
+    /// The source, then the target; empty without a keymap snapshot or one
+    /// of the layouts.
+    Comparison(Vec<TargetResult>),
     Rollover(Vec<RolloverMinuteRow>),
     DurationCells(Vec<DurationTotal>),
     MatrixCells(Vec<MatrixCellRow>),

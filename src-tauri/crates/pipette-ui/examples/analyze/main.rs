@@ -6,8 +6,9 @@
 //! `bench` times opening, changing the tab and a filter, and moving the
 //! pointer over a chart; `summary`, `wpm`, `hours`, `interval`, `histogram`,
 //! `duration`, `tapping`, `activity`, `sessions`, `calendar`, `byapp`,
-//! `heatmap`, `bonded`, `speed` and `dialog` show the screen, `dark-` before
-//! one of them in the dark theme.
+//! `heatmap`, `bonded`, `speed`, `ergonomics`, `learning`, `bigrams`,
+//! `trigram`, `layer`, `comparison` and `dialog` show the screen, `dark-`
+//! before one of them in the dark theme.
 
 mod seed;
 
@@ -24,7 +25,8 @@ use gpui_kit::{
 use pipette_analyze::filters::{AnalysisTab, DeviceScope};
 use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_entry_store::{RandomUuid, SystemClock as FileClock, WriteLocks};
-use pipette_keyboard_stores::StoreContext;
+use pipette_js_json::{JsString, Object, Value};
+use pipette_keyboard_stores::{KeyLabelSave, StoreContext, save_key_label};
 use pipette_session::{AnalyzeUpdate, SystemClock};
 use pipette_stats::LocalZone;
 use pipette_stats::locale::Locale;
@@ -56,14 +58,12 @@ fn analytics(user_data: &Path) -> Arc<TypingAnalytics> {
     Arc::new(TypingAnalytics::new(user_data, identity, clock, rebuild))
 }
 
+fn stores(user_data: &Path) -> StoreContext {
+    StoreContext::new(user_data, Arc::new(FileClock), Arc::new(WriteLocks::new()), Arc::new(|_: &str| {}))
+}
+
 fn ports(runtime: &tokio::runtime::Runtime, user_data: &Path) -> AnalyzePorts {
-    let stores = StoreContext::new(
-        user_data,
-        Arc::new(FileClock),
-        Arc::new(WriteLocks::new()),
-        Arc::new(|_: &str| {}),
-    );
-    let backend = Backend::new(runtime.handle().clone(), analytics(user_data), stores, None);
+    let backend = Backend::new(runtime.handle().clone(), analytics(user_data), stores(user_data), None);
     AnalyzePorts {
         services: Arc::new(backend),
         settings: Arc::new(Discard),
@@ -78,11 +78,50 @@ fn write_data(runtime: &tokio::runtime::Runtime, user_data: &Path) -> std::io::R
     let hash = analytics.machine_hash().map_err(std::io::Error::other)?;
     let started = Instant::now();
     seed::write(user_data, &hash, pipette_time::now_ms())?;
+    colemak(user_data)?;
     println!("files written in {:.1}s", started.elapsed().as_secs_f64());
     let started = Instant::now();
     runtime.block_on(analytics.ready()).map_err(std::io::Error::other)?;
     println!("cache built in {:.1}s", started.elapsed().as_secs_f64());
     Ok(())
+}
+
+/// Stores the layout the comparison is made with.
+fn colemak(user_data: &Path) -> std::io::Result<()> {
+    let typed = [
+        ("E", "F"),
+        ("R", "P"),
+        ("T", "G"),
+        ("Y", "J"),
+        ("U", "L"),
+        ("I", "U"),
+        ("O", "Y"),
+        ("S", "R"),
+        ("D", "S"),
+        ("F", "T"),
+        ("G", "D"),
+        ("J", "N"),
+        ("K", "E"),
+        ("L", "I"),
+        ("P", ";"),
+        ("N", "K"),
+    ];
+    let map = typed
+        .iter()
+        .map(|&(key, legend)| (JsString::from(format!("KC_{key}").as_str()), Value::from(legend)))
+        .collect::<Object>();
+    let label = KeyLabelSave {
+        id: None,
+        name: JsString::from("Colemak"),
+        uploader_name: None,
+        map: Value::Object(map),
+        composite_labels: None,
+        keymap_applicable: true,
+        hub_post_id: None,
+        hub_updated_at: None,
+        keep_current_name: false,
+    };
+    save_key_label(&stores(user_data), &label).map(drop).map_err(std::io::Error::other)
 }
 
 type Shown = (AnyWindowHandle, Entity<AnalyzeScreen>);
@@ -188,6 +227,16 @@ fn sweep(name: &str, (window, screen): &Shown, cx: &mut AsyncApp) -> gpui_kit::R
     })
 }
 
+fn bigrams(scope: &Scope, window: Window, trigram: bool) -> Query {
+    Query::Bigrams { scope: scope.clone(), window, limit: 5000, trigram }
+}
+
+/// The built-in layout against itself, which reads as much as any other.
+fn comparison(scope: &Scope, window: Window) -> Query {
+    let (source, target) = ("qwerty".to_owned(), "qwerty".to_owned());
+    Query::Comparison { scope: scope.clone(), window, source, target, fingers: Vec::new() }
+}
+
 /// Times each read of the trend and of the summary by itself, over the
 /// whole three years.
 async fn reads(ports: &AnalyzePorts) {
@@ -201,8 +250,12 @@ async fn reads(ports: &AnalyzePorts) {
         ("read: backspaces", Query::Backspaces { scope: scope.clone(), window }),
         ("read: peaks", Query::Peaks { scope: scope.clone(), window }),
         ("read: daily totals", Query::Daily { scope: scope.clone() }),
-        ("read: bigrams of 30 days", Query::Bigrams { scope: scope.clone(), window: month, limit: 5000 }),
-        ("read: bigrams", Query::Bigrams { scope: scope.clone(), window, limit: 5000 }),
+        ("read: bigrams of 30 days", bigrams(&scope, month, false)),
+        ("read: bigrams", bigrams(&scope, window, false)),
+        ("read: trigrams", bigrams(&scope, window, true)),
+        ("read: layer usage", Query::LayerUsage { scope: scope.clone(), window }),
+        ("read: matrix cells by day", Query::MatrixDays { scope: scope.clone(), window }),
+        ("read: comparison", comparison(&scope, window)),
         ("read: rollover", Query::Rollover { scope: scope.clone(), window }),
         ("read: durations", Query::DurationCells { scope: scope.clone(), window }),
         ("read: matrix cells", Query::MatrixCells { scope: scope.clone(), window }),
@@ -258,6 +311,16 @@ fn steps(shown: &str) -> Vec<Step> {
         "heatmap" => vec![tab(AnalysisTab::KeyHeatmap)],
         "bonded" => vec![tab(AnalysisTab::KeyHeatmap), act(click("analyze-keyheatmap-layer-1"))],
         "speed" => vec![tab(AnalysisTab::KeyHeatmap), act(click("analyze-keyheatmap-mode-speed"))],
+        "ergonomics" => vec![tab(AnalysisTab::Ergonomics)],
+        "learning" => {
+            vec![tab(AnalysisTab::Ergonomics), view("analyze-filter-ergonomics-view-mode", 1)]
+        }
+        "bigrams" => vec![tab(AnalysisTab::Bigrams)],
+        "trigram" => vec![tab(AnalysisTab::Bigrams), act(click("analyze-bigrams-gram-toggle-3"))],
+        "layer" => vec![tab(AnalysisTab::Layer)],
+        "comparison" => {
+            vec![tab(AnalysisTab::LayoutComparison), view("analyze-layout-comparison-target-select", 1)]
+        }
         _ => Vec::new(),
     }
 }
@@ -305,6 +368,19 @@ async fn bench(ports: AnalyzePorts, cx: &mut AsyncApp) -> gpui_kit::Result<()> {
     timed("heatmap: second layer", &shown, cx, click("analyze-keyheatmap-layer-1")).await?;
     timed("heatmap: speed", &shown, cx, click("analyze-keyheatmap-mode-speed")).await?;
     timed("heatmap: duration", &shown, cx, click("analyze-keyheatmap-mode-duration")).await?;
+    timed("tab: Ergonomics", &shown, cx, click("analyze-tab-ergonomics")).await?;
+    sweep("pointer over the finger bars", &shown, cx)?;
+    let learning = choose("analyze-filter-ergonomics-view-mode", "down", 1);
+    timed("ergonomics: learning", &shown, cx, learning).await?;
+    timed("tab: Bigrams", &shown, cx, click("analyze-tab-bigrams")).await?;
+    sweep("pointer over the tables", &shown, cx)?;
+    timed("bigrams: sort", &shown, cx, click("analyze-bigrams-top-sort-avgIki")).await?;
+    timed("bigrams: triples", &shown, cx, click("analyze-bigrams-gram-toggle-3")).await?;
+    timed("tab: Layer", &shown, cx, click("analyze-tab-layer")).await?;
+    timed("tab: Layout Comparison", &shown, cx, click("analyze-tab-layoutComparison")).await?;
+    let target = choose("analyze-layout-comparison-target-select", "down", 1);
+    timed("comparison: a target", &shown, cx, target).await?;
+    sweep("pointer over the comparison", &shown, cx)?;
     Ok(())
 }
 

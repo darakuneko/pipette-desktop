@@ -8,8 +8,10 @@ use std::sync::Arc;
 use pipette_analyze::chart::Axis;
 use pipette_analyze::color::Theme;
 use pipette_analyze::filters::{
-    ActivityFilters, AnalysisTab, DistributionSection, HeatmapFilters, IntervalFilters, WpmFilters,
+    ActivityFilters, AnalysisTab, BigramFilters, DistributionSection, ErgonomicsFilters, HeatmapFilters,
+    IntervalFilters, LayoutComparisonFilters, WpmFilters,
 };
+use pipette_analyze::layout_comparison::TargetResult;
 use pipette_analyze::snapshot::KeymapSnapshot;
 use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_i18n::Catalog;
@@ -20,13 +22,14 @@ use pipette_stats::locale::Locale;
 use pipette_stats::{LocalZone, RangeMs};
 use pipette_typing_analytics::bigram_aggregate::DurationTotal;
 use pipette_typing_analytics_db::{
-    BksMinuteRow, DailySummary, MatrixCellRow, MinuteStatsRow, NamedTotals, PeakRecords, RolloverMinuteRow,
-    SessionRow,
+    BksMinuteRow, DailySummary, LayerUsageRow, MatrixCellDailyRow, MatrixCellRow, MinuteStatsRow,
+    NamedTotals, PeakRecords, RolloverMinuteRow, SessionRow,
 };
 
+use super::bigrams::BigramSorts;
 use super::chart::XAxis;
 use super::ports::{Data, StoredSettings};
-use super::{activity, by_app, heatmap, interval, summary, wpm};
+use super::{activity, bigrams, by_app, comparison, ergonomics, heatmap, interval, layer, summary, wpm};
 
 /// The answers a view is built from, each as far as the view asks for it.
 #[derive(Clone, Default)]
@@ -44,6 +47,10 @@ pub struct Rows {
     pub sessions: Option<Arc<Data>>,
     pub usage: Option<Arc<Data>>,
     pub wpm_by_app: Option<Arc<Data>>,
+    pub layer_usage: Option<Arc<Data>>,
+    pub matrix_days: Option<Arc<Data>>,
+    pub key_labels: Option<Arc<Data>>,
+    pub comparison: Option<Arc<Data>>,
     /// The counts of each selected layer.
     pub layers: Vec<(u32, Arc<Data>)>,
 }
@@ -70,6 +77,10 @@ impl Rows {
     rows_of!(sessions, sessions, Sessions, SessionRow);
     rows_of!(usage, usage, Totals, NamedTotals);
     rows_of!(wpm_by_app, wpm_by_app, Totals, NamedTotals);
+    rows_of!(layer_usage, layer_usage, LayerUsage, LayerUsageRow);
+    rows_of!(matrix_days, matrix_days, MatrixDays, MatrixCellDailyRow);
+    rows_of!(key_labels, key_labels, KeyLabels, (String, String));
+    rows_of!(comparison, comparison, Comparison, TargetResult);
 
     pub fn bigrams(&self) -> &[pipette_analyze::bigram::BigramEntry] {
         match self.bigrams.as_deref() {
@@ -120,6 +131,10 @@ impl Rows {
                 &r.sessions,
                 &r.usage,
                 &r.wpm_by_app,
+                &r.layer_usage,
+                &r.matrix_days,
+                &r.key_labels,
+                &r.comparison,
             ]
             .map(|data| data.as_ref().map(Arc::as_ptr))
         };
@@ -140,6 +155,13 @@ pub struct Input {
     pub interval: IntervalFilters,
     pub activity: ActivityFilters,
     pub heatmap: HeatmapFilters,
+    pub ergonomics: ErgonomicsFilters,
+    pub bigrams: BigramFilters,
+    /// The orders picked in the Bigrams tables.
+    pub sorts: BigramSorts,
+    /// The layer the activations are counted from.
+    pub base_layer: u32,
+    pub layout_comparison: LayoutComparisonFilters,
     /// The shown section of the interval distribution.
     pub section: DistributionSection,
     pub connected_term: Option<ConnectedTappingTerm>,
@@ -166,6 +188,11 @@ impl Input {
             && self.interval == other.interval
             && self.activity == other.activity
             && self.heatmap == other.heatmap
+            && self.ergonomics == other.ergonomics
+            && self.bigrams == other.bigrams
+            && self.sorts == other.sorts
+            && self.base_layer == other.base_layer
+            && self.layout_comparison == other.layout_comparison
             && self.section == other.section
             && self.connected_term == other.connected_term
             && self.app_filtered == other.app_filtered
@@ -211,8 +238,10 @@ pub enum Model {
     Activity(Box<activity::ActivityModel>),
     ByApp(Box<by_app::ByAppModel>),
     Heatmap(Box<heatmap::HeatmapModel>),
-    /// A tab without a view here.
-    Pending,
+    Ergonomics(Box<ergonomics::ErgonomicsModel>),
+    Bigrams(Box<bigrams::BigramsModel>),
+    Layer(Box<layer::LayerModel>),
+    Comparison(Box<comparison::ComparisonModel>),
 }
 
 pub fn build(input: &Input, format: &Format) -> Model {
@@ -223,6 +252,9 @@ pub fn build(input: &Input, format: &Format) -> Model {
         AnalysisTab::Activity => Model::Activity(Box::new(activity::build(input, format))),
         AnalysisTab::ByApp => Model::ByApp(Box::new(by_app::build(input, format))),
         AnalysisTab::KeyHeatmap => Model::Heatmap(Box::new(heatmap::build(input, format))),
-        _ => Model::Pending,
+        AnalysisTab::Ergonomics => Model::Ergonomics(Box::new(ergonomics::build(input, format))),
+        AnalysisTab::Bigrams => Model::Bigrams(Box::new(bigrams::build(input, format))),
+        AnalysisTab::Layer => Model::Layer(Box::new(layer::build(input, format))),
+        AnalysisTab::LayoutComparison => Model::Comparison(Box::new(comparison::build(input, format))),
     }
 }

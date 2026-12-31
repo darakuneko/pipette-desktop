@@ -75,6 +75,11 @@ impl Queries {
         }
     }
 
+    /// Whether `query` is running or answered.
+    pub fn has(&self, query: &Query) -> bool {
+        self.slots.contains_key(query)
+    }
+
     pub fn is_running(&self, query: &Query) -> bool {
         matches!(self.slots.get(query), Some(Slot::Running(_)))
     }

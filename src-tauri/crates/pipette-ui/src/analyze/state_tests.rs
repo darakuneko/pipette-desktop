@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use pipette_analyze::filters::{
-    ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, DeviceScope, DistributionSection, HeatmapMode,
-    IntervalViewMode, WpmViewMode,
+    ActivityMetric, ActivityView, AnalysisTab, AnalyzeFilters, DeviceScope, DistributionSection,
+    ErgonomicsViewMode, HeatmapMode, IntervalViewMode, WpmViewMode,
 };
 use pipette_analyze::tapping_term::ConnectedTappingTerm;
 use pipette_stats::{LocalZone, RangeMs};
@@ -43,6 +43,10 @@ fn names(queries: &[Query]) -> Vec<&'static str> {
             Query::Sessions { .. } => "sessions",
             Query::AppUsage { .. } => "usage",
             Query::WpmByApp { .. } => "wpmByApp",
+            Query::LayerUsage { .. } => "layerUsage",
+            Query::MatrixDays { .. } => "days",
+            Query::KeyLabels => "keyLabels",
+            Query::Comparison { .. } => "comparison",
         })
         .collect()
 }
@@ -63,7 +67,7 @@ fn each_tab_reads_what_it_draws() {
     let shown = |state: &PaneState| names(&state.queries(&zone, "2027-01-15"))[4..].join(" ");
     assert_eq!(shown(&state), "snapshot daily minutes bigrams");
     state.tab = AnalysisTab::Wpm;
-    assert_eq!(shown(&state), "snapshot minutes backspaces peaks");
+    assert_eq!(shown(&state), "snapshot minutes peaks backspaces");
     if let Some(filters) = &mut state.filters {
         filters.wpm.view_mode = WpmViewMode::TimeOfDay;
         filters.run_id_scopes = vec!["r".to_owned()];
@@ -122,7 +126,7 @@ fn the_other_tabs_read_what_their_choices_need() {
         state.filters = Some(filters);
         shown(&state)
     };
-    assert_eq!(read(AnalysisTab::Interval, |_| {}), "minutes rollover peaks");
+    assert_eq!(read(AnalysisTab::Interval, |_| {}), "minutes peaks rollover");
     let distribution = |f: &mut AnalyzeFilters| f.interval.view_mode = IntervalViewMode::Distribution;
     assert_eq!(read(AnalysisTab::Interval, distribution), "minutes peaks");
     assert_eq!(
@@ -166,4 +170,39 @@ fn the_advisor_is_offered_with_tap_hold_keys_and_reads_once_connected() {
     assert_eq!(shown(&state), "");
     state.connected_term = Some(ConnectedTappingTerm { term_ms: 200., reported: true });
     assert_eq!(shown(&state), "durations cells");
+}
+
+/// What the shown tab reads beyond what every tab does.
+fn of_the_tab(state: &PaneState) -> Vec<&'static str> {
+    let zone = LocalZone::utc();
+    let all = names(&state.queries(&zone, "2027-01-15"));
+    all.into_iter().skip_while(|name| *name != "snapshot").skip(1).collect()
+}
+
+#[test]
+fn the_tabs_over_the_keymap_read_once_it_is_known() {
+    let mut state = ready();
+    state.tab = AnalysisTab::Ergonomics;
+    assert!(of_the_tab(&state).is_empty());
+    state.layers = 2;
+    assert_eq!(of_the_tab(&state), ["heat", "heat"]);
+    state.filters.as_mut().expect("filters").ergonomics.view_mode = ErgonomicsViewMode::Learning;
+    assert_eq!(of_the_tab(&state), ["days"]);
+    state.tab = AnalysisTab::Layer;
+    assert_eq!(of_the_tab(&state), ["layerUsage", "cells"]);
+    state.layers = 0;
+    assert_eq!(of_the_tab(&state), ["layerUsage"]);
+}
+
+#[test]
+fn a_comparison_is_read_with_a_target_and_a_keymap() {
+    let mut state = ready();
+    state.tab = AnalysisTab::LayoutComparison;
+    state.layers = 1;
+    assert_eq!(of_the_tab(&state), ["keyLabels"]);
+    let filters = state.filters.as_mut().expect("filters");
+    filters.layout_comparison.target_layout_id = Some("colemak".to_owned());
+    assert_eq!(of_the_tab(&state), ["keyLabels", "comparison"]);
+    state.layers = 0;
+    assert_eq!(of_the_tab(&state), ["keyLabels"]);
 }

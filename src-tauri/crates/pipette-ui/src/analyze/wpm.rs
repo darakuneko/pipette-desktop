@@ -99,7 +99,7 @@ fn time_series(input: &Input, format: &Format) -> WpmModel {
     ];
     let references = benchmark
         .then(|| wpm_reference_line(catalog))
-        .map(|r| Reference { side: Side::Left, y: r.y, color: r.color, name: r.label.into() })
+        .map(|r| Reference { side: Side::Left, y: r.y, color: r.color, name: r.label.into(), dashed: true })
         .into_iter()
         .collect();
     let chart = ChartData {

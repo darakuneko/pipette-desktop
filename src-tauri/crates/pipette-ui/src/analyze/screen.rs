@@ -19,6 +19,7 @@ use pipette_analyze::filters::{AnalysisTab, AnalyzeFilters, pane_prefs, snapshot
 use pipette_analyze::labels::{
     DeviceInfos, FilterConditionInput, filter_condition_labels, run_label, run_label_map,
 };
+use pipette_analyze::snapshot::MAX_SNAPSHOT_LAYERS;
 use pipette_analyze::streak::{GoalPair, GoalSettings, to_local_date, to_local_month};
 use pipette_analyze::tapping_term::{ConnectedTappingTerm, tap_hold_position_keys};
 use pipette_js_json::{Object, Value};
@@ -26,6 +27,7 @@ use pipette_keycodes::KeycodeTable;
 use pipette_session::AnalyzeUpdate;
 use pipette_typing_analytics_db::KeyboardSummary;
 
+use super::bigrams::BigramSorts;
 use super::chart::{ChartTip, color_theme};
 use super::filter_modal::{Draft, FilterModal, ModalEvent};
 use super::header::{HeaderEvent, HeaderState, HeaderView};
@@ -66,6 +68,8 @@ pub struct AnalyzeScreen {
     snapshots_taken: Option<Arc<Data>>,
     /// The series switched off in a legend.
     hidden: BTreeSet<String>,
+    /// The orders picked in the Bigrams tables.
+    sorts: BigramSorts,
     built: Option<(Input, Arc<Model>)>,
     builds: usize,
     building: Option<(Input, Task<()>)>,
@@ -106,6 +110,15 @@ fn settings_query(uid: &str) -> Query {
     Query::Settings { uid: uid.to_owned() }
 }
 
+/// What a tab says while its rows are read.
+fn loading_key(tab: AnalysisTab) -> &'static str {
+    match tab {
+        AnalysisTab::Bigrams => "analyze.bigrams.loading",
+        AnalysisTab::LayoutComparison => "analyze.layoutComparison.loading",
+        _ => "common.loading",
+    }
+}
+
 impl AnalyzeScreen {
     /// The screen on `uid`'s data, or else on the first keyboard with data.
     pub fn new(
@@ -116,7 +129,7 @@ impl AnalyzeScreen {
     ) -> Self {
         let tip = cx.new(|_| ChartTip::default());
         let header = cx.new(|_| HeaderView::new());
-        let pane = cx.new(|cx| PaneView::new(tip.clone(), ports.zone.clone(), cx));
+        let pane = cx.new(|cx| PaneView::new(tip.clone(), ports.zone.clone(), window, cx));
         let events = [
             cx.subscribe_in(&header, window, Self::on_header),
             cx.subscribe_in(&pane, window, Self::on_pane),
@@ -153,6 +166,7 @@ impl AnalyzeScreen {
             restored: None,
             snapshots_taken: None,
             hidden: BTreeSet::new(),
+            sorts: BigramSorts::default(),
             built: None,
             builds: 0,
             building: None,
@@ -361,7 +375,14 @@ impl AnalyzeScreen {
             self.state.tap_hold_keys = snapshot
                 .as_deref()
                 .is_some_and(|k| !tap_hold_position_keys(&self.format.table, k).is_empty());
+            self.state.layers = snapshot.as_deref().map_or(0, |k| k.layers.min(MAX_SNAPSHOT_LAYERS) as u32);
         }
+        let analyze = self.stored().and_then(|s| s.analyze.as_ref());
+        let assigned = pane_prefs(analyze).finger_assignments;
+        let mut fingers: Vec<(String, String)> =
+            assigned.into_iter().map(|(pos, finger)| (pos, finger.as_str().to_owned())).collect();
+        fingers.sort();
+        self.state.fingers = fingers;
         self.state.connected_term =
             self.connected.as_ref().filter(|(connected, _)| *connected == uid).map(|(_, term)| *term);
         let devices = self.queries.get(&Query::Devices { uid }).cloned();
@@ -381,9 +402,9 @@ impl AnalyzeScreen {
             && let Some(patch) = make(stored.analyze.as_ref())
         {
             let analyze = Some(merged(stored.analyze.as_ref(), &patch));
-            let results = stored.results.clone();
+            let changed = StoredSettings { analyze, ..stored.clone() };
             let query = settings_query(&uid);
-            self.queries.replace(&query, Data::Settings(StoredSettings { analyze, results }));
+            self.queries.replace(&query, Data::Settings(changed));
             // The state already holds what was written.
             self.restored = self.queries.get(&query).cloned();
         }
@@ -430,6 +451,15 @@ impl AnalyzeScreen {
             if self.syncing.is_some() {
                 next.truncate(1);
             }
+            // The slowest read waits for the others: the database answers
+            // one read at a time, and one not yet sent holds nothing up.
+            let others_running =
+                next.iter().any(|q| !matches!(q, Query::Backspaces { .. }) && self.queries.is_running(q));
+            let unsent = |q: &Query| matches!(q, Query::Backspaces { .. }) && !self.queries.has(q);
+            let new = next.iter().any(|q| !self.queries.has(q) && !unsent(q));
+            if others_running || new {
+                next.retain(|q| !unsent(q));
+            }
             if next == wanted {
                 break;
             }
@@ -462,6 +492,10 @@ impl AnalyzeScreen {
                 Query::Sessions { .. } => &mut rows.sessions,
                 Query::AppUsage { .. } => &mut rows.usage,
                 Query::WpmByApp { .. } => &mut rows.wpm_by_app,
+                Query::LayerUsage { .. } => &mut rows.layer_usage,
+                Query::MatrixDays { .. } => &mut rows.matrix_days,
+                Query::KeyLabels => &mut rows.key_labels,
+                Query::Comparison { .. } => &mut rows.comparison,
                 Query::LayerHeat { layer, .. } => {
                     rows.layers.push((*layer, answer?));
                     continue;
@@ -470,10 +504,19 @@ impl AnalyzeScreen {
                 Query::Keyboards | Query::Devices { .. } | Query::Runs { .. } => continue,
                 Query::Snapshots { .. } | Query::Apps { .. } | Query::TypingTests { .. } => continue,
             };
-            // A trend is drawn without what takes longer to read, and again
-            // once that is in.
-            let later =
-                matches!(query, Query::Backspaces { .. } | Query::Peaks { .. } | Query::Rollover { .. });
+            // A view is drawn without the parts that have a loading state of
+            // their own, and again once they are in.
+            let later = match query {
+                Query::Backspaces { .. } | Query::Peaks { .. } | Query::Rollover { .. } => true,
+                Query::AppUsage { .. } | Query::WpmByApp { .. } => true,
+                // The typing profile of the Summary.
+                Query::Minutes { .. } => self.state.tab == AnalysisTab::Summary,
+                // Also the tables of the Bigrams tab, under its toggle.
+                Query::Bigrams { .. } => {
+                    matches!(self.state.tab, AnalysisTab::Summary | AnalysisTab::Bigrams)
+                }
+                _ => false,
+            };
             if answer.is_none() && !later {
                 return None;
             }
@@ -494,6 +537,11 @@ impl AnalyzeScreen {
             interval: effective.interval.clone(),
             activity: effective.activity.clone(),
             heatmap: effective.heatmap.clone(),
+            ergonomics: effective.ergonomics.clone(),
+            bigrams: effective.bigrams.clone(),
+            sorts: self.sorts,
+            base_layer: effective.layer.base_layer,
+            layout_comparison: effective.layout_comparison.clone(),
             section: self.state.section(),
             connected_term: self.state.connected_term,
             app_filtered: !effective.app_scopes.is_empty(),
@@ -534,7 +582,7 @@ impl AnalyzeScreen {
                 {
                     Content::Model(Arc::clone(model))
                 }
-                _ => Content::Loading("common.loading"),
+                _ => Content::Loading(loading_key(self.state.tab)),
             };
         };
         if let Some((built, model)) = &self.built
@@ -549,7 +597,7 @@ impl AnalyzeScreen {
         // The view of the same tab stays until the next one is built.
         match &self.built {
             Some((built, model)) if built.tab == input.tab => Content::Model(Arc::clone(model)),
-            _ => Content::Loading("common.loading"),
+            _ => Content::Loading(loading_key(self.state.tab)),
         }
     }
 
@@ -620,6 +668,10 @@ impl AnalyzeScreen {
             show_benchmark: pane_prefs(analyze).show_benchmark,
             section: state.section(),
             sections: state.sections(),
+            layouts: match self.queries.get(&Query::KeyLabels).map(Arc::as_ref) {
+                Some(Data::KeyLabels(layouts)) => layouts.clone(),
+                _ => Vec::new(),
+            },
         }
     }
 
@@ -660,6 +712,10 @@ impl AnalyzeScreen {
                 if !self.hidden.remove(key.as_ref()) {
                     self.hidden.insert(key.to_string());
                 }
+                self.refresh(window, cx);
+            }
+            PaneEvent::Sort(sorts) => {
+                self.sorts = *sorts;
                 self.refresh(window, cx);
             }
             PaneEvent::SaveGoal(goal) => self.save_goal(*goal, window, cx),

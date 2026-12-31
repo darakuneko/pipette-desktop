@@ -19,7 +19,7 @@ pub use data::{
     Bar, Category, ChartData, Ground, MARGIN_BOTTOM, MARGIN_LEFT, MARGIN_RIGHT, MARGIN_TOP, Plot, RIGHT_AXIS,
     Reference, Series, SeriesKind, Side, TooltipFor, XAxis, YAxis,
 };
-pub use hbar::{HBarData, hbar};
+pub use hbar::{HBar, HBarData, hbar};
 pub use heat::{HeatCell, HeatGridData, HeatHeight, HeatShape, heat_grid};
 pub use pie::{PieData, PieSlice, pie};
 pub use tip::{ChartTip, Hover};

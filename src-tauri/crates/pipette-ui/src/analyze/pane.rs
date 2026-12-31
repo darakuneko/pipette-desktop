@@ -16,7 +16,10 @@ use pipette_analyze::profile::PROFILE_WINDOW_DAYS;
 use pipette_analyze::streak::{AchievementRow, GoalPair};
 use pipette_stats::LocalZone;
 
+use super::bigrams::BigramSorts;
+use super::bigrams_view::{BigramsEvent, BigramsView};
 use super::chart::{ChartData, ChartTip, chart};
+use super::comparison::ComparisonView;
 use super::goal::{GoalConfirmed, GoalEditor};
 use super::heatmap::HeatmapModel;
 use super::heatmap_view::{FilterEdit, HeatmapView};
@@ -46,6 +49,8 @@ pub enum Content {
 pub enum PaneEvent {
     /// A click on a series of a legend.
     ToggleSeries(SharedString),
+    /// A click on a column of the Bigrams tables.
+    Sort(BigramSorts),
     SaveGoal(GoalPair),
     /// A change of the filters from inside a view.
     Edit(Rc<dyn Fn(&mut AnalyzeFilters)>),
@@ -63,9 +68,11 @@ pub struct PaneView {
     pub(super) zone: LocalZone,
     goal: Option<(Entity<GoalEditor>, Subscription)>,
     heatmap: Entity<HeatmapView>,
+    bigrams: Entity<BigramsView>,
+    pub(super) comparison_board: Entity<ComparisonView>,
     history_open: bool,
     scroll: ScrollHandle,
-    _events: Subscription,
+    _events: [Subscription; 2],
 }
 
 impl EventEmitter<PaneEvent> for PaneView {}
@@ -103,20 +110,28 @@ fn block(
 }
 
 impl PaneView {
-    pub fn new(tip: Entity<ChartTip>, zone: LocalZone, cx: &mut Context<Self>) -> Self {
+    pub fn new(tip: Entity<ChartTip>, zone: LocalZone, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let heatmap = cx.new(|_| HeatmapView::new());
         let events = cx.subscribe(&heatmap, |_, _, event: &FilterEdit, cx| {
             cx.emit(PaneEvent::Edit(Rc::clone(&event.0)));
         });
+        let bigrams = cx.new(|cx| BigramsView::new(tip.clone(), window, cx));
+        let bigram_events = cx.subscribe(&bigrams, |_, _, event: &BigramsEvent, cx| match event {
+            BigramsEvent::Edit(edit) => cx.emit(PaneEvent::Edit(Rc::clone(edit))),
+            BigramsEvent::Sort(sorts) => cx.emit(PaneEvent::Sort(*sorts)),
+        });
+        let comparison = cx.new(|_| ComparisonView::new());
         Self {
             content: Content::Empty,
             tip,
             zone,
             goal: None,
             heatmap,
+            bigrams,
+            comparison_board: comparison,
             history_open: false,
             scroll: ScrollHandle::new(),
-            _events: events,
+            _events: [events, bigram_events],
         }
     }
 
@@ -144,6 +159,19 @@ impl PaneView {
         {
             let model = Arc::clone(model);
             self.heatmap.update(cx, |heatmap, cx| heatmap.show(model, window, cx));
+        }
+        if let Content::Model(model) = &content {
+            match model.as_ref() {
+                Model::Bigrams(_) => {
+                    let model = Arc::clone(model);
+                    self.bigrams.update(cx, |bigrams, cx| bigrams.show(model, window, cx));
+                }
+                Model::Comparison(shown) => {
+                    let board = shown.board();
+                    self.comparison_board.update(cx, |view, cx| view.show(board, window, cx));
+                }
+                _ => {}
+            }
         }
         self.content = content;
         cx.notify();
@@ -330,7 +358,10 @@ impl Render for PaneView {
                 Model::Activity(activity) => self.activity(activity, cx),
                 Model::ByApp(by_app) => self.by_app(by_app, cx),
                 Model::Heatmap(heatmap) => self.heatmap(heatmap, cx),
-                Model::Pending => div().id("analyze-view-pending").test_support().into_any_element(),
+                Model::Ergonomics(ergonomics) => self.ergonomics(ergonomics, cx),
+                Model::Bigrams(_) => self.bigrams.clone().into_any_element(),
+                Model::Layer(layer) => self.layer(layer, cx),
+                Model::Comparison(comparison) => self.comparison(comparison, cx),
             },
         };
         div()

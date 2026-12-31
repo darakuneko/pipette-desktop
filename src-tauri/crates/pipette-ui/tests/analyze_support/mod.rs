@@ -12,8 +12,10 @@ use gpui_kit::{
     App, AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, Window, WindowHandle, px,
     size,
 };
+use pipette_analyze::bigram::BigramEntry;
 use pipette_analyze::ergonomics::HeatCell;
 use pipette_analyze::labels::DeviceInfos;
+use pipette_analyze::layout_comparison::TargetResult;
 use pipette_analyze::snapshot::KeymapSnapshot;
 use pipette_js_json::Value;
 use pipette_session::{
@@ -24,8 +26,8 @@ use pipette_stats::LocalZone;
 use pipette_stats::locale::Locale;
 use pipette_typing_analytics::bigram_aggregate::DurationTotal;
 use pipette_typing_analytics_db::{
-    BksMinuteRow, DailySummary, KeyboardSummary, MatrixCellRow, MinuteStatsRow, NamedTotals, PeakRecords,
-    RemoteDeviceInfo, RolloverMinuteRow, SessionRow,
+    BksMinuteRow, DailySummary, KeyboardSummary, LayerUsageRow, MatrixCellDailyRow, MatrixCellRow,
+    MinuteStatsRow, NamedTotals, PeakRecords, RemoteDeviceInfo, RolloverMinuteRow, SessionRow,
 };
 use pipette_ui::analyze::{
     AnalyzePorts, AnalyzeScreen, AnalyzeServices, AnalyzeSettings, Answer, Data, Query, StoredSettings,
@@ -74,11 +76,48 @@ const KEYMAP: &str = r#"{"uid":"kb1","productName":"Board One","savedAt":1,"laye
 "layout":{"keys":[{"x":0,"y":0,"row":0,"col":0},{"x":1,"y":0,"row":0,"col":1}]}}"#;
 
 /// The rows of the keyboard `uid`: the second one types half as much.
-fn answer(query: &Query, analyze: Option<Value>, empty: bool) -> Data {
+/// Two pairs, or one triple.
+fn ngrams(trigram: bool) -> Vec<BigramEntry> {
+    let entry = |id: &str, count: f64, avg: f64| BigramEntry {
+        ngram_id: id.into(),
+        count,
+        hist: [0., 0., 0., count, 0., 0., 0., 0.],
+        avg_iki: Some(avg),
+        sd: Some(20.),
+        overlap_count: Some(1.),
+        overlap_n: Some(4.),
+    };
+    if trigram {
+        vec![entry("5_5_5", 30., 150.)]
+    } else {
+        // Mod-tap A to B (two keys), and B twice.
+        vec![entry("8708_5", 40., 180.), entry("5_5", 10., 120.)]
+    }
+}
+
+fn target(id: &str, left: f64) -> TargetResult {
+    let shares = |pairs: &[(&str, f64)]| pairs.iter().map(|&(k, v)| (k.to_owned(), v)).collect();
+    TargetResult {
+        layout_id: id.into(),
+        total_events: 100.,
+        skipped_events: 0.,
+        skip_rate: 0.,
+        finger_load: Some(shares(&[("left-pinky", left), ("right-pinky", 1. - left)])),
+        hand_balance: Some((left, 1. - left)),
+        row_dist: Some(shares(&[("home", 1.)])),
+        home_row_stay: Some(1.),
+        cell_counts: shares(&[("0,0", 100. * left), ("0,1", 100. * (1. - left))]),
+    }
+}
+
+fn answer(query: &Query, analyze: Option<Value>, empty: bool, pairs: bool) -> Data {
     let factor = |uid: &str| if uid == "kb2" { 0.5 } else { 1. };
     match query {
         Query::Keyboards => Data::Keyboards(vec![keyboard("kb1", "Board One"), keyboard("kb2", "Board Two")]),
-        Query::Settings { .. } => Data::Settings(StoredSettings { analyze, results: Vec::new() }),
+        Query::Settings { .. } => {
+            let layer_names = vec!["Base".into()];
+            Data::Settings(StoredSettings { analyze, results: Vec::new(), layer_names })
+        }
         Query::Devices { .. } => Data::Devices(DeviceInfos {
             own: Some(RemoteDeviceInfo {
                 machine_hash: "aaaaaaaaaaaa".into(),
@@ -118,7 +157,31 @@ fn answer(query: &Query, analyze: Option<Value>, empty: bool) -> Data {
             peak_keystrokes_per_day: None,
             longest_session: None,
         }),
-        Query::Bigrams { .. } => Data::Bigrams { entries: Vec::new(), truncated: false },
+        Query::Bigrams { trigram, .. } => {
+            let entries = if pairs { ngrams(*trigram) } else { Vec::new() };
+            Data::Bigrams { entries, truncated: false }
+        }
+        Query::LayerUsage { .. } => Data::LayerUsage(vec![
+            LayerUsageRow { layer: 0., keystrokes: 300. },
+            LayerUsageRow { layer: 1., keystrokes: 100. },
+        ]),
+        Query::MatrixDays { .. } => Data::MatrixDays(
+            [21., 14., 7., 1.]
+                .map(|ago| MatrixCellDailyRow {
+                    day_ms: NOW as f64 - ago * DAY,
+                    layer: 0.,
+                    row: 0.,
+                    col: 0.,
+                    count: 1200.,
+                    tap: 1200.,
+                    hold: 0.,
+                })
+                .to_vec(),
+        ),
+        Query::KeyLabels => Data::KeyLabels(vec![("colemak-id".into(), "Colemak".into())]),
+        Query::Comparison { source, target: to, .. } => {
+            Data::Comparison(vec![target(source, 0.6), target(to, 0.4)])
+        }
         Query::Rollover { .. } => {
             Data::Rollover(vec![RolloverMinuteRow { minute_ts: minute(DAY, 1.).minute_ms, oc: 3., on: 10. }])
         }
@@ -169,6 +232,8 @@ pub struct Stub {
     /// Queries answered with an error.
     pub failing: Mutex<bool>,
     pub empty: Mutex<bool>,
+    /// Whether key pairs were recorded.
+    pub pairs: Mutex<bool>,
     pub analyze: Mutex<Option<Value>>,
     pub written: Mutex<Vec<String>>,
 }
@@ -178,7 +243,8 @@ impl Stub {
         if *lock(&self.failing) && matches!(query, Query::Daily { .. }) {
             return Err("the cache is broken".into());
         }
-        Ok(answer(query, lock(&self.analyze).clone(), *lock(&self.empty)))
+        let (empty, pairs) = (*lock(&self.empty), *lock(&self.pairs));
+        Ok(answer(query, lock(&self.analyze).clone(), empty, pairs))
     }
 
     /// Answers the held queries that `which` picks.

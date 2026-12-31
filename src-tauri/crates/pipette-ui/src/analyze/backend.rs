@@ -10,10 +10,14 @@ use pipette_analyze::bigram::BigramEntry;
 use pipette_analyze::ergonomics::heatmap_by_cell;
 use pipette_analyze::filters::DeviceScope;
 use pipette_analyze::labels::DeviceInfos;
+use pipette_analyze::layout_comparison::{
+    BUILTIN_QWERTY_LAYOUT_ID, LAYOUT_COMPARISON_PHASE_1_METRICS, comparison_targets,
+};
 use pipette_analyze::snapshot::KeymapSnapshot;
-use pipette_js_json::Value;
+use pipette_entry_store::Entry;
+use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_data::pipette_settings::parse_pipette_settings;
-use pipette_keyboard_stores::{StoreContext, read_pipette_settings};
+use pipette_keyboard_stores::{StoreContext, get_key_label, list_key_labels, read_pipette_settings};
 use pipette_services::Services;
 use pipette_session::{AnalyzeUpdate, SessionHandle, SettingsChange};
 use pipette_stats::results::TypingTestResult;
@@ -25,6 +29,7 @@ use pipette_typing_analytics::identity::{os_platform, os_release};
 use pipette_typing_analytics::keymap_snapshots::{
     get_keymap_snapshot_for_range, list_keymap_snapshot_summaries,
 };
+use pipette_typing_analytics::layout_comparison;
 use pipette_typing_analytics_db::{AppAggregate, Gram, RemoteDeviceInfo, ScopeFilters, TypingAnalyticsDb};
 use tokio::runtime::Handle;
 
@@ -128,7 +133,61 @@ fn stored_settings(stores: &StoreContext, uid: &str) -> Result<StoredSettings, S
         Some(Value::Array(items)) => items.iter().filter_map(TypingTestResult::from_value).collect(),
         _ => Vec::new(),
     };
-    Ok(StoredSettings { analyze: field("analyze").cloned(), results })
+    let layer_names = match field("layerNames") {
+        Some(Value::Array(names)) => {
+            names.iter().map(|name| name.as_str().unwrap_or_default().to_owned()).collect()
+        }
+        _ => Vec::new(),
+    };
+    Ok(StoredSettings { analyze: field("analyze").cloned(), results, layer_names })
+}
+
+/// The id and name of the stored key label layouts, in their order.
+fn key_labels(stores: &StoreContext) -> Result<Vec<(String, String)>, String> {
+    let entries = list_key_labels(stores, false).map_err(|e| e.to_string())?;
+    let text = |entry: &Entry, key| entry.get(key).and_then(Value::as_str).map(str::to_owned);
+    Ok(entries.iter().filter_map(|e| Some((text(e, "id")?, text(e, "name")?))).collect())
+}
+
+/// A layout the comparison reads: its id and what each key types under it.
+/// The built-in one changes nothing; `None` for one that is not stored.
+fn comparison_layout(stores: &StoreContext, id: &str) -> Option<Value> {
+    let map = if id == BUILTIN_QWERTY_LAYOUT_ID {
+        Value::Object(Object::new())
+    } else {
+        let label = get_key_label(stores, &JsString::from(id)).ok()?;
+        label.get("data")?.as_object()?.get("map")?.clone()
+    };
+    Some(Value::Object([("id", Value::from(id)), ("map", map)].into_iter().collect()))
+}
+
+/// What a comparison reads from files before the counts.
+struct Comparing {
+    snapshot: Value,
+    options: layout_comparison::Options,
+}
+
+fn comparing(
+    stores: &StoreContext,
+    user_data: &std::path::Path,
+    own: &str,
+    query: &Query,
+) -> Result<Option<Comparing>, String> {
+    let Query::Comparison { scope, window, source, target, fingers } = query else { return Ok(None) };
+    let (from, to) = (window.from_ms as f64, window.to_ms as f64);
+    let snapshot =
+        get_keymap_snapshot_for_range(user_data, &scope.uid, own, from, to).map_err(|e| e.to_string())?;
+    let layouts = comparison_layout(stores, source).zip(comparison_layout(stores, target));
+    let Some((source, target)) = layouts.filter(|_| !matches!(snapshot, Value::Null)) else {
+        return Ok(None);
+    };
+    let options = layout_comparison::Options {
+        source: source.clone(),
+        targets: vec![source, target],
+        metrics: LAYOUT_COMPARISON_PHASE_1_METRICS.to_vec(),
+        finger_overrides: Some(fingers.iter().cloned().collect()),
+    };
+    Ok(Some(Comparing { snapshot, options }))
 }
 
 /// Answers `query` from the database; `own` is this device's hash.
@@ -182,16 +241,27 @@ fn read(
             let (since, until) = bounds(window.from_ms, window.to_ms);
             Data::Peaks(db.peak_records(&scope.uid, hash.as_deref(), since, until, &filters)?)
         }
-        Query::Bigrams { scope, window, limit } => {
+        Query::Bigrams { scope, window, limit, trigram } => {
             let (hash, filters) = narrowed(scope);
             let (since, until) = (window.from_ms as f64, window.to_ms as f64);
+            let gram = if *trigram { Gram::Trigram } else { Gram::Bigram };
             let rows =
-                db.ngram_minutes_in_range(Gram::Bigram, &scope.uid, hash.as_deref(), since, until, &filters)?;
+                db.ngram_minutes_in_range(gram, &scope.uid, hash.as_deref(), since, until, &filters)?;
             let totals = aggregate_pair_totals(&rows);
             let truncated = totals.len() > *limit as usize;
             let entries = rank_by_count(&totals, f64::from(*limit));
             let entries = entries.iter().filter_map(BigramEntry::from_value).collect();
             Data::Bigrams { entries, truncated }
+        }
+        Query::LayerUsage { scope, window } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = bounds(window.from_ms, window.to_ms);
+            Data::LayerUsage(db.layer_usage(&scope.uid, hash.as_deref(), since, until, &filters)?)
+        }
+        Query::MatrixDays { scope, window } => {
+            let (hash, filters) = narrowed(scope);
+            let (since, until) = bounds(window.from_ms, window.to_ms);
+            Data::MatrixDays(db.matrix_cells_by_day(&scope.uid, hash.as_deref(), since, until, &filters)?)
         }
         Query::Rollover { scope, window } => {
             let (hash, filters) = narrowed(scope);
@@ -232,8 +302,25 @@ fn read(
             Data::Totals(db.app_aggregate(kind, uid, hash.as_deref(), since, until)?)
         }
         // Read from files, not from the database.
-        Query::Settings { .. } | Query::Snapshots { .. } | Query::Snapshot { .. } => Data::Snapshot(None),
+        Query::Settings { .. }
+        | Query::Snapshots { .. }
+        | Query::Snapshot { .. }
+        | Query::KeyLabels
+        | Query::Comparison { .. } => Data::Snapshot(None),
     })
+}
+
+/// The presses of layer 0 in the window placed on the layouts.
+fn compare(db: &TypingAnalyticsDb, own: &str, query: &Query, comparing: &Comparing) -> Result<Data, String> {
+    let Query::Comparison { scope, window, .. } = query else { return Ok(Data::Snapshot(None)) };
+    let (hash, filters) = (device_hash(&scope.device, own), scope_filters(&scope.filters));
+    let (since, until) = minutes(window.from_ms, window.to_ms);
+    let counts = db
+        .matrix_counts_in_range(&scope.uid, hash.as_deref(), 0.0, since, until, &filters)
+        .map_err(|e| e.to_string())?;
+    let result = layout_comparison::compute(&counts, &comparing.snapshot, &comparing.options)
+        .map_err(|e| e.to_string())?;
+    Ok(Data::Comparison(comparison_targets(&result)))
 }
 
 /// Answers a query about the keyboard's files; `own` is this device's hash.
@@ -245,6 +332,7 @@ fn read_files(
 ) -> Option<Result<Data, String>> {
     Some(match query {
         Query::Settings { uid } => stored_settings(stores, uid).map(Data::Settings),
+        Query::KeyLabels => key_labels(stores).map(Data::KeyLabels),
         Query::Snapshots { uid } => list_keymap_snapshot_summaries(user_data, uid, own)
             .map(|list| {
                 let saved = list.iter().filter_map(|s| match s.as_object()?.get("savedAt")? {
@@ -272,16 +360,33 @@ impl AnalyzeServices for Backend {
         let task = self.runtime.spawn(async move {
             let ready = analytics.ready().await.map_err(|e| e.to_string())?;
             let own = ready.machine_hash.clone();
-            if matches!(query, Query::Settings { .. } | Query::Snapshots { .. } | Query::Snapshot { .. }) {
-                let user_data = analytics.user_data().to_path_buf();
+            let user_data = analytics.user_data().to_path_buf();
+            if matches!(
+                query,
+                Query::Settings { .. } | Query::Snapshots { .. } | Query::Snapshot { .. } | Query::KeyLabels
+            ) {
                 let read = tokio::task::spawn_blocking(move || read_files(&stores, &user_data, &own, &query));
                 return read.await.map_err(|e| e.to_string())?.unwrap_or(Ok(Data::Snapshot(None)));
             }
+            // A comparison reads its keymap and layouts before the counts.
+            let comparing = if matches!(query, Query::Comparison { .. }) {
+                let (query, own) = (query.clone(), own.clone());
+                let read = tokio::task::spawn_blocking(move || comparing(&stores, &user_data, &own, &query));
+                match read.await.map_err(|e| e.to_string())?? {
+                    Some(comparing) => Some(comparing),
+                    None => return Ok(Data::Comparison(Vec::new())),
+                }
+            } else {
+                None
+            };
             let answer = ready.db.call(move |db| {
                 if abandoned.load(Ordering::Relaxed) {
                     return Err("abandoned".to_owned());
                 }
-                read(db, &own, &query).map_err(|e| e.to_string())
+                match &comparing {
+                    Some(comparing) => compare(db, &own, &query, comparing),
+                    None => read(db, &own, &query).map_err(|e| e.to_string()),
+                }
             });
             answer.await.map_err(|e| e.to_string())?
         });

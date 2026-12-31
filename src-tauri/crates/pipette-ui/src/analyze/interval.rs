@@ -43,8 +43,8 @@ use crate::theme::ActivePalette as _;
 
 /// The height of the charts that do not fill the view.
 const CHART_HEIGHT: f32 = 256.;
-/// The height of the interval trend, its legend included.
-const TREND_HEIGHT: f32 = 260.;
+/// The least height of the interval trend, which the view scrolls below.
+const TREND_MIN_HEIGHT: f32 = 120.;
 
 pub struct Rollover {
     /// `None` without a minute of observed pairs.
@@ -123,7 +123,13 @@ fn trend(input: &Input, format: &Format) -> IntervalModel {
         left.title = Some(interval_axis_title(unit).into());
         let references = benchmark
             .then(|| interval_reference_line(catalog))
-            .map(|r| Reference { side: Side::Left, y: r.y, color: r.color, name: r.label.into() })
+            .map(|r| Reference {
+                side: Side::Left,
+                y: r.y,
+                color: r.color,
+                name: r.label.into(),
+                dashed: true,
+            })
             .into_iter()
             .collect();
         Arc::new(ChartData {
@@ -176,7 +182,13 @@ fn rollover(input: &Input, format: &Format, bucket: f64, benchmark: bool) -> Rol
         };
         let references = benchmark
             .then(|| rollover_reference_line(catalog))
-            .map(|r| Reference { side: Side::Left, y: r.y, color: r.color, name: r.label.into() })
+            .map(|r| Reference {
+                side: Side::Left,
+                y: r.y,
+                color: r.color,
+                name: r.label.into(),
+                dashed: true,
+            })
             .into_iter()
             .collect();
         Arc::new(ChartData {
@@ -309,10 +321,19 @@ impl PaneView {
             Some(data) => div()
                 .flex()
                 .flex_col()
-                .flex_shrink_0()
+                .flex_1()
                 .gap(space(2.))
                 .child(title(cx.t("analyze.interval.timeSeries.sectionTitle"), cx))
-                .child(div().h(rem(TREND_HEIGHT)).child(self.chart("analyze-interval-chart", data, cx)))
+                .child(
+                    // Placed, so that the chart has a height to fill.
+                    div().relative().flex_1().min_h(rem(TREND_MIN_HEIGHT)).child(
+                        div().absolute().top_0().left_0().right_0().bottom_0().child(self.chart(
+                            "analyze-interval-chart",
+                            data,
+                            cx,
+                        )),
+                    ),
+                )
                 .child(stat::grid("analyze-interval-timeseries-summary", items, None, cx))
                 .into_any_element(),
         };
@@ -341,7 +362,7 @@ impl PaneView {
                     .into_any_element()
             }
         };
-        div().flex().flex_col().gap(space(3.)).child(trend).child(rollover).into_any_element()
+        div().flex().flex_col().h_full().gap(space(3.)).child(trend).child(rollover).into_any_element()
     }
 
     /// A distribution's chart over its cards, or `empty` without one.

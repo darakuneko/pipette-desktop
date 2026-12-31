@@ -81,6 +81,17 @@ fn day_rows(hash: &str, day: i64, scope: &str, now: i64) -> String {
                 pairs.join(",")
             );
             row(&mut out, "bigram-minute", &format!("{scope}|{at}|b"), at, &bigrams);
+            let triples: Vec<String> = (0..4)
+                .map(|n| {
+                    let (a, b) = (4 + noise(seed + n, 8), 4 + noise(seed * 5 + n, 8));
+                    format!(r#""{a}_{b}_{a}":{{"c":2,"h":[0,0,1,1,0,0,0,0]}}"#)
+                })
+                .collect();
+            let trigrams = format!(
+                r#"{{"scopeId":"{scope}","minuteTs":{at},"trigrams":{{{}}},"appName":"{app}"}}"#,
+                triples.join(",")
+            );
+            row(&mut out, "trigram-minute", &format!("{scope}|{at}|t"), at, &trigrams);
         }
     }
     out
@@ -92,10 +103,20 @@ fn snapshot(hash: &str, saved_at: i64) -> String {
         (0..48u8).map(|i| format!("\"KC_{}\"", char::from(b'A' + i % 26))).collect();
     // A tap-hold key, for the tapping term advisor.
     letters[1] = "\"LSFT_T(KC_B)\"".to_owned();
+    // A layer key, for the activations.
+    letters[36] = "\"TG(1)\"".to_owned();
     let rows: Vec<String> = letters.chunks(12).map(|row| format!("[{}]", row.join(","))).collect();
     let keymap = rows.join(",");
     let keys: Vec<String> = (0..48)
-        .map(|i| format!(r#"{{"x":{},"y":{},"row":{},"col":{}}}"#, i % 12, i / 12, i / 12, i % 12))
+        .map(|i| {
+            format!(
+                r#"{{"x":{},"y":{},"width":1,"height":1,"row":{},"col":{}}}"#,
+                i % 12,
+                i / 12,
+                i / 12,
+                i % 12
+            )
+        })
         .collect();
     format!(
         r#"{{"uid":"{UID}","machineHash":"{hash}","productName":"Bench 48","savedAt":{saved_at},"layers":2,"matrix":{{"rows":4,"cols":12}},"keymap":[[{keymap}],[{keymap}]],"layout":{{"keys":[{}]}}}}"#,
