@@ -7,9 +7,9 @@
 //! - [`i18n`]: the UI texts;
 //! - [`metrics`] and [`zoom`]: sizes in rem and the UI zoom;
 //! - [`components`]: the controls;
-//! - [`editors`]: the editors of the keyboard's dynamic entries;
 //! - [`keyboard`]: the keyboard widget and keycode tiles;
 //! - [`picker`]: the keycode picker, its popover and dialog parts;
+//! - [`editors`]: the editors of the keyboard's dynamic entries;
 //! - [`shell`]: the window's frame and status bar;
 //! - [`assets`]: the icons;
 //! - [`state`]: the app's state, which holds no window, and its start and
@@ -41,4 +41,5 @@ pub mod shell;
 pub mod state;
 pub mod theme;
 mod title_bar;
+pub mod typing_test;
 pub mod zoom;

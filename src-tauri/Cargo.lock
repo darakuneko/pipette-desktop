@@ -7502,6 +7502,7 @@ dependencies = [
 name = "pipette-ui"
 version = "0.0.0"
 dependencies = [
+ "getrandom 0.3.4",
  "gpui-kit",
  "gpui_platform_linux",
  "image",
@@ -7524,6 +7525,8 @@ dependencies = [
  "pipette-protocol",
  "pipette-services",
  "pipette-session",
+ "pipette-stats",
+ "pipette-typing-test",
  "pipette-ui",
  "pipette-vial",
  "pipette-virtual-device",
