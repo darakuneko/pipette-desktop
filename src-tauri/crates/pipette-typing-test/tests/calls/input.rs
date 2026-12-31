@@ -5,8 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pipette_js_json::{JsString, Value};
 use pipette_typing_test::config::{
-    Quote, QuoteLength, RomajiCaseStyle, RomajiDetailSettings, TypingTestConfig, clamp_display_lines,
-    clamp_font_size,
+    Quote, QuoteLength, RomajiCaseStyle, TypingTestConfig, clamp_display_lines, clamp_font_size,
 };
 use pipette_typing_test::expected_char::{
     derive_expected_char, derive_kana_correct_override, derive_mistake_key,
@@ -37,10 +36,6 @@ pub fn config(v: &Value) -> TypingTestConfig {
 
 pub fn state(v: &Value) -> TypingTestState {
     TypingTestState::from_value(v).unwrap_or_else(|| panic!("state {}", pipette_js_json::stringify(v)))
-}
-
-fn detail(v: &Value) -> Option<RomajiDetailSettings> {
-    (*v != Value::Null).then(|| RomajiDetailSettings::from_value(v))
 }
 
 fn capable(v: &Value) -> Option<bool> {
@@ -187,14 +182,17 @@ pub fn dispatch(name: &str, call: &mut Call<'_>) -> Option<Value> {
                     ("kanaCompleted", size(p.kana_completed)),
                     ("lineCount", num(p.line_count)),
                     ("showRow", p.show_row.into()),
+                    ("nextWordDue", opt(p.next_word_due.then_some(true))),
                 ])
             }),
-        "romajiNextExpectedChar" => string(
-            build_romaji_matcher(&js(&a[0]), &js(&a[1]), detail(&a[2]).as_ref()).next_guide_char(false),
-        ),
+        // Called only while romaji input judges the run, which the language
+        // of the kana packs makes it do.
+        "romajiNextExpectedChar" => {
+            let key = a[2].as_str();
+            string(derive_expected_char(&state(&a[0]), &config(&a[1]), "japanese_hiragana", key))
+        }
         "currentRomajiMistakeKey" => {
-            let matcher = build_romaji_matcher(&js(&a[0]), &js(&a[1]), detail(&a[2]).as_ref());
-            string(matcher.current_segment_canonical_key().map(JsString::from))
+            string(derive_mistake_key(&state(&a[0]), &config(&a[1]), "japanese_hiragana", None))
         }
         "canonicalRomaji" => canonical_romaji(&js(&a[0])).into(),
         "canonicalRomajiSegments" => list(canonical_romaji_segments(&js(&a[0])), Value::from),
@@ -270,7 +268,7 @@ pub fn dispatch(name: &str, call: &mut Call<'_>) -> Option<Value> {
             is_kana_physical_position_keycode(call.table, number(&a[0]) as u16).into()
         }
         "deriveExpectedChar" => {
-            string(derive_expected_char(&state(&a[0]), &config(&a[1]), text(&a[2]), None))
+            string(derive_expected_char(&state(&a[0]), &config(&a[1]), text(&a[2]), a[3].as_str()))
         }
         "deriveMistakeKey" => string(derive_mistake_key(&state(&a[0]), &config(&a[1]), text(&a[2]), None)),
         "deriveKanaCorrectOverride" => opt(derive_kana_correct_override(
@@ -386,7 +384,7 @@ pub fn dispatch(name: &str, call: &mut Call<'_>) -> Option<Value> {
                 kana_completed: number(get(g, "kanaCompleted")) as usize,
                 line_count: number(get(g, "lineCount")),
                 show_row: boolean(get(g, "showRow")),
-                next_word_due: false,
+                next_word_due: boolean(get(g, "nextWordDue")),
             };
             let words = strings(get(g, "words")).iter().map(|w| cased_word(w, style)).collect();
             let guide = RomajiGuide::new(progress, words, style);
@@ -397,6 +395,7 @@ pub fn dispatch(name: &str, call: &mut Call<'_>) -> Option<Value> {
                 ("words", strings_value(guide.words.to_vec())),
                 ("lineCount", num(guide.line_count)),
                 ("showRow", guide.show_row.into()),
+                ("nextWordDue", opt(guide.next_word_due.then_some(true))),
             ])
         }
         "clampDisplayLines" => num(clamp_display_lines(number(&a[0]))),

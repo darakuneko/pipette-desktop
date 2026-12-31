@@ -150,6 +150,8 @@ fn replay_instance(class: &str, instance: &Value, tables: &[KeycodeTable; 2]) ->
     let mut tracker: PressDurationTracker<Value> = PressDurationTracker::new();
     // The frame object the caller holds between the calls of a frame.
     let mut frame = FrameObservation { is_hole: false, gap_ms: None };
+    // Whether the matcher was made to show a word-final ん by two keys.
+    let double_final_n = array(create).get(1).is_some_and(|o| boolean(get(o, "doubleFinalN")));
     let mut matcher = (class == "createRomajiMatcher").then(|| {
         let options = array(create).get(1).filter(|v| **v != Value::Null);
         let detail = options.map(RomajiDetailSettings::from_value);
@@ -235,9 +237,12 @@ fn replay_instance(class: &str, instance: &Value, tables: &[KeycodeTable; 2]) ->
                     match method {
                         "acceptChar" => m.accept(text(&a(0))).as_str().into(),
                         "typedRomaji" => m.typed_romaji().into(),
-                        "remainingGuide" => m.remaining_guide(false).into(),
-                        "nextGuideChar" => m.next_guide_char(false).map_or(Value::Null, Value::String),
+                        "remainingGuide" => m.remaining_guide(double_final_n).into(),
+                        "nextGuideChar" => {
+                            m.next_guide_char(double_final_n).map_or(Value::Null, Value::String)
+                        }
                         "isComplete" => m.is_complete().into(),
+                        "isPendingFinalN" => m.is_pending_final_n().into(),
                         "completedKanaCount" => size(m.completed_kana_count()),
                         "currentSegmentCanonicalKey" => opt(m.current_segment_canonical_key()),
                         other => panic!("matcher method {other}"),

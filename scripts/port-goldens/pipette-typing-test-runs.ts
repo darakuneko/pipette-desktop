@@ -348,8 +348,8 @@ export class Driver {
     if (isRomajiInputActive(t.config, t.language, s.romajiCapable)) {
       const remaining = t.romajiGuide?.remaining ?? ''
       if (remaining !== '') return { key: remaining[0].toLowerCase() }
-      // A word-final ん typed with one "n" waits for Enter at a line end,
-      // and for a second "n" elsewhere.
+      // A word-final ん typed with one "n" is finished here by Enter at a
+      // line end, and by a second "n" elsewhere.
       return { key: s.lineBreaks.has(s.currentWordIndex) ? 'Enter' : 'n' }
     }
     if (isKanaInputActive(t.config, t.language, s.romajiCapable)) {

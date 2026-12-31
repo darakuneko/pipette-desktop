@@ -75,6 +75,7 @@ impl TypingTestState {
             .set("romajiCapable", self.romaji_capable)
             .set("mistakes", self.mistakes.clone())
             .set("romajiSegmentErred", self.romaji_segment_erred)
+            .set("romajiNextSegmentErred", self.romaji_next_segment_erred)
             .set("missedPositions", value::index_array(&self.missed_positions))
             .opt("weakSpotProfile", self.weak_spot_profile.as_ref().map(WeakSpotBiasProfile::to_value))
             .opt_string("lastRawWord", self.last_raw_word.as_ref())
@@ -88,8 +89,7 @@ impl TypingTestState {
             |key| array(key).map(|items| items.iter().filter_map(crate::js::as_number).map(|n| n as usize));
         Some(Self {
             matcher: Default::default(),
-            // Not part of the snapshot: it lasts only while a ん waits.
-            romaji_next_segment_erred: false,
+            romaji_next_segment_erred: value::get_bool(v, "romajiNextSegmentErred")?,
             status: value::get_str(v, "status").and_then(RunStatus::parse)?,
             run_id: value::get_str(v, "runId")?.to_owned(),
             words: value::strings(array("words")?),

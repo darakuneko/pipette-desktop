@@ -20,7 +20,8 @@ const FUNCTIONS: Record<string, string[]> = {
   'renderer/typing-test/kana-input.ts': ['strokeMatches', 'strokesForKana', 'kanaStrokes', 'kanaUnitsForWord', 'tryAcceptStroke', 'isKanaInputActive', 'processKanaKeyEvent', 'buildKanaWordsTable', 'buildKanaGuideProgress', 'kanaNextExpectedChar', 'currentKanaMistakeKey', 'kanaStrokeCorrect', 'isKanaPhysicalPositionKeycode'],
   'renderer/typing-test/expected-char.ts': ['deriveExpectedChar', 'deriveMistakeKey', 'deriveKanaCorrectOverride'],
   'renderer/typing-test/result-builder.ts': ['computeRawWpm', 'computeConsistency', 'materialLabel', 'typingTestResultMaterialLabel', 'resultKpm', 'resultKspc', 'resultAvgHoldMs', 'buildResultNameChips', 'configKey', 'isPbForConfig', 'trimResults', 'deriveMode2', 'buildTypingTestResult'],
-  'renderer/typing-test/typing-test-result-sanitize.ts': ['isValidTypingTestResult', 'sanitizeTypingTestResult'],
+  'renderer/typing-test/typing-test-result-sanitize.ts': ['sanitizeTypingTestResult'],
+  'shared/types/pipette-settings.ts': ['isValidTypingTestResult'],
   'renderer/typing-test/history-period-filter.ts': ['cutoffForPeriod', 'filterResultsByPeriod'],
   'renderer/typing-test/history-stats.ts': ['computeStats', 'getPersonalBests'],
   'renderer/typing-test/comparison.ts': ['resultConditionKey', 'conditionKey', 'matchingResults', 'computeComparison'],
@@ -69,7 +70,7 @@ const CLASSES: Record<string, Record<string, string[]>> = {
 
 const FACTORIES: Record<string, Record<string, string[]>> = {
   'renderer/typing-test/romaji-engine.ts': {
-    createRomajiMatcher: ['acceptChar', 'typedRomaji', 'remainingGuide', 'nextGuideChar', 'isComplete', 'completedKanaCount', 'currentSegmentCanonicalKey'],
+    createRomajiMatcher: ['acceptChar', 'typedRomaji', 'remainingGuide', 'nextGuideChar', 'isComplete', 'isPendingFinalN', 'completedKanaCount', 'currentSegmentCanonicalKey'],
   },
   'renderer/typing-test/weak-spot-profile.ts': { createMistakeProfileCache: ['get'] },
 }

@@ -24,7 +24,7 @@ use pipette_typing_test::matrix::layers::MatrixKey;
 use pipette_typing_test::memory::TypingTestMemory;
 use pipette_typing_test::results::TypingTestResult;
 use pipette_typing_test::run_log::RunKeystrokeLog;
-use pipette_typing_test::run_state::{RunStatus, TypingTestState};
+use pipette_typing_test::run_state::RunStatus;
 use pipette_typing_test::typing_test::{Load, PendingRun, Resource};
 use pipette_typing_test::view_model::LineSnapshot;
 use pipette_typing_test::weak_spot::timing::extract_token_intervals;
@@ -185,8 +185,6 @@ struct Run<'a> {
     keymap: HashMap<(u32, u32, u32), u16>,
     memo: Memo,
     out: Outputs,
-    /// The pauses that kept romaji keystrokes.
-    memory_romaji: usize,
 }
 
 impl Run<'_> {
@@ -295,14 +293,7 @@ impl Run<'_> {
             "setFocus" => self.run_step(Event::Focus(boolean(get(step, "focused"))), now),
             "pause" => {
                 let outcome = self.host.handle(Event::Pause, at(now));
-                let written = outcome.save_memory.as_ref().map(|memory| {
-                    let mut recorded = memory.clone();
-                    if !recorded.romaji_keystrokes.is_empty() {
-                        self.memory_romaji += 1;
-                        recorded.romaji_keystrokes = "".into();
-                    }
-                    pipette_js_json::stringify(&recorded.to_value())
-                });
+                let written = outcome.save_memory.as_ref().map(|m| pipette_js_json::stringify(&m.to_value()));
                 assert_eq!(written.as_deref(), get(step, "memory").as_str(), "pause at {now}");
                 self.take(outcome);
             }
@@ -391,39 +382,6 @@ struct Differences {
     /// An IME commit is ignored in kana input, as in romaji input, so it
     /// neither becomes input nor stays as composition text.
     kana_ime: usize,
-    /// A wrong key while ん waits is a mistake of the next word's first
-    /// kana.
-    single_n_mistake: usize,
-    /// The run a mistake moved in.
-    moved_mistake: Option<String>,
-    /// The guide spells nn for a final ん before a word that starts with a
-    /// vowel, n or y, which a single "n" cannot be confirmed by.
-    single_n_guide: usize,
-    /// The single "n" of a run's last word finishes it, one key before the
-    /// recording, and the rest of that run follows from it.
-    single_n_finish: usize,
-    /// The run that finished so.
-    finished_early: Option<String>,
-    /// A paused test keeps the romaji of its half-typed word.
-    memory_romaji: usize,
-}
-
-/// Whether `got` is `want` with its final ん spelled by two keys.
-fn spells_nn(want: &str, got: &str) -> bool {
-    let n = got.chars().last().filter(|c| matches!(c, 'n' | 'N'));
-    n.is_some_and(|n| got.strip_suffix(n) == Some(want))
-}
-
-/// Whether the run here finished on the single "n" of its last word while
-/// the recorded one waits for a second.
-fn finished_on_single_n(expected: &Flat, state: &TypingTestState) -> bool {
-    let waiting = expected.get("state.status").and_then(Value::as_str) == Some("running");
-    let Some(last) = state.word_results.last().filter(|_| waiting && state.status == RunStatus::Finished)
-    else {
-        return false;
-    };
-    let (word, typed) = (last.word.to_string_lossy(), last.typed.to_string_lossy());
-    word.ends_with(['ん', 'ン']) && typed.ends_with('n') && !typed.ends_with("nn")
 }
 
 /// A run log without what joining characters to presses decides, the
@@ -490,43 +448,6 @@ impl Differences {
             "state.compositionText" if kana => {
                 assert_eq!(got.as_str(), Some(""), "{}", shown());
                 self.kana_ime += 1;
-            }
-            "romaji.words" => {
-                let (want, got) = (array(want), array(got));
-                let longer = want.len() == got.len()
-                    && want.iter().zip(got).all(|(w, g)| w == g || spells_nn(text(w), text(g)));
-                assert!(longer, "{}", shown());
-                self.single_n_guide += 1;
-            }
-            // The wrong key counts against the next word, not the waiting ん:
-            // from then on the tally of that run is another one.
-            "state.romajiSegmentErred" => {
-                self.moved_mistake = Some(host.state().run_id.clone());
-                self.single_n_mistake += 1;
-            }
-            "state.mistakes" if self.moved_mistake.as_ref() == Some(&host.state().run_id) => {
-                self.single_n_mistake += 1;
-            }
-            "results" if self.moved_mistake.as_ref() == Some(&host.state().run_id) => {
-                let without = |results: &Value| {
-                    let results = array(results).iter().map(|r| {
-                        let result = pipette_js_json::parse(text(r)).expect("result");
-                        let mut result = result.as_object().expect("result").clone();
-                        result.remove("mistakes");
-                        Value::Object(result)
-                    });
-                    results.collect::<Vec<_>>()
-                };
-                assert!(without(want) == without(got), "{}", shown());
-                self.single_n_mistake += 1;
-            }
-            "romaji.nextWordDue" => {
-                assert_eq!(*got, Value::Bool(true), "{}", shown());
-                self.single_n_guide += 1;
-            }
-            "romaji.remaining" => {
-                assert!(spells_nn(text(want), text(got)), "{}", shown());
-                self.single_n_guide += 1;
             }
             _ => panic!("{}", shown()),
         }
@@ -596,7 +517,6 @@ fn replay(data: &Value, scenario: &Value, coverage: &mut Coverage) {
         keymap,
         memo: Memo::default(),
         out: Outputs::default(),
-        memory_romaji: 0,
     };
     let options = HostOptions {
         recording_active: boolean(get(scenario, "recording")),
@@ -656,30 +576,18 @@ fn replay(data: &Value, scenario: &Value, coverage: &mut Coverage) {
         }
         let actual = run.observe(now);
         let at = format!("{name} step {index} {}", pipette_js_json::stringify(get(step, "op")));
-        if finished_on_single_n(&expected, run.host.state()) {
-            coverage.differences.finished_early = Some(run.host.state().run_id.clone());
-        }
-        let early = coverage.differences.finished_early.as_ref() == Some(&run.host.state().run_id);
         let keys: BTreeSet<&String> = expected.keys().chain(actual.keys()).collect();
         for key in keys {
             let (want, got) = (expected.get(key).unwrap_or(&NULL), actual.get(key).unwrap_or(&NULL));
             if want != got {
-                if early {
-                    coverage.differences.single_n_finish += 1;
-                } else {
-                    coverage.differences.explain(&at, key, want, got, &run.host);
-                }
+                coverage.differences.explain(&at, key, want, got, &run.host);
             }
         }
         let want = get(step, "out");
         let got = run.out.value();
         for key in ["events", "results", "renames", "logs", "flushes", "recKeystrokes", "memoryCleared"] {
             if get(want, key) != get(&got, key) {
-                if early {
-                    coverage.differences.single_n_finish += 1;
-                } else {
-                    coverage.differences.explain(&at, key, get(want, key), get(&got, key), &run.host);
-                }
+                coverage.differences.explain(&at, key, get(want, key), get(&got, key), &run.host);
             }
         }
         coverage.events += 1;
@@ -694,7 +602,6 @@ fn replay(data: &Value, scenario: &Value, coverage: &mut Coverage) {
         }
         status = run.host.state().status;
     }
-    coverage.differences.memory_romaji += run.memory_romaji;
 }
 
 #[test]
@@ -707,11 +614,8 @@ fn whole_runs_match_the_typescript_hooks() {
         replay(&data, scenario, &mut coverage);
     }
     println!("{:?}", coverage.differences);
-    let Differences { own_result, pairing, kana_ime, single_n_guide, single_n_finish, .. } =
-        coverage.differences;
-    let Differences { single_n_mistake, memory_romaji, .. } = coverage.differences;
-    let shown =
-        [own_result, pairing, kana_ime, single_n_guide, single_n_finish, single_n_mistake, memory_romaji];
+    let Differences { own_result, pairing, kana_ime } = coverage.differences;
+    let shown = [own_result, pairing, kana_ime];
     assert!(shown.iter().all(|&n| n > 0), "every stated difference shows: {shown:?}");
     println!(
         "{} events, {} finished runs, {} results, {} run logs with {} keystrokes, {} analytics events, statuses {:?}",

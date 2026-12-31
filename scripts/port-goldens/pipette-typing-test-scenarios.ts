@@ -59,6 +59,8 @@ export const FILE_IMPORTS: Record<string, unknown> = {
   one: textRecord('one', 'One line', 'just one line', false),
   kana: textRecord('kana', 'かな', 'がっこう ぱん\nきょう は\nいい てんき。\nろーま', true),
   emoji: textRecord('emoji', 'Emoji', 'hi 😀x\n漢字 ok', false),
+  'n-mid': textRecord('n-mid', 'ん', 'ほん かわ ぺん てら', true),
+  'n-last': textRecord('n-last', 'ん', 'かわ ほん', true),
 }
 
 /** layer, row, col, keycode */
@@ -459,6 +461,46 @@ scripted({
     await d.restart()
     await d.typeAll({ matrix: true, pace: 130 })
   },
+})
+
+/** Each key with its press, which the poll sees just after the window does. */
+async function typeWithPresses(d: Driver, keys: string): Promise<void> {
+  for (const key of keys) {
+    await d.key(key, { advance: 100 })
+    await d.frame([positionFor(key)!], { advance: 10 })
+    await d.frame([], { advance: 30 })
+  }
+}
+
+// A final ん typed with one "n": what the next word's first key, a wrong key,
+// a pause and the end of the run do while it waits.
+function singleN(name: string, seed: number, textId: string, run: (d: Driver) => Promise<void>): void {
+  scripted({
+    name, seed, config: { mode: 'fileImport', textId }, language: 'english', keyboard: true, consent: true,
+    run: async (d) => {
+      await d.restart()
+      await run(d)
+    },
+  })
+}
+
+singleN('single-n-next-word', 22, 'n-mid', (d) => typeWithPresses(d, 'honkawapentera'))
+// "q" while ほん waits is a mistake of か; "z" while ぺん waits is one of て,
+// and stays there when a second "n" follows.
+singleN('single-n-wrong-key', 23, 'n-mid', (d) => typeWithPresses(d, 'honqkawapenzntera'))
+singleN('single-n-pause', 24, 'n-mid', async (d) => {
+  await typeWithPresses(d, 'hon')
+  await d.pause()
+  await d.advance(2000)
+  await d.resume(true)
+  await typeWithPresses(d, 'kawapentera')
+})
+// The poll sees the press of the finishing "n" first, so that the log has it.
+singleN('single-n-last-word', 25, 'n-last', async (d) => {
+  await typeWithPresses(d, 'kawaho')
+  await d.frame([positionFor('n')!], { advance: 100 })
+  await d.key('n', { advance: 10 })
+  await d.frame([], { advance: 30 })
 })
 
 export function randomScenarios(): Scenario[] {
