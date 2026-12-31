@@ -11,6 +11,7 @@ mod editor;
 pub mod favorites;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod frame;
+pub mod hub;
 mod keymap_view;
 mod labels;
 mod layouts;

@@ -12,12 +12,12 @@ use pipette_i18n::Args;
 
 use crate::components::{
     Banner, BannerTone, Button, ButtonVariant, ERROR_DISMISS, Modal, ModalHeader, ModalHeaderStyle,
-    ModalHeight, RemStyled as _, with_scrollbar,
+    ModalHeight, RemStyled as _, TabBar, TabStyle, with_scrollbar,
 };
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, MODAL_LG, RADIUS, TEXT_SM, TEXT_XS, space};
 use crate::state::packs::{
-    Feedback, Message, MissingKeys, Notice, PackKind, PackRow, PacksModel, SortDirection,
+    Failure, Feedback, Message, MissingKeys, Notice, PackKind, PackRow, PacksModel, SortDirection,
 };
 use crate::theme::ActivePalette as _;
 
@@ -48,7 +48,13 @@ pub(super) struct PackWindow {
     /// The groups of missing keys that are open.
     pub(super) groups: Vec<String>,
     scroll: ScrollHandle,
-    _subscriptions: [Subscription; 2],
+    pub(super) hub_scroll: ScrollHandle,
+    /// The Find on Hub tab is shown.
+    hub_tab: bool,
+    pub(super) search: Entity<InputState>,
+    /// The row asked to confirm the removal of its post.
+    pub(super) confirm_remove: Option<String>,
+    _subscriptions: [Subscription; 3],
 }
 
 impl EventEmitter<Closed> for PackWindow {}
@@ -63,7 +69,17 @@ pub(super) fn message(message: &Message, cx: &App) -> SharedString {
 impl PackWindow {
     pub(super) fn new(kind: PackKind, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model = PacksModel::new(kind, cx);
+        let search = cx.new(|cx| InputState::new(window, cx));
         let subscriptions = [
+            cx.subscribe(&search, |this: &mut Self, search, event: &InputEvent, cx| match event {
+                InputEvent::Change => {
+                    let text = search.read(cx).value().to_string();
+                    this.model.update(cx, |model, cx| model.typed(&text, cx));
+                    cx.notify();
+                }
+                InputEvent::PressEnter { .. } => this.search_now(cx),
+                InputEvent::Focus | InputEvent::Blur => {}
+            }),
             cx.observe_in(&model, window, Self::follow),
             cx.subscribe(&model, |this: &mut Self, _, missing: &MissingKeys, cx| {
                 this.missing = Some(missing.clone());
@@ -79,6 +95,10 @@ impl PackWindow {
             missing: None,
             groups: Vec::new(),
             scroll: ScrollHandle::new(),
+            hub_scroll: ScrollHandle::new(),
+            hub_tab: false,
+            search,
+            confirm_remove: None,
             _subscriptions: subscriptions,
         }
     }
@@ -108,6 +128,9 @@ impl PackWindow {
         // What was asked about a row that is gone goes with it.
         if self.confirm.as_deref().is_some_and(gone) {
             self.confirm = None;
+        }
+        if self.confirm_remove.as_deref().is_some_and(gone) {
+            self.confirm_remove = None;
         }
         if model.importing() || self.rename.as_ref().is_some_and(|rename| gone(&rename.id)) {
             self.rename = None;
@@ -212,6 +235,37 @@ impl PackWindow {
         .style(ModalHeaderStyle::Divided)
     }
 
+    /// Installed, or Find on Hub.
+    fn show_tab(&mut self, hub: bool, cx: &mut Context<Self>) {
+        if self.hub_tab == hub {
+            return;
+        }
+        self.commit_open(cx);
+        self.confirm = None;
+        self.confirm_remove = None;
+        self.hub_tab = hub;
+        self.model.update(cx, |model, cx| {
+            if hub {
+                model.show_hub(cx);
+            } else {
+                model.stop_preview(cx);
+            }
+        });
+        cx.notify();
+    }
+
+    fn tabs(&self, kind: PackKind, cx: &mut Context<Self>) -> TabBar {
+        let this = cx.entity().downgrade();
+        TabBar::new(Self::prefix(kind), if self.hub_tab { "hub" } else { "installed" })
+            .style(TabStyle::Pack)
+            .tab("installed", cx.t("common.installed"))
+            .tab("hub", cx.t("common.findOnHub"))
+            .on_change(move |tab, _, cx| {
+                let hub = tab.as_ref() == "hub";
+                let _ = this.update(cx, |this, cx| this.show_tab(hub, cx));
+            })
+    }
+
     fn toolbar(&self, kind: PackKind, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.palette();
         let prefix = Self::prefix(kind);
@@ -301,15 +355,23 @@ impl PackWindow {
     fn error(&self, kind: PackKind, cx: &mut Context<Self>) -> Option<AnyElement> {
         let text = match self.model.read(cx).notice()? {
             Notice::One(error) => message(error, cx),
-            Notice::Import(failures) => {
-                let count = Args::new().with("count", failures.len() as f64);
-                let mut lines = vec![cx.t_args("common.importBatchFailed", &count).to_string()];
-                lines.extend(
-                    failures
-                        .iter()
-                        .map(|failure| format!("{}: {}", failure.file, message(&failure.reason, cx))),
-                );
-                lines.join("\n").into()
+            Notice::Import { not_saved, not_synced } => {
+                let block =
+                    |header: &str, failures: &[Failure]| {
+                        (!failures.is_empty()).then(|| {
+                            let count = Args::new().with("count", failures.len() as f64);
+                            let mut lines = vec![cx.t_args(header, &count).to_string()];
+                            lines.extend(failures.iter().map(|failure| {
+                                format!("{}: {}", failure.file, message(&failure.reason, cx))
+                            }));
+                            lines.join("\n")
+                        })
+                    };
+                let blocks = [
+                    block("common.importBatchFailed", not_saved),
+                    block("common.importBatchHubSyncFailed", not_synced),
+                ];
+                blocks.into_iter().flatten().collect::<Vec<_>>().join("\n\n").into()
             }
         };
         let id = SharedString::from(format!("{}-error", Self::prefix(kind)));
@@ -393,6 +455,12 @@ impl Render for PackWindow {
             PackKind::KeyLabels => "key-labels-modal",
         };
         let this = cx.entity().downgrade();
+        // The search bar stands where the toolbar of the installed packs is.
+        let (bar, unusable, list) = if self.hub_tab {
+            (self.search_bar(kind, cx), None, self.hub_list(kind, window, cx))
+        } else {
+            (self.toolbar(kind, cx), self.unusable(kind, cx), self.list(kind, window, cx))
+        };
         let modal = Modal::new(id, title)
             .width(MODAL_LG)
             .height(ModalHeight::Fraction(HEIGHT))
@@ -401,10 +469,11 @@ impl Render for PackWindow {
                 let _ = this.update(cx, Self::close);
             })
             .child(self.header(kind, cx))
-            .child(self.toolbar(kind, cx))
-            .children(self.unusable(kind, cx))
+            .child(self.tabs(kind, cx))
+            .child(bar)
+            .children(unusable)
             .children(self.error(kind, cx))
-            .child(self.list(kind, window, cx));
+            .child(list);
         // The missing keys are drawn over the packs, on a layer of their own.
         div().child(modal).children(self.missing_keys(cx))
     }

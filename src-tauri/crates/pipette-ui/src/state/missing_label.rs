@@ -5,10 +5,13 @@
 //! it.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Subscription};
+use pipette_hub::key_labels;
 use pipette_js_json::Value;
 use pipette_keyboard_stores::{QWERTY_ENTRY_ID, StoreContext, list_key_labels};
+use pipette_services::hub::Hub;
 
 use super::app_state;
 use super::editor::EditorModel;
@@ -72,9 +75,10 @@ pub fn model(cx: &mut App) -> Entity<MissingLabelModel> {
     model
 }
 
-/// The name of the label `layout`, when it is not installed. A list that
-/// cannot be used says nothing about what is installed.
-fn missing_name(stores: &StoreContext, layout: &str) -> Option<String> {
+/// Whether the label `layout` is not installed, with the name it is stored
+/// under if any. A list that cannot be used says nothing about what is
+/// installed.
+fn missing_name(stores: &StoreContext, layout: &str) -> Option<Option<String>> {
     if layout == QWERTY_ENTRY_ID || ListProblem::of(stores, PackKind::KeyLabels).exists() {
         return None;
     }
@@ -85,7 +89,15 @@ fn missing_name(stores: &StoreContext, layout: &str) -> Option<String> {
         return None;
     }
     let name = entry.and_then(|entry| entry.get("name")).and_then(Value::as_str);
-    Some(name.filter(|name| !name.is_empty()).unwrap_or(layout).to_owned())
+    Some(name.filter(|name| !name.is_empty()).map(str::to_owned))
+}
+
+/// What the Hub calls the label `layout`, when it has it.
+async fn hub_name(hub: &Hub, layout: &str) -> Option<String> {
+    let answer = key_labels::detail(hub.http(), Some(&Value::from(layout))).await;
+    let answer = pipette_js_json::parse(&answer).ok()?;
+    let data = answer.as_object()?.get("data")?.as_object()?;
+    data.get("name").and_then(Value::as_str).filter(|name| !name.is_empty()).map(str::to_owned)
 }
 
 impl MissingLabelModel {
@@ -106,10 +118,20 @@ impl MissingLabelModel {
         let Some(settings) = settings else { return };
         let layout = settings.prefs.keyboard_layout.to_string_lossy().into_owned();
         let (stores, uid) = (self.stores.clone(), settings.uid.clone());
+        let services = Arc::clone(&app_state(cx).backend().services);
         cx.spawn(async move |this, cx| {
             let looked = layout.clone();
-            let name = cx.background_spawn(async move { missing_name(&stores, &looked) }).await;
-            let Some(name) = name else { return };
+            let missing = cx.background_spawn(async move { missing_name(&stores, &looked) }).await;
+            let Some(stored) = missing else { return };
+            let name = match stored {
+                Some(name) => name,
+                // A label never installed here may still be on the Hub.
+                None => {
+                    let (hub, asked) = (Arc::clone(&services.hub), layout.clone());
+                    let found = services.spawn(async move { hub_name(&hub, &asked).await });
+                    found.await.ok().flatten().unwrap_or_else(|| layout.clone())
+                }
+            };
             let _ = this.update(cx, |this, cx| {
                 let told = this.read.contains(&(uid.clone(), layout.clone()));
                 if this.checked.as_ref() == Some(&uid) && !told {

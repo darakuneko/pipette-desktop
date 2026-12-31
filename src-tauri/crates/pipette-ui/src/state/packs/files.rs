@@ -41,6 +41,8 @@ struct ExportFile {
 #[derive(Default)]
 struct Imported {
     saved: Vec<rows::Named>,
+    /// The file of each saved entry, in their order.
+    files: Vec<String>,
     failures: Vec<Failure>,
     /// The new order could not be written.
     unordered: Option<Message>,
@@ -70,7 +72,7 @@ fn file_name_of(path: &Path) -> String {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-fn saved_meta(meta: &pipette_entry_store::Entry) -> rows::Named {
+pub(super) fn saved_meta(meta: &pipette_entry_store::Entry) -> rows::Named {
     let id = meta.id().map(|id| id.to_string_lossy().into_owned()).unwrap_or_default();
     let name = meta.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
     (id, name)
@@ -94,6 +96,12 @@ fn import_language(stores: &StoreContext, path: &Path) -> Result<rows::Named, Me
     if !check.dangerous_keys.is_empty() {
         return Err(Message::key("i18n.preview.dangerousWarning"));
     }
+    Ok(saved_meta(&language_packs::save_pack(stores, measured_input(pack))?))
+}
+
+/// The save of a language pack that passed its checks, with what it covers
+/// of English.
+pub(super) fn measured_input(pack: Value) -> SavePackInput {
     let measured = pipette_i18n::compute_coverage(&pack, pipette_i18n::english_pack_body());
     let mut coverage = Object::new();
     coverage.insert("totalKeys", (measured.total_keys as f64).into());
@@ -103,7 +111,7 @@ fn import_language(stores: &StoreContext, path: &Path) -> Result<rows::Named, Me
     } else {
         Field::Clear
     };
-    let input = SavePackInput {
+    SavePackInput {
         pack: Some(pack),
         enabled: Some(true),
         app_version_at_import: Some(JsString::from(APP_VERSION)),
@@ -111,8 +119,7 @@ fn import_language(stores: &StoreContext, path: &Path) -> Result<rows::Named, Me
         coverage: Field::Set(coverage),
         dangerous_key_count: Field::Set(0.),
         ..SavePackInput::default()
-    };
-    Ok(saved_meta(&language_packs::save_pack(stores, input)?))
+    }
 }
 
 /// Saves a theme pack, which the store checks before it writes.
@@ -145,6 +152,10 @@ fn import_files(stores: &StoreContext, kind: PackKind, paths: &[PathBuf]) -> Imp
                 Some(Value::Array(items)) => items.clone(),
                 _ => Vec::new(),
             };
+            imported.files = list("imported")
+                .iter()
+                .filter_map(|item| item.as_object()?.get("fileName")?.as_str().map(str::to_owned))
+                .collect();
             imported.saved = list("imported")
                 .iter()
                 .filter_map(|item| {
@@ -160,7 +171,10 @@ fn import_files(stores: &StoreContext, kind: PackKind, paths: &[PathBuf]) -> Imp
     };
     for path in paths {
         match import(stores, path) {
-            Ok(entry) => imported.saved.push(entry),
+            Ok(entry) => {
+                imported.files.push(file_name_of(path));
+                imported.saved.push(entry);
+            }
             Err(reason) => imported.failures.push(Failure { file: file_name_of(path), reason }),
         }
     }
@@ -338,7 +352,18 @@ impl PacksModel {
     fn imported(&mut self, imported: Imported, count: usize, before: &[PackRow], cx: &mut Context<Self>) {
         self.importing = false;
         let entries = imported.entries();
-        self.set_badges(entries.iter().map(|(id, _)| (id.clone(), Badge::Saved)).collect(), cx);
+        let saved = |id: &String| (id.clone(), Badge::Done("common.saved".to_owned()));
+        self.set_badges(entries.iter().map(|(id, _)| saved(id)).collect(), cx);
+        // The posts of packs saved over are updated to match; a later file
+        // over an earlier one counts.
+        let linked: Vec<(String, String, String)> = entries
+            .iter()
+            .filter_map(|(id, _)| {
+                let post = before.iter().find(|row| row.id == *id)?.post.clone()?;
+                let at = imported.saved.iter().rposition(|(saved, _)| saved == id)?;
+                Some((id.clone(), post, imported.files.get(at).cloned().unwrap_or_default()))
+            })
+            .collect();
         let (success, failure) = (imported.saved.len(), imported.failures.len());
         if success + failure >= 2 {
             self.set_feedback(Feedback::Summary { success, failure }, cx);
@@ -351,10 +376,11 @@ impl PacksModel {
         // A single file shows its row.
         self.reveal = entries.last().filter(|_| count <= 1).map(|(id, _)| id.clone());
         if !imported.failures.is_empty() {
-            self.notice = Some(Notice::Import(imported.failures));
+            self.notice = Some(Notice::Import { not_saved: imported.failures, not_synced: Vec::new() });
         } else if let Some(err) = imported.unordered {
             self.notice = Some(Notice::One(err));
         }
+        self.push_imported(linked, cx);
         self.refresh(cx);
         cx.notify();
     }

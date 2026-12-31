@@ -61,6 +61,8 @@ icu_collator = "=2.4.1"
 # The sync password a form sends is zeroed once dropped.
 zeroize = "=1.9.0"
 pipette-pack-stores = { path = "../pipette-pack-stores" }
+# The requests to the Hub.
+pipette-hub = { path = "../pipette-hub" }
 # The tools of the MCP integration (src/state/mcp.rs) and the names of what a
 # request shows.
 pipette-mcp-tools = { path = "../pipette-mcp-tools" }
@@ -126,6 +128,8 @@ pipette-virtual-device = { workspace = true }
 # The fake client of the MCP tests.
 pipette-mcp-wire = { path = "../pipette-mcp-wire" }
 pipette-protocol = { path = "../pipette-protocol" }
+# The in-memory Hub of the Hub tests.
+pipette-hub = { path = "../pipette-hub", features = ["test-util"] }
 # The in-memory Drive and key store of the Settings and Data window tests.
 pipette-drive = { path = "../pipette-drive", features = ["test-util"] }
 pipette-secret-store = { path = "../pipette-secret-store", features = ["test-util"] }

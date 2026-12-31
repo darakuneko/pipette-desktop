@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The account on the Pipette Hub (useHubState.ts): whether the Hub is on,
+//! signed in and answering, the name posts are shown under, and what keeps
+//! it from being used. The requests are those of `pipette-hub`, on the Hub
+//! the services hold; they run off the main thread.
+
+mod errors;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription};
+use pipette_hub::account;
+use pipette_hub::posts::{self, MyPostsParams};
+use pipette_hub::token::{HUB_ERROR_ACCOUNT_DEACTIVATED, HUB_ERROR_DISPLAY_NAME_CONFLICT};
+use pipette_js_json::{Object, Value};
+use pipette_services::Services;
+use pipette_services::hub::Hub;
+
+pub use errors::localized;
+
+use super::app_state;
+use super::config::ConfigModel;
+use super::packs::PackKind;
+use super::settings_sync::{self, SyncModel};
+
+/// The fields of a `{success, ...}` answer, or why it failed.
+pub(super) fn outcome(answer: Value) -> Result<Object, String> {
+    let object = answer.as_object().cloned().unwrap_or_default();
+    if object.get("success") == Some(&Value::Bool(true)) {
+        return Ok(object);
+    }
+    let error = object.get("error").and_then(Value::as_str);
+    Err(error.unwrap_or_default().to_owned())
+}
+
+/// The `display_name` of the answer's `user`; `None` when it has no user.
+fn user_name(answer: &Object) -> Option<Option<String>> {
+    let user = answer.get("user")?.as_object()?;
+    Some(user.get("display_name").and_then(Value::as_str).map(str::to_owned))
+}
+
+/// The first page of the account's posts.
+async fn my_posts(hub: &Hub) -> Result<Object, String> {
+    let params = MyPostsParams { page: None, per_page: None };
+    outcome(posts::fetch_my_posts(hub.token(), params).await)
+}
+
+/// What a change of the display name came to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NameSaved(pub Result<(), String>);
+
+/// The Hub's times of the posts of one kind of installed packs.
+#[derive(Default)]
+struct Checked {
+    at: Option<Instant>,
+    asking: bool,
+    /// Each post asked about, with its time; `None` for one that is gone.
+    times: HashMap<String, Option<String>>,
+}
+
+#[derive(Default)]
+struct Account {
+    /// The Hub has answered for this account.
+    connected: bool,
+    display_name: Option<String>,
+    /// The name of a new account is taken by another.
+    conflict: bool,
+    deactivated: bool,
+}
+
+struct Held(Entity<HubModel>);
+
+impl Global for Held {}
+
+pub struct HubModel {
+    services: Arc<Services>,
+    hub: Arc<Hub>,
+    config: Entity<ConfigModel>,
+    sync: Entity<SyncModel>,
+    account: Account,
+    /// Kept here so that a window opened again does not ask again at once.
+    checked: HashMap<PackKind, Checked>,
+    /// Whether the Hub was on and signed in when last looked at.
+    usable: (bool, bool),
+    /// Goes up when the account may have changed, so that what was asked for
+    /// the earlier one is dropped.
+    generation: u64,
+    _follow: [Subscription; 2],
+}
+
+impl EventEmitter<NameSaved> for HubModel {}
+
+/// The one [`HubModel`] of the app.
+pub fn model(cx: &mut App) -> Entity<HubModel> {
+    if let Some(held) = cx.try_global::<Held>() {
+        return held.0.clone();
+    }
+    let sync = settings_sync::model(cx);
+    if !sync.read(cx).loaded() {
+        sync.update(cx, |sync, cx| sync.open(cx));
+    }
+    let state = app_state(cx);
+    let services = Arc::clone(&state.backend().services);
+    let config = state.config.clone();
+    let model = cx.new(|cx| {
+        let follow = [
+            cx.observe(&sync, |this: &mut HubModel, _, cx| this.follow(cx)),
+            cx.observe(&config, |this: &mut HubModel, _, cx| this.follow(cx)),
+        ];
+        let mut this = HubModel {
+            hub: Arc::clone(&services.hub),
+            services,
+            config,
+            sync,
+            account: Account::default(),
+            checked: HashMap::new(),
+            usable: (false, false),
+            generation: 0,
+            _follow: follow,
+        };
+        this.follow(cx);
+        this
+    });
+    cx.set_global(Held(model.clone()));
+    model
+}
+
+impl HubModel {
+    pub fn enabled(&self, cx: &App) -> bool {
+        self.config.read(cx).flag("hubEnabled")
+    }
+
+    pub fn authenticated(&self, cx: &App) -> bool {
+        self.sync.read(cx).data(cx).authenticated
+    }
+
+    /// On, signed in and answering.
+    pub fn ready(&self, cx: &App) -> bool {
+        self.enabled(cx) && self.authenticated(cx) && self.account.connected
+    }
+
+    /// Whether posts can be written: they are shown under a display name.
+    pub fn can_write(&self, cx: &App) -> bool {
+        let named = self.account.display_name.as_deref().is_some_and(|name| !name.trim().is_empty());
+        self.ready(cx) && named
+    }
+
+    pub fn display_name(&self) -> Option<&str> {
+        self.account.display_name.as_deref()
+    }
+
+    pub fn conflict(&self) -> bool {
+        self.account.conflict
+    }
+
+    pub fn deactivated(&self) -> bool {
+        self.account.deactivated
+    }
+
+    /// The address of the Hub, for the links to it.
+    pub fn origin(&self) -> String {
+        account::origin(self.hub.http())
+    }
+
+    /// The Hub the requests go to.
+    pub(super) fn hub(&self) -> Arc<Hub> {
+        Arc::clone(&self.hub)
+    }
+
+    /// Asks the Hub about the account when it came to be on and signed in,
+    /// and forgets the account when it no longer is.
+    fn follow(&mut self, cx: &mut Context<Self>) {
+        let usable = (self.enabled(cx), self.authenticated(cx));
+        if usable == self.usable {
+            return;
+        }
+        // A sign-out also forgets that the account was deactivated.
+        if !usable.1 {
+            self.account = Account::default();
+        }
+        self.usable = usable;
+        self.generation += 1;
+        self.account.connected = false;
+        if usable == (true, true) {
+            self.connect(cx);
+        }
+        cx.notify();
+    }
+
+    /// Runs `work` on the services' runtime and takes its outcome here,
+    /// unless the account changed meanwhile.
+    fn ask<T: Send + 'static>(
+        &mut self,
+        cx: &mut Context<Self>,
+        work: impl Future<Output = T> + Send + 'static,
+        done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
+    ) {
+        let generation = self.generation;
+        let running = self.services.spawn(work);
+        cx.spawn(async move |this, cx| match running.await {
+            Ok(answer) => {
+                let _ = this.update(cx, |this, cx| {
+                    if this.generation == generation {
+                        done(this, answer, cx);
+                        cx.notify();
+                    }
+                });
+            }
+            Err(err) => log::error!("[hub] a request ended without an answer: {err}"),
+        })
+        .detach();
+    }
+
+    /// Looks whether the Hub answers for the account, then for its name.
+    fn connect(&mut self, cx: &mut Context<Self>) {
+        let hub = self.hub();
+        let work = async move {
+            let posts = my_posts(&hub).await;
+            let user = outcome(account::fetch_auth_me(hub.token()).await);
+            (posts, user)
+        };
+        self.ask(cx, work, |this, (posts, user), _| {
+            this.answered(posts);
+            if let Some(name) = user.ok().as_ref().and_then(user_name) {
+                this.account.display_name = name;
+            }
+        });
+    }
+
+    /// Takes how the Hub answered for the account.
+    fn answered(&mut self, posts: Result<Object, String>) {
+        match posts {
+            Ok(_) => {
+                self.account.connected = true;
+                self.account.conflict = false;
+                self.account.deactivated = false;
+            }
+            Err(error) => {
+                self.account.connected = false;
+                match error.as_str() {
+                    HUB_ERROR_DISPLAY_NAME_CONFLICT => self.account.conflict = true,
+                    HUB_ERROR_ACCOUNT_DEACTIVATED => self.account.deactivated = true,
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// Changes the display name; answered with [`NameSaved`].
+    pub fn save_name(&mut self, name: &str, cx: &mut Context<Self>) {
+        let (hub, name) = (self.hub(), name.to_owned());
+        let work = async move { outcome(account::patch_auth_me(hub.token(), Some(&name)).await) };
+        self.ask(cx, work, |this, answer, cx| {
+            let saved = answer.and_then(|answer| {
+                this.account.display_name = user_name(&answer).ok_or_else(String::new)?;
+                Ok(())
+            });
+            cx.emit(NameSaved(saved));
+        });
+    }
+
+    /// Signs in to the Hub under `name` after the account's own name was
+    /// taken; answered with [`NameSaved`].
+    pub fn resolve_conflict(&mut self, name: &str, cx: &mut Context<Self>) {
+        let (hub, name) = (self.hub(), name.to_owned());
+        let work = async move {
+            account::set_auth_display_name(hub.token(), Some(&name));
+            let user = outcome(account::fetch_auth_me(hub.token()).await);
+            // While the name is still set: a token asked for without it
+            // would meet the same conflict.
+            let posts = match &user {
+                Ok(_) => Some(my_posts(&hub).await),
+                Err(_) => None,
+            };
+            account::set_auth_display_name(hub.token(), None);
+            (user, posts)
+        };
+        self.ask(cx, work, |this, (user, posts), cx| match user {
+            Ok(user) => {
+                if let Some(name) = user_name(&user) {
+                    this.account.conflict = false;
+                    this.account.display_name = name;
+                }
+                if let Some(posts) = posts {
+                    this.answered(posts);
+                }
+                cx.emit(NameSaved(Ok(())));
+            }
+            Err(err) => cx.emit(NameSaved(Err(err))),
+        });
+    }
+
+    /// Whether the posts of `kind` are to be asked about now: not while they
+    /// are being, nor within `fresh_for` of the last answer.
+    pub(super) fn take_check(&mut self, kind: PackKind, fresh_for: Duration) -> bool {
+        let checked = self.checked.entry(kind).or_default();
+        if checked.asking || checked.at.is_some_and(|at| at.elapsed() < fresh_for) {
+            return false;
+        }
+        checked.asking = true;
+        true
+    }
+
+    pub(super) fn check_failed(&mut self, kind: PackKind) {
+        self.checked.entry(kind).or_default().asking = false;
+    }
+
+    /// The Hub answered about `posts` with the times `found`.
+    pub(super) fn checked(
+        &mut self,
+        kind: PackKind,
+        posts: &[String],
+        found: Vec<(String, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        let found: HashMap<String, String> = found.into_iter().collect();
+        let checked = self.checked.entry(kind).or_default();
+        checked.asking = false;
+        checked.at = Some(Instant::now());
+        checked.times = posts.iter().map(|post| (post.clone(), found.get(post).cloned())).collect();
+        cx.notify();
+    }
+
+    pub(super) fn checked_time(&self, kind: PackKind, post: &str) -> Option<Option<&str>> {
+        self.checked.get(&kind)?.times.get(post).map(Option::as_deref)
+    }
+
+    /// An action found the account deactivated.
+    pub fn mark_deactivated(&mut self, cx: &mut Context<Self>) {
+        self.account.connected = false;
+        self.account.deactivated = true;
+        cx.notify();
+    }
+}

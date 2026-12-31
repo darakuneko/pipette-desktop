@@ -4,7 +4,7 @@
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Div, FontWeight, IntoElement, SharedString, TestSupportExt as _, Window, div,
+    AnyElement, Context, FontWeight, IntoElement, SharedString, TestSupportExt as _, Window, div,
 };
 
 use super::super::sync::{ChangeStatus, Confirming, Message, SyncData, SyncRequest, SyncState};
@@ -193,40 +193,6 @@ fn status(data: &SyncData, cx: &mut Cx) -> AnyElement {
 
 /// The Hub part, which this app has no connection for: its switch is shown
 /// disabled.
-fn hub(data: &SyncData, cx: &mut Cx) -> AnyElement {
-    let palette = cx.palette();
-    let row: Div = if data.hub_enabled {
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(
-                with_text(text_sm().id("hub-enabled-status"), cx.t("hub.enabled"))
-                    .test_support()
-                    .text_color(palette.accent),
-            )
-            .child(Button::new("hub-enable-toggle", cx.t("hub.disable")).disabled(true))
-    } else {
-        div().child(
-            Button::new("hub-enable-toggle", cx.t("hub.enable"))
-                .variant(ButtonVariant::Primary)
-                .w_full()
-                .disabled(true),
-        )
-    };
-    div()
-        .flex()
-        .flex_col()
-        .gap(space(2.))
-        .mb(space(4.))
-        .child(row)
-        .children(
-            (!data.authenticated)
-                .then(|| note("hub-requires-auth", cx.t("hub.requiresAuth"), palette.content_muted)),
-        )
-        .into_any_element()
-}
-
 pub(super) fn view(this: &mut SettingsDialog, window: &mut Window, cx: &mut Cx) -> AnyElement {
     let palette = cx.palette();
     let data = this.props.sync.clone();
@@ -280,6 +246,6 @@ pub(super) fn view(this: &mut SettingsDialog, window: &mut Window, cx: &mut Cx) 
         .child(status(&data, cx))
         .child(rule(cx))
         .child(heading("pipette-hub-title", cx.t("hub.pipetteHub"), cx))
-        .child(hub(&data, cx))
+        .child(super::hub::view(this, cx))
         .into_any_element()
 }

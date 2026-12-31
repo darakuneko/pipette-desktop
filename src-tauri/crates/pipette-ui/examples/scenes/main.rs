@@ -5,8 +5,9 @@
 //! that is too old), `error` (a keyboard that cannot be opened),
 //! `connecting` (one that answers slowly), `tester` (keys held, for the Key
 //! Tester), `unrestored` (a keyboard pulled out while a layout is loaded),
-//! `packs` (installed packs of every kind) or `lists` (the same with lists
-//! that are damaged). It needs
+//! `packs` (installed packs of every kind), `lists` (the same with lists
+//! that are damaged) or `hub` (packs, some of them on a Hub in memory the app
+//! is signed in to). It needs
 //! `PIPETTE_USER_DATA_DIR`, as the program does.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -20,8 +21,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pipette_app_config::AppConfigStore;
-use pipette_pack_stores::{i18n as language_packs, theme as theme_packs};
-use pipette_services::owner::UserDataLock;
+use pipette_drive::fake::InMemoryDrive;
+use pipette_hub::IdTokenSource;
+use pipette_hub::fake::{FakeHub, PackKind};
+use pipette_js_json::Value;
+use pipette_net::{HttpError, HttpRequest, HttpRequester};
+use pipette_pack_stores::{Field, i18n as language_packs, theme as theme_packs};
+use pipette_secret_store::MemoryKeystore;
+use pipette_services::owner::{OtherDirectory, UserDataLock};
+use pipette_services::test_support::{FakeHubAccess, Fakes};
+use pipette_services::{Services, ServicesDeps, sync};
 use pipette_ui::assets::Assets;
 use pipette_ui::data_dir::{USER_DATA_DIR_VAR, require_user_data_dir};
 use pipette_ui::state::os::{OsHooks, TrayPort};
@@ -65,6 +74,59 @@ fn install_packs(user_data: &Path) {
     pipette_keyboard_stores::import_key_label_files(&stores, &labels);
 }
 
+/// A Hub in memory with posts, and packs here that are linked to some.
+fn hub_with_posts(user_data: &Path) -> Arc<FakeHub> {
+    let hub = Arc::new(FakeHub::new());
+    hub.set_user("alice@example.com", Some("Alice"), None);
+    let stores = pipette_services::stores::context(user_data, Arc::new(|_| {}));
+    let export = |name: &str| {
+        let text = format!(
+            r#"{{"version":1,"kind":"i18n","exportedAt":"2026-01-01T00:00:00.000Z",
+                "pack":{{"name":"{name}","version":"0.1.0","common":{{"cancel":"Stop"}}}}}}"#
+        );
+        pipette_js_json::parse(&text).expect("JSON")
+    };
+    let post = |owner: &str, name: &str| {
+        let answer = hub.seed_pack(PackKind::I18n, owner, &export(name), None);
+        let id = answer.as_object().and_then(|post| post.get("id")).and_then(Value::as_str);
+        id.expect("an id").to_owned()
+    };
+    for name in ["French", "German"] {
+        post("bob@example.com", name);
+    }
+    for (name, owner) in [("Mine", "alice@example.com"), ("Theirs", "bob@example.com")] {
+        let linked = post(owner, name);
+        let pack = format!(r#"{{"name":"{name}","version":"0.1.0"}}"#);
+        let uploader = if owner.starts_with("alice") { "Alice" } else { "bob" };
+        let input = language_packs::SavePackInput {
+            pack: Some(pipette_js_json::parse(&pack).expect("JSON")),
+            hub_post_id: Field::Set(linked.as_str().into()),
+            hub_updated_at: Field::Set("2000-01-01T00:00:00.000Z".into()),
+            uploader_name: Field::Set(uploader.into()),
+            ..Default::default()
+        };
+        language_packs::save_pack(&stores, input).expect("a language pack");
+    }
+    hub
+}
+
+/// The services signed in as alice, with `hub` for the Hub and everything
+/// else that leaves the machine refused or in memory.
+fn on_hub(deps: ServicesDeps, hub: Arc<FakeHub>) -> Result<Services, OtherDirectory> {
+    let refused: Arc<dyn HttpRequester> =
+        Arc::new(|_: HttpRequest| Err(HttpError::Refused("a scene".to_owned())));
+    let mut auth = sync::auth_config(
+        "http://127.0.0.1:9/auth".to_owned(),
+        "http://127.0.0.1:9/token".to_owned(),
+        refused,
+    );
+    auth.hub_test_account = Arc::new(|| Some("alice@example.com".to_owned()));
+    let fakes =
+        Fakes { keystore: Arc::new(MemoryKeystore::default()), auth, drive: Arc::new(InMemoryDrive::new()) };
+    let id_tokens: Arc<dyn IdTokenSource> = Arc::new(|| Some("test:alice@example.com".to_owned()));
+    Services::with_fake_hub(deps, fakes, FakeHubAccess { requester: hub, id_tokens })
+}
+
 fn main() {
     let user_data = require_user_data_dir(std::env::var_os(USER_DATA_DIR_VAR)).expect("a userData directory");
     let scene = std::env::var("PIPETTE_SCENE").expect("PIPETTE_SCENE");
@@ -79,6 +141,11 @@ fn main() {
             std::fs::write(index, "not json").expect("the list is damaged");
         }
     }
+    let hub = (scene == "hub").then(|| {
+        install_packs(&user_data);
+        std::fs::write(user_data.join("config.json"), r#"{"hubEnabled": true}"#).expect("the config");
+        hub_with_posts(&user_data)
+    });
     let config = Arc::new(AppConfigStore::open(&user_data));
     let plug = wire::Plug::new();
     match scene.as_str() {
@@ -97,8 +164,12 @@ fn main() {
         _ => {}
     }
     let hid = wire::service(&plug);
-    let (backend, inbound) =
-        Backend::start(BackendDeps { user_data, lock, config, hid }).expect("the backend starts");
+    let deps = BackendDeps { user_data, lock, config, hid };
+    let (backend, inbound) = match hub {
+        Some(hub) => Backend::start_with(deps, |deps| on_hub(deps, hub)),
+        None => Backend::start(deps),
+    }
+    .expect("the backend starts");
     // The script ends a scene with SIGTERM, which then quits as the program does.
     backend.listen_for_termination();
     let os = OsHooks { tray: Box::new(NoTray), autostart: Box::new(|_| {}) };

@@ -7,6 +7,7 @@
 mod appearance;
 mod dialogs;
 mod favorites;
+mod hub;
 mod keymap;
 mod layout_faults;
 mod layouts;

@@ -12,7 +12,8 @@
 # the warning of an old firmware, the error of a keyboard that cannot be
 # opened, the connecting view, the Key Tester, the report of a keyboard left
 # partly written, the windows of the installed packs, the notice of a label
-# that is not installed and what damaged lists are told with.
+# that is not installed, what damaged lists are told with and, on a Hub in
+# memory, the account and the pack windows' Hub side.
 #
 #   app-screenshots.sh [output directory]
 #
@@ -447,4 +448,28 @@ quit
 scene lists
 await device-button-0
 shot 40-damaged-lists
+quit
+
+scene hub
+await device-button-0
+drive "click id:settings-button" >/dev/null
+drive "click id:settings-tab-data" >/dev/null
+drive "scroll id:settings-panel 0 -800" >/dev/null
+await hub-display-name-input
+shot 41-hub-account
+drive "click id:settings-close" >/dev/null
+drive "click id:device-button-0" >/dev/null
+await primary-pane
+drive "click id:quick-edit-button" >/dev/null
+drive "click id:quick-settings-language" >/dev/null
+await language-packs-list
+shot 42-language-posts
+drive "click id:language-packs-tab-hub" >/dev/null
+await language-packs-search-button
+shot 43-language-hub
+drive "click id:language-packs-modal-close" >/dev/null
+drive "click id:quick-settings-key-labels" >/dev/null
+await key-labels-list
+shot 44-key-labels-hub-actions
+drive "click id:key-labels-modal-close" >/dev/null
 quit

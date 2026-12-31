@@ -7562,6 +7562,7 @@ dependencies = [
  "pipette-fs",
  "pipette-google-auth",
  "pipette-hid",
+ "pipette-hub",
  "pipette-i18n",
  "pipette-js-json",
  "pipette-keyboard-data",

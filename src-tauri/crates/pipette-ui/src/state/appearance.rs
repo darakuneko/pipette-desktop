@@ -41,6 +41,8 @@ pub struct AppearanceModel {
     /// The lists of the language and theme packs that cannot be used.
     pub(super) language_problem: ListProblem,
     pub(super) theme_problem: ListProblem,
+    /// A theme that is not installed is on screen.
+    previewing: bool,
     /// Whether the keymap editor is what shows a keyboard.
     editor_on_screen: bool,
     _subscriptions: [Subscription; 2],
@@ -162,6 +164,7 @@ impl AppearanceModel {
                 session,
                 theme: None,
                 language: None,
+                previewing: false,
                 editor_on_screen: true,
                 _subscriptions: subscriptions,
             };
@@ -212,6 +215,20 @@ impl AppearanceModel {
         cx.notify();
     }
 
+    /// Shows the colors of a theme that is not installed, until
+    /// [`Self::end_preview`].
+    pub fn preview(&mut self, pack: Arc<ThemePack>, cx: &mut Context<Self>) {
+        self.previewing = true;
+        theme::set_selection(ThemeSelection::Pack { id: "preview".to_owned(), pack }, cx);
+    }
+
+    /// Goes back to the chosen theme.
+    pub fn end_preview(&mut self, cx: &mut Context<Self>) {
+        self.previewing = false;
+        self.theme = None;
+        self.apply(cx);
+    }
+
     /// A language pack in use that was deleted or disabled, here or on
     /// another computer, leaves English chosen.
     fn drop_removed_language(&mut self, cx: &mut Context<Self>) {
@@ -225,7 +242,8 @@ impl AppearanceModel {
         let config = self.config.read(cx);
         let theme = config.text("theme").unwrap_or("system").to_owned();
         let language = config.text("language").unwrap_or(BUILTIN_LANGUAGE).to_owned();
-        if self.theme.as_ref() != Some(&theme) {
+        // The preview stays until it ends, whatever changes meanwhile.
+        if !self.previewing && self.theme.as_ref() != Some(&theme) {
             theme::set_selection(selection_of(&self.stores, &theme), cx);
             self.theme = Some(theme);
             cx.notify();

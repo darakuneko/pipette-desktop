@@ -7,6 +7,8 @@
 //! or not.
 
 mod files;
+mod online;
+mod requests;
 mod rows;
 
 use std::sync::Arc;
@@ -20,6 +22,8 @@ use pipette_keyboard_stores::{
 use pipette_pack_stores::{PackError, i18n as language_packs, theme as theme_packs};
 
 pub use files::MissingKeys;
+pub use online::Search;
+pub use requests::HubItem;
 pub use rows::{PackRow, SortDirection};
 
 /// A stored list that cannot be used, until the user has read so.
@@ -57,6 +61,7 @@ impl ListProblem {
     }
 }
 
+use super::hub::{self, HubModel};
 use super::{BUILTIN_LANGUAGE, FileWatcher, app_state};
 
 /// How long the toolbar says what was imported.
@@ -66,7 +71,7 @@ const ERROR_BADGE: Duration = Duration::from_secs(10);
 const PACK_PREFIX: &str = "pack:";
 const SYSTEM_THEME: &str = "system";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum PackKind {
     Language,
     Theme,
@@ -114,7 +119,12 @@ pub struct Failure {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     One(Message),
-    Import(Vec<Failure>),
+    /// The files an import did not save, and those it saved whose post it
+    /// could not update.
+    Import {
+        not_saved: Vec<Failure>,
+        not_synced: Vec<Failure>,
+    },
 }
 
 /// What the toolbar says after an import.
@@ -132,7 +142,8 @@ pub enum Feedback {
 /// What a row says under its name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Badge {
-    Saved,
+    /// The key of what was done.
+    Done(String),
     Error(Message),
 }
 
@@ -154,6 +165,9 @@ pub struct PacksModel {
     pending: Option<String>,
     importing: bool,
     pulling: bool,
+    account: Entity<HubModel>,
+    search: Search,
+    preview: online::Preview,
     /// The row to scroll to.
     reveal: Option<String>,
     /// The number of the last list asked for: an older one that comes later
@@ -161,7 +175,7 @@ pub struct PacksModel {
     asked: u64,
     feedback_timer: Option<Task<()>>,
     badge_timer: Option<Task<()>>,
-    _follow: Subscription,
+    _follow: [Subscription; 2],
 }
 
 impl EventEmitter<MissingKeys> for PacksModel {}
@@ -213,6 +227,7 @@ impl PacksModel {
         let (appearance, labels, layouts) =
             (state.appearance.clone(), state.labels.clone(), state.layouts.clone());
         let stores = state.backend().services.stores.clone();
+        let account = hub::model(cx);
         cx.new(|cx| {
             // A change from elsewhere (the sync) reaches the app's lists.
             let follow = match kind {
@@ -221,7 +236,13 @@ impl PacksModel {
                 }
                 PackKind::KeyLabels => cx.observe(&labels, |this: &mut Self, _, cx| this.refresh(cx)),
             };
+            let follow = [follow, cx.observe(&account, |_, _, cx| cx.notify())];
+            // A preview goes with the window.
+            cx.on_release(|this: &mut Self, cx| online::end_preview(&mut this.preview, cx)).detach();
             let mut this = Self {
+                account,
+                search: Search::default(),
+                preview: online::Preview::default(),
                 kind,
                 stores,
                 files: layouts.read(cx).file_watcher(),
@@ -328,6 +349,7 @@ impl PacksModel {
                         }
                         this.rows = rows;
                         this.loaded = true;
+                        this.check_freshness(cx);
                     }
                     Err(err) => {
                         // English is there whatever the store says.
@@ -453,6 +475,8 @@ impl PacksModel {
         self.notice = None;
         self.pending = Some(id.to_owned());
         let kind = self.kind;
+        let row = id.to_owned();
+        let post = self.rows.iter().find(|found| found.id == id).and_then(|found| found.post.clone());
         let (id, name) = (JsString::from(id), JsString::from(name));
         self.change(
             cx,
@@ -471,17 +495,36 @@ impl PacksModel {
                 Ok(())
             },
             |_, _| {},
-            |this, done, _| {
+            move |this, done, cx| {
                 this.pending = None;
-                if let Err(err) = done {
-                    this.notice = Some(Notice::One(err));
+                match done {
+                    // The post follows the new name.
+                    Ok(()) => {
+                        if let Some(post) = post {
+                            this.push_renamed(row, post, cx);
+                        }
+                    }
+                    Err(err) => this.notice = Some(Notice::One(err)),
                 }
             },
         );
     }
 
-    /// Deletes the pack `id`. A language or theme in use goes back to
-    /// English or to the system's colours.
+    fn push_renamed(&mut self, id: String, post: String, cx: &mut Context<Self>) {
+        self.pending = Some(id.clone());
+        let target = self.target(cx);
+        let row = id.clone();
+        self.request(cx, async move { target.push(&id, &post).await }, move |this, done, cx| {
+            this.pending = None;
+            match done {
+                Ok(()) => this.set_badges(vec![(row, Badge::Done("common.synced".to_owned()))], cx),
+                Err(err) => this.notice = Some(Notice::One(err)),
+            }
+        });
+    }
+
+    /// Deletes the pack `id`, and before it its post when that is the
+    /// account's own: a post that stayed could not be removed any more.
     pub fn delete(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.importing || self.pending.is_some() {
             return;
@@ -489,6 +532,25 @@ impl PacksModel {
         self.notice = None;
         self.set_badges(Vec::new(), cx);
         self.pending = Some(id.to_owned());
+        let own = self.rows.iter().find(|row| row.id == id).filter(|row| self.is_own(row, cx));
+        let Some(post) = own.and_then(|row| row.post.clone()) else {
+            self.delete_stored(id, cx);
+            return;
+        };
+        let (target, id) = (self.target(cx), id.to_owned());
+        let row = id.clone();
+        self.request(cx, async move { target.remove(&id, &post).await }, move |this, done, cx| match done {
+            Ok(()) => this.delete_stored(&row, cx),
+            Err(err) => {
+                this.pending = None;
+                this.fail_row(row, err, cx);
+            }
+        });
+    }
+
+    /// Deletes the pack `id` here. A language or theme in use goes back to
+    /// English or to the system's colours.
+    fn delete_stored(&mut self, id: &str, cx: &mut Context<Self>) {
         let kind = self.kind;
         let (row, gone) = (id.to_owned(), JsString::from(id));
         let chosen = choice_of(kind, id);

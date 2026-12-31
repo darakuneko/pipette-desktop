@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The app set up as the program sets it up, on a temporary userData
-//! directory and the virtual keyboard.
+//! directory and the virtual keyboard. Nothing leaves the machine: the key
+//! store and Drive are in memory, and the sign-in and Hub requests are
+//! refused.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -14,8 +16,15 @@ use gpui_kit::{
     Window,
 };
 use pipette_app_config::AppConfigStore;
+use pipette_drive::fake::InMemoryDrive;
+use pipette_hub::IdTokenSource;
+use pipette_hub::fake::FakeHub;
 use pipette_layout::MatrixPos;
+use pipette_net::{HttpError, HttpRequest, HttpRequester};
+use pipette_secret_store::MemoryKeystore;
 use pipette_services::owner::UserDataLock;
+use pipette_services::test_support::{FakeHubAccess, Fakes};
+use pipette_services::{Services, sync};
 use pipette_session::Snapshot;
 use pipette_ui::keyboard::{KeyboardView, Part, Slot};
 use pipette_ui::screens::{KeymapPane, RootView};
@@ -74,6 +83,38 @@ pub fn start_without_window(cx: &mut TestAppContext) -> Rig {
     launch(cx, dir, Plug::new(), Answer::Shown, |_| {})
 }
 
+/// What stands for Google's sign-in and Drive, and for the key store.
+fn offline() -> Fakes {
+    let refused: Arc<dyn HttpRequester> =
+        Arc::new(|_: HttpRequest| Err(HttpError::Refused("a test".to_owned())));
+    let mut auth = sync::auth_config(
+        "http://127.0.0.1:9/auth".to_owned(),
+        "http://127.0.0.1:9/token".to_owned(),
+        refused,
+    );
+    auth.hub_test_account = Arc::new(|| None);
+    Fakes { keystore: Arc::new(MemoryKeystore::default()), auth, drive: Arc::new(InMemoryDrive::new()) }
+}
+
+/// A Hub in memory and the account signed in to it.
+struct Online {
+    hub: Arc<FakeHub>,
+    email: &'static str,
+}
+
+/// Starts the app with `config` in its `config.json`, signed in as `email`
+/// with every Hub request going to `hub`.
+pub fn start_online(cx: &mut TestAppContext, config: &str, hub: &Arc<FakeHub>, email: &'static str) -> Rig {
+    let dir = TempDir::new().unwrap();
+    if !config.is_empty() {
+        std::fs::write(dir.path().join("config.json"), config).unwrap();
+    }
+    let online = Online { hub: Arc::clone(hub), email };
+    let mut rig = launch_with(cx, dir, Plug::new(), Answer::Shown, Some(online), |_| {});
+    rig.open_window(cx);
+    rig
+}
+
 /// Sets the app up, and runs `then` before anything from outside the main
 /// thread is taken in.
 fn launch(
@@ -83,13 +124,36 @@ fn launch(
     answer: Answer,
     then: impl FnOnce(&mut App),
 ) -> Rig {
+    launch_with(cx, dir, plug, answer, None, then)
+}
+
+fn launch_with(
+    cx: &mut TestAppContext,
+    dir: TempDir,
+    plug: Arc<Plug>,
+    answer: Answer,
+    online: Option<Online>,
+    then: impl FnOnce(&mut App),
+) -> Rig {
     // The session and the services answer from threads of their own.
     cx.executor().allow_parking();
     let user_data = dir.path().to_path_buf();
     let lock = UserDataLock::take(&user_data).unwrap();
     let config = Arc::new(AppConfigStore::open(&user_data));
     let hid = service(&plug);
-    let (backend, received) = Backend::start(BackendDeps { user_data, lock, config, hid }).unwrap();
+    let deps = BackendDeps { user_data, lock, config, hid };
+    let (backend, received) = Backend::start_with(deps, |deps| match online {
+        None => Services::with_fakes(deps, offline()),
+        Some(online) => {
+            let mut fakes = offline();
+            let email = online.email.to_owned();
+            fakes.auth.hub_test_account = Arc::new(move || Some(email.clone()));
+            let token = format!("test:{}", online.email);
+            let id_tokens: Arc<dyn IdTokenSource> = Arc::new(move || Some(token.clone()));
+            Services::with_fake_hub(deps, fakes, FakeHubAccess { requester: online.hub, id_tokens })
+        }
+    })
+    .unwrap();
     let asked = Rc::new(Asked::default());
     asked.answer.set(answer);
     let inbound = backend.inbound();

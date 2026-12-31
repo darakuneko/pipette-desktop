@@ -4,6 +4,7 @@
 mod about;
 mod change;
 mod data;
+mod hub;
 mod mcp;
 mod notification;
 mod parts;
@@ -16,6 +17,8 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscription, Task, Window, div};
 
+use self::hub::HubForm;
+pub use self::hub::{HubData, HubRequest};
 use super::model::{Features, McpInstall, McpStatus, ToolsConfig, Write, client_config, heal_layout};
 use super::notices::{Notice, UpdateCheck, UpdateDialog, UpdateEvent, UpdatePrompt};
 use super::sync::{SyncAnswer, SyncData, SyncForm, SyncRequest};
@@ -107,6 +110,7 @@ pub enum SettingsEvent {
     OpenThemePacks,
     InstallMcpCommand,
     Sync(SyncRequest),
+    Hub(HubRequest),
     /// Answered with [`SettingsDialog::update_checked`].
     CheckForUpdate,
     /// Open this address in the browser.
@@ -117,6 +121,7 @@ pub struct SettingsDialog {
     props: SettingsProps,
     tab: SettingsTab,
     form: SyncForm,
+    hub: HubForm,
     password: Entity<InputState>,
     password_events: Subscription,
     zoom: Entity<NumberState>,
@@ -162,7 +167,9 @@ impl SettingsDialog {
                 cx.emit(SettingsEvent::Set(vec![("zoomFactor", (value as f64).into())]));
             }
         });
+        let hub = HubForm::new(window, cx);
         let this = Self {
+            hub,
             props,
             tab: SettingsTab::default(),
             form: SyncForm::default(),
@@ -192,6 +199,7 @@ impl SettingsDialog {
         }
         // What a tab's parts keep is gone once another tab shows.
         self.reset_mcp();
+        self.hub.reset();
         self.update_check = UpdateCheckState::Idle;
         self.update_window = None;
         self.tab = tab;
@@ -202,6 +210,7 @@ impl SettingsDialog {
     pub fn set_props(&mut self, props: SettingsProps, window: &mut Window, cx: &mut Context<Self>) {
         let before = std::mem::replace(&mut self.props, props);
         self.form.follow(&before.sync, &self.props.sync);
+        self.hub.follow(&before.sync, &self.props.sync);
         if before.config.zoom_factor != self.props.config.zoom_factor {
             let value = self.props.config.zoom_factor as i64;
             self.zoom.update(cx, |zoom, cx| zoom.set_value(value, window, cx));
@@ -332,6 +341,7 @@ impl SettingsDialog {
 
 impl Render for SettingsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.hub.refill(window, cx);
         let busy = self.form.busy;
         let title = cx.t("settings.title");
         let entity = cx.entity();

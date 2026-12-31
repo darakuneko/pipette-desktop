@@ -27,4 +27,4 @@ pub mod model;
 pub mod notices;
 pub mod sync;
 
-pub use dialog::{Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
+pub use dialog::{HubData, HubRequest, Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};

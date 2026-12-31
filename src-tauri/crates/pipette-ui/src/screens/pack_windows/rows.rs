@@ -208,7 +208,7 @@ impl PackWindow {
                 PackKind::Language => !row.builtin,
                 PackKind::Theme => true,
                 // Labels from the Hub are their author's to name.
-                PackKind::KeyLabels => !row.builtin && !row.linked,
+                PackKind::KeyLabels => !row.builtin && self.model.read(cx).is_own(row, cx),
             };
         let text = div()
             .id(SharedString::from(format!("{prefix}-name-{key}")))
@@ -291,7 +291,7 @@ impl PackWindow {
         let badge = self.model.read(cx).badge(&row.id)?.clone();
         let palette = cx.palette();
         let (text, color) = match &badge {
-            Badge::Saved => (cx.t("common.saved"), palette.accent),
+            Badge::Done(key) => (cx.t(key), palette.accent),
             Badge::Error(error) => (message(error, cx), palette.danger),
         };
         let id = SharedString::from(format!("{}-result-{}", Self::prefix(kind), key_of(kind, row)));
@@ -370,9 +370,15 @@ impl PackWindow {
             .line_height(LINE_XS)
             .text_color(palette.content_secondary)
             .child(SharedString::from(row.author.clone()));
-        let updated = column(part("timestamp"), row.updated.clone().into(), cx).test_support();
+        // A post the Hub no longer has says so in place of its time.
+        let removed = self.model.read(cx).hub_time(row, cx) == Some(None);
+        let updated_text = if removed { cx.t("keyLabels.hubRemoved") } else { row.updated.clone().into() };
+        let updated = column(part("timestamp"), updated_text, cx)
+            .when(removed, |this| this.text_color(palette.danger))
+            .test_support();
         let actions = self.actions(kind, row, busy, cx);
         let badge = self.badge(kind, row, cx);
+        let hub = self.hub_actions(row, busy, cx);
         let first = div().flex().items_center().gap(space(3.)).children(self.choose(kind, row, busy, cx));
 
         let content = div().flex().flex_col().flex_1().min_w_0();
@@ -417,7 +423,8 @@ impl PackWindow {
                         .mt(space(2.))
                         .h(space(4.5))
                         .child(tag)
-                        .children(badge),
+                        .child(div().flex_1().min_w_0().children(badge))
+                        .children(hub),
                 )
         } else {
             let version = self.version(kind, row, busy, cx);
@@ -432,7 +439,16 @@ impl PackWindow {
                         .child(div().flex_shrink_0().child(version))
                         .child(div().flex().flex_shrink_0().items_center().gap(space(2.)).children(actions)),
                 )
-                .child(div().flex().px(space(3.)).pb(space(2.)).children(badge))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(space(3.))
+                        .px(space(3.))
+                        .pb(space(2.))
+                        .child(div().flex_1().min_w_0().children(badge))
+                        .children(hub),
+                )
         };
 
         let chosen = match kind {

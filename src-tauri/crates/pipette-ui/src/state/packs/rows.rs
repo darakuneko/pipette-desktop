@@ -37,8 +37,10 @@ pub struct PackRow {
     pub complete: bool,
     /// Key labels that can rewrite the keymap.
     pub writable: bool,
-    /// The pack is on the Hub.
-    pub linked: bool,
+    /// The post of the pack on the Hub.
+    pub post: Option<String>,
+    /// The Hub's time of it, as stored.
+    pub hub_updated_at: Option<String>,
 }
 
 /// English's own name and version, as the built-in row shows them.
@@ -84,12 +86,14 @@ fn row(meta: &pipette_entry_store::Entry) -> Option<PackRow> {
     let minutes = |time: &str| {
         pipette_notification::date_parse_ms(time).map_or_else(|| time.to_owned(), dates::minutes_of)
     };
+    let post = meta.get("hubPostId").and_then(Value::as_str).filter(|post| !post.is_empty());
     Some(PackRow {
         id,
         name: text(meta.get("name")),
         author: text(meta.get("uploaderName")),
         updated: updated.map(minutes).unwrap_or_default(),
-        linked: meta.get("hubPostId").is_some_and(Value::is_truthy),
+        post: post.map(str::to_owned),
+        hub_updated_at: updated.map(str::to_owned),
         ..PackRow::default()
     })
 }

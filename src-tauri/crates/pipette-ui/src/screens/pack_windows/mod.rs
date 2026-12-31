@@ -4,6 +4,8 @@
 //! without the Hub). Anything on screen opens one with the functions here;
 //! the root view draws it over the window.
 
+mod hub_actions;
+mod hub_tab;
 mod missing;
 mod rows;
 mod window;

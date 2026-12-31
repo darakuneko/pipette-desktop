@@ -11,7 +11,10 @@ use crate::i18n::Translate as _;
 use crate::screens;
 use crate::settings::model::{Features, ToolsConfig};
 use crate::settings::notices::{self, UpdateCheck};
-use crate::settings::{Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
+use crate::settings::{
+    HubData, HubRequest, Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab,
+};
+use crate::state::hub::{self, HubModel, NameSaved};
 use crate::state::mcp::mcp_model;
 use crate::state::settings_sync::{self, SyncAnswered, SyncModel, dates};
 use crate::state::{APP_VERSION, BUILTIN_LANGUAGE, app_state, settings_notices};
@@ -28,6 +31,7 @@ pub(in crate::screens) struct SettingsHost {
     origin: u64,
     dialog: Entity<SettingsDialog>,
     sync: Entity<SyncModel>,
+    hub: Entity<HubModel>,
     notices: Notices,
     /// The notices have been asked for.
     fetched: bool,
@@ -73,12 +77,23 @@ fn props(sync: &Entity<SyncModel>, notices: Notices, cx: &App) -> SettingsProps 
     }
 }
 
+/// What the Data tab shows of the Hub account.
+fn account(hub: &Entity<HubModel>, cx: &App) -> HubData {
+    let hub = hub.read(cx);
+    HubData {
+        display_name: hub.display_name().map(str::to_owned),
+        conflict: hub.conflict(),
+        deactivated: hub.deactivated(),
+    }
+}
+
 impl SettingsHost {
     pub(in crate::screens) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let sync = settings_sync::model(cx);
         sync.update(cx, |sync, cx| sync.open(cx));
         let initial = props(&sync, Notices::Loading, cx);
         let dialog = cx.new(|cx| SettingsDialog::new(initial, window, cx));
+        let hub = hub::model(cx);
         let state = app_state(cx);
         let (config, appearance, labels) =
             (state.config.clone(), state.appearance.clone(), state.labels.clone());
@@ -86,6 +101,10 @@ impl SettingsHost {
         let mcp_status = mcp.as_ref().map(|mcp| mcp.update(cx, |mcp, cx| mcp.watch_status(cx)));
         let mut subscriptions = vec![
             cx.subscribe_in(&dialog, window, Self::asked),
+            cx.observe_in(&hub, window, |this, _, window, cx| this.give(window, cx)),
+            cx.subscribe(&hub, |this: &mut Self, _, saved: &NameSaved, cx| {
+                this.dialog.update(cx, |dialog, cx| dialog.hub_name_saved(&saved.0, cx));
+            }),
             cx.subscribe_in(&sync, window, |this, _, answered: &SyncAnswered, window, cx| {
                 if answered.origin == this.origin {
                     // The state first, then the answer.
@@ -101,10 +120,13 @@ impl SettingsHost {
         ];
         subscriptions
             .extend(mcp.map(|mcp| cx.observe_in(&mcp, window, |this, _, window, cx| this.give(window, cx))));
+        let account = account(&hub, cx);
+        dialog.update(cx, |dialog, cx| dialog.set_hub(account, window, cx));
         Self {
             origin: next_origin(),
             dialog,
             sync,
+            hub,
             notices: Notices::Loading,
             fetched: false,
             _mcp_status: mcp_status,
@@ -114,7 +136,11 @@ impl SettingsHost {
 
     fn give(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let props = props(&self.sync, self.notices.clone(), cx);
-        self.dialog.update(cx, |dialog, cx| dialog.set_props(props, window, cx));
+        let account = account(&self.hub, cx);
+        self.dialog.update(cx, |dialog, cx| {
+            dialog.set_props(props, window, cx);
+            dialog.set_hub(account, window, cx);
+        });
     }
 
     fn fetch_notices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -160,6 +186,16 @@ impl SettingsHost {
             SettingsEvent::Sync(request) => {
                 let (origin, request) = (self.origin, request.clone());
                 self.sync.update(cx, |sync, cx| sync.request(origin, request, cx));
+            }
+            SettingsEvent::Hub(HubRequest::Enable) => {
+                let config = app_state(cx).config.clone();
+                config.update(cx, |config, cx| config.set("hubEnabled", true.into(), cx));
+            }
+            SettingsEvent::Hub(HubRequest::SaveName(name)) => {
+                self.hub.update(cx, |hub, cx| hub.save_name(name, cx));
+            }
+            SettingsEvent::Hub(HubRequest::ResolveConflict(name)) => {
+                self.hub.update(cx, |hub, cx| hub.resolve_conflict(name, cx));
             }
             SettingsEvent::CheckForUpdate => {
                 self.dialog.update(cx, |dialog, cx| dialog.update_checked(UpdateCheck::Disabled, cx));
