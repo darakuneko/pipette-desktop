@@ -76,20 +76,16 @@ function tauriSettingsMembers(): SettingsMembers {
 
 // The hook runs on both vialAPI implementations: a plain mock whose
 // members are the spies, and the Tauri shim (tauriSettingsMembers).
-// `anyStoredValue`: the hook gets whatever mockPipetteSettingsGet answers.
-// The shim answers null for settings the content rules refuse (src/shared/pipette-settings-normalize.ts), so the
-// tests of the hook's own checks of such values run on the mock only.
-const BACKENDS: { name: string; members: () => SettingsMembers; anyStoredValue: boolean }[] = [
+const BACKENDS: { name: string; members: () => SettingsMembers }[] = [
   {
     name: 'plain mock',
-    anyStoredValue: true,
     members: () => ({
       pipetteSettingsGet: mockPipetteSettingsGet,
       pipetteSettingsPatch: mockPipetteSettingsPatch,
       pipetteSettingsEnsureDir: mockPipetteSettingsEnsureDir,
     }),
   },
-  { name: 'Tauri shim over mockIPC', members: tauriSettingsMembers, anyStoredValue: false },
+  { name: 'Tauri shim over mockIPC', members: tauriSettingsMembers },
 ]
 let settingsMembers = BACKENDS[0].members
 
@@ -542,6 +538,28 @@ describe.each(BACKENDS)('$name', (backend) => {
         expect(result.current.typingTestMemory?.totalKeystrokes).toBe(3)
         expect(result.current.typingTestMemory?.confirmedChars).toBe(2)
         expect(result.current.typingTestMemory?.kspcUncomputable).toBe(false)
+      })
+
+      it.each([
+        ['keeps the half-typed romaji keystrokes', 'hon', 'hon'],
+        ['drops romaji keystrokes that are not a string', 3, undefined],
+      ])('%s', async (_name, stored, expected) => {
+        setupMocks()
+        mockPipetteSettingsGet.mockResolvedValue({
+          _rev: 1,
+          keyboardLayout: 'qwerty',
+          autoAdvance: true,
+          layerNames: [],
+          typingTestMemory: { ...baseMemory, romajiKeystrokes: stored },
+        } as never)
+
+        const { result } = renderHookWithConfig(() => useDevicePrefs())
+        await act(async () => {})
+        await act(async () => {
+          await result.current.applyDevicePrefs('0xAABB')
+        })
+
+        expect(result.current.typingTestMemory?.romajiKeystrokes).toBe(expected)
       })
 
       it('drops the whole group (all three fields) when only some are present — legacy-format fallback applies on restore', async () => {
@@ -2070,7 +2088,7 @@ describe.each(BACKENDS)('$name', (backend) => {
         expect(high.result.current.typingTestViewOnlyOpacity).toBe(1)
       })
 
-      it.runIf(backend.anyStoredValue)('falls back to 1 for a non-number without dropping the other settings', async () => {
+      it('falls back to 1 for a non-number without dropping the other settings', async () => {
         const { result } = await applyWith({
           typingTestViewOnlyOpacity: 'half',
           typingTestViewOnlyAlwaysOnTop: true,
@@ -2840,7 +2858,7 @@ describe.each(BACKENDS)('$name', (backend) => {
       expect(mockPipetteSettingsPatch).not.toHaveBeenCalled()
     })
 
-    it.runIf(backend.anyStoredValue)('restores a saved order, keeping unknown ids and dropping repeats and non-strings', async () => {
+    it('restores a saved order, keeping unknown ids and dropping repeats and non-strings', async () => {
       mockPipetteSettingsGet.mockResolvedValue(stored({ keycodeTabOrder: ['user', 'future', 3, 'user', 'basic'] }))
       const { result } = await applied('0xAABB')
       expect(result.current.keycodeTabOrder).toEqual(['user', 'future', 'basic'])

@@ -45,6 +45,7 @@ function makeState(overrides: Partial<TypingTestState> = {}): TypingTestState {
     romajiCapable: false,
     mistakes: {},
     romajiSegmentErred: false,
+    romajiNextSegmentErred: false,
     missedPositions: [],
     ...overrides,
   }

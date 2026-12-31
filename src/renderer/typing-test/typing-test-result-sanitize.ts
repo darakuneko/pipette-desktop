@@ -26,12 +26,6 @@ export function isNonNegInt(n: unknown): n is number {
   return typeof n === 'number' && Number.isInteger(n) && n >= 0
 }
 
-export function isValidTypingTestResult(item: unknown): item is TypingTestResult {
-  if (typeof item !== 'object' || item === null) return false
-  const r = item as Record<string, unknown>
-  return typeof r.date === 'string' && typeof r.wpm === 'number' && typeof r.accuracy === 'number'
-}
-
 /** Validates a result's optional `mistakes` field: a plain object mapping
  *  every key to a finite number. Returns `undefined` for anything else
  *  (absent, wrong shape, non-numeric/non-finite values) so a malformed

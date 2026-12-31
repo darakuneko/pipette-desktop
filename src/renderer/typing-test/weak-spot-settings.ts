@@ -25,14 +25,15 @@ import {
   DEFAULT_STALL_MULTIPLE, DEFAULT_MIN_TIMING_OBSERVATIONS,
 } from './weak-spot-scoring'
 import { DEFAULT_WEAK_SPOT_BIAS_RATIO } from './word-generator/weak-spot-weighting'
+import { WEAK_SPOT_FIELD_OPTIONS } from '../../shared/typing-test-config-rules'
 import type { WeakSpotResolvedSettings } from '../../shared/types/pipette-settings'
 import type { WeakSpotDetailSettings, WeakSpotMissWindow, WeakSpotDecayHalfLife } from './types'
 
 /** Every selectable value for the missWindow/decayHalfLifeDays option-button
  *  rows — standalone exports kept for callers (the modal) that only need
  *  one field's option list, not the whole spec table. */
-export const WEAK_SPOT_MISS_WINDOW_OPTIONS: readonly WeakSpotMissWindow[] = [10, 25, 50, 100, 'all']
-export const WEAK_SPOT_DECAY_HALF_LIFE_OPTIONS: readonly WeakSpotDecayHalfLife[] = ['none', 7, 14, 30]
+export const WEAK_SPOT_MISS_WINDOW_OPTIONS: readonly WeakSpotMissWindow[] = WEAK_SPOT_FIELD_OPTIONS.missWindow
+export const WEAK_SPOT_DECAY_HALF_LIFE_OPTIONS: readonly WeakSpotDecayHalfLife[] = WEAK_SPOT_FIELD_OPTIONS.decayHalfLifeDays
 
 /** One field's selectable value set + default, plus (for a 0..1 fraction
  *  field) whether it's presented to the user as a whole percent. Options
@@ -58,17 +59,17 @@ export interface WeakSpotFieldSpec<T extends number | string = number | string> 
 // broader whole-table `satisfies` (using `WeakSpotFieldSpec`'s
 // `number | string` default type param) doesn't provide on its own.
 export const WEAK_SPOT_FIELD_SPECS = {
-  missThreshold: { options: [1, 2, 3, 5, 10], default: DEFAULT_MIN_MISS_COUNT } satisfies WeakSpotFieldSpec<number>,
-  slownessRatio: { options: [1.2, 1.5, 2, 2.5, 3], default: DEFAULT_SLOWNESS_RATIO_THRESHOLD } satisfies WeakSpotFieldSpec<number>,
+  missThreshold: { options: WEAK_SPOT_FIELD_OPTIONS.missThreshold, default: DEFAULT_MIN_MISS_COUNT } satisfies WeakSpotFieldSpec<number>,
+  slownessRatio: { options: WEAK_SPOT_FIELD_OPTIONS.slownessRatio, default: DEFAULT_SLOWNESS_RATIO_THRESHOLD } satisfies WeakSpotFieldSpec<number>,
   stallRate: {
-    options: [10, 20, 30, 40, 50].map((n) => n / 100), default: DEFAULT_STALL_RATE_THRESHOLD, percent: true,
+    options: WEAK_SPOT_FIELD_OPTIONS.stallRate, default: DEFAULT_STALL_RATE_THRESHOLD, percent: true,
   } satisfies WeakSpotFieldSpec<number>,
-  stallMultiple: { options: [1.5, 2, 2.5, 3, 4], default: DEFAULT_STALL_MULTIPLE } satisfies WeakSpotFieldSpec<number>,
-  minTimingSamples: { options: [5, 10, 15, 25, 50], default: DEFAULT_MIN_TIMING_OBSERVATIONS } satisfies WeakSpotFieldSpec<number>,
+  stallMultiple: { options: WEAK_SPOT_FIELD_OPTIONS.stallMultiple, default: DEFAULT_STALL_MULTIPLE } satisfies WeakSpotFieldSpec<number>,
+  minTimingSamples: { options: WEAK_SPOT_FIELD_OPTIONS.minTimingSamples, default: DEFAULT_MIN_TIMING_OBSERVATIONS } satisfies WeakSpotFieldSpec<number>,
   missWindow: { options: WEAK_SPOT_MISS_WINDOW_OPTIONS, default: 50 } satisfies WeakSpotFieldSpec<WeakSpotMissWindow>,
   decayHalfLifeDays: { options: WEAK_SPOT_DECAY_HALF_LIFE_OPTIONS, default: 'none' } satisfies WeakSpotFieldSpec<WeakSpotDecayHalfLife>,
   biasRatio: {
-    options: [20, 40, 60, 80, 100].map((n) => n / 100), default: DEFAULT_WEAK_SPOT_BIAS_RATIO, percent: true,
+    options: WEAK_SPOT_FIELD_OPTIONS.biasRatio, default: DEFAULT_WEAK_SPOT_BIAS_RATIO, percent: true,
   } satisfies WeakSpotFieldSpec<number>,
 } as const satisfies Record<keyof WeakSpotResolvedSettings, WeakSpotFieldSpec>
 

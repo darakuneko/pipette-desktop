@@ -22,7 +22,7 @@ import {
 } from './run-state'
 import { isRomajiInputActive, processRomajiKeyEvent, buildRomajiWordsTable, buildRomajiGuideProgress, romajiDetail } from './romaji-input'
 import { isKanaInputActive, processKanaKeyEvent, buildKanaWordsTable, buildKanaGuideProgress } from './kana-input'
-import { deriveExpectedChar, deriveMistakeKey, deriveKanaCorrectOverride } from './expected-char'
+import { deriveExpectedChar, deriveMistakeKey, deriveKanaCorrectOverride, stateForKeystroke } from './expected-char'
 import { useTypingTestMatrix } from './use-typing-test-matrix'
 import { useTypingTestMetrics } from './use-typing-test-metrics'
 import { buildMemorySnapshot, buildRestoredState } from './typing-test-memory'
@@ -316,10 +316,11 @@ export function useTypingTest<TPreparedEvent = unknown>(
         // see onNoteCharContext's doc comment. Gated on focus the same
         // way as onNoteKeystrokeRegistration's own call site.
         if (windowFocusedRef.current) {
+          const target = stateForKeystroke(stateRef.current, configRef.current, languageRef.current, key)
           noteCharContextRef.current?.(
-            stateRef.current.runId, stateRef.current.currentWordIndex,
-            () => deriveExpectedChar(stateRef.current, configRef.current, languageRef.current),
-            () => deriveMistakeKey(stateRef.current, configRef.current, languageRef.current),
+            target.runId, target.currentWordIndex,
+            () => deriveExpectedChar(target, configRef.current, languageRef.current, key),
+            () => deriveMistakeKey(target, configRef.current, languageRef.current),
             windowFocusedRef.current,
             () => deriveKanaCorrectOverride(stateRef.current, configRef.current, languageRef.current, key, code, shiftKey === true),
           )

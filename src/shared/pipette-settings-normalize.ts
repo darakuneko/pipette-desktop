@@ -1,230 +1,227 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The content rules of a keyboard's pipette settings file
 // (sync/keyboards/{uid}/pipette_settings.json), shared by every process that
-// reads or writes one: which files are valid, which fields a read keeps and
-// in what order, how a patch merges into the stored settings, what a new
-// file starts from, and the text a write stores. The file I/O stays with
-// the caller (src/tauri-shim/api/settings.ts).
+// reads or writes one: which values are valid, which fields a read gives and
+// in what order, how a patch merges into the stored settings, and what a new
+// file starts from. The file I/O stays with the caller
+// (src/tauri-shim/api/settings.ts).
+//
+// Any JSON object is a settings file, also one a newer app wrote. A value that
+// does not follow its rule reads as absent by itself and stays in the file
+// until the user changes it; so do unknown keys.
 
-import type { AppConfig } from './types/app-config'
-import type { PipetteSettings, PipetteSettingsPatch, ViewMode } from './types/pipette-settings'
-import { VIEW_MODES, DEFAULT_PIPETTE_SETTINGS, isTypingSyncSpanDays, isTypingTestComparisonBaselines } from './types/pipette-settings'
-import { isPositiveInt, isValidAnalyzeFilterSettings } from './types/analyze-filters'
+import { DEFAULT_ANALYZE_FILTERS } from './analyze-filter-defaults'
 import { isFingerType, isPosKey } from './kle/kle-ergonomics'
+import { accepts, field, keepUnread, list, map, names, own, readable, records, section, unread, type Rule } from './settings-rules'
+import { ANALYZE_FILTER_RULES, isNonNegativeInt, isPositiveInt } from './types/analyze-filters'
+import type { AppConfig } from './types/app-config'
+import type { PipetteSettings, PipetteSettingsPatch } from './types/pipette-settings'
+import {
+  DEFAULT_GOAL_DAYS,
+  DEFAULT_GOAL_KEYSTROKES,
+  DEFAULT_PIPETTE_SETTINGS,
+  VIEW_MODES,
+  isTypingSyncSpanDays,
+  isTypingTestComparisonBaseline,
+  isValidTypingTestResult,
+} from './types/pipette-settings'
+import { TYPING_TEST_CONFIG_RULES } from './typing-test-config-rules'
 import { isRecord } from './vil-file'
 
-function isValidIsoTimestamp(v: unknown): v is string {
-  if (typeof v !== 'string' || v.length === 0) return false
-  const ms = Date.parse(v)
-  return Number.isFinite(ms)
+/** The object a settings file holds, valid or not. */
+export type StoredSettings = Record<string, unknown>
+
+type Check = (value: unknown) => boolean
+
+const isString: Check = (v) => typeof v === 'string'
+const isBoolean: Check = (v) => typeof v === 'boolean'
+const isNumber: Check = (v) => typeof v === 'number'
+const nullOr = (check: Check): Rule => field((v) => v === null || check(v))
+const oneOf = (options: readonly string[]): Check => (v) => typeof v === 'string' && options.includes(v)
+const inRange = (min: number, max: number): Check => (v) => typeof v === 'number' && !(v < min || v > max)
+
+function isGoalHistoryEntry(value: unknown): boolean {
+  return isRecord(value)
+    && isPositiveInt(value.days)
+    && isPositiveInt(value.keystrokes)
+    && typeof value.effectiveFrom === 'string'
+    && Number.isFinite(Date.parse(value.effectiveFrom))
 }
 
-function isValidGoalHistoryEntry(value: unknown): boolean {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const obj = value as Record<string, unknown>
-  if (!isPositiveInt(obj.days)) return false
-  if (!isPositiveInt(obj.keystrokes)) return false
-  if (!isValidIsoTimestamp(obj.effectiveFrom)) return false
-  return true
+function isWindowSize(value: unknown): boolean {
+  return isRecord(value) && typeof value.width === 'number' && typeof value.height === 'number'
 }
 
-function isValidAnalyzeSettings(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  const obj = value as Record<string, unknown>
-  if ('fingerAssignments' in obj && obj.fingerAssignments != null) {
-    const fa = obj.fingerAssignments
-    if (typeof fa !== 'object' || Array.isArray(fa)) return false
-    for (const [k, v] of Object.entries(fa as Record<string, unknown>)) {
-      if (!isPosKey(k)) return false
-      if (!isFingerType(v)) return false
-    }
-  }
-  if ('goalDays' in obj && obj.goalDays != null && !isPositiveInt(obj.goalDays)) return false
-  if ('goalKeystrokes' in obj && obj.goalKeystrokes != null && !isPositiveInt(obj.goalKeystrokes)) return false
-  if ('goalHistory' in obj && obj.goalHistory != null) {
-    if (!Array.isArray(obj.goalHistory)) return false
-    if (!obj.goalHistory.every(isValidGoalHistoryEntry)) return false
-  }
-  if ('filters' in obj && obj.filters != null && !isValidAnalyzeFilterSettings(obj.filters)) return false
-  if ('compareFilters' in obj && obj.compareFilters != null && !isValidAnalyzeFilterSettings(obj.compareFilters)) return false
-  if ('showBenchmark' in obj && obj.showBenchmark != null && typeof obj.showBenchmark !== 'boolean') return false
-  return true
+/** A `viewMatrix` entry: physical `"row,col"` to a logical `{ row, col }`. */
+function isViewMatrixEntry(key: string, cell: unknown): boolean {
+  return isPosKey(key) && isRecord(cell) && isNonNegativeInt(cell.row) && isNonNegativeInt(cell.col)
 }
 
-/** Validates `viewMatrix`: an object keyed by physical `"row,col"` mapping
- *  to a `{ row, col }` logical override. Any malformed entry rejects the
- *  whole map, matching the defensive style used for `typingTestMemory`
- *  (an untrustworthy map is dropped entirely rather than partially kept). */
-function isValidViewMatrix(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value !== 'object' || Array.isArray(value)) return false
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (!isPosKey(k)) return false
-    if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
-    const cell = v as Record<string, unknown>
-    if (!Number.isInteger(cell.row) || (cell.row as number) < 0) return false
-    if (!Number.isInteger(cell.col) || (cell.col as number) < 0) return false
-  }
-  return true
+const ANALYZE_RULES: Readonly<Record<keyof NonNullable<PipetteSettings['analyze']>, Rule>> = {
+  fingerAssignments: map((key, finger) => isPosKey(key) && isFingerType(finger)),
+  goalDays: nullOr(isPositiveInt),
+  goalKeystrokes: nullOr(isPositiveInt),
+  goalHistory: list(isGoalHistoryEntry),
+  filters: ANALYZE_FILTER_RULES,
+  compareFilters: ANALYZE_FILTER_RULES,
+  showBenchmark: nullOr(isBoolean),
 }
 
-export function isValidPrefs(value: unknown): value is PipetteSettings {
-  if (typeof value !== 'object' || value === null) return false
-  const obj = value as Record<string, unknown>
-  if (typeof obj.keyboardLayout !== 'string') return false
-  if (typeof obj.autoAdvance !== 'boolean') return false
-  if ('layerNames' in obj && !Array.isArray(obj.layerNames)) return false
-  if (Array.isArray(obj.layerNames) && (obj.layerNames as unknown[]).some((n) => typeof n !== 'string')) return false
-  if ('typingTestResults' in obj && obj.typingTestResults != null && !Array.isArray(obj.typingTestResults)) return false
-  if ('typingTestConfig' in obj && obj.typingTestConfig != null && (typeof obj.typingTestConfig !== 'object' || Array.isArray(obj.typingTestConfig))) return false
-  if ('typingTestMonkeytypeConfig' in obj && obj.typingTestMonkeytypeConfig != null && (typeof obj.typingTestMonkeytypeConfig !== 'object' || Array.isArray(obj.typingTestMonkeytypeConfig))) return false
-  if ('typingTestLanguage' in obj && obj.typingTestLanguage != null && typeof obj.typingTestLanguage !== 'string') return false
-  if ('layerPanelOpen' in obj && obj.layerPanelOpen != null && typeof obj.layerPanelOpen !== 'boolean') return false
-  if ('basicViewType' in obj && obj.basicViewType != null && obj.basicViewType !== 'ansi' && obj.basicViewType !== 'iso' && obj.basicViewType !== 'jis' && obj.basicViewType !== 'list' && obj.basicViewType !== 'keyboard') return false
-  if ('splitKeyMode' in obj && obj.splitKeyMode != null && obj.splitKeyMode !== 'split' && obj.splitKeyMode !== 'flat') return false
-  if ('quickSelect' in obj && obj.quickSelect != null && typeof obj.quickSelect !== 'boolean') return false
-  if ('keymapScale' in obj && obj.keymapScale != null && (typeof obj.keymapScale !== 'number' || obj.keymapScale < 0.3 || obj.keymapScale > 2.0)) return false
-  if ('keyEditorZoom' in obj && obj.keyEditorZoom != null && (typeof obj.keyEditorZoom !== 'number' || obj.keyEditorZoom < 50 || obj.keyEditorZoom > 200)) return false
-  if ('typingTestViewOnly' in obj && obj.typingTestViewOnly != null && typeof obj.typingTestViewOnly !== 'boolean') return false
-  if ('typingTestViewOnlyWindowSize' in obj && obj.typingTestViewOnlyWindowSize != null) {
-    if (typeof obj.typingTestViewOnlyWindowSize !== 'object' || Array.isArray(obj.typingTestViewOnlyWindowSize)) return false
-    const ws = obj.typingTestViewOnlyWindowSize as Record<string, unknown>
-    if (typeof ws.width !== 'number' || typeof ws.height !== 'number') return false
-  }
-  if ('typingTestViewOnlyAlwaysOnTop' in obj && obj.typingTestViewOnlyAlwaysOnTop != null && typeof obj.typingTestViewOnlyAlwaysOnTop !== 'boolean') return false
-  if ('typingTestViewOnlyOpacity' in obj && obj.typingTestViewOnlyOpacity != null && typeof obj.typingTestViewOnlyOpacity !== 'number') return false
-  if ('typingTestMemory' in obj && obj.typingTestMemory != null && (typeof obj.typingTestMemory !== 'object' || Array.isArray(obj.typingTestMemory))) return false
-  if ('typingTestDisplayLines' in obj && obj.typingTestDisplayLines != null && typeof obj.typingTestDisplayLines !== 'number') return false
-  if ('typingTestFontSize' in obj && obj.typingTestFontSize != null && typeof obj.typingTestFontSize !== 'number') return false
-  if ('typingTestHideKeymap' in obj && obj.typingTestHideKeymap != null && typeof obj.typingTestHideKeymap !== 'boolean') return false
-  if ('typingTestHideStatsRow' in obj && obj.typingTestHideStatsRow != null && typeof obj.typingTestHideStatsRow !== 'boolean') return false
-  if ('typingTestHideControls' in obj && obj.typingTestHideControls != null && typeof obj.typingTestHideControls !== 'boolean') return false
-  if ('typingTestSaveUnnamed' in obj && obj.typingTestSaveUnnamed != null && typeof obj.typingTestSaveUnnamed !== 'boolean') return false
-  if ('typingTestComparisonBaselines' in obj && obj.typingTestComparisonBaselines != null && !isTypingTestComparisonBaselines(obj.typingTestComparisonBaselines)) return false
-  if ('typingTestSettingsPanelOpen' in obj && obj.typingTestSettingsPanelOpen != null && typeof obj.typingTestSettingsPanelOpen !== 'boolean') return false
-  if ('typingRecordEnabled' in obj && obj.typingRecordEnabled != null && typeof obj.typingRecordEnabled !== 'boolean') return false
-  if ('typingSyncSpanDays' in obj && obj.typingSyncSpanDays != null && !isTypingSyncSpanDays(obj.typingSyncSpanDays)) return false
-  if ('viewMode' in obj && obj.viewMode != null && !VIEW_MODES.includes(obj.viewMode as ViewMode)) return false
-  if ('analyze' in obj && !isValidAnalyzeSettings(obj.analyze)) return false
-  if ('viewMatrix' in obj && !isValidViewMatrix(obj.viewMatrix)) return false
-  if ('viewMatrixWires' in obj && obj.viewMatrixWires != null && typeof obj.viewMatrixWires !== 'boolean') return false
-  if ('layerHoverPreview' in obj && obj.layerHoverPreview != null && typeof obj.layerHoverPreview !== 'boolean') return false
-  // Type only: a value out of range is clamped by the renderer
-  // (`device-prefs-validate.ts`), never a reason to drop the whole file.
-  if ('layerHoverPreviewDelayMs' in obj && obj.layerHoverPreviewDelayMs != null && typeof obj.layerHoverPreviewDelayMs !== 'number') return false
-  if ('layerHoverAutoSwitch' in obj && obj.layerHoverAutoSwitch != null && typeof obj.layerHoverAutoSwitch !== 'boolean') return false
-  if ('layerHoverAutoSwitchMs' in obj && obj.layerHoverAutoSwitchMs != null && typeof obj.layerHoverAutoSwitchMs !== 'number') return false
-  if ('entryHoverPreview' in obj && obj.entryHoverPreview != null && typeof obj.entryHoverPreview !== 'boolean') return false
-  if ('keycodeTabOrder' in obj && obj.keycodeTabOrder != null && (!Array.isArray(obj.keycodeTabOrder) || (obj.keycodeTabOrder as unknown[]).some((id) => typeof id !== 'string'))) return false
-  if ('_rev' in obj && obj._rev !== 1) return false
-  return true
+/** What the writers of `analyze` fill in for a value they did not get. A
+ *  patch of a top-level field holds only what the user changed. */
+const ANALYZE_DEFAULTS: Readonly<Record<string, unknown>> = {
+  goalDays: DEFAULT_GOAL_DAYS,
+  goalKeystrokes: DEFAULT_GOAL_KEYSTROKES,
+  filters: DEFAULT_ANALYZE_FILTERS,
+  compareFilters: DEFAULT_ANALYZE_FILTERS,
 }
 
-export function validatePrefs(prefs: unknown): asserts prefs is PipetteSettings {
-  if (!isValidPrefs(prefs)) {
-    throw new Error('Invalid prefs')
-  }
+/** The rule of each field, in the order a file stores them. */
+const SETTINGS_RULES: Readonly<Record<Exclude<keyof PipetteSettings, '_updatedAt'>, Rule>> = {
+  _rev: field((v) => v === 1),
+  keyboardLayout: field(isString),
+  autoAdvance: field(isBoolean),
+  layerPanelOpen: nullOr(isBoolean),
+  basicViewType: nullOr(oneOf(['ansi', 'iso', 'jis', 'list', 'keyboard'])),
+  splitKeyMode: nullOr(oneOf(['split', 'flat'])),
+  quickSelect: nullOr(isBoolean),
+  keymapScale: nullOr(inRange(0.3, 2.0)),
+  keyEditorZoom: nullOr(inRange(50, 200)),
+  layerNames: names(isString),
+  typingTestResults: records(isValidTypingTestResult),
+  typingTestConfig: TYPING_TEST_CONFIG_RULES,
+  typingTestMonkeytypeConfig: TYPING_TEST_CONFIG_RULES,
+  typingTestLanguage: nullOr(isString),
+  typingTestViewOnly: nullOr(isBoolean),
+  typingTestViewOnlyWindowSize: nullOr(isWindowSize),
+  typingTestViewOnlyAlwaysOnTop: nullOr(isBoolean),
+  typingTestViewOnlyOpacity: nullOr(isNumber),
+  typingTestMemory: nullOr(isRecord),
+  typingTestDisplayLines: nullOr(isNumber),
+  typingTestFontSize: nullOr(isNumber),
+  typingTestHideKeymap: nullOr(isBoolean),
+  typingTestHideStatsRow: nullOr(isBoolean),
+  typingTestHideControls: nullOr(isBoolean),
+  typingTestSaveUnnamed: nullOr(isBoolean),
+  typingTestComparisonBaselines: map((_key, baseline) => isTypingTestComparisonBaseline(baseline)),
+  typingTestSettingsPanelOpen: nullOr(isBoolean),
+  typingRecordEnabled: nullOr(isBoolean),
+  typingSyncSpanDays: nullOr(isTypingSyncSpanDays),
+  viewMode: nullOr(oneOf(VIEW_MODES)),
+  analyze: section(ANALYZE_RULES),
+  viewMatrix: map(isViewMatrixEntry),
+  viewMatrixWires: nullOr(isBoolean),
+  layerHoverPreview: nullOr(isBoolean),
+  // Type only: the renderer clamps a value out of range
+  // (`device-prefs-validate.ts`).
+  layerHoverPreviewDelayMs: nullOr(isNumber),
+  layerHoverAutoSwitch: nullOr(isBoolean),
+  layerHoverAutoSwitchMs: nullOr(isNumber),
+  entryHoverPreview: nullOr(isBoolean),
+  keycodeTabOrder: list(isString),
 }
 
-/** The settings of a parsed file, or null when the file is not valid
- *  settings. Only the known fields are kept, in this order; `_rev` is
- *  always 1 and a missing `layerNames` reads as `[]`. A field the file does
- *  not have is kept as an undefined property, so a patch that sets it later
- *  puts it in its place here. */
-export function normalizePipetteSettings(parsed: unknown): PipetteSettings | null {
-  if (!isValidPrefs(parsed)) return null
-  return {
-    _rev: 1,
-    keyboardLayout: parsed.keyboardLayout,
-    autoAdvance: parsed.autoAdvance,
-    layerPanelOpen: parsed.layerPanelOpen,
-    basicViewType: parsed.basicViewType,
-    splitKeyMode: parsed.splitKeyMode,
-    quickSelect: parsed.quickSelect,
-    keymapScale: parsed.keymapScale,
-    keyEditorZoom: parsed.keyEditorZoom,
-    layerNames: parsed.layerNames ?? [],
-    typingTestResults: parsed.typingTestResults,
-    typingTestConfig: parsed.typingTestConfig,
-    typingTestMonkeytypeConfig: parsed.typingTestMonkeytypeConfig,
-    typingTestLanguage: parsed.typingTestLanguage,
-    typingTestViewOnly: parsed.typingTestViewOnly,
-    typingTestViewOnlyWindowSize: parsed.typingTestViewOnlyWindowSize,
-    typingTestViewOnlyAlwaysOnTop: parsed.typingTestViewOnlyAlwaysOnTop,
-    typingTestViewOnlyOpacity: parsed.typingTestViewOnlyOpacity,
-    typingTestMemory: parsed.typingTestMemory,
-    typingTestDisplayLines: parsed.typingTestDisplayLines,
-    typingTestFontSize: parsed.typingTestFontSize,
-    typingTestHideKeymap: parsed.typingTestHideKeymap,
-    typingTestHideStatsRow: parsed.typingTestHideStatsRow,
-    typingTestHideControls: parsed.typingTestHideControls,
-    typingTestSaveUnnamed: parsed.typingTestSaveUnnamed,
-    typingTestComparisonBaselines: parsed.typingTestComparisonBaselines,
-    typingTestSettingsPanelOpen: parsed.typingTestSettingsPanelOpen,
-    typingRecordEnabled: parsed.typingRecordEnabled,
-    typingSyncSpanDays: parsed.typingSyncSpanDays,
-    viewMode: parsed.viewMode,
-    analyze: parsed.analyze,
-    viewMatrix: parsed.viewMatrix,
-    viewMatrixWires: parsed.viewMatrixWires,
-    layerHoverPreview: parsed.layerHoverPreview,
-    layerHoverPreviewDelayMs: parsed.layerHoverPreviewDelayMs,
-    layerHoverAutoSwitch: parsed.layerHoverAutoSwitch,
-    layerHoverAutoSwitchMs: parsed.layerHoverAutoSwitchMs,
-    entryHoverPreview: parsed.entryHoverPreview,
-    keycodeTabOrder: parsed.keycodeTabOrder,
-  }
-}
+const FIELD_NAMES = Object.keys(SETTINGS_RULES)
 
-/** The settings in a file's text, or null when it is not JSON or not valid
- *  settings. */
-export function parsePipetteSettings(raw: string): PipetteSettings | null {
+/** The object in a file's text, or null when the text is not a JSON object. */
+export function parseSettingsObject(raw: string): StoredSettings | null {
   try {
-    return normalizePipetteSettings(JSON.parse(raw))
+    const parsed: unknown = JSON.parse(raw)
+    return isRecord(parsed) ? parsed : null
   } catch {
     return null
   }
 }
 
-/** Merge `base.analyze` with `partial.analyze` one level deep so the three
- * analyze writers (filters / fingerAssignments / goal) only ever send their
- * own sub-fields and never clobber each other's. `undefined` skips a
- * sub-field (leave existing); an empty object/array clears that field's
- * contents (e.g. fingerAssignments `{}` drops all overrides). */
-export function mergeAnalyze(base: unknown, partial: Record<string, unknown>): Record<string, unknown> {
-  const merged: Record<string, unknown> = isRecord(base) ? { ...base } : {}
-  for (const [k, v] of Object.entries(partial)) {
-    if (v === undefined) continue
-    merged[k] = v
-  }
-  return merged
+function readField(stored: StoredSettings, name: string): unknown {
+  return readable(SETTINGS_RULES[name as keyof typeof SETTINGS_RULES], own(stored, name))
 }
 
-/** Shallow-merge only the defined keys of `partial` onto `base` so a writer
- * that omits (or leaves undefined) a field never erases the persisted value
- * another writer owns. `undefined` skips a field; `null` clears it (removes
- * the key — used by setters that clear a field such as `typingTestMemory`
- * or `viewMatrix`). `analyze` is merged one level deeper (see
- * {@link mergeAnalyze}) because three independent writers own disjoint
- * sub-fields of it. */
-export function mergeDefined(base: PipetteSettings, partial: PipetteSettingsPatch): PipetteSettings {
-  const merged: Record<string, unknown> = { ...base }
-  for (const [k, v] of Object.entries(partial)) {
-    if (v === undefined) continue
-    if (v === null) {
-      delete merged[k]
-    } else if (k === 'analyze' && isRecord(v)) {
-      merged.analyze = mergeAnalyze(base.analyze, v)
-    } else {
-      merged[k] = v
-    }
+/** Whether a required field has no readable value, so that the app-wide
+ *  defaults (`newSettingsBase`) have to give one. */
+export function needsDefaults(stored: StoredSettings): boolean {
+  return readField(stored, 'keyboardLayout') === undefined || readField(stored, 'autoAdvance') === undefined
+}
+
+/** The settings a read gives: the known fields that can be read, in this
+ *  order; `_rev` is always 1 and a missing `layerNames` reads as `[]`. A field
+ *  without a value is kept as an undefined property. */
+export function normalizePipetteSettings(
+  stored: StoredSettings,
+  defaults: PipetteSettings = DEFAULT_PIPETTE_SETTINGS,
+): PipetteSettings {
+  const read = Object.fromEntries(FIELD_NAMES.map((name) => [name, readField(stored, name)])) as Partial<PipetteSettings>
+  return {
+    ...read,
+    _rev: 1,
+    keyboardLayout: read.keyboardLayout ?? defaults.keyboardLayout,
+    autoAdvance: read.autoAdvance ?? defaults.autoAdvance,
+    layerNames: read.layerNames ?? [],
   }
-  // merged is built up dynamically from PipetteSettings's own fields plus
-  // the patch, so it satisfies the shape at runtime; the untyped Record
-  // accumulator just doesn't retain enough literal-key info for `as` to
-  // see the overlap directly.
-  return merged as unknown as PipetteSettings
+}
+
+/** Whether a patch brings in only valid values. `null` removes a field, which
+ *  the required ones do not allow. */
+export function isValidPatch(patch: PipetteSettingsPatch): boolean {
+  return Object.entries(patch).every(([name, value]) => {
+    if (value === null) return name !== 'keyboardLayout' && name !== 'autoAdvance'
+    const rule = own<Rule>(SETTINGS_RULES, name)
+    return !rule || accepts(rule, value)
+  })
+}
+
+/** Merge `patch` into `stored` one level deep, so the three analyze writers
+ *  (filters / fingerAssignments / goal) only ever send their own sub-fields
+ *  and never clobber each other's. `undefined` skips a sub-field (leave
+ *  existing); an empty object/array clears that field's contents (e.g.
+ *  fingerAssignments `{}` drops all overrides). */
+function mergeAnalyze(stored: unknown, patch: Record<string, unknown>): Record<string, unknown> {
+  const merged = new Map(isRecord(stored) ? Object.entries(stored) : [])
+  for (const [name, value] of Object.entries(patch)) {
+    if (value === undefined) continue
+    const rule = own<Rule>(ANALYZE_RULES, name)
+    merged.set(name, rule ? keepUnread(rule, merged.get(name), value, own(ANALYZE_DEFAULTS, name)) : value)
+  }
+  return Object.fromEntries(merged)
+}
+
+/** What stays of a field patched with null: the entries of a collection that
+ *  cannot be read. The renderer sends null also when the last entry it shows
+ *  is removed. */
+function cleared(rule: Rule | undefined, stored: unknown): unknown {
+  return rule?.kind === 'list' || rule?.kind === 'map' ? unread(rule, stored) : undefined
+}
+
+/** What a write stores for `patch` applied to the stored object (null for a
+ *  new file). Only the patch's defined keys change, so a writer never erases
+ *  what another one owns; `null` removes a field, and `analyze` merges one
+ *  level deeper. The file holds the result as `JSON.stringify` writes it. */
+export function patchedSettings(
+  stored: StoredSettings | null,
+  patch: PipetteSettingsPatch,
+  defaults: PipetteSettings = DEFAULT_PIPETTE_SETTINGS,
+): StoredSettings {
+  // A stored file is laid out with the known fields first, then the others in
+  // their order. A new one holds the defaults, then what the patch adds.
+  const merged = new Map<string, unknown>(stored
+    ? [...FIELD_NAMES.map((name): [string, unknown] => [name, undefined]), ...Object.entries(stored)]
+    : Object.entries(defaults))
+  for (const [name, value] of Object.entries(patch)) {
+    // `_rev` stays the file's: the renderer sends 1 along with every patch.
+    if (value === undefined || name === '_rev') continue
+    const rule = own<Rule>(SETTINGS_RULES, name)
+    const before = merged.get(name)
+    if (value === null) merged.set(name, cleared(rule, before))
+    else if (name === 'analyze' && isRecord(value)) merged.set(name, mergeAnalyze(before, value))
+    else merged.set(name, rule ? keepUnread(rule, before, value) : value)
+  }
+  const missing = { _rev: 1, keyboardLayout: defaults.keyboardLayout, autoAdvance: defaults.autoAdvance, layerNames: [] }
+  for (const [name, value] of Object.entries(missing)) {
+    if (merged.get(name) === undefined) merged.set(name, value)
+  }
+  merged.delete('_updatedAt')
+  merged.set('_updatedAt', new Date().toISOString())
+  return Object.fromEntries(merged)
 }
 
 /** What a new file starts from: the app-wide defaults the renderer shows
@@ -238,18 +235,8 @@ export function newSettingsBase(
     keyboardLayout: typeof config.defaultKeyboardLayout === 'string' && config.defaultKeyboardLayout.length > 0
       ? config.defaultKeyboardLayout
       : DEFAULT_PIPETTE_SETTINGS.keyboardLayout,
-    autoAdvance: config.defaultAutoAdvance,
-  }
-}
-
-/** What a write stores for `prefs`: the settings with `_rev: 1`,
- *  `layerNames` (`[]` when missing) and `_updatedAt` (now) set. The file
- *  holds it as `JSON.stringify` writes it. */
-export function settingsToSave(prefs: PipetteSettings): PipetteSettings {
-  return {
-    ...prefs,
-    _rev: 1,
-    layerNames: prefs.layerNames ?? [],
-    _updatedAt: new Date().toISOString(),
+    autoAdvance: typeof config.defaultAutoAdvance === 'boolean'
+      ? config.defaultAutoAdvance
+      : DEFAULT_PIPETTE_SETTINGS.autoAdvance,
   }
 }

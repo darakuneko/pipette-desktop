@@ -14,8 +14,11 @@
 // entry was still authoritative for dates before its retirement); if
 // none qualify, the active `currentGoal` applies.
 
+import { toLocalMonth } from '../../../shared/analyze-filter-defaults'
 import type { GoalHistoryEntry } from '../../../shared/types/pipette-settings'
 import type { TypingDailySummary } from '../../../shared/types/typing-analytics'
+
+export { toLocalMonth }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -58,14 +61,6 @@ export function shiftLocalDate(date: string, deltaDays: number): string {
   if (!d) return date
   const shifted = new Date(d.getFullYear(), d.getMonth(), d.getDate() + deltaDays)
   return toLocalDate(shifted.getTime())
-}
-
-/** Local-wall-clock `YYYY-MM` for `ms`. Companion to `toLocalDate`. */
-export function toLocalMonth(ms: number): string {
-  const d = new Date(ms)
-  const y = d.getFullYear().toString().padStart(4, '0')
-  const m = (d.getMonth() + 1).toString().padStart(2, '0')
-  return `${y}-${m}`
 }
 
 /** Shift a `YYYY-MM` cursor by `deltaMonths`. Returns the input on
