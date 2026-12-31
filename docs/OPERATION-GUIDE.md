@@ -1058,7 +1058,7 @@ The Macro section displays a **tile grid preview** showing all entries at a glan
 - Configured entries display a summary of key actions; unconfigured tiles show the number only
 - A tile has room for only a few actions and cuts long labels short. Rest the pointer on a configured tile for about 0.3 seconds to see the whole macro in a tooltip — every action, in full (the same tooltip as on the keymap, see §2.3). It works while the keyboard is locked, and also in the Macro tab of the key pickers inside the Tap Dance, Combo, Key Override, Alt Repeat Key and Macro editors. Turn it off with **Fav Hover Details** (§3.14)
 - Click a tile to open the Macro edit modal directly to that entry
-- Record sequences of key inputs as macros
+- Record sequences of key inputs as macros. **Record** writes the keys in the order you press them: a short press is a tap (printable characters in a row become one **Text** action) and a long press is a Down followed by an Up. A modifier (Ctrl, Shift, Alt, the Windows key), or a key you have already held longer than a tap, is written as Down … Up around the keys you press while holding it, so Ctrl+C becomes Ctrl Down, C Tap, Ctrl Up and Shift+a becomes Shift Down, Text "a", Shift Up. Letters that only overlap while you type fast stay in one Text action
 - **Edit JSON** button at the bottom opens a JSON editor for bulk editing all entries (see §5.6)
 
 #### Macro Edit Modal — List Mode and Edit Mode
