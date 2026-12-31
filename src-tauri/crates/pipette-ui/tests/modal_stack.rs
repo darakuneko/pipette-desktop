@@ -150,14 +150,14 @@ fn keys_stay_in_the_modal_and_typing_still_works(cx: &mut TestAppContext) {
     init(cx);
     let ui = open(cx, S::default(), screen);
     ui.click(cx, "opener");
-    ui.press(cx, "ctrl-z");
+    ui.press(cx, "secondary-z");
     ui.press(cx, "a");
     ui.press(cx, "enter");
     assert_eq!(ui.read(cx, |s| (s.keys, s.ups)), (0, 0));
 
     ui.click(cx, "name");
     ui.with(cx, |window, cx| gpui_kit::test::TestWindowExt::input(window, "abc", cx));
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     assert_eq!(ui.find(cx, "name").value(), Some("abc"));
     // A character asked for with Control and Alt held (AltGr) is typed.
     ui.press(cx, "end");

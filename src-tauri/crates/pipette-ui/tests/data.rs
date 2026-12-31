@@ -430,7 +430,7 @@ fn the_window_does_what_the_react_one_did(cx: &mut TestAppContext) {
                 };
                 ui.press_id(cx, &id);
                 if kind != "click" && kind != "check" {
-                    ui.press(cx, "ctrl-a");
+                    ui.press(cx, "secondary-a");
                     ui.type_text(cx, action[2].as_str().unwrap());
                     ui.press(cx, if kind == "escape" { "escape" } else { "enter" });
                 }

@@ -116,7 +116,7 @@ fn click(ui: &Ui, cx: &mut TestAppContext, test_id: &str) {
 
 fn enter(ui: &Ui, cx: &mut TestAppContext, test_id: &str, text: &str) {
     click(ui, cx, test_id);
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     if text.is_empty() {
         ui.press(cx, "backspace");
     } else {
@@ -748,7 +748,7 @@ fn a_saved_password_empties_the_field(cx: &mut TestAppContext) {
     assert!(!ui.take(cx).contains(&SettingsEvent::Close));
     answer(&ui, cx, SyncAnswer::PasswordSaved(Ok(())));
     assert!(find(&ui, cx, "settings-close").is_some());
-    ui.press(cx, "ctrl-z");
+    ui.press(cx, "secondary-z");
     assert_eq!(find(&ui, cx, "sync-password-input").unwrap().value().unwrap_or(""), "");
 }
 

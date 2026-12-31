@@ -76,7 +76,7 @@ fn saves_of(cx: &mut TestAppContext, uid: &str) -> Vec<(String, String, String, 
 fn save(rig: &Rig, cx: &mut TestAppContext, label: &str) -> String {
     let before: Vec<String> = saves(rig, cx).into_iter().map(|save| save.0).collect();
     click(rig, cx, "layout-store-save-input");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, label);
     click(rig, cx, "layout-store-save-submit");
     if rig.exists(cx, "layout-store-overwrite-confirm") {
@@ -125,7 +125,7 @@ fn a_layout_is_posted_and_its_post_follows_it(cx: &mut TestAppContext) {
 
     // The name goes to the post.
     click(&rig, cx, &format!("layout-entry-label-{id}"));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "two");
     rig.press(cx, "enter");
     says(&rig, cx, &part("result", &id), "hub.hubSynced");
@@ -257,7 +257,7 @@ fn a_post_another_keyboard_links_is_left_alone(cx: &mut TestAppContext) {
 
     let id = save(&rig, cx, "Default");
     click(&rig, cx, &format!("layout-entry-label-{id}"));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "Renamed");
     rig.press(cx, "enter");
     rig.wait(cx, "the name", |rig, cx| saves(rig, cx).iter().any(|save| save.1 == "Renamed"));

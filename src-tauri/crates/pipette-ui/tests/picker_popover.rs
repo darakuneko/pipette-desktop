@@ -70,7 +70,7 @@ fn query(cx: &mut TestAppContext, ui: &Ui) -> Option<String> {
 
 /// Replaces the text of the focused input.
 fn retype(cx: &mut TestAppContext, ui: &Ui, text: &str) {
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     ui.type_text(cx, text);
 }
 

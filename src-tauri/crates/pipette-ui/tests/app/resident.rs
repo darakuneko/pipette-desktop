@@ -44,22 +44,32 @@ fn quits(rig: &Rig, cx: &mut TestAppContext) {
     rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
 }
 
+/// The last window has closed with no tray icon to open it again: the app
+/// quits, but on macOS, where it stays for the Dock icon, as the Tauri app
+/// does.
+fn left_without_a_tray(rig: &Rig, cx: &mut TestAppContext) {
+    assert_eq!(cx.update(|cx| is_quitting(cx)), !cfg!(target_os = "macos"));
+    if cfg!(target_os = "macos") {
+        assert!(!has_window(cx));
+    } else {
+        quits(rig, cx);
+    }
+}
+
 #[gpui_kit::test]
 fn closing_quits_when_no_host_draws_the_tray(cx: &mut TestAppContext) {
     let mut rig = start_as_program(cx, RESIDENT, Answer::NoHost);
     assert_eq!(rig.os.shown.borrow().len(), 1);
     assert_eq!(windows(cx), 1);
     rig.close_app_window(cx);
-    assert!(cx.update(|cx| is_quitting(cx)));
-    quits(&rig, cx);
+    left_without_a_tray(&rig, cx);
 }
 
 #[gpui_kit::test]
 fn closing_quits_until_the_tray_has_answered(cx: &mut TestAppContext) {
     let mut rig = start_as_program(cx, RESIDENT, Answer::Silent);
     rig.close_app_window(cx);
-    assert!(cx.update(|cx| is_quitting(cx)));
-    quits(&rig, cx);
+    left_without_a_tray(&rig, cx);
 }
 
 #[gpui_kit::test]
@@ -75,8 +85,7 @@ fn a_tray_that_goes_away_brings_the_window_back(cx: &mut TestAppContext) {
     assert!(has_window(cx));
     // Without the icon, closing quits again.
     rig.close_app_window(cx);
-    assert!(cx.update(|cx| is_quitting(cx)));
-    quits(&rig, cx);
+    left_without_a_tray(&rig, cx);
 }
 
 #[gpui_kit::test]
@@ -90,8 +99,7 @@ fn turning_the_tray_off_takes_the_icon_away_and_opens_the_window(cx: &mut TestAp
     let generation = rig.os.generation();
     send(&rig, cx, Inbound::Tray(TrayEvent::Shown { generation }));
     rig.close_app_window(cx);
-    assert!(cx.update(|cx| is_quitting(cx)));
-    quits(&rig, cx);
+    left_without_a_tray(&rig, cx);
 }
 
 #[gpui_kit::test]

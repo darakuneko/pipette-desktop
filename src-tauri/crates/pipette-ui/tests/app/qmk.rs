@@ -28,7 +28,7 @@ fn disabled(rig: &Rig, cx: &mut TestAppContext, id: &'static str) -> bool {
 
 fn retype(rig: &Rig, cx: &mut TestAppContext, id: &str, text: &str) {
     rig.click(cx, name(id));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, text);
 }
 

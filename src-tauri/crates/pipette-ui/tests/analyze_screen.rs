@@ -141,7 +141,7 @@ fn a_confirmed_goal_retires_the_old_one(cx: &mut TestAppContext) {
     fixture.click(cx, "analyze-streak-goal-days");
     fixture.with(cx, |window, cx| {
         use gpui_kit::test::TestWindowExt as _;
-        window.press("ctrl-a", cx);
+        window.press("secondary-a", cx);
         window.input("3", cx);
     });
     fixture.frame(cx);
@@ -352,7 +352,7 @@ fn a_five_digit_goal_is_shown_whole(cx: &mut TestAppContext) {
     let id = "analyze-streak-goal-keystrokes";
     fixture.click(cx, id);
     fixture.with(cx, |window, cx| {
-        window.press("ctrl-a", cx);
+        window.press("secondary-a", cx);
         window.input("39000", cx);
     });
     fixture.frame(cx);

@@ -90,7 +90,7 @@ fn a_condition_is_saved_under_a_label_and_overwritten_after_asking(cx: &mut Test
 fn an_entry_is_renamed_and_deleted_after_asking(cx: &mut TestAppContext) {
     let fixture = open_with_saved(cx);
     fixture.click(cx, part("entry-label", "a"));
-    press(&fixture, cx, "ctrl-a");
+    press(&fixture, cx, "secondary-a");
     fixture.with(cx, |window, cx| window.input("Home", cx));
     press(&fixture, cx, "enter");
     let renamed = ConditionChange::Rename { id: "a".into(), label: "Home".into() };

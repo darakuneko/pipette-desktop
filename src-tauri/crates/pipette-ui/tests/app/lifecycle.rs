@@ -115,8 +115,11 @@ fn closing_the_last_window_quits_without_the_tray(cx: &mut TestAppContext) {
     let mut rig = start(cx, "");
     rig.connect(cx);
     rig.close_window(cx);
-    assert!(cx.update(|cx| is_quitting(cx)));
-    rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
+    // On macOS the app stays for the Dock icon, as the Tauri app does.
+    assert_eq!(cx.update(|cx| is_quitting(cx)), !cfg!(target_os = "macos"));
+    if !cfg!(target_os = "macos") {
+        rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
+    }
 }
 
 #[gpui_kit::test]
@@ -274,7 +277,7 @@ fn closing_to_the_tray_hides_the_window_with_its_drafts(cx: &mut TestAppContext)
     rig.click(cx, "tap-dance-json-editor-btn");
     rig.wait(cx, "the JSON editor", |rig, cx| rig.exists(cx, "json-editor"));
     rig.click(cx, "json-editor-textarea");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     // No JSON, which the editor says: the draft is in it.
     rig.type_text(cx, "[ an hour of work ]");
     assert!(rig.exists(cx, "json-editor-error"));

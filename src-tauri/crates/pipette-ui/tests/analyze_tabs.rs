@@ -74,7 +74,7 @@ fn a_typed_threshold_leaves_out_faster_pairs(cx: &mut TestAppContext) {
     let fixture = with_pairs(cx);
     fixture.click(cx, "analyze-tab-bigrams");
     fixture.click(cx, "analyze-bigrams-slow-threshold-input");
-    for key in ["ctrl-a", "9", "0", "0", "enter"] {
+    for key in ["secondary-a", "9", "0", "0", "enter"] {
         fixture.with(cx, |window, cx| window.press(key, cx));
     }
     fixture.frame(cx);

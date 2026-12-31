@@ -125,7 +125,7 @@ fn a_colour_is_picked_typed_and_reverted(cx: &mut TestAppContext) {
     });
 
     rig.click(cx, "hex-input");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "0000ff");
     rig.press(cx, "enter");
     rig.wait(cx, "blue", |rig, _| rig.plug.vialrgb().2 == 170);
@@ -133,7 +133,7 @@ fn a_colour_is_picked_typed_and_reverted(cx: &mut TestAppContext) {
 
     // What is not a colour is dropped.
     rig.click(cx, "hex-input");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "nope");
     rig.press(cx, "enter");
     assert_eq!(rig.find(cx, "hex-input").value(), Some("0000FF"));

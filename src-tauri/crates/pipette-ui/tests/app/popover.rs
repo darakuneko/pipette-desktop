@@ -35,7 +35,7 @@ fn gone(rig: &Rig, cx: &mut TestAppContext) {
 
 /// Replaces the text of the box that has the focus.
 fn retype(rig: &Rig, cx: &mut TestAppContext, text: &str) {
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, text);
 }
 

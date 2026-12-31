@@ -132,7 +132,7 @@ fn a_number_input_takes_a_value_in_its_range(cx: &mut TestAppContext) {
         (Some(Role::SpinButton), Some("Zoom"), Some("100"))
     );
     ui.click(cx, "number");
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     ui.with(cx, |window, cx| window.input("999", cx));
     assert!(ui.read(cx, |s| s.commits.is_empty()), "not while typing");
     ui.press(cx, "enter");
@@ -146,7 +146,7 @@ fn a_number_input_takes_a_value_in_its_range(cx: &mut TestAppContext) {
 
     // Leaving the field takes what was typed; what is no number is dropped.
     ui.click(cx, "number");
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     ui.with(cx, |window, cx| window.input("abc", cx));
     ui.press(cx, "tab");
     assert_eq!(ui.find(cx, "number").value(), Some("199"));

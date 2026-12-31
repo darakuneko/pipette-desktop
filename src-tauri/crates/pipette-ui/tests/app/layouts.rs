@@ -24,7 +24,7 @@ fn open_save_tab(rig: &Rig, cx: &mut TestAppContext) {
 
 fn save_as_label(rig: &Rig, cx: &mut TestAppContext, label: &str) {
     rig.click(cx, "layout-store-save-input");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, label);
     rig.click(cx, "layout-store-save-submit");
 }
@@ -79,7 +79,7 @@ fn saves_overwrites_renames_loads_and_deletes(cx: &mut TestAppContext) {
     let id = entries(cx)[0].id.clone();
 
     rig.click(cx, part("label", &id));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "two");
     rig.press(cx, "enter");
     rig.wait(cx, "the new label", |_, cx| entries(cx)[0].label == "two");

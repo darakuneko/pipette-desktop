@@ -160,7 +160,7 @@ fn copies_between_layers_and_pastes(cx: &mut TestAppContext) {
     });
     rig.settled(cx);
     assert!(!cx.update(|cx| app_state(cx).editor.read(cx).has_picked()));
-    rig.press(cx, "ctrl-z");
+    rig.press(cx, "secondary-z");
     rig.wait(cx, "the undo", |rig, _| rig.plug.key(1, 2, 1) != source[1]);
 }
 
@@ -212,7 +212,7 @@ fn zooms_the_keymap_and_opens_the_menu(cx: &mut TestAppContext) {
     rig.click(cx, "zoom-in-button");
     rig.wait(cx, "the scale", |rig, cx| width(rig, cx) > before);
     rig.click(cx, "scale-display");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "80");
     rig.press(cx, "enter");
     rig.wait(cx, "the typed scale", |rig, cx| width(rig, cx) < before);
@@ -231,7 +231,7 @@ fn zooms_the_keymap_and_opens_the_menu(cx: &mut TestAppContext) {
 /// Types `percent` as the keymap's zoom.
 fn set_zoom(rig: &crate::rig::Rig, cx: &mut TestAppContext, percent: &str) {
     rig.click(cx, "scale-display");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, percent);
     rig.press(cx, "enter");
 }

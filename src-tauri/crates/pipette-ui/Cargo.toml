@@ -104,6 +104,8 @@ tray-icon = "=0.25.1"
 sys-locale = "=0.3.2"
 # The system's message box, for when no window can be drawn.
 rfd = { version = "=0.16.0", default-features = false }
+# Whether a window has a native one behind it.
+raw-window-handle = "=0.6.2"
 
 # Whose the socket of the single instance is (macOS).
 [target.'cfg(unix)'.dependencies]

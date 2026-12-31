@@ -100,7 +100,7 @@ fn a_favorite_is_renamed_and_deleted_once_confirmed(cx: &mut TestAppContext) {
     let b = listed(&rig, cx, FavoriteType::TapDance, "b");
 
     rig.click(cx, part("label", &a));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "new a");
     // Another rename keeps the name being typed.
     rig.click(cx, part("label", &b));

@@ -115,7 +115,7 @@ fn click(rig: &Rig, cx: &mut TestAppContext, id: &str) {
 
 fn replace_text(rig: &Rig, cx: &mut TestAppContext, id: &str, text: &str) {
     click(rig, cx, id);
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, text);
 }
 
@@ -161,7 +161,7 @@ fn the_hub_is_turned_on_and_the_account_named(cx: &mut TestAppContext) {
     });
 
     click_in_settings(&rig, cx, "hub-display-name-input");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "Carol");
     click_in_settings(&rig, cx, "hub-display-name-save");
     wait_for(&rig, cx, "hub-display-name-saved");
@@ -170,7 +170,7 @@ fn the_hub_is_turned_on_and_the_account_named(cx: &mut TestAppContext) {
 
     // A name another account has is refused.
     click_in_settings(&rig, cx, "hub-display-name-input");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "Bob");
     click_in_settings(&rig, cx, "hub-display-name-save");
     wait_for(&rig, cx, "hub-display-name-error");
@@ -241,7 +241,7 @@ fn a_language_is_found_downloaded_and_synced(cx: &mut TestAppContext) {
     // Two letters search, after a pause; one shows the newest again.
     replace_text(&rig, cx, "language-packs-search-input", "Ger");
     wait_gone(&rig, cx, &row);
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "G");
     wait_for(&rig, cx, &row);
 

@@ -362,7 +362,7 @@ fn escape_leaves_the_zoom_field_without_applying_it(cx: &mut TestAppContext) {
     ui.with(cx, |window, _| window.activate_window());
     ui.press_id(cx, "picker-device-here");
     ui.press_id(cx, "picker-scale");
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     ui.type_text(cx, "150");
     ui.take(cx);
     ui.press(cx, "escape");

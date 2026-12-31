@@ -92,12 +92,19 @@ fn lock_beside(path: &Path) -> std::io::Result<Option<File>> {
     }
 }
 
+/// Whether a connection failed because nothing listens at the path: no file,
+/// one that no one listens on, or one that is no socket (which macOS tells
+/// apart, and Linux refuses).
+fn nobody_listens(err: &std::io::Error) -> bool {
+    matches!(err.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused)
+        || err.raw_os_error() == Some(rustix::io::Errno::NOTSOCK.raw_os_error())
+}
+
 /// Connects to whoever listens at `path`; `None` when no one does.
 fn connect(path: &Path) -> std::io::Result<Option<UnixStream>> {
     match UnixStream::connect(path) {
         Ok(running) => Ok(Some(running)),
-        // No file, or one that no one listens on.
-        Err(err) if matches!(err.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused) => Ok(None),
+        Err(err) if nobody_listens(&err) => Ok(None),
         Err(err) => Err(err),
     }
 }
@@ -175,22 +182,33 @@ fn listen(listener: UnixListener, held: Listening) -> Taken {
     }
 }
 
-/// Reports every start that connects, until no one takes the reports.
+/// Reports every start that connects, until no one takes the reports. A start
+/// is one whatever becomes of what it sends, which changes nothing here.
 fn serve(listener: &UnixListener, launches: &UnboundedSender<()>) {
     for connection in listener.incoming() {
-        let read = connection.and_then(|mut connection| {
-            connection.set_read_timeout(Some(READ_TIMEOUT))?;
-            // What a second start was run with changes nothing here.
-            std::io::copy(&mut (&mut connection).take(64 * 1024), &mut std::io::sink())
-        });
-        match read {
-            Ok(_) => {
-                if launches.send(()).is_err() {
-                    break;
-                }
+        let connection = match connection {
+            Ok(connection) => connection,
+            Err(err) => {
+                log::warn!("a second start was not accepted: {err}");
+                continue;
             }
-            Err(err) => log::warn!("a second start was not answered: {err}"),
+        };
+        if launches.send(()).is_err() {
+            break;
         }
+        drain(connection);
+    }
+}
+
+/// Reads what a start sends before the connection closes, so that it is not
+/// cut off while it writes. macOS refuses the time limit (EINVAL) for a peer
+/// that has closed, which then has sent all it will: nothing is read where no
+/// limit can be set, so that this never blocks.
+fn drain(mut connection: UnixStream) {
+    if connection.set_read_timeout(Some(READ_TIMEOUT)).is_ok()
+        && let Err(err) = std::io::copy(&mut (&mut connection).take(64 * 1024), &mut std::io::sink())
+    {
+        log::debug!("what a second start sent was not read: {err}");
     }
 }
 
@@ -301,5 +319,25 @@ mod tests {
         let _theirs = UnixListener::bind(&path).unwrap();
         drop(held);
         assert!(path.exists());
+    }
+
+    #[test]
+    fn a_start_is_reported_without_waiting_for_what_it_sends() {
+        let (_dir, path) = socket();
+        let Taken::First(_held, mut launches) = take(&path, uid()) else { panic!("the first start") };
+        let silent = UnixStream::connect(&path).unwrap();
+        let started = Instant::now();
+        assert_eq!(launches.blocking_recv(), Some(()));
+        assert!(started.elapsed() < READ_TIMEOUT);
+        drop(silent);
+    }
+
+    #[test]
+    fn a_file_that_is_no_socket_has_no_one_listening() {
+        let error = |errno: rustix::io::Errno| std::io::Error::from_raw_os_error(errno.raw_os_error());
+        for errno in [rustix::io::Errno::NOENT, rustix::io::Errno::CONNREFUSED, rustix::io::Errno::NOTSOCK] {
+            assert!(nobody_listens(&error(errno)), "{errno:?}");
+        }
+        assert!(!nobody_listens(&error(rustix::io::Errno::ACCESS)));
     }
 }

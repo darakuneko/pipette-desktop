@@ -4,6 +4,7 @@
 //! the minimum size is left as the window opened with.
 
 use gpui_kit::{Window, px, size};
+use raw_window_handle::HasWindowHandle;
 
 use crate::state::window_geometry::Hints;
 use crate::state::window_state::{Rect, Size};
@@ -23,7 +24,9 @@ pub(super) fn frame(window: &Window) -> Size {
 }
 
 pub(super) fn set_bounds(window: &mut Window, bounds: Rect) {
-    if cfg!(target_os = "macos") {
+    // AppKit places and sizes at once; a window with none of its own behind it
+    // (the test platform's) is sized by GPUI.
+    if cfg!(target_os = "macos") && HasWindowHandle::window_handle(window).is_ok() {
         let frame = pipette_native::OuterFrame {
             x: bounds.x,
             y: bounds.y,

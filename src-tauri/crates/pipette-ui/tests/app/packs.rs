@@ -89,7 +89,7 @@ fn wait_for(rig: &Rig, cx: &mut TestAppContext, id: &str) {
 }
 
 fn replace_text(rig: &Rig, cx: &mut TestAppContext, text: &str) {
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, text);
     rig.press(cx, "enter");
 }
@@ -520,7 +520,7 @@ fn key_labels_are_imported_sorted_dragged_and_renamed(cx: &mut TestAppContext) {
 
     // What is typed when the window is closed is kept.
     rig.click(cx, name(&format!("key-labels-name-{astarte}")));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "Kept");
     rig.click(cx, "key-labels-modal-close");
     rig.wait(cx, "the name", |_, cx| names(cx).iter().any(|n| n == "Kept"));

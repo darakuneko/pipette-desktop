@@ -196,11 +196,11 @@ fn the_tapping_term_follows_the_typing(cx: &mut TestAppContext) {
     let ui = open!(cx, props(Entry::TapDance(TAP)));
     ui.press_id(cx, "td-tapping-term");
     for (typed, term) in [("250", 250), ("20000", 10_000), ("7", 7)] {
-        ui.press(cx, "ctrl-a");
+        ui.press(cx, "secondary-a");
         ui.type_text(cx, typed);
         assert_eq!(draft(cx, &ui), Entry::TapDance(TapDanceEntry { tapping_term: term, ..tap }), "{typed}");
     }
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     ui.press(cx, "backspace");
     assert_eq!(draft(cx, &ui), Entry::TapDance(TapDanceEntry { tapping_term: 0, ..tap }));
     ui.press_id(cx, "td-modal-revert");

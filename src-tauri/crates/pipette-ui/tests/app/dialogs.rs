@@ -31,7 +31,7 @@ fn a_tap_dance_tile_opens_its_entry_and_the_json_writes(cx: &mut TestAppContext)
     let mut entries = vec![r#"["KC_B","KC_NO","KC_NO","KC_NO",150]"#.to_owned()];
     entries.resize(usize::from(count), r#"["KC_NO","KC_NO","KC_NO","KC_NO",200]"#.to_owned());
     rig.click(cx, "json-editor-textarea");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, &format!("[{}]", entries.join(",")));
     rig.click(cx, "json-editor-apply");
     rig.wait(cx, "the write", |rig, cx| {

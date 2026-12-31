@@ -103,7 +103,7 @@ fn add(cx: &mut TestAppContext, ui: &Ui, kind: usize) {
 
 fn retype(cx: &mut TestAppContext, ui: &Ui, id: &str, text: &str) {
     ui.press_id(cx, id);
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     ui.type_text(cx, text);
 }
 
@@ -341,7 +341,7 @@ fn the_text_form_is_applied_only_when_it_reads(cx: &mut TestAppContext) {
             let input = view.read(cx).text_input().expect("open").clone();
             input.update(cx, |input, cx| input.focus(window, cx));
         });
-        ui.press(cx, "ctrl-a");
+        ui.press(cx, "secondary-a");
         ui.type_text(cx, text);
     };
     replace(cx, r#"[["tap","KC_NOPE"]]"#);

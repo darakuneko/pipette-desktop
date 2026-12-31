@@ -52,7 +52,7 @@ fn a_paste_being_written_lets_no_other_write_in(cx: &mut TestAppContext) {
     rig.click_key(cx, 3, 1);
     rig.click_key(cx, 1, 1);
     rig.drag_keys(cx, (2, 1), (2, 2));
-    rig.press(cx, "ctrl-z");
+    rig.press(cx, "secondary-z");
     // Told after the writes are let go: a failure must not leave them held.
     let pasting = writing(cx);
     rig.plug.hold_writes(false);
@@ -64,7 +64,7 @@ fn a_paste_being_written_lets_no_other_write_in(cx: &mut TestAppContext) {
 
     // Once it is answered the editor writes again.
     rig.wait(cx, "the undo step", |rig, cx| rig.snapshot(cx).history.undo.is_some());
-    rig.press(cx, "ctrl-z");
+    rig.press(cx, "secondary-z");
     rig.wait(cx, "the undo", |rig, _| rig.plug.key(0, 1, 1) != 0x04);
 }
 

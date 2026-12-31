@@ -295,7 +295,7 @@ fn a_change_approved_over_an_edited_entry_replaces_the_input(cx: &mut TestAppCon
     rig.click(cx, "picker-tab-tapDance");
     rig.click(cx, "td-tile-0");
     rig.click(cx, "td-tapping-term");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "250");
 
     let entry = json!({ "index": 0, "on_tap": "KC_B", "on_hold": "KC_LCTRL", "on_double_tap": "KC_NO",

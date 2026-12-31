@@ -287,7 +287,7 @@ fn a_json_apply_stops_at_the_first_failure_and_names_what_was_written(cx: &mut T
     let count = usize::from(rig.snapshot(cx).keyboard.as_ref().unwrap().dynamic_counts.tap_dance);
     let lines = vec![r#"["KC_B","KC_NO","KC_NO","KC_NO",150]"#; count];
     rig.click(cx, "json-editor-textarea");
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, &format!("[{}]", lines.join(",")));
     // The write of entry 1.
     rig.plug.fail_once(&[0xfe, 0x0d, 0x02, 1]);
@@ -312,7 +312,7 @@ fn a_name_being_typed_is_kept_when_another_is_renamed(cx: &mut TestAppContext) {
     rig.with(cx, |window, _| window.activate_window());
     open_save_tab(&rig, cx);
     rig.click(cx, part("label", &a));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "new a");
     rig.click(cx, part("label", &b));
     rig.wait(cx, "the rename", |_, cx| labels(cx).contains(&"new a".to_owned()));

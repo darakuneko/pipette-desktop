@@ -134,7 +134,7 @@ fn a_favorite_is_uploaded_made_private_and_removed(cx: &mut TestAppContext) {
 
     // The favorite's new name goes to the post.
     click(&rig, cx, &format!("favorite-label-{id}"));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "thumbs");
     rig.press(cx, "enter");
     says(&rig, cx, &part("result"), "hub.hubSynced");
@@ -207,7 +207,7 @@ fn the_data_window_uploads_and_renames_a_favorite(cx: &mut TestAppContext) {
     says(&rig, cx, &part("badge"), "hub.private.badgePublic");
 
     click(&rig, cx, &format!("data-modal-fav-entry-label-{id}"));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "thumbs");
     rig.press(cx, "enter");
     says(&rig, cx, &part("result"), "hub.hubSynced");
@@ -230,7 +230,7 @@ fn the_accounts_posts_are_renamed_and_deleted(cx: &mut TestAppContext) {
     wait_for(&rig, cx, &format!("hub-post-{second}"));
 
     click(&rig, cx, &format!("hub-title-{first}"));
-    rig.press(cx, "ctrl-a");
+    rig.press(cx, "secondary-a");
     rig.type_text(cx, "Office");
     rig.press(cx, "enter");
     says(&rig, cx, &format!("hub-title-{first}"), "Office");

@@ -210,7 +210,7 @@ fn replace(cx: &mut TestAppContext, ui: &Ui, text: &str) {
         let input = view.read(cx).input().clone();
         input.update(cx, |input, cx| input.focus(window, cx));
     });
-    ui.press(cx, "ctrl-a");
+    ui.press(cx, "secondary-a");
     ui.type_text(cx, text);
 }
 
