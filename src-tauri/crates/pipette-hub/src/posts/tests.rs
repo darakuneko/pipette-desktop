@@ -252,7 +252,11 @@ async fn the_sentinels_and_errors_of_each_handler() {
             (200, r#"{"ok":false,"error":"Invalid file"}"#, format!("{label}: Invalid file")),
         ] {
             let (token, _) = scripted(&[(200, TOKEN), (status, body)]);
-            let expected = format!(r#"{{"success":false,"error":"{error}"}}"#);
+            let expected = match status {
+                // A post that is gone already counts as deleted.
+                404 if label == "Hub delete failed" => r#"{"success":true}"#.to_owned(),
+                _ => format!(r#"{{"success":false,"error":"{error}"}}"#),
+            };
             assert_eq!(text(&call(&token).await), expected, "{label} {status}");
         }
         // A 401 takes a new token and runs the request once more; a second
@@ -362,9 +366,8 @@ async fn a_keymap_post_on_the_in_memory_hub() {
     assert_eq!(other, r#"{"success":true,"posts":[]}"#);
 
     assert_eq!(text(&delete_post(&token, Some(&post_id)).await), r#"{"success":true}"#);
-    // A post that is gone is a 404 here, unlike a private post.
-    let gone = text(&delete_post(&token, Some(&post_id)).await);
-    assert!(gone.starts_with(r#"{"success":false,"error":"Hub delete failed: 404 "#), "{gone}");
+    // A post that is gone already counts as deleted.
+    assert_eq!(text(&delete_post(&token, Some(&post_id)).await), r#"{"success":true}"#);
     assert_eq!(hub.requests().iter().filter(|r| r.path == "/api/auth/token").count(), 1);
 }
 
