@@ -82,7 +82,14 @@ export function AppModals({
           keys={keyboard.layout?.keys ?? []}
           unlockKeys={keyboard.unlockStatus.keys}
           layoutOptions={decodedLayoutOptions}
-          unlockStart={() => { device.setPollSuspended(true); return api.unlockStart() }}
+          unlockStart={async () => {
+            device.setPollSuspended(true)
+            // From the start of a sequence until the keys have been held, the
+            // firmware ignores every write, so none is started on a keyboard
+            // that is unlocked or already in one.
+            const status = await api.getUnlockStatus()
+            if (!status.unlocked && !status.inProgress) await api.unlockStart()
+          }}
           unlockPoll={api.unlockPoll}
           onComplete={async () => {
             device.setPollSuspended(false)

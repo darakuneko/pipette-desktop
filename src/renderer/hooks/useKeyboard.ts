@@ -81,7 +81,14 @@ export function useKeyboard() {
    *  reaches `stateRef` with the render that shows it. */
   const readKeymap = useCallback((): LiveKeymap => stateRef.current, [])
 
-  const { reload } = useKeyboardReload(setState, refs)
+  /** The unlock a connect has to wait for. */
+  const finishUnlock = useCallback((): Promise<void> => {
+    const unlocked = waitForUnlock()
+    requestUnlock()
+    return unlocked
+  }, [waitForUnlock, requestUnlock])
+
+  const { reload } = useKeyboardReload(setState, refs, finishUnlock)
   const { loadDummy, loadPipetteFile } = useKeyboardLoaders(setState, refs)
   const {
     setKey, setKeysBulk, setEncoder, setLayoutOptions, setMacroBuffer, pendingMacroWrites,
@@ -96,9 +103,24 @@ export function useKeyboard() {
   } = useKeyboardLighting(setState, stateRef, bumpActivity)
   const {
     serialize, serializeVialGui, applyDefinition, applyVilFile,
-    reset, refreshUnlockStatus: readUnlockStatus,
+    reset: resetState, refreshUnlockStatus: readUnlockStatus,
     pipetteFileQmkSettingsGet, pipetteFileQmkSettingsSet, pipetteFileQmkSettingsReset,
   } = useKeyboardPersistence(setState, refs, bumpActivity, bootGuardRef, waitForUnlock)
+
+  // What waits for the unlock belongs to the keyboard being reset.
+  const reset = useCallback(() => {
+    rejectPendingUnlock()
+    resetState()
+  }, [rejectPendingUnlock, resetState])
+
+  // Layer names of a dummy keyboard or of an open `.pipette` file stay with
+  // it: saving them would write the settings of the real keyboard that has
+  // its uid.
+  const setLiveSaveLayerNamesCallback = useCallback((save: (names: string[]) => void) => {
+    setSaveLayerNamesCallback((names) => {
+      if (!stateRef.current.isDummy) save(names)
+    })
+  }, [setSaveLayerNamesCallback])
 
   // A pending wait settles only when `unlockStatus.unlocked` turns true, so a
   // status that cannot be read would leave it, and the write waiting on it,
@@ -151,7 +173,7 @@ export function useKeyboard() {
     applyVilFile,
     updateQmkSettingsValue,
     setLayerName,
-    setSaveLayerNamesCallback,
+    setSaveLayerNamesCallback: setLiveSaveLayerNamesCallback,
     replaceLayerNamesFromSync,
   }
 }

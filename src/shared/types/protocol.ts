@@ -7,6 +7,9 @@ export interface DeviceInfo {
   productId: number
   productName: string
   serialNumber: string
+  /** Where the device is listed; the only thing that tells apart keyboards of
+   *  one model. Absent on the dummy and `.pipette` file entries. */
+  path?: string
   type: DeviceType
 }
 

@@ -556,6 +556,14 @@ describe('Vial Protocol Commands', () => {
       ])
     })
 
+    it('reads no sequence in the echo of a keyboard without the command', async () => {
+      mockSendReceive.mockResolvedValueOnce(resp(0xfe, 0x05))
+
+      const status = await getUnlockStatus()
+
+      expect([status.unlocked, status.inProgress]).toEqual([false, false])
+    })
+
     it('parses unlocked=false, inProgress=true with no valid keys', async () => {
       const response = new Uint8Array(32)
       response[0] = 0 // locked

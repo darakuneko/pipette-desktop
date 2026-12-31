@@ -27,6 +27,6 @@ pub use error::HidError;
 pub use hidapi_backend::{HidapiBackend, is_vial_interface};
 pub use pipette_protocol::{MSG_LEN, Report};
 pub use pipette_virtual_device::{ControllerState, VirtualDeviceController, VirtualDeviceMode};
-pub use service::HidService;
+pub use service::{HidService, Interface};
 #[cfg(any(test, feature = "test-util"))]
 pub use timing::Timing;

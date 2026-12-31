@@ -7,7 +7,7 @@ import type { DeviceInfo } from './protocol'
 
 export interface HidTransport {
   listDevices(): Promise<DeviceInfo[]>
-  openHidDevice(vendorId: number, productId: number): Promise<boolean>
+  openHidDevice(vendorId: number, productId: number, serialNumber?: string, path?: string): Promise<boolean>
   closeHidDevice(): Promise<void>
   /** Send one report (at most 32 bytes) and receive the 32-byte response. */
   sendReceive(data: Uint8Array): Promise<Uint8Array>

@@ -31,14 +31,26 @@ interface UseSessionRestoreOptions {
   connect: (device: DeviceInfo) => void | Promise<void>
 }
 
-function findLastDeviceMatch(devices: DeviceInfo[], lastDevice: LastDeviceInfo): DeviceInfo | undefined {
-  if (lastDevice.serialNumber) {
-    return devices.find((d) =>
-      d.vendorId === lastDevice.vendorId &&
-      d.productId === lastDevice.productId &&
-      d.serialNumber === lastDevice.serialNumber)
+/** What is remembered of `device` to connect it at the next launch. */
+export function toLastDevice(device: DeviceInfo): LastDeviceInfo {
+  return {
+    vendorId: device.vendorId,
+    productId: device.productId,
+    ...(device.serialNumber ? { serialNumber: device.serialNumber } : {}),
+    ...(device.path ? { path: device.path } : {}),
   }
-  return devices.find((d) => d.vendorId === lastDevice.vendorId && d.productId === lastDevice.productId)
+}
+
+/** The device with the remembered ids, and serial number when one is stored.
+ *  Of several, only the one at the remembered path: another keyboard of the
+ *  model is not taken for it. */
+function findLastDeviceMatch(devices: DeviceInfo[], lastDevice: LastDeviceInfo): DeviceInfo | undefined {
+  const matching = devices.filter((d) =>
+    d.vendorId === lastDevice.vendorId &&
+    d.productId === lastDevice.productId &&
+    (!lastDevice.serialNumber || d.serialNumber === lastDevice.serialNumber))
+  if (matching.length === 1) return matching[0]
+  return matching.find((d) => !!lastDevice.path && d.path === lastDevice.path)
 }
 
 /**

@@ -22,10 +22,12 @@ import { parseDefinitionLayout } from '../../shared/kle/definition-layout'
 export function useKeyboardReload(
   setState: SetState,
   refs: Pick<KeyboardRefs, 'qmkSettingsBaselineRef'>,
+  /** Shows the unlock dialog and resolves once the keyboard is unlocked. */
+  finishUnlock: () => Promise<void>,
 ): { reload: () => Promise<ReloadResult> } {
   const { qmkSettingsBaselineRef } = refs
 
-  const reload = useCallback(async (): Promise<ReloadResult> => {
+  const reload: () => Promise<ReloadResult> = useCallback(async (): Promise<ReloadResult> => {
     let currentPhase = ''
     const progress = (key: string) => {
       currentPhase = key
@@ -95,7 +97,37 @@ export function useKeyboardReload(
       newState.layout = layout
       newState.encoderCount = encoderCount
 
-      // Phase 2.6: Lighting data load
+      // Phase 2.6: Unlock status
+      if (newState.vialProtocol >= 0) {
+        try {
+          newState.unlockStatus = await api.getUnlockStatus()
+          newState.unlockStatusKnown = true
+        } catch (err) {
+          console.error('[KB] unlock status fetch failed:', err)
+          newState.connectionWarning ??= 'warning.partialLoad'
+        }
+      } else {
+        // VIA-only keyboards are always unlocked
+        newState.unlockStatus = { unlocked: true, inProgress: false, keys: [] }
+        newState.unlockStatusKnown = true
+      }
+
+      // A keyboard left in an unlock sequence answers only the commands that
+      // identify it and finish the sequence, and sends every other one back
+      // as it came: what was read above is not from it. Finish the sequence,
+      // with what the dialog shows, then read the keyboard again.
+      if (newState.unlockStatus.inProgress) {
+        setState({
+          ...newState,
+          loadingProgress: currentPhase,
+          // Locked until then, as far as writes go.
+          unlockStatus: { ...newState.unlockStatus, unlocked: false },
+        })
+        await finishUnlock()
+        return await reload()
+      }
+
+      // Phase 2.7: Lighting data load
       const lt = newState.definition.lighting
       try {
         if (lt === 'vialrgb') {
@@ -302,28 +334,13 @@ export function useKeyboardReload(
         }
       }
 
-      // Phase 9: Unlock status
-      if (newState.vialProtocol >= 0) {
-        try {
-          newState.unlockStatus = await api.getUnlockStatus()
-          newState.unlockStatusKnown = true
-        } catch (err) {
-          console.error('[KB] unlock status fetch failed:', err)
-          newState.connectionWarning ??= 'warning.partialLoad'
-        }
-      } else {
-        // VIA-only keyboards are always unlocked
-        newState.unlockStatus = { unlocked: true, inProgress: false, keys: [] }
-        newState.unlockStatusKnown = true
-      }
-
       newState.loading = false
       setState(newState)
       return { ok: true, uid: newState.uid }
     } catch (err) {
       return fail('loadFailed', err)
     }
-  }, [setState, qmkSettingsBaselineRef])
+  }, [setState, qmkSettingsBaselineRef, finishUnlock])
 
   return { reload }
 }

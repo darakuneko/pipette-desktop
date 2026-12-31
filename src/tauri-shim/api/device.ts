@@ -23,8 +23,8 @@ export const decompressDefinition: DecompressDefinition = (compressed) =>
 
 /** Opens a keyboard other than the main connection for a probe; resolves
  *  with the probe handle's id. */
-export function probeOpen(vendorId: number, productId: number, serialNumber?: string): Promise<number> {
-  return call<number>('hid_probe_open', { vendorId, productId, serialNumber })
+export function probeOpen(vendorId: number, productId: number, serialNumber?: string, path?: string): Promise<number> {
+  return call<number>('hid_probe_open', { vendorId, productId, serialNumber, path })
 }
 
 /** One request over the probe handle `id`, one read, no retries. */
@@ -36,8 +36,13 @@ export async function probeClose(id: number): Promise<void> {
   await call<void>('hid_probe_close', { id })
 }
 
-async function probeDevice(vendorId: number, productId: number, serialNumber?: string): Promise<ProbeResult> {
-  const id = await probeOpen(vendorId, productId, serialNumber)
+async function probeDevice(
+  vendorId: number,
+  productId: number,
+  serialNumber?: string,
+  path?: string,
+): Promise<ProbeResult> {
+  const id = await probeOpen(vendorId, productId, serialNumber, path)
   try {
     return await runProbeSequence((data) => probeSendReceive(id, data), decompressDefinition)
   } finally {
@@ -51,7 +56,7 @@ async function probeDevice(vendorId: number, productId: number, serialNumber?: s
 export const deviceApi = {
   // --- Device Management ---
   listDevices: () => listDevices(),
-  openDevice: (vendorId, productId) => openHidDevice(vendorId, productId),
+  openDevice: openHidDevice,
   closeDevice: () => closeHidDevice(),
   isDeviceOpen: () => isDeviceOpen(),
   probeDevice,

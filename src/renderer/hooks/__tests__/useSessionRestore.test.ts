@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import { useSessionRestore } from '../useSessionRestore'
+import { useSessionRestore, toLastDevice } from '../useSessionRestore'
 import type { DeviceInfo } from '../../../shared/types/protocol'
 import type { LastDeviceInfo } from '../../../shared/types/app-config'
 
@@ -233,5 +233,46 @@ describe('useSessionRestore', () => {
 
     expect(connect).toHaveBeenCalledTimes(1)
     expect(connect).toHaveBeenCalledWith(device)
+  })
+})
+
+describe('useSessionRestore with two keyboards of one model', () => {
+  const left = makeDevice({ path: '/dev/hidraw0' })
+  const right = makeDevice({ path: '/dev/hidraw1' })
+
+  function restore(stored: LastDeviceInfo, devices: DeviceInfo[]) {
+    const connect = vi.fn()
+    renderHook(() => useSessionRestore({
+      configLoaded: true, restoreEnabled: true, devices, connectedDevice: null, lastDevice: stored, connect,
+    }))
+    return connect
+  }
+
+  const remembered: LastDeviceInfo = { vendorId: 0x1234, productId: 0x5678, serialNumber: 'SN001' }
+
+  it('connects the one at the remembered path', () => {
+    const connect = restore({ ...remembered, path: right.path }, [left, right])
+    expect(connect).toHaveBeenCalledWith(right)
+  })
+
+  it.each([
+    { name: 'no path is remembered', stored: remembered },
+    { name: 'neither is at the remembered path', stored: { ...remembered, path: '/dev/hidraw9' } },
+  ])('connects neither when $name', ({ stored }) => {
+    expect(restore(stored, [left, right])).not.toHaveBeenCalled()
+  })
+
+  it('connects the only one of the model whatever its path', () => {
+    const connect = restore({ ...remembered, path: '/dev/hidraw9' }, [left])
+    expect(connect).toHaveBeenCalledWith(left)
+  })
+})
+
+describe('toLastDevice', () => {
+  it('keeps the ids and, when the device has them, the serial number and the path', () => {
+    expect(toLastDevice(makeDevice({ path: '/dev/hidraw0' }))).toEqual({
+      vendorId: 0x1234, productId: 0x5678, serialNumber: 'SN001', path: '/dev/hidraw0',
+    })
+    expect(toLastDevice(makeDevice({ serialNumber: '' }))).toEqual({ vendorId: 0x1234, productId: 0x5678 })
   })
 })

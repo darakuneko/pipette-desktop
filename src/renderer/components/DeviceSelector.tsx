@@ -205,7 +205,7 @@ export function DeviceSelector({
               <div className={LIST_CLASS} data-testid="device-list">
                 {devices.map((device) => (
                   <button
-                    key={`${device.vendorId}:${device.productId}`}
+                    key={`${device.vendorId}:${device.productId}:${device.serialNumber}:${device.path}`}
                     type="button"
                     data-testid="device-button"
                     className={`group ${DEVICE_ENTRY_CLASS}`}

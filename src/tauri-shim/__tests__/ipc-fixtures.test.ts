@@ -176,7 +176,8 @@ function queryCallers(pick: (shim: Shim) => object, api: object): Record<string,
 const CALLERS: Record<string, Caller> = {
   listDevices: { run: ({ device }) => device.deviceApi.listDevices() },
   openDevice: {
-    run: ({ device }, [vendorId, productId]) => device.deviceApi.openDevice(vendorId as number, productId as number),
+    run: ({ device }, [vendorId, productId, serialNumber, path]) =>
+      device.deviceApi.openDevice(vendorId as number, productId as number, serialNumber as string, path as string),
   },
   closeDevice: { run: ({ device }) => device.deviceApi.closeDevice(), void: true },
   // A closed transport answers false without asking the backend.
@@ -198,8 +199,8 @@ const CALLERS: Record<string, Caller> = {
     run: ({ device }, [data]) => device.decompressDefinition(data as number[]),
   },
   'device.probeOpen': {
-    run: ({ device }, [vendorId, productId, serialNumber]) =>
-      device.probeOpen(vendorId as number, productId as number, serialNumber as string),
+    run: ({ device }, [vendorId, productId, serialNumber, path]) =>
+      device.probeOpen(vendorId as number, productId as number, serialNumber as string, path as string),
   },
   'device.probeSendReceive': {
     run: ({ device }, [id, data]) => device.probeSendReceive(id as number, data as number[]),
