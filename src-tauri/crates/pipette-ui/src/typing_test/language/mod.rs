@@ -7,11 +7,13 @@ mod entries;
 mod rows;
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    AppContext as _, Context, Entity, SharedString, Subscription, UniformListScrollHandle, WeakEntity, Window,
+    AppContext as _, Context, Entity, Global, SharedString, Subscription, UniformListScrollHandle,
+    WeakEntity, Window,
 };
 use pipette_i18n::Args;
 use pipette_js_json::Value;
@@ -80,6 +82,12 @@ impl Current {
     }
 }
 
+/// The Aozora catalog, thousands of works, kept for the program's run until
+/// its dataset is updated.
+struct Catalog(Rc<Vec<Work>>);
+
+impl Global for Catalog {}
+
 /// A row of a list.
 #[derive(Debug, Clone)]
 enum Row {
@@ -100,10 +108,12 @@ pub(super) struct LanguageDialog {
     search: Entity<InputState>,
     filter: Filter,
     packs: HashMap<&'static str, Result<Vec<Pack>, ()>>,
-    works: Option<Result<Vec<Work>, ()>>,
+    works: Option<Result<Rc<Vec<Work>>, ()>>,
     texts: Vec<Text>,
     /// The datasets with a newer version, and those taking it.
     updates: HashSet<&'static str>,
+    /// The providers asked for a newer dataset.
+    checked: HashSet<&'static str>,
     updating: HashSet<&'static str>,
     /// The packs and works being downloaded.
     busy: HashSet<String>,
@@ -147,6 +157,7 @@ impl LanguageDialog {
             works: None,
             texts: Vec::new(),
             updates: HashSet::new(),
+            checked: HashSet::new(),
             updating: HashSet::new(),
             busy: HashSet::new(),
             work_errors: HashMap::new(),
@@ -245,12 +256,18 @@ impl LanguageDialog {
             self.changed(cx);
             return;
         };
+        if self.tab == Tab::Aozora && self.works.is_none() {
+            self.works = cx.try_global::<Catalog>().map(|catalog| Ok(Rc::clone(&catalog.0)));
+        }
         let read = match self.tab {
             Tab::Aozora => self.works.is_some(),
             _ => self.packs.contains_key(provider),
         };
         if !read {
             self.read_packs(provider, cx);
+        }
+        // Also for a list that was kept: its dataset may have a newer one.
+        if self.checked.insert(provider) {
             let answer = self.services.update_available(provider);
             self.ask(
                 answer,
@@ -269,9 +286,13 @@ impl LanguageDialog {
         let answer = self.services.packs(provider);
         self.ask(
             answer,
-            move |this, list: Result<Vec<Value>, ()>, _| {
+            move |this, list: Result<Vec<Value>, ()>, cx| {
                 if provider == AOZORA {
-                    this.works = Some(list.map(|l| l.iter().filter_map(Work::from_value).collect()));
+                    let works = list.map(|l| Rc::new(l.iter().filter_map(Work::from_value).collect()));
+                    if let Ok(works) = &works {
+                        cx.set_global(Catalog(Rc::clone(works)));
+                    }
+                    this.works = Some(works);
                 } else {
                     let packs = list.map(|l| l.iter().filter_map(Pack::from_value).collect());
                     this.packs.insert(provider, packs);
@@ -377,6 +398,9 @@ impl LanguageDialog {
                 if changed {
                     this.updates.remove(provider);
                     let _ = this.screen.update(cx, |screen, _| screen.drop_pack(provider, None));
+                    if provider == AOZORA && cx.has_global::<Catalog>() {
+                        cx.remove_global::<Catalog>();
+                    }
                     this.read_packs(provider, cx);
                 }
             },

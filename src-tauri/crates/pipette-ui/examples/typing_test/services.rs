@@ -2,7 +2,10 @@
 //! Word lists, texts and results of the example, held in the program.
 
 use pipette_js_json::Value;
+use pipette_typing_test::heatmap::{HeatmapCell, HeatmapCells};
 use pipette_ui::typing_test::{Answer, TypingServices};
+
+use crate::data::RUN_LOG;
 
 fn json(text: &str) -> Value {
     pipette_js_json::parse(text).unwrap_or(Value::Null)
@@ -87,5 +90,24 @@ impl TypingServices for Held {
 
     fn all_results(&self) -> Answer<Vec<Value>> {
         ready(vec![json(RESULT)])
+    }
+
+    fn run_log_ids(&self, _: String) -> Answer<Result<Vec<String>, ()>> {
+        ready(Ok(vec!["run-0".to_owned(), "run-1".to_owned()]))
+    }
+
+    fn run_log(&self, _: String, _: String) -> Answer<Result<Option<Value>, ()>> {
+        ready(Ok(Some(json(RUN_LOG))))
+    }
+
+    fn export_csv(&self, name: String, _: String) -> Answer<bool> {
+        println!("EXPORT {name}");
+        ready(true)
+    }
+
+    fn matrix_heatmap(&self, _: String, _: u32, _: f64) -> Answer<Result<HeatmapCells, ()>> {
+        let cell = |total| HeatmapCell { total, tap: 0., hold: 0. };
+        let cells = (0..10).map(|col| (format!("1,{col}"), cell(f64::from(col * col + 1))));
+        ready(Ok(cells.collect()))
     }
 }

@@ -77,7 +77,6 @@ fn row_button(
     id: impl Into<ElementId>,
     icon: IconName,
     label: SharedString,
-    disabled: bool,
     act: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Button {
     Button::icon_only(id, icon, label)
@@ -87,11 +86,21 @@ fn row_button(
         .p(space(1.))
         .rounded(RADIUS)
         .flex_shrink_0()
-        .disabled(disabled)
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
             act(window, cx);
         })
+}
+
+/// The turning icon in place of the button of what is being fetched.
+fn busy(id: impl Into<ElementId>, cx: &App) -> AnyElement {
+    div()
+        .id(id)
+        .flex_shrink_0()
+        .p(space(1.))
+        .child(Icon::new(IconName::LoaderCircle).size(ICON_SM).color(cx.palette().content_muted).spinning())
+        .test_support()
+        .into_any_element()
 }
 
 fn row_frame(
@@ -150,25 +159,26 @@ impl LanguageDialog {
                     .children(pack.romaji().then(|| romaji_badge(cx))),
             )
             .child(caption(cx.t_args(unit, &count), cx));
-        let busy = self.busy.contains(&pack.name);
         let button = if !pack.downloaded {
             let dialog = dialog.clone();
             let name = pack.name.clone();
-            let label = cx.t("common.download");
-            let icon = if busy { IconName::LoaderCircle } else { IconName::Download };
-            Some(row_button(("typing-language-download", at), icon, label, busy, move |_, cx| {
-                dialog.update(cx, |this, cx| this.download(name.clone(), cx));
-            }))
+            Some(if self.busy.contains(&pack.name) {
+                busy(("typing-language-busy", at), cx)
+            } else {
+                let label = cx.t("keyLabels.actionDownload");
+                row_button(("typing-language-download", at), IconName::Download, label, move |_, cx| {
+                    dialog.update(cx, |this, cx| this.download(name.clone(), cx));
+                })
+                .into_any_element()
+            })
         } else if pack.deletable {
             let dialog = dialog.clone();
             let name = pack.name.clone();
-            Some(row_button(
-                ("typing-language-delete", at),
-                IconName::Trash2,
-                cx.t("common.delete"),
-                false,
-                move |_, cx| dialog.update(cx, |this, cx| this.delete_pack(name.clone(), cx)),
-            ))
+            let label = cx.t("common.delete");
+            let delete = row_button(("typing-language-delete", at), IconName::Trash2, label, move |_, cx| {
+                dialog.update(cx, |this, cx| this.delete_pack(name.clone(), cx));
+            });
+            Some(delete.into_any_element())
         } else {
             None
         };
@@ -211,17 +221,17 @@ impl LanguageDialog {
             .child(title)
             .child(caption(cx.t_args("editor.typingTest.language.estimatedChars", &chars), cx));
         let button = match text {
+            None if self.busy.contains(&work.id) => busy(("typing-language-busy", at), cx),
             None => {
-                let busy = self.busy.contains(&work.id);
                 let dialog = dialog.clone();
                 let id = work.id.clone();
                 let label = cx.t("editor.typingTest.language.catalogImportAction");
-                let icon = if busy { IconName::LoaderCircle } else { IconName::Download };
-                row_button(("typing-language-download", at), icon, label, busy, move |window, cx| {
+                row_button(("typing-language-download", at), IconName::Download, label, move |window, cx| {
                     dialog.update(cx, |this, cx| this.import_work(id.clone(), window, cx));
                 })
+                .into_any_element()
             }
-            Some(text) => self.delete_text_button(text, at, dialog, cx),
+            Some(text) => self.delete_text_button(text, at, dialog, cx).into_any_element(),
         };
         let chosen = Row::Work(work.clone(), text.cloned());
         Self::choose_on_click(row, chosen, dialog).child(button).test_support().into_any_element()
@@ -230,15 +240,10 @@ impl LanguageDialog {
     fn delete_text_button(&self, text: &Text, at: usize, dialog: &Entity<Self>, cx: &App) -> Button {
         let dialog = dialog.clone();
         let id = text.id.clone();
-        row_button(
-            ("typing-language-delete", at),
-            IconName::Trash2,
-            cx.t("common.delete"),
-            false,
-            move |_, cx| {
-                dialog.update(cx, |this, cx| this.delete_text(id.clone(), cx));
-            },
-        )
+        let label = cx.t("common.delete");
+        row_button(("typing-language-delete", at), IconName::Trash2, label, move |_, cx| {
+            dialog.update(cx, |this, cx| this.delete_text(id.clone(), cx));
+        })
     }
 
     fn text_row(&self, text: &Text, current: bool, at: usize, dialog: &Entity<Self>, cx: &App) -> AnyElement {
@@ -392,16 +397,37 @@ impl LanguageDialog {
                     .child(div().text_size(TEXT_SM).text_color(palette.content_secondary).child(prompt))
                     .child(div().flex().gap(space(2.)).child(confirm).child(cancel)),
             );
+        } else if self.importing {
+            // The import button, turning while the file is chosen and read.
+            bar = bar.child(
+                div()
+                    .id("typing-import-busy")
+                    .flex()
+                    .w_full()
+                    .items_center()
+                    .justify_center()
+                    .gap(space(2.))
+                    .px(space(3.))
+                    .py(space(1.5))
+                    .rounded(RADIUS_MD)
+                    .border_rem(1.)
+                    .border_color(palette.edge)
+                    .opacity(0.5)
+                    .text_size(TEXT_SM)
+                    .line_height(LINE_SM)
+                    .text_color(palette.content_secondary)
+                    .child(Icon::new(IconName::LoaderCircle).size(ICON_SM).spinning())
+                    .child(cx.t("editor.typingTest.language.import"))
+                    .test_support(),
+            );
         } else {
-            let icon = if self.importing { IconName::LoaderCircle } else { IconName::FileUp };
             bar = bar.child(
                 Button::new("typing-import", cx.t("editor.typingTest.language.import"))
-                    .icon(icon)
+                    .icon(IconName::FileUp)
                     .icon_size(ICON_SM)
                     .w_full()
                     .justify_center()
                     .rounded(RADIUS_MD)
-                    .disabled(self.importing)
                     .on_click(move |_, _, cx| dialog.update(cx, |this, cx| this.import(cx))),
             );
         }

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use pipette_js_json::Value;
+use pipette_typing_test::heatmap::HeatmapCells;
 use pipette_ui::typing_test::{Answer, TypingServices};
 
 fn json(text: &str) -> Value {
@@ -26,8 +27,16 @@ pub struct Services {
     /// The texts' `{meta, data}` records.
     pub records: Mutex<Vec<Value>>,
     pub results: Mutex<Vec<Value>>,
+    /// Whether the datasets have an update.
+    pub updates: std::sync::atomic::AtomicBool,
     /// What the next import answers.
     pub import: Mutex<Option<Value>>,
+    /// The saved run logs by run id.
+    pub logs: Mutex<HashMap<String, Value>>,
+    /// What the matrix heatmap reads.
+    pub heat: Mutex<HeatmapCells>,
+    /// The last exported CSV.
+    pub csv: Mutex<String>,
 }
 
 impl Services {
@@ -78,11 +87,11 @@ impl TypingServices for Services {
     }
 
     fn update_available(&self, _: &'static str) -> Answer<bool> {
-        ready(false)
+        ready(self.updates.load(std::sync::atomic::Ordering::SeqCst))
     }
 
     fn update_dataset(&self, _: &'static str) -> Answer<bool> {
-        ready(false)
+        ready(self.updates.swap(false, std::sync::atomic::Ordering::SeqCst))
     }
 
     fn texts(&self) -> Answer<Result<Vec<Value>, ()>> {
@@ -118,5 +127,25 @@ impl TypingServices for Services {
 
     fn all_results(&self) -> Answer<Vec<Value>> {
         ready(lock(&self.results).clone())
+    }
+
+    fn run_log_ids(&self, _: String) -> Answer<Result<Vec<String>, ()>> {
+        ready(Ok(lock(&self.logs).keys().cloned().collect()))
+    }
+
+    fn run_log(&self, _: String, run_id: String) -> Answer<Result<Option<Value>, ()>> {
+        self.note(format!("run log {run_id}"));
+        ready(Ok(lock(&self.logs).get(&run_id).cloned()))
+    }
+
+    fn export_csv(&self, name: String, content: String) -> Answer<bool> {
+        self.note(format!("export {name}"));
+        *lock(&self.csv) = content;
+        ready(true)
+    }
+
+    fn matrix_heatmap(&self, _: String, layer: u32, _: f64) -> Answer<Result<HeatmapCells, ()>> {
+        self.note(format!("heat {layer}"));
+        ready(Ok(lock(&self.heat).clone()))
     }
 }

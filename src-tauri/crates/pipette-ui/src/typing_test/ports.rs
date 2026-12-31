@@ -27,6 +27,9 @@ pub trait TypingStore: Send + Sync {
     /// Renames the saved result of `date`; an empty name clears it.
     fn rename_result(&self, uid: &str, date: &str, name: &str);
 
+    /// Removes the saved result of `date`.
+    fn delete_result(&self, uid: &str, date: &str);
+
     fn save_run_log(&self, uid: &str, log: &RunKeystrokeLog);
 
     /// Keeps the paused test of the keyboard, replacing an earlier one.

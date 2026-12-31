@@ -23,18 +23,15 @@ use super::screen::{Dialog, TypingScreen};
 use super::stats::Figures;
 use super::words::{Sizes, WordsElement};
 use super::{controls, dialogs, romaji_dialog, weak_spot_dialog};
-use crate::components::{RemStyled as _, cached_view};
+use crate::components::{Card, cached_view};
 use crate::i18n::Translate as _;
-use crate::keyboard::keyboard;
-use crate::metrics::{LINE_BASE, LINE_XS, RADIUS_LG, RADIUS_XL, REM_PX, TEXT_BASE, TEXT_XS, rem, space};
+use crate::metrics::{LINE_BASE, LINE_XS, RADIUS_LG, REM_PX, TEXT_BASE, TEXT_XS, rem, space};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
 /// The widest reading window (`max-w-4xl`), in design pixels.
 const READING_WIDTH: f32 = 896.;
 /// The space between two words (`gap-x-3`).
 const WORD_GAP: f32 = 12.;
-/// The narrowest keymap card (`min-w-keyboard-pane`).
-const CARD_MIN_WIDTH: f32 = 280.;
 
 impl TypingScreen {
     /// The reading window, its guide rows and the width it took.
@@ -160,31 +157,21 @@ impl TypingScreen {
         (reading, guide)
     }
 
-    /// The keymap under the test, in its card.
+    /// The keymap under the test, in its card, with the note about layers.
     fn keymap(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         let palette = cx.palette();
-        let card = div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .min_w(rem(CARD_MIN_WIDTH))
-            .rounded(RADIUS_XL)
-            .border_rem(2.)
-            .border_color(palette.edge_subtle)
-            .bg(palette.surface_alt)
-            .px(space(5.))
-            .pt(space(3.))
-            .pb(space(2.))
-            .child(keyboard(&self.board, window, cx))
-            .child(
-                div()
-                    .w_full()
-                    .px(rem(5.))
-                    .text_size(TEXT_XS)
-                    .line_height(TEXT_XS)
-                    .text_color(palette.content_muted)
-                    .child(self.layer_label.clone()),
-            );
+        let screen = cx.weak_entity();
+        let card = Card {
+            id: "typing-keymap-card",
+            layer_label: self.layer_label.clone(),
+            label_color: None,
+            selected: None,
+        };
+        // A click beside the keys leaves them with the test.
+        let back = move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut gpui_kit::App| {
+            // Gone only while the screen closes.
+            let _ = screen.update(cx, |screen, cx| screen.keep_keys(window, cx));
+        };
         div()
             .id("typing-keymap")
             .test_support()
@@ -192,7 +179,7 @@ impl TypingScreen {
             .flex_col()
             .items_center()
             .w_full()
-            .child(card)
+            .child(card.render(&self.board, back, None, window, cx))
             .child(
                 div()
                     .text_size(TEXT_XS)
@@ -225,6 +212,7 @@ impl TypingScreen {
             Dialog::Resume => dialogs::resume(self, cx),
             Dialog::Language(dialog) => dialog.clone().into_any_element(),
             Dialog::Comparison(dialog) => dialog.clone().into_any_element(),
+            Dialog::History(dialog) => dialog.clone().into_any_element(),
             Dialog::Romaji(scroll) => {
                 let scroll = scroll.clone();
                 let config = lock(&self.host).config().clone();
@@ -246,6 +234,9 @@ impl TypingScreen {
 
 impl Render for TypingScreen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.options.host.view_only {
+            return self.view_only(window, cx);
+        }
         let (reading, guide) = self.reading(window, cx);
         let (figures, has_log) = {
             let now = now(self.clock.as_ref());
@@ -263,26 +254,36 @@ impl Render for TypingScreen {
         if !finished {
             view = view.child(reading).children(guide);
         }
-        if finished || self.options.show_stats {
-            view = view.child(self.stats(&figures, cx));
-        }
-        if finished {
-            if !has_log {
-                view = view.child(
-                    div()
-                        .text_size(TEXT_XS)
-                        .line_height(LINE_XS)
-                        .text_color(palette.content_muted)
-                        .child(cx.t("editor.typingTest.results.timelineConsentHint")),
-                );
+        if let Some(timeline) = self.finished_timeline.clone().filter(|_| finished) {
+            // The timeline takes the rest of the height.
+            view = view
+                .flex_1()
+                .min_h_0()
+                .child(div().flex().flex_col().flex_1().w_full().min_h_0().child(timeline))
+                .child(controls::row(self, status, cx));
+        } else {
+            if finished || self.options.show_stats {
+                view = view.child(self.stats(&figures, cx));
             }
-            view = view.child(controls::row(self, status, cx));
+            if finished {
+                if !has_log {
+                    view = view.child(
+                        div()
+                            .id("typing-timeline-hint")
+                            .text_size(TEXT_XS)
+                            .line_height(LINE_XS)
+                            .text_color(palette.content_muted)
+                            .child(cx.t("editor.typingTest.results.timelineConsentHint"))
+                            .test_support(),
+                    );
+                }
+                view = view.child(controls::row(self, status, cx));
+            }
         }
 
         let width = Rc::clone(&self.pane_width);
         let screen = cx.entity_id();
         let dialog = self.dialog_element(cx);
-        let view_only = self.options.host.view_only;
         // The dialogs stay outside: the test's keys and its hold on Tab are
         // not for them.
         let test = column()
@@ -296,21 +297,22 @@ impl Render for TypingScreen {
             .overflow_hidden()
             .child(view)
             .children(
-                (self.has_board && self.options.show_keymap && !finished).then(|| self.keymap(window, cx)),
+                (self.board_props.is_some() && self.options.show_keymap && !finished)
+                    .then(|| self.keymap(window, cx)),
             )
-            .children((!finished && self.options.show_controls && !view_only).then(|| {
+            .children((!finished && self.options.show_controls).then(|| {
                 div().mt(space(2.)).flex().justify_center().w_full().child(controls::row(self, status, cx))
             }));
-        let panel = (!view_only).then(|| {
+        let panel = {
             let width = if self.panel_open { PANEL_WIDTH } else { RAIL_WIDTH };
             let style = StyleRefinement::default().flex_none().h_full().w(rem(width));
             cached_view(&self.panel, style, window)
-        });
+        };
         div()
             .size_full()
             .flex()
             .gap(space(2.))
-            .children(panel)
+            .child(panel)
             .child(
                 div()
                     .flex_1()
@@ -324,5 +326,6 @@ impl Render for TypingScreen {
                     .child(test),
             )
             .children(dialog)
+            .into_any_element()
     }
 }

@@ -17,6 +17,7 @@ use pipette_typing_test::weak_spot::profile::{WeakSpotGateInfo, WeakSpotStatus};
 
 use super::comparison::ComparisonDialog;
 use super::config_ops::{Pattern, import_config, tatoeba_config};
+use super::history::HistoryDialog;
 use super::language::{Current, LanguageDialog};
 use super::panel::PanelModel;
 use super::ports::{Followed, lock, now};
@@ -328,6 +329,27 @@ impl TypingScreen {
         self.dialog = Some(Dialog::Comparison(dialog));
         self.read_pool(cx);
         cx.notify();
+    }
+
+    pub(super) fn open_history(&mut self, cx: &mut Context<Self>) {
+        let screen = cx.weak_entity();
+        let services = std::sync::Arc::clone(&self.services);
+        let uid = self.keeper.uid.clone();
+        let device = self.device_name.clone();
+        let results = self.history.clone();
+        let now_ms = self.clock.now_ms() as f64;
+        let dialog = cx.new(|cx| HistoryDialog::new(screen, services, uid, device, results, now_ms, cx));
+        self.dialog = Some(Dialog::History(dialog));
+        cx.notify();
+    }
+
+    /// Opens the history with the keystroke timeline of a run, as the
+    /// analysis view asks for it.
+    pub fn show_run_timeline(&mut self, run_id: &str, cx: &mut Context<Self>) {
+        self.open_history(cx);
+        if let Some(Dialog::History(dialog)) = &self.dialog {
+            dialog.update(cx, |dialog, cx| dialog.open_timeline(run_id.to_owned(), cx));
+        }
     }
 
     pub(super) fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {

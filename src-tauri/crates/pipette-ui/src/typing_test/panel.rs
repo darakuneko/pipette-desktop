@@ -91,6 +91,9 @@ pub(super) struct SettingsPanel {
     layers: SelectOptions,
     lines: SelectOptions,
     fonts: SelectOptions,
+    /// Wider than any column, so that each select fills its own: its text
+    /// gives way, which leaves the arrow at the right edge.
+    sizer: SelectOptions,
     scroll: ScrollHandle,
     /// How many times the model changed, for tests.
     pub(super) updates: usize,
@@ -112,6 +115,7 @@ impl SettingsPanel {
             layers: layer_options(&model.layers),
             lines: numbered(1..=10),
             fonts: numbered(font_options().map(|n| n as u32)),
+            sizer: SelectOptions::new(vec![SelectOption::new("", "0".repeat(40))]),
             scroll: ScrollHandle::new(),
             updates: 0,
             model,
@@ -223,6 +227,7 @@ impl SettingsPanel {
     fn display(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let model = &self.model;
         let screen = &self.screen;
+        let sizer = &self.sizer;
         let select = |id: &'static str,
                       label: SharedString,
                       options: &SelectOptions,
@@ -231,6 +236,7 @@ impl SettingsPanel {
             let screen = screen.clone();
             let select = Select::new(id, label.clone(), options.clone(), value.to_string())
                 .kind(SelectKind::Form)
+                .sized_by(sizer.clone())
                 .on_change(move |chosen, window, cx| {
                     let Ok(number) = chosen.parse() else { return };
                     let _ = screen.update(cx, |screen, cx| {
@@ -453,7 +459,12 @@ impl SettingsPanel {
                 screen.keep_keys(window, cx);
             });
         });
+        let act: Act = Rc::new(|screen, _, cx| screen.open_history(cx));
+        let history = option_button("typing-history-open", cx.t("editor.typingTest.history.title"), false)
+            .w_full()
+            .on_click(self.on(act));
         Self::section(cx.t("editor.typingTest.section.data"), cx)
+            .child(history)
             .child(compare)
             .child(weak)
             .children(status)

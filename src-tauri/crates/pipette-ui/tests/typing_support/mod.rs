@@ -57,6 +57,10 @@ impl TypingStore for Kept {
         self.push(format!("rename {name}"));
     }
 
+    fn delete_result(&self, uid: &str, date: &str) {
+        self.push(format!("delete {uid} {date}"));
+    }
+
     fn save_run_log(&self, _: &str, _: &RunKeystrokeLog) {
         self.push("log".to_owned());
     }

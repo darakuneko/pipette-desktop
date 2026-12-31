@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use gpui_kit::component::input::InputState;
 use gpui_kit::{
-    AppContext as _, Bounds, Context, Entity, FocusHandle, Pixels, ScrollHandle, SharedString, Subscription,
-    Task, Window,
+    AppContext as _, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, ScrollHandle, SharedString,
+    Subscription, Task, Window,
 };
 use pipette_js_json::{Object, Value};
 use pipette_session::{SessionHandle, TypingMode, TypingRun};
@@ -30,6 +30,8 @@ use tokio::sync::mpsc::unbounded_channel;
 use super::comparison::ComparisonDialog;
 use super::composition::Composition;
 use super::config_ops::Toggles;
+use super::heat::Heat;
+use super::history::HistoryDialog;
 use super::keys::HeldKeys;
 use super::language::LanguageDialog;
 use super::panel::SettingsPanel;
@@ -37,6 +39,7 @@ use super::ports::{Followed, Keeper, SharedHost, TypingPorts, lock, now};
 use super::services::{MONKEYTYPE, TATOEBA, TypingServices};
 use super::settings::{TypingPrefs, TypingSettings, field};
 use super::stats::Compared;
+use super::timeline::TimelinePanel;
 use super::words::LayoutCache;
 use crate::keyboard::{KeyboardProps, KeyboardView};
 
@@ -92,6 +95,16 @@ pub(super) enum Dialog {
     Romaji(ScrollHandle),
     WeakSpot(ScrollHandle),
     Comparison(Entity<ComparisonDialog>),
+    History(Entity<HistoryDialog>),
+}
+
+/// What the screen asks of the application.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypingScreenEvent {
+    /// Open the analysis of the keyboard's typing.
+    ViewAnalytics,
+    /// Leave the view only mode.
+    ExitViewOnly,
 }
 
 /// The typing test of one keyboard: the settings panel, reading window,
@@ -133,8 +146,17 @@ pub struct TypingScreen {
     /// The width the test's column had when it was last laid out.
     pub(super) pane_width: Rc<Cell<Option<Pixels>>>,
     pub(super) board: Entity<KeyboardView>,
-    pub(super) has_board: bool,
+    /// The keymap drawing as the application gave it, `None` without one.
+    pub(super) board_props: Option<KeyboardProps>,
     pub(super) layer_label: SharedString,
+    /// The finished run's timeline.
+    pub(super) finished_timeline: Option<Entity<TimelinePanel>>,
+    /// The view only mode: its menu, the pointer over it, the space the
+    /// keyboard has and the presses it is coloured by.
+    pub(super) menu_open: bool,
+    pub(super) pointer_over: bool,
+    pub(super) board_room: Rc<Cell<Option<Bounds<Pixels>>>>,
+    pub(super) heat: Heat,
     pub(super) caret_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// Whether the caret is in its visible half while it blinks.
     pub(super) blink_on: bool,
@@ -145,6 +167,8 @@ pub struct TypingScreen {
     _bridge: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
+
+impl EventEmitter<TypingScreenEvent> for TypingScreen {}
 
 impl TypingScreen {
     pub fn new(setup: TypingSetup, ports: TypingPorts, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -224,7 +248,12 @@ impl TypingScreen {
             layout: Rc::default(),
             pane_width: Rc::default(),
             board,
-            has_board: false,
+            board_props: None,
+            finished_timeline: None,
+            menu_open: false,
+            pointer_over: false,
+            board_room: Rc::default(),
+            heat: Heat::default(),
             layer_label: SharedString::default(),
             caret_bounds: Rc::default(),
             blink_on: true,
@@ -279,6 +308,7 @@ impl TypingScreen {
         if std::mem::replace(&mut self.closed, true) {
             return;
         }
+        self.heat.stop();
         if let Some(session) = &self.session {
             let snapshot = session.snapshot();
             let commands = session.on(&snapshot);
@@ -330,6 +360,8 @@ impl TypingScreen {
         }
         self.sync_timers(cx);
         self.follow_panel(cx);
+        self.follow_timeline(cx);
+        self.sync_heat(cx);
         cx.notify();
     }
 
@@ -350,9 +382,89 @@ impl TypingScreen {
         {
             result.set_name(&name.as_str().into());
         }
+        self.history_changed(cx);
+        self.show_history(cx);
+    }
+
+    /// The host and the comparisons take the changed history.
+    fn history_changed(&mut self, cx: &mut Context<Self>) {
         self.results_version += 1;
         self.send(Event::History(Some(self.history.clone())), cx);
         self.read_pool(cx);
+    }
+
+    /// Gives an open history dialog the results as they are now. Not for a
+    /// change the dialog asked for, which it is in the middle of.
+    fn show_history(&self, cx: &mut Context<Self>) {
+        if let Some(Dialog::History(dialog)) = &self.dialog {
+            let results = self.history.clone();
+            dialog.update(cx, |dialog, cx| dialog.set_results(results, cx));
+        }
+    }
+
+    /// Renames the saved result of `date`, an empty name clearing it, and
+    /// hands that to the store at once. Returns the history.
+    pub(super) fn rename_result(
+        &mut self,
+        date: &str,
+        name: &str,
+        cx: &mut Context<Self>,
+    ) -> Vec<TypingTestResult> {
+        let changed = self
+            .history
+            .iter_mut()
+            .find(|r| r.date() == date && r.name().unwrap_or_default() != name)
+            .map(|result| result.set_name(&name.into()))
+            .is_some();
+        if changed {
+            self.keeper.store.rename_result(&self.keeper.uid, date, name);
+            let finished = {
+                let host = lock(&self.host);
+                host.finished_result().is_some_and(|r| r.date() == date).then(|| host.state().run_id.clone())
+            };
+            if let Some(run_id) = finished {
+                self.name = (run_id, name.to_owned());
+            }
+            self.history_changed(cx);
+        }
+        self.history.clone()
+    }
+
+    /// Removes the saved result of `date`, in the store at once. Returns the
+    /// history.
+    pub(super) fn delete_result(&mut self, date: &str, cx: &mut Context<Self>) -> Vec<TypingTestResult> {
+        let before = self.history.len();
+        self.history.retain(|r| r.date() != date);
+        if self.history.len() != before {
+            self.keeper.store.delete_result(&self.keeper.uid, date);
+            self.history_changed(cx);
+        }
+        self.history.clone()
+    }
+
+    /// Keeps the timeline of the finished run shown, once its log is there.
+    fn follow_timeline(&mut self, cx: &mut Context<Self>) {
+        let shown = self.finished_timeline.as_ref().map(|panel| panel.read(cx).run_id().to_owned());
+        let (run_id, log, result) = {
+            let host = lock(&self.host);
+            let state = host.state();
+            let finished = state.status == RunStatus::Finished;
+            let log = host.last_finished_log().filter(|log| finished && log.run_id == state.run_id);
+            let run_id = log.map(|log| log.run_id.clone());
+            let log = log.filter(|log| shown.as_ref() != Some(&log.run_id)).cloned();
+            (run_id, log, host.finished_result().cloned())
+        };
+        match (run_id, log) {
+            (None, _) => self.finished_timeline = None,
+            (Some(_), Some(log)) => {
+                self.finished_timeline = Some(cx.new(|cx| TimelinePanel::new(Rc::new(log), result, cx)));
+            }
+            (Some(_), None) => {
+                if let Some(panel) = &self.finished_timeline {
+                    panel.update(cx, |panel, cx| panel.set_result(result, cx));
+                }
+            }
+        }
     }
 
     /// Reads what a run needs from the services and goes on with it.
@@ -482,6 +594,7 @@ impl TypingScreen {
         self.panel_open = prefs.panel_open;
         self.history = prefs.history;
         self.results_version += 1;
+        self.show_history(cx);
         self.send(Event::Options(self.options.host), cx);
         self.send(Event::History(Some(self.history.clone())), cx);
         let (config, language) = {
@@ -502,6 +615,12 @@ impl TypingScreen {
     pub fn set_host_options(&mut self, mut host: HostOptions, cx: &mut Context<Self>) {
         host.save_unnamed = self.options.host.save_unnamed;
         self.options.host = host;
+        // The view only mode has no dialogs, and only it has the menu.
+        if host.view_only {
+            self.dialog = None;
+        } else {
+            self.menu_open = false;
+        }
         self.send(Event::Options(host), cx);
     }
 
@@ -529,14 +648,18 @@ impl TypingScreen {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let was = self.has_board;
-        self.has_board = props.is_some();
-        let mut changed = was != self.has_board;
-        if let Some((props, label)) = props {
-            changed |= self.layer_label != label;
-            self.layer_label = label;
-            // The drawing draws itself again when it changes.
-            self.board.update(cx, |board, cx| board.set_props(props, window, cx));
+        let mut changed = self.board_props.is_some() != props.is_some();
+        match props {
+            Some((props, label)) => {
+                changed |= self.layer_label != label;
+                self.layer_label = label;
+                // The drawing draws itself again when it changes.
+                self.board.update(cx, |board, cx| board.set_props(props.clone(), window, cx));
+                self.board_props = Some(props);
+                self.mark_board(cx);
+                self.sync_heat(cx);
+            }
+            None => self.board_props = None,
         }
         if changed {
             cx.notify();

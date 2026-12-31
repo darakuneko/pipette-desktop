@@ -239,3 +239,22 @@ fn a_resumed_text_keeps_its_japanese_input(cx: &mut TestAppContext) {
     assert_eq!(config(&fixture, cx), before);
     assert!(fixture.exists(cx, "typing-guide"));
 }
+
+#[gpui_kit::test]
+fn the_aozora_catalog_is_read_once_until_its_dataset_is_updated(cx: &mut TestAppContext) {
+    let fixture = open(cx);
+    let open_catalog = |cx: &mut TestAppContext| {
+        fixture.click(cx, "typing-language");
+        fixture.click(cx, "typing-language-tab-aozora");
+    };
+    open_catalog(cx);
+    assert_eq!(fixture.services.called("list aozora").len(), 1);
+    fixture.click(cx, "typing-language-close");
+    open_catalog(cx);
+    assert_eq!(fixture.services.called("list aozora").len(), 1);
+    fixture.click(cx, "typing-language-close");
+    fixture.services.updates.store(true, std::sync::atomic::Ordering::SeqCst);
+    open_catalog(cx);
+    fixture.click(cx, "typing-dataset-update");
+    assert_eq!(fixture.services.called("list aozora").len(), 2);
+}

@@ -14,6 +14,7 @@
 //! [`TypingTestHost`]: pipette_typing_test::host::TypingTestHost
 
 mod actions;
+mod chart;
 mod comparison;
 mod composition;
 mod config_ops;
@@ -21,27 +22,35 @@ mod controls;
 mod dialogs;
 mod entropy;
 mod guide;
+mod heat;
+mod history;
 mod input;
 mod keys;
 mod language;
 mod layout;
+mod missed;
 mod panel;
 mod ports;
+mod result_name;
 mod romaji_dialog;
 mod screen;
 mod services;
 mod settings;
 mod stats;
+mod timeline;
+mod tip;
 mod view;
+mod view_only;
 mod weak_spot_dialog;
 mod words;
+mod zoomed;
 
 use gpui_kit::{App, Global, KeyBinding, NoAction};
 
 pub use entropy::SystemEntropy;
 pub use keys::key_event;
 pub use ports::{TypingPorts, TypingStore};
-pub use screen::{TypingOptions, TypingScreen, TypingSetup};
+pub use screen::{TypingOptions, TypingScreen, TypingScreenEvent, TypingSetup};
 pub use services::{Answer, TypingServices};
 pub use settings::{TypingPrefs, TypingSettings};
 

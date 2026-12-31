@@ -3,7 +3,8 @@
 //! saved data.
 //!
 //! `cargo run -p pipette-ui --example typing_test -- [scene]`, with the
-//! scenes `words`, `romaji`, `kana`, `countdown` and `finished`; `probe`, or
+//! scenes `words`, `romaji`, `kana`, `countdown`, `finished`, `history`,
+//! `timeline` and `view-only`; `probe`, or
 //! `probe-` before a scene, also prints every key and the text typed; `bench` times a key press to
 //! the frame drawn, up to what the GPU does.
 
@@ -14,6 +15,7 @@ mod layouts;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod data;
 mod services;
 
 use gpui_kit::prelude::*;
@@ -44,6 +46,9 @@ impl TypingStore for Print {
     }
     fn rename_result(&self, _: &str, _: &str, name: &str) {
         println!("RENAME {name}");
+    }
+    fn delete_result(&self, _: &str, date: &str) {
+        println!("DELETE {date}");
     }
     fn save_run_log(&self, _: &str, _: &RunKeystrokeLog) {}
     fn save_memory(&self, _: &str, _: &TypingTestMemory) {}
@@ -108,8 +113,21 @@ fn scene(name: &str) -> TypingSetup {
             Some(&japanese()),
         ),
         "finished" => setup(r#"{"mode":"words","wordCount":1}"#, "english", None),
+        "history" | "timeline" => with_history(setup(words, "english", None)),
+        "view-only" => {
+            let mut setup = setup(words, "english", None);
+            setup.host.view_only = true;
+            setup.host.recording_active = true;
+            setup
+        }
         _ => setup(words, "english", None),
     }
+}
+
+fn with_history(mut setup: TypingSetup) -> TypingSetup {
+    let results = data::RESULTS.iter().filter_map(|r| TypingTestResult::from_value(&json(r)));
+    setup.prefs.history = results.collect();
+    setup
 }
 
 fn open(
@@ -231,6 +249,7 @@ fn main() {
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         let shown = name.strip_prefix("probe-").unwrap_or(&name);
         let opened = open(scene(shown), shown == "countdown", cx);
+        let timeline = shown == "timeline";
         let probe = name.starts_with("probe");
         if probe {
             cx.intercept_keystrokes(|event, window, _| {
@@ -268,6 +287,9 @@ fn main() {
                     .detach();
                 }
             });
+            if timeline {
+                screen.update(cx, |screen, cx| screen.show_run_timeline("run-0", cx));
+            }
             let done: gpui_kit::Result<()> = Ok(());
             done
         })
