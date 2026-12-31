@@ -10,6 +10,8 @@
 //!   [`overwrite_entry`], [`apply_entry_mutation`]);
 //! - body filenames that carry the entry id, and the move of legacy names
 //!   to them ([`migrate_body_filenames`]);
+//! - how an index file is read and, when it is no index, kept
+//!   ([`read_index_file`], [`set_aside_invalid_index`]);
 //! - the per-key write locks of the stores ([`WriteLocks`]);
 //! - the sync merge of two sides' entries ([`merge_entries`]), with the
 //!   tombstone GC ([`gc_tombstones`]) and the body order
@@ -25,6 +27,7 @@ mod body_filename;
 mod canonical;
 mod clocks;
 mod entry;
+mod index_file;
 mod merge;
 mod migration;
 mod normalize;
@@ -45,6 +48,10 @@ pub use clocks::{
     set_clock, touch_clock, valid_clock,
 };
 pub use entry::{Entry, EntryGroup, MetaGroup};
+pub use index_file::{
+    INDEX_FILE_NAME, IndexCopies, IndexFile, IndexFileError, aside_path, expire_copies, has_set_aside_index,
+    keep_differing_body, read_index_file, set_aside_invalid_index,
+};
 pub use merge::{
     BodyHash, BodyPolicy, EntryMergeOutcome, EntryMergeResult, HasBody, MergeOptions, MergeSide,
     RemoteFileCopy, TOMBSTONE_TTL_MS, compare_bodies, gc_tombstones, is_dead_entry, merge_entries,

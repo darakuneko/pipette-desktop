@@ -3,6 +3,7 @@
 //! store lock that guards its files, and the shapes the passes treat apart.
 
 use pipette_entry_store::EntryStore;
+use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::{KEY_LABEL_SYNC_UNIT, KEYBOARD_META_SYNC_UNIT, TYPING_TEXT_SYNC_UNIT};
 use pipette_pack_stores::PackStore;
 use pipette_pack_stores::i18n::I18N_PACKS;
@@ -124,6 +125,24 @@ pub fn parse_pack_body_unit(unit: &str) -> Option<(&'static PackStore, &str)> {
 /// applied against a roster already merged in the same pass.
 pub fn pack_index_units_first<T>(items: Vec<T>, unit_of: impl Fn(&T) -> &str) -> (Vec<T>, Vec<T>) {
     items.into_iter().partition(|item| pack_index_store(unit_of(item)).is_some())
+}
+
+/// The field naming the keyboard or the type in the index of `unit`, with
+/// its value; `None` for the stores whose index names neither.
+pub(crate) fn index_owner(unit: &str) -> Option<(&'static str, &str)> {
+    match unit.split('/').collect::<Vec<_>>().as_slice() {
+        ["favorites", ty] => Some(("type", ty)),
+        ["keyboards", uid, _] => Some(("uid", uid)),
+        _ => None,
+    }
+}
+
+/// Whether `index` is an index of `unit`, as its store reads it: it has an
+/// entries list and names no other owner. One naming none is the folder's.
+pub(crate) fn is_index_of(unit: &str, index: &Object) -> bool {
+    matches!(index.get("entries"), Some(Value::Array(_)))
+        && index_owner(unit)
+            .is_none_or(|(key, value)| index.get(key).is_none_or(|own| *own == Value::from(value)))
 }
 
 #[cfg(test)]

@@ -131,6 +131,12 @@ fn exports_as_the_handler_does() {
     }
 }
 
+/// The recorded imports over a local index that is not JSON, or `null`. They
+/// are recorded as failing; here the file is copied aside and the import goes
+/// on (pipette-sync tests/unreadable_index.rs).
+const IMPORTS_OVER_NO_INDEX: &[&str] =
+    &["a corrupted local index fails the import and is left as it is", "a null local index fails the import"];
+
 #[test]
 fn imports_as_the_handler_does() {
     let fixture = fixture();
@@ -138,7 +144,7 @@ fn imports_as_the_handler_does() {
     for scenario in list(get(&fixture, "imports")) {
         let name = text(get(scenario, "name"));
         // The read-only directories are the engine test's (Unix permissions).
-        if !list(get(scenario, "readOnly")).is_empty() {
+        if IMPORTS_OVER_NO_INDEX.contains(&name) || !list(get(scenario, "readOnly")).is_empty() {
             continue;
         }
         let user_data = TempDir::new().unwrap();

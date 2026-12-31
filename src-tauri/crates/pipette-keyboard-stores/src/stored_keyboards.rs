@@ -26,13 +26,16 @@ pub struct StoredKeyboard {
 /// the order Node's `readdir` (libuv's scandir) gives on Linux and macOS.
 /// A keyboard's name is its active name in the keyboard names; failing
 /// that, the device name of its first live snapshot, which is recorded in
-/// the keyboard names too; failing that, its uid. The keyboard names unit
+/// the keyboard names too unless their file is unusable (a list writes over
+/// none); failing that, its uid. The keyboard names unit
 /// is reported once, after the list, when any name was recorded.
 ///
 /// Fails only when the keyboard names file has a `null` entry, as the
 /// handler throws then.
 pub fn list_stored_keyboards(ctx: &StoreContext) -> Result<Vec<StoredKeyboard>, StoreError> {
     let names = read_active_names(ctx)?;
+    let records = names.is_some();
+    let names = names.unwrap_or_default();
     let keyboards_dir = ctx.sync_dir().join("keyboards");
     let mut recorded = false;
     let mut list = Vec::new();
@@ -43,7 +46,7 @@ pub fn list_stored_keyboards(ctx: &StoreContext) -> Result<Vec<StoredKeyboard>, 
             && let Some(device_name) = snapshot_device_name(&keyboards_dir.join(&uid))
         {
             // A failed write still shows the name, as there.
-            if let Ok(MetaOutcome::Upserted) = upsert_keyboard_meta(ctx, &uid, &device_name) {
+            if records && let Ok(MetaOutcome::Upserted) = upsert_keyboard_meta(ctx, &uid, &device_name) {
                 recorded = true;
             }
             name = Value::String(device_name);

@@ -4,18 +4,21 @@
 //! they share.
 //!
 //! `index.json` is `{entries}` written as `JSON.stringify(index, null, 2)`.
-//! An index that cannot be read, is not an object or has no `entries` list
-//! reads as empty and is replaced by the next write; one nested too deeply
-//! to parse here (`JSON.parse` reads it) fails the operation instead and is
-//! left as it is. The writers read it under the store's lock with the
-//! legacy body names moved to id-carrying ones.
+//! A file that is not an object or has no `entries` list is no index: it
+//! reads as empty, and the next write sets it aside first
+//! (`pipette_entry_store::IndexFile`). A file that cannot be read also
+//! reads as empty, and fails every write. One nested too deeply to parse
+//! here (`JSON.parse` reads it) fails every operation. The writers read it
+//! under the store's lock with the legacy body names moved to id-carrying
+//! ones.
 
 use std::fs;
 use std::io;
 use std::path::Path;
 
 use pipette_entry_store::{
-    Entry, EntryList, EntryStore, js_trim, migrate_body_filenames, normalize_entries, utf16_len,
+    Entry, EntryList, EntryStore, INDEX_FILE_NAME, IndexFile, IndexFileError, js_trim,
+    migrate_body_filenames, normalize_entries, read_index_file, set_aside_invalid_index, utf16_len,
 };
 use pipette_js_json::{JsString, Object, Value};
 
@@ -61,45 +64,83 @@ impl EntryList for EntryIndex {
     }
 }
 
-/// The index in `dir`: empty when the file is missing, unreadable, not
-/// JSON, or not an object with an `entries` list.
-pub(crate) fn read_index<C: ErrorCode>(
+fn is_index(root: &Object) -> bool {
+    matches!(root.get("entries"), Some(Value::Array(_)))
+}
+
+/// What a reader may tell of the index in `dir`.
+pub(crate) enum Listed {
+    /// The index; empty when the file is missing.
+    Index(EntryIndex),
+    /// The file is there but cannot be read or is no index.
+    Unusable,
+}
+
+/// The index in `dir`, empty when the file is missing and `None` when it is
+/// no index. A file that cannot be read is an error.
+fn read_index_strict<C: ErrorCode>(
     spec: &IndexSpec,
     dir: &Path,
-) -> Result<EntryIndex, CodedStoreError<C>> {
-    let path = dir.join("index.json");
-    let Ok(text) = read_text(&path) else { return Ok(EntryIndex::bare(Vec::new())) };
-    let root = match pipette_js_json::parse(&text) {
-        Ok(Value::Object(root)) if matches!(root.get("entries"), Some(Value::Array(_))) => root,
-        Err(err) if err.is_nesting_too_deep() => return Err(CodedStoreError::TooDeep(path)),
-        _ => return Ok(EntryIndex::bare(Vec::new())),
+) -> Result<Option<EntryIndex>, CodedStoreError<C>> {
+    let path = dir.join(INDEX_FILE_NAME);
+    let mut root = match read_index_file(&path, is_index) {
+        Ok(IndexFile::Index(root)) => root,
+        Ok(IndexFile::Missing) => return Ok(Some(EntryIndex::bare(Vec::new()))),
+        Ok(IndexFile::Invalid) => return Ok(None),
+        Err(IndexFileError::Io(err)) => return Err(err.into()),
+        Err(IndexFileError::TooDeep) => return Err(CodedStoreError::TooDeep(path)),
     };
     let mut entries = normalize_entries(spec.store, root.get("entries"));
     entries.iter_mut().for_each(spec.on_read);
     if !spec.keeps_other_fields {
-        return Ok(EntryIndex::bare(entries));
+        return Ok(Some(EntryIndex::bare(entries)));
     }
-    let mut root = root;
     // Holds the place of the entries, which a write puts back.
     root.insert("entries", Value::Array(Vec::new()));
-    Ok(EntryIndex { root, entries })
+    Ok(Some(EntryIndex { root, entries }))
+}
+
+/// The index in `dir` for a reader that must tell an unusable file from an
+/// empty list. Never write what this answers.
+pub(crate) fn list_index<C: ErrorCode>(spec: &IndexSpec, dir: &Path) -> Result<Listed, CodedStoreError<C>> {
+    match read_index_strict(spec, dir) {
+        Ok(Some(index)) => Ok(Listed::Index(index)),
+        Ok(None) | Err(CodedStoreError::Io(_)) => Ok(Listed::Unusable),
+        Err(err) => Err(err),
+    }
+}
+
+/// The index in `dir` for a reader: empty when the file is missing or
+/// unusable. Never write what this answers.
+pub(crate) fn read_index<C: ErrorCode>(
+    spec: &IndexSpec,
+    dir: &Path,
+) -> Result<EntryIndex, CodedStoreError<C>> {
+    Ok(match list_index(spec, dir)? {
+        Listed::Index(index) => index,
+        Listed::Unusable => EntryIndex::bare(Vec::new()),
+    })
 }
 
 pub(crate) fn write_index(dir: &Path, index: &EntryIndex) -> io::Result<()> {
     fs::create_dir_all(dir)?;
+    let path = dir.join(INDEX_FILE_NAME);
+    set_aside_invalid_index(&path, is_index)?;
     let mut root = index.root.clone();
     root.insert("entries", Value::Array(index.entries.iter().cloned().map(Value::from).collect()));
     let text = pipette_js_json::stringify_with_gap(&Value::Object(root), "  ");
-    pipette_fs::write_file_atomic(&dir.join("index.json"), text.as_bytes())
+    pipette_fs::write_file_atomic(&path, text.as_bytes())
 }
 
 /// The index for a writer holding the store's lock, with the legacy body
-/// names moved to id-carrying ones (written back when any moved).
+/// names moved to id-carrying ones (written back when any moved). A file
+/// that cannot be read is an error; one that is no index reads as empty and
+/// is set aside by the write.
 pub(crate) fn read_index_locked<C: ErrorCode>(
     spec: &IndexSpec,
     dir: &Path,
 ) -> Result<EntryIndex, CodedStoreError<C>> {
-    let mut index = read_index(spec, dir)?;
+    let mut index = read_index_strict(spec, dir)?.unwrap_or_else(|| EntryIndex::bare(Vec::new()));
     migrate_body_filenames(spec.store, dir, &mut index, |index| write_index(dir, index))?;
     Ok(index)
 }

@@ -29,6 +29,16 @@ use rusqlite::types::ValueRef;
 /// Path → UTF-8 content, or `None` for an empty directory (`path/`).
 pub type Tree = BTreeMap<String, Option<String>>;
 
+/// Drops the set-aside copies of index files from `tree`: the recordings
+/// have none. Each must hold what `seeded` had at its index.
+pub fn drop_copies(tree: &mut Tree, seeded: &Tree) {
+    tree.retain(|path, content| {
+        let Some((index, _)) = path.split_once(".corrupt-") else { return true };
+        assert_eq!(Some(&*content), seeded.get(index), "{path}");
+        false
+    });
+}
+
 pub fn get<'a>(value: &'a Value, key: &str) -> &'a Value {
     value.as_object().and_then(|o| o.get(key)).unwrap_or_else(|| panic!("no {key} in {}", stringify(value)))
 }

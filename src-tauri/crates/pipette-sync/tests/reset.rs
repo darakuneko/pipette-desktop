@@ -424,7 +424,7 @@ async fn reset_local_signs_out_right_after_the_cancel_and_before_removing_anythi
     ] {
         assert!(!w.exists(gone), "{gone}");
     }
-    assert!(w.exists("local/installation-id") && w.exists(META));
+    assert!(w.exists("local/installation-id") && !w.exists(META));
 }
 
 #[tokio::test]

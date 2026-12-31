@@ -108,6 +108,7 @@ export function useLayoutStore({
       }
 
       let toApply: VilFile = parsed
+      let upgradedJson: string | null = null
       // Auto-migrate v1 → v2: embed current device definition + protocol metadata
       if (isVilFileV1(parsed) && currentDefinition) {
         const current = serialize()
@@ -117,13 +118,7 @@ export function useLayoutStore({
           vialProtocol: current.vialProtocol,
           featureFlags: current.featureFlags,
         })
-        // Fire-and-forget: persist migrated file without blocking the load
-        window.vialAPI.snapshotStoreUpdate(
-          deviceUid,
-          entryId,
-          JSON.stringify(migrated, null, 2),
-          migrated.version,
-        ).then((r) => { if (!r.success) console.warn('[Snapshot] v1→v2 migration failed:', r.error) })
+        upgradedJson = JSON.stringify(migrated, null, 2)
         toApply = migrated
       }
 
@@ -131,6 +126,18 @@ export function useLayoutStore({
       if (!r.ok) {
         setError(t(applyVilErrorKey(r)))
         return false
+      }
+      if (upgradedJson !== null) {
+        // Rewritten only now that the load applied, and not as a save of the
+        // user's: `migrateFrom` keeps a delete or a newer edit, here or on
+        // another computer. Not awaited, so it does not hold up the load.
+        window.vialAPI.snapshotStoreUpdate(
+          deviceUid,
+          entryId,
+          upgradedJson,
+          toApply.version,
+          { migrateFrom: result.data },
+        ).then((r) => { if (!r.success) console.warn('[Snapshot] v1→v2 migration failed:', r.error) })
       }
       return true
     } catch {

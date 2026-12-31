@@ -75,3 +75,46 @@ describe('useTroubleshooting — importLocalData outcomes', () => {
     expect(result.current.busy).toBe(false)
   })
 })
+
+describe('useTroubleshooting — exportLocalData outcomes', () => {
+  async function run(result: { current: ReturnType<typeof useTroubleshooting> }, what: 'handleExport' | 'handleImport') {
+    await act(async () => {
+      await result.current[what]()
+    })
+  }
+
+  it('stores the raw message when the export fails', async () => {
+    mockExportLocalData.mockResolvedValue({ success: false, error: 'disk full' })
+    const { result } = renderHook(() => useTroubleshooting())
+
+    await run(result, 'handleExport')
+
+    expect(result.current.exportError).toBe('disk full')
+  })
+
+  it('clears the message with the next export that succeeds', async () => {
+    mockExportLocalData.mockResolvedValueOnce({ success: false, error: 'disk full' })
+    mockExportLocalData.mockResolvedValueOnce({ success: true })
+    const { result } = renderHook(() => useTroubleshooting())
+
+    await run(result, 'handleExport')
+    await run(result, 'handleExport')
+
+    expect(result.current.exportError).toBeNull()
+  })
+
+  it('gives way to the outcome of a later import, but not to a cancelled one', async () => {
+    mockExportLocalData.mockResolvedValue({ success: false, error: 'disk full' })
+    mockImportLocalData.mockResolvedValueOnce({ success: true, cancelled: true })
+    mockImportLocalData.mockResolvedValueOnce({ success: true })
+    const { result } = renderHook(() => useTroubleshooting())
+
+    await run(result, 'handleExport')
+    await run(result, 'handleImport')
+    expect(result.current.exportError).toBe('disk full')
+
+    await run(result, 'handleImport')
+    expect(result.current.exportError).toBeNull()
+    expect(result.current.importOutcome).toEqual({ status: 'success' })
+  })
+})

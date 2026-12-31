@@ -5,10 +5,13 @@
 //!
 //! `index.json` is `{type, entries}` written as `JSON.stringify(index,
 //! null, 2)`; each body (`{type}_{ts}_{id}.json`) is `{type, data}` as the
-//! renderer or the import wrote it. An index that cannot be read, is not an
-//! object, or names another type reads as empty and is replaced by the
-//! next write; one nested too deeply to parse here (`JSON.parse` reads it)
-//! fails every operation instead and is left as it is. Fields this build
+//! renderer or the import wrote it. A file that is not an object, names
+//! another type or has no `entries` list is no index of the type (one naming
+//! no type is its folder's): it reads
+//! as empty, and the next write sets it aside first
+//! (`pipette_entry_store::IndexFile`). A file that cannot be read also
+//! reads as empty, and fails every write. One nested too deeply to parse
+//! here (`JSON.parse` reads it) fails every operation. Fields this build
 //! does not know, of the index and of its entries, and their order survive
 //! a write.
 //!
@@ -32,8 +35,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use pipette_entry_store::{
-    Entry, EntryError, EntryList, EntryMutation, EntryStore, MetaGroup, apply_entry_mutation, create_entry,
-    id_body_filename, migrate_body_filenames, normalize_entries, trim_js_whitespace, ts_for_filename,
+    Entry, EntryError, EntryList, EntryMutation, EntryStore, INDEX_FILE_NAME, IndexFile, IndexFileError,
+    MetaGroup, apply_entry_mutation, create_entry, id_body_filename, migrate_body_filenames,
+    normalize_entries, read_index_file, set_aside_invalid_index, trim_js_whitespace, ts_for_filename,
 };
 use pipette_js_json::{JsString, Object, Value};
 use pipette_time::iso_8601_millis;
@@ -139,46 +143,61 @@ fn favorite_dir(ctx: &StoreContext, ty: FavoriteType) -> PathBuf {
     ctx.sync_dir().join("favorites").join(ty.name())
 }
 
-/// The index of `ty` in `dir`: empty when the file is missing, unreadable,
-/// not JSON, not an object naming `ty`, or without an `entries` list.
-fn read_index(dir: &Path, ty: FavoriteType) -> Result<FavoriteIndex, FavoriteError> {
-    let empty = || {
-        let mut root = Object::new();
-        root.insert("type", ty.name().into());
-        root.insert("entries", Value::Array(Vec::new()));
-        FavoriteIndex { root, entries: Vec::new() }
+fn empty_index(ty: FavoriteType) -> FavoriteIndex {
+    let mut root = Object::new();
+    root.insert("type", ty.name().into());
+    root.insert("entries", Value::Array(Vec::new()));
+    FavoriteIndex { root, entries: Vec::new() }
+}
+
+/// Whether `root` is an index of `ty`: it has an entries list and names no
+/// other type. One naming none is the folder's.
+fn is_index(root: &Object, ty: Option<&Value>) -> bool {
+    root.get("type").is_none_or(|own| Some(own) == ty) && matches!(root.get("entries"), Some(Value::Array(_)))
+}
+
+/// The index of `ty` in `dir` for a writer: a file that cannot be read is an
+/// error, and one that is no index of `ty` reads as empty (the write sets it
+/// aside).
+fn read_index_strict(dir: &Path, ty: FavoriteType) -> Result<FavoriteIndex, FavoriteError> {
+    let path = dir.join(INDEX_FILE_NAME);
+    let named = Value::from(ty.name());
+    let mut root = match read_index_file(&path, |root| is_index(root, Some(&named))) {
+        Ok(IndexFile::Index(root)) => root,
+        Ok(IndexFile::Missing | IndexFile::Invalid) => return Ok(empty_index(ty)),
+        Err(IndexFileError::Io(err)) => return Err(err.into()),
+        Err(IndexFileError::TooDeep) => return Err(FavoriteError::TooDeep(path)),
     };
-    let path = dir.join("index.json");
-    let Ok(bytes) = fs::read(&path) else { return Ok(empty()) };
-    // readFile(…, 'utf-8') reads each invalid sequence as U+FFFD.
-    let mut root = match pipette_js_json::parse(&String::from_utf8_lossy(&bytes)) {
-        Ok(Value::Object(root)) => root,
-        Ok(_) => return Ok(empty()),
-        Err(err) if err.is_nesting_too_deep() => return Err(FavoriteError::TooDeep(path)),
-        Err(_) => return Ok(empty()),
-    };
-    let names_type = matches!(root.get("type"), Some(Value::String(s)) if s.as_str() == Some(ty.name()));
-    if !names_type || !matches!(root.get("entries"), Some(Value::Array(_))) {
-        return Ok(empty());
-    }
     let entries = normalize_entries(STORE, root.get("entries"));
     // Holds the place of the entries, which a write puts back.
     root.insert("entries", Value::Array(Vec::new()));
+    root.insert("type", named);
     Ok(FavoriteIndex { root, entries })
+}
+
+/// The index of `ty` in `dir` for a reader: empty also when the file cannot
+/// be read. Never write what this answers.
+fn read_index(dir: &Path, ty: FavoriteType) -> Result<FavoriteIndex, FavoriteError> {
+    match read_index_strict(dir, ty) {
+        Err(FavoriteError::Io(_)) => Ok(empty_index(ty)),
+        read => read,
+    }
 }
 
 fn write_index(dir: &Path, index: &FavoriteIndex) -> io::Result<()> {
     fs::create_dir_all(dir)?;
+    let path = dir.join(INDEX_FILE_NAME);
+    set_aside_invalid_index(&path, |old| is_index(old, index.root.get("type")))?;
     let mut root = index.root.clone();
     root.insert("entries", Value::Array(index.entries.iter().cloned().map(Value::from).collect()));
     let text = pipette_js_json::stringify_with_gap(&Value::Object(root), "  ");
-    pipette_fs::write_file_atomic(&dir.join("index.json"), text.as_bytes())
+    pipette_fs::write_file_atomic(&path, text.as_bytes())
 }
 
 /// The index for a writer holding the type's lock, with the legacy body
 /// names moved to id-carrying ones (written back when any moved).
 fn read_index_locked(dir: &Path, ty: FavoriteType) -> Result<FavoriteIndex, FavoriteError> {
-    let mut index = read_index(dir, ty)?;
+    let mut index = read_index_strict(dir, ty)?;
     migrate_body_filenames(STORE, dir, &mut index, |index| write_index(dir, index))?;
     Ok(index)
 }
@@ -227,9 +246,9 @@ pub fn save_favorite(
     ctx.locks.with_write_lock(&ty.sync_unit(), || {
         let dir = favorite_dir(ctx, ty);
         fs::create_dir_all(&dir)?;
-        // The body is written before the index is read, as the handler does.
-        let entry = write_new_favorite(ctx, ty, &dir, json.as_bytes(), label.into(), None)?;
+        // Before the body is written, so a refused save leaves nothing.
         let mut index = read_index_locked(&dir, ty)?;
+        let entry = write_new_favorite(ctx, ty, &dir, json.as_bytes(), label.into(), None)?;
         index.entries.insert(0, entry.clone());
         write_index(&dir, &index)?;
         ctx.notify(&ty.sync_unit());

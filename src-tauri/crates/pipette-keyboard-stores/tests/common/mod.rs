@@ -158,6 +158,19 @@ fn symlink(_: &str, _: &Path) {
     panic!("the symlink scenarios need Unix");
 }
 
+/// [`recorded`] without the set-aside copies of index files, which the
+/// recordings do not have: each must hold what `tree` built its index with.
+pub fn recorded_after(dir: &Path, tree: &[(String, Node)]) -> BTreeMap<String, Node> {
+    let mut left = recorded(dir);
+    left.retain(|path, node| {
+        let Some((index, _)) = path.split_once(".corrupt-") else { return true };
+        let built = tree.iter().find(|(built, _)| built == index).map(|(_, node)| node);
+        assert_eq!(Some(&*node), built, "{path}");
+        false
+    });
+    left
+}
+
 /// Everything under `dir`.
 pub fn recorded(dir: &Path) -> BTreeMap<String, Node> {
     let mut tree = BTreeMap::new();
@@ -219,10 +232,13 @@ pub fn fixture_scenarios(name: &str) -> Vec<Value> {
 /// a clock move, which it makes) and its answer compared as
 /// [`as_recorded`] with `known`, then the notified units and every file
 /// left behind. `harness` makes each scenario's harness; the scenarios
-/// named in `skip` are left to the caller.
+/// named in `skip` are left to the caller. `stays` names the bodies, by
+/// scenario and path, that stay here though the recording has them gone: no
+/// body no entry names is removed beside a set-aside index.
 pub fn replay_scenarios(
     name: &str,
     skip: &[&str],
+    stays: &[(&str, &str)],
     harness: impl Fn(&pipette_js_json::Object) -> Harness,
     known: &[&str],
     run_step: impl Fn(&Harness, &pipette_js_json::Object) -> Option<String>,
@@ -235,7 +251,8 @@ pub fn replay_scenarios(
         }
         let h = harness(scenario);
         h.clock.set(ms(&step_text(scenario, "time")));
-        build(h.user_data(), &tree_of(scenario.get("tree").unwrap()));
+        let tree = tree_of(scenario.get("tree").unwrap());
+        build(h.user_data(), &tree);
 
         let Some(Value::Array(steps)) = scenario.get("steps") else { panic!("{name}: no steps") };
         let Some(Value::Array(outcomes)) = scenario.get("outcomes") else { panic!("{name}: no outcomes") };
@@ -250,7 +267,14 @@ pub fn replay_scenarios(
             other => panic!("{name}: notified {other:?}"),
         };
         assert_eq!(h.notified(), notified, "{name}: notified units");
-        let want: BTreeMap<_, _> = tree_of(scenario.get("after").unwrap()).into_iter().collect();
-        assert_eq!(recorded(h.user_data()), want, "{name}: files");
+        let mut want: BTreeMap<_, _> = tree_of(scenario.get("after").unwrap()).into_iter().collect();
+        for (_, path) in stays.iter().filter(|(scenario, _)| *scenario == name) {
+            let (path, node) = tree_of(scenario.get("tree").unwrap())
+                .into_iter()
+                .find(|(built, _)| built == path)
+                .unwrap_or_else(|| panic!("{name}: no {path}"));
+            want.insert(path, node);
+        }
+        assert_eq!(recorded_after(h.user_data(), &tree), want, "{name}: files");
     }
 }

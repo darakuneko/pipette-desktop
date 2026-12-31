@@ -12,11 +12,16 @@ type ImportOutcome = { status: 'success' } | { status: 'error'; message: string 
 export function useTroubleshooting() {
   const [busy, setBusy] = useState(false)
   const [importOutcome, setImportOutcome] = useState<ImportOutcome | null>(null)
+  // Shown in place of the import outcome until the next export or import
+  // that ends; a successful export says nothing.
+  const [exportError, setExportError] = useState<string | null>(null)
 
   const handleExport = useCallback(async () => {
     setBusy(true)
+    setExportError(null)
     try {
-      await window.vialAPI.exportLocalData()
+      const result = await window.vialAPI.exportLocalData()
+      if (!result.success) setExportError(result.error ?? '')
     } finally {
       setBusy(false)
     }
@@ -34,6 +39,7 @@ export function useTroubleshooting() {
       } else {
         setImportOutcome({ status: 'error', message: result.error })
       }
+      setExportError(null)
     } finally {
       setBusy(false)
     }
@@ -42,6 +48,7 @@ export function useTroubleshooting() {
   return {
     busy,
     importOutcome,
+    exportError,
     handleExport,
     handleImport,
   }
