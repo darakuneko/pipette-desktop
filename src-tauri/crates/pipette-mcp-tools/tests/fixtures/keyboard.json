@@ -1,0 +1,4464 @@
+{
+ "now": 1781524800000,
+ "states": {
+  "basic": {
+   "uid": "0x1234ABCD",
+   "deviceName": "Golden Board USB",
+   "vialProtocol": 6,
+   "viaProtocol": 9,
+   "definition": {
+    "name": "Golden Board",
+    "matrix": {
+     "rows": 2,
+     "cols": 3
+    },
+    "lighting": "qmk_backlight_rgblight",
+    "layouts": {
+     "labels": [
+      "Split Space",
+      [
+       "Bottom Row",
+       "ANSI",
+       "ISO",
+       "WKL"
+      ]
+     ],
+     "keymap": [
+      [
+       "0,0",
+       "0,1",
+       "0,2",
+       "0,0\n\n\n\n\n\n\n\n\ne",
+       "0,1\n\n\n\n\n\n\n\n\ne"
+      ],
+      [
+       "1,0\n\n\n0,0",
+       "1,1\n\n\n0,1",
+       "1,2\n\n\n1,0",
+       "1,2\n\n\n1,1"
+      ]
+     ]
+    }
+   },
+   "layers": 2,
+   "rows": 2,
+   "cols": 3,
+   "keymap": {
+    "0,0,0": 4,
+    "0,0,1": 5,
+    "0,0,2": 16684,
+    "0,1,0": 21025,
+    "0,1,1": 22272,
+    "0,1,2": 30464,
+    "1,0,0": 30,
+    "1,0,1": 1,
+    "1,0,2": 0,
+    "1,1,0": 1,
+    "1,1,1": 1,
+    "1,1,2": 1
+   },
+   "encoderCount": 1,
+   "encoderLayout": {
+    "0,0,0": 128,
+    "0,0,1": 129,
+    "1,0,0": 4,
+    "1,0,1": 5
+   },
+   "layoutOptions": 0,
+   "macroCount": 2,
+   "macroBufferSize": 40,
+   "macroBuffer": [
+    72,
+    105,
+    0,
+    1,
+    1,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "dynamicCounts": {
+    "tapDance": 2,
+    "combo": 2,
+    "keyOverride": 1,
+    "altRepeatKey": 1,
+    "featureFlags": 0
+   },
+   "tapDanceEntries": [
+    {
+     "onTap": 4,
+     "onHold": 224,
+     "onDoubleTap": 5,
+     "onTapHold": 0,
+     "tappingTerm": 200
+    },
+    {
+     "onTap": 0,
+     "onHold": 0,
+     "onDoubleTap": 0,
+     "onTapHold": 0,
+     "tappingTerm": 0
+    }
+   ],
+   "comboEntries": [
+    {
+     "key1": 4,
+     "key2": 5,
+     "key3": 0,
+     "key4": 0,
+     "output": 41
+    },
+    {
+     "key1": 0,
+     "key2": 0,
+     "key3": 0,
+     "key4": 0,
+     "output": 0
+    }
+   ],
+   "keyOverrideEntries": [
+    {
+     "triggerKey": 4,
+     "replacementKey": 5,
+     "layers": 65535,
+     "triggerMods": 2,
+     "negativeMods": 0,
+     "suppressedMods": 2,
+     "options": 7,
+     "enabled": true
+    }
+   ],
+   "altRepeatKeyEntries": [
+    {
+     "lastKey": 4,
+     "altKey": 5,
+     "allowedMods": 0,
+     "options": 0,
+     "enabled": false
+    }
+   ],
+   "supportedQsids": [
+    1,
+    7,
+    21
+   ],
+   "qmkSettingsValues": {
+    "1": [
+     0
+    ],
+    "7": [
+     200,
+     0
+    ],
+    "21": [
+     2,
+     0,
+     0,
+     0
+    ]
+   },
+   "layerNames": [
+    "Base",
+    ""
+   ],
+   "lighting": {
+    "backlightBrightness": 100,
+    "backlightEffect": 0,
+    "rgblightBrightness": 128,
+    "rgblightEffect": 6,
+    "rgblightEffectSpeed": 1,
+    "rgblightHue": 10,
+    "rgblightSat": 20,
+    "vialRGBVersion": null,
+    "vialRGBMode": 0,
+    "vialRGBSpeed": 0,
+    "vialRGBHue": 0,
+    "vialRGBSat": 0,
+    "vialRGBVal": 0,
+    "vialRGBMaxBrightness": 0,
+    "vialRGBSupported": []
+   }
+  },
+  "rgb": {
+   "uid": "0x1234ABCD",
+   "deviceName": "Golden Board USB",
+   "vialProtocol": 6,
+   "viaProtocol": 9,
+   "definition": {
+    "name": "Golden Board",
+    "matrix": {
+     "rows": 2,
+     "cols": 3
+    },
+    "lighting": "vialrgb",
+    "layouts": {
+     "keymap": [
+      [
+       "0,0",
+       "0,1",
+       "0,2",
+       "0,0\n\n\n\n\n\n\n\n\ne",
+       "0,1\n\n\n\n\n\n\n\n\ne"
+      ],
+      [
+       "1,0\n\n\n0,0",
+       "1,1\n\n\n0,1",
+       "1,2\n\n\n1,0",
+       "1,2\n\n\n1,1"
+      ]
+     ]
+    }
+   },
+   "layers": 2,
+   "rows": 2,
+   "cols": 3,
+   "keymap": {
+    "0,0,0": 4,
+    "0,0,1": 5,
+    "0,0,2": 16684,
+    "0,1,0": 21025,
+    "0,1,1": 22272,
+    "0,1,2": 30464,
+    "1,0,0": 30,
+    "1,0,1": 1,
+    "1,0,2": 0,
+    "1,1,0": 1,
+    "1,1,1": 1,
+    "1,1,2": 1
+   },
+   "encoderCount": 0,
+   "encoderLayout": {},
+   "layoutOptions": -1,
+   "macroCount": 2,
+   "macroBufferSize": 40,
+   "macroBuffer": [
+    72,
+    105,
+    0,
+    1,
+    1,
+    4,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "dynamicCounts": {
+    "tapDance": 2,
+    "combo": 2,
+    "keyOverride": 1,
+    "altRepeatKey": 1,
+    "featureFlags": 0
+   },
+   "tapDanceEntries": [
+    {
+     "onTap": 4,
+     "onHold": 224,
+     "onDoubleTap": 5,
+     "onTapHold": 0,
+     "tappingTerm": 200
+    },
+    {
+     "onTap": 0,
+     "onHold": 0,
+     "onDoubleTap": 0,
+     "onTapHold": 0,
+     "tappingTerm": 0
+    }
+   ],
+   "comboEntries": [
+    {
+     "key1": 4,
+     "key2": 5,
+     "key3": 0,
+     "key4": 0,
+     "output": 41
+    },
+    {
+     "key1": 0,
+     "key2": 0,
+     "key3": 0,
+     "key4": 0,
+     "output": 0
+    }
+   ],
+   "keyOverrideEntries": [
+    {
+     "triggerKey": 4,
+     "replacementKey": 5,
+     "layers": 65535,
+     "triggerMods": 2,
+     "negativeMods": 0,
+     "suppressedMods": 2,
+     "options": 7,
+     "enabled": true
+    }
+   ],
+   "altRepeatKeyEntries": [
+    {
+     "lastKey": 4,
+     "altKey": 5,
+     "allowedMods": 0,
+     "options": 0,
+     "enabled": false
+    }
+   ],
+   "supportedQsids": [
+    1,
+    7,
+    21
+   ],
+   "qmkSettingsValues": {
+    "1": [
+     0
+    ],
+    "7": [
+     200,
+     0
+    ],
+    "21": [
+     2,
+     0,
+     0,
+     0
+    ]
+   },
+   "layerNames": [
+    "Base",
+    ""
+   ],
+   "lighting": {
+    "backlightBrightness": 100,
+    "backlightEffect": 0,
+    "rgblightBrightness": 128,
+    "rgblightEffect": 6,
+    "rgblightEffectSpeed": 1,
+    "rgblightHue": 10,
+    "rgblightSat": 20,
+    "vialRGBVersion": 1,
+    "vialRGBMode": 2,
+    "vialRGBSpeed": 30,
+    "vialRGBHue": 40,
+    "vialRGBSat": 50,
+    "vialRGBVal": 60,
+    "vialRGBMaxBrightness": 200,
+    "vialRGBSupported": [
+     0,
+     2,
+     13,
+     29
+    ]
+   }
+  }
+ },
+ "settings": {
+  "layerNames": [
+   "Base",
+   ""
+  ],
+  "analyze": {
+   "fingerAssignments": {
+    "0,0": "left-ring"
+   },
+   "goalDays": 2,
+   "goalKeystrokes": 100
+  }
+ },
+ "snapshots": {
+  "same": "{\n  \"version\": 2,\n  \"uid\": \"0x1234ABCD\",\n  \"keymap\": {\n    \"0,0,0\": 4,\n    \"0,0,1\": 5,\n    \"0,0,2\": 16684,\n    \"0,1,0\": 21025,\n    \"0,1,1\": 22272,\n    \"0,1,2\": 30464,\n    \"1,0,0\": 30,\n    \"1,0,1\": 1,\n    \"1,0,2\": 0,\n    \"1,1,0\": 1,\n    \"1,1,1\": 1,\n    \"1,1,2\": 1\n  },\n  \"encoderLayout\": {\n    \"0,0,0\": 128,\n    \"0,0,1\": 129,\n    \"1,0,0\": 4,\n    \"1,0,1\": 5\n  },\n  \"macros\": [\n    72,\n    105,\n    0,\n    1,\n    1,\n    4,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0\n  ],\n  \"layoutOptions\": 0,\n  \"tapDance\": [\n    {\n      \"onTap\": 4,\n      \"onHold\": 224,\n      \"onDoubleTap\": 5,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 200\n    },\n    {\n      \"onTap\": 0,\n      \"onHold\": 0,\n      \"onDoubleTap\": 0,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 0\n    }\n  ],\n  \"combo\": [\n    {\n      \"key1\": 4,\n      \"key2\": 5,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 41\n    },\n    {\n      \"key1\": 0,\n      \"key2\": 0,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 0\n    }\n  ],\n  \"keyOverride\": [\n    {\n      \"triggerKey\": 4,\n      \"replacementKey\": 5,\n      \"layers\": 65535,\n      \"triggerMods\": 2,\n      \"negativeMods\": 0,\n      \"suppressedMods\": 2,\n      \"options\": 7,\n      \"enabled\": true\n    }\n  ],\n  \"altRepeatKey\": [\n    {\n      \"lastKey\": 4,\n      \"altKey\": 5,\n      \"allowedMods\": 0,\n      \"options\": 0,\n      \"enabled\": false\n    }\n  ],\n  \"qmkSettings\": {\n    \"1\": [\n      0\n    ],\n    \"7\": [\n      200,\n      0\n    ],\n    \"21\": [\n      2,\n      0,\n      0,\n      0\n    ]\n  },\n  \"macroJson\": [\n    [\n      [\n        \"text\",\n        \"Hi\"\n      ]\n    ],\n    [\n      [\n        \"tap\",\n        \"KC_A\"\n      ]\n    ]\n  ],\n  \"layerNames\": [\n    \"Base\",\n    \"\"\n  ],\n  \"viaProtocol\": 9,\n  \"vialProtocol\": 6,\n  \"featureFlags\": 0,\n  \"definition\": {\n    \"name\": \"Golden Board\",\n    \"matrix\": {\n      \"rows\": 2,\n      \"cols\": 3\n    },\n    \"lighting\": \"qmk_backlight_rgblight\",\n    \"layouts\": {\n      \"labels\": [\n        \"Split Space\",\n        [\n          \"Bottom Row\",\n          \"ANSI\",\n          \"ISO\",\n          \"WKL\"\n        ]\n      ],\n      \"keymap\": [\n        [\n          \"0,0\",\n          \"0,1\",\n          \"0,2\",\n          \"0,0\\n\\n\\n\\n\\n\\n\\n\\n\\ne\",\n          \"0,1\\n\\n\\n\\n\\n\\n\\n\\n\\ne\"\n        ],\n        [\n          \"1,0\\n\\n\\n0,0\",\n          \"1,1\\n\\n\\n0,1\",\n          \"1,2\\n\\n\\n1,0\",\n          \"1,2\\n\\n\\n1,1\"\n        ]\n      ]\n    }\n  }\n}",
+  "changed": "{\n  \"version\": 2,\n  \"uid\": \"0x1234ABCD\",\n  \"keymap\": {\n    \"0,0,0\": 7,\n    \"0,0,1\": 5,\n    \"0,0,2\": 16684,\n    \"0,1,0\": 21025,\n    \"0,1,1\": 22272,\n    \"0,1,2\": 30464,\n    \"1,0,0\": 31,\n    \"1,0,1\": 1,\n    \"1,0,2\": 0,\n    \"1,1,0\": 1,\n    \"1,1,1\": 1,\n    \"1,1,2\": 1,\n    \"0,5,5\": 7\n  },\n  \"encoderLayout\": {\n    \"0,0,0\": 4,\n    \"0,0,1\": 129,\n    \"1,0,0\": 4,\n    \"1,0,1\": 5\n  },\n  \"macros\": [\n    72,\n    0,\n    1,\n    1,\n    5,\n    0\n  ],\n  \"layoutOptions\": 1,\n  \"tapDance\": [\n    {\n      \"onTap\": 4,\n      \"onHold\": 224,\n      \"onDoubleTap\": 5,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 200\n    },\n    {\n      \"onTap\": 0,\n      \"onHold\": 0,\n      \"onDoubleTap\": 0,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 0\n    },\n    {\n      \"onTap\": 4,\n      \"onHold\": 0,\n      \"onDoubleTap\": 0,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 100\n    }\n  ],\n  \"combo\": [\n    {\n      \"key1\": 4,\n      \"key2\": 5,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 41\n    },\n    {\n      \"key1\": 6,\n      \"key2\": 7,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 41\n    }\n  ],\n  \"keyOverride\": [\n    {\n      \"triggerKey\": 4,\n      \"replacementKey\": 5,\n      \"layers\": 65535,\n      \"triggerMods\": 2,\n      \"negativeMods\": 0,\n      \"suppressedMods\": 2,\n      \"options\": 7,\n      \"enabled\": true\n    }\n  ],\n  \"altRepeatKey\": [\n    {\n      \"lastKey\": 4,\n      \"altKey\": 5,\n      \"allowedMods\": 0,\n      \"options\": 0,\n      \"enabled\": false\n    }\n  ],\n  \"qmkSettings\": {\n    \"1\": [\n      1\n    ],\n    \"7\": [\n      180\n    ],\n    \"99\": [\n      1\n    ]\n  },\n  \"macroJson\": [\n    [\n      [\n        \"text\",\n        \"H\"\n      ]\n    ],\n    [\n      [\n        \"tap\",\n        \"KC_B\"\n      ]\n    ]\n  ],\n  \"layerNames\": [\n    \"Main\",\n    \"Fn\",\n    \"Extra\"\n  ],\n  \"viaProtocol\": 9,\n  \"vialProtocol\": 6,\n  \"featureFlags\": 0,\n  \"definition\": {\n    \"name\": \"Golden Board\",\n    \"matrix\": {\n      \"rows\": 2,\n      \"cols\": 3\n    },\n    \"lighting\": \"qmk_backlight_rgblight\",\n    \"layouts\": {\n      \"labels\": [\n        \"Split Space\",\n        [\n          \"Bottom Row\",\n          \"ANSI\",\n          \"ISO\",\n          \"WKL\"\n        ]\n      ],\n      \"keymap\": [\n        [\n          \"0,0\",\n          \"0,1\",\n          \"0,2\",\n          \"0,0\\n\\n\\n\\n\\n\\n\\n\\n\\ne\",\n          \"0,1\\n\\n\\n\\n\\n\\n\\n\\n\\ne\"\n        ],\n        [\n          \"1,0\\n\\n\\n0,0\",\n          \"1,1\\n\\n\\n0,1\",\n          \"1,2\\n\\n\\n1,0\",\n          \"1,2\\n\\n\\n1,1\"\n        ]\n      ]\n    }\n  }\n}",
+  "otherProtocol": "{\n  \"version\": 2,\n  \"uid\": \"0x1234ABCD\",\n  \"keymap\": {\n    \"0,0,0\": 7,\n    \"0,0,1\": 5,\n    \"0,0,2\": 16684,\n    \"0,1,0\": 20737,\n    \"0,1,1\": 22272,\n    \"0,1,2\": 30464,\n    \"1,0,0\": 30,\n    \"1,0,1\": 1,\n    \"1,0,2\": 0,\n    \"1,1,0\": 1,\n    \"1,1,1\": 1,\n    \"1,1,2\": 1\n  },\n  \"encoderLayout\": {\n    \"0,0,0\": 128,\n    \"0,0,1\": 129,\n    \"1,0,0\": 4,\n    \"1,0,1\": 5\n  },\n  \"macros\": [\n    72,\n    105,\n    0,\n    1,\n    1,\n    4,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0\n  ],\n  \"layoutOptions\": 0,\n  \"tapDance\": [\n    {\n      \"onTap\": 4,\n      \"onHold\": 224,\n      \"onDoubleTap\": 5,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 200\n    },\n    {\n      \"onTap\": 0,\n      \"onHold\": 0,\n      \"onDoubleTap\": 0,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 0\n    }\n  ],\n  \"combo\": [\n    {\n      \"key1\": 4,\n      \"key2\": 5,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 41\n    },\n    {\n      \"key1\": 0,\n      \"key2\": 0,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 0\n    }\n  ],\n  \"keyOverride\": [\n    {\n      \"triggerKey\": 4,\n      \"replacementKey\": 5,\n      \"layers\": 65535,\n      \"triggerMods\": 2,\n      \"negativeMods\": 0,\n      \"suppressedMods\": 2,\n      \"options\": 7,\n      \"enabled\": true\n    }\n  ],\n  \"altRepeatKey\": [\n    {\n      \"lastKey\": 4,\n      \"altKey\": 5,\n      \"allowedMods\": 0,\n      \"options\": 0,\n      \"enabled\": false\n    }\n  ],\n  \"qmkSettings\": {\n    \"1\": [\n      0\n    ],\n    \"7\": [\n      200,\n      0\n    ],\n    \"21\": [\n      2,\n      0,\n      0,\n      0\n    ]\n  },\n  \"macroJson\": [\n    [\n      [\n        \"text\",\n        \"Hi\"\n      ]\n    ],\n    [\n      [\n        \"tap\",\n        \"KC_A\"\n      ]\n    ]\n  ],\n  \"layerNames\": [\n    \"Base\",\n    \"\"\n  ],\n  \"viaProtocol\": 9,\n  \"vialProtocol\": 5,\n  \"featureFlags\": 0,\n  \"definition\": {\n    \"name\": \"Golden Board\",\n    \"matrix\": {\n      \"rows\": 2,\n      \"cols\": 3\n    },\n    \"lighting\": \"qmk_backlight_rgblight\",\n    \"layouts\": {\n      \"labels\": [\n        \"Split Space\",\n        [\n          \"Bottom Row\",\n          \"ANSI\",\n          \"ISO\",\n          \"WKL\"\n        ]\n      ],\n      \"keymap\": [\n        [\n          \"0,0\",\n          \"0,1\",\n          \"0,2\",\n          \"0,0\\n\\n\\n\\n\\n\\n\\n\\n\\ne\",\n          \"0,1\\n\\n\\n\\n\\n\\n\\n\\n\\ne\"\n        ],\n        [\n          \"1,0\\n\\n\\n0,0\",\n          \"1,1\\n\\n\\n0,1\",\n          \"1,2\\n\\n\\n1,0\",\n          \"1,2\\n\\n\\n1,1\"\n        ]\n      ]\n    }\n  }\n}",
+  "older": "{\n  \"uid\": \"0x1234ABCD\",\n  \"keymap\": {\n    \"0,0,0\": 7,\n    \"0,0,1\": 5,\n    \"0,0,2\": 16684,\n    \"0,1,0\": 21025,\n    \"0,1,1\": 22272,\n    \"0,1,2\": 30464,\n    \"1,0,0\": 30,\n    \"1,0,1\": 1,\n    \"1,0,2\": 0,\n    \"1,1,0\": 1,\n    \"1,1,1\": 1,\n    \"1,1,2\": 1\n  },\n  \"encoderLayout\": {\n    \"0,0,0\": 128,\n    \"0,0,1\": 129,\n    \"1,0,0\": 4,\n    \"1,0,1\": 5\n  },\n  \"macros\": [\n    72,\n    105,\n    0,\n    1,\n    1,\n    4,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0,\n    0\n  ],\n  \"layoutOptions\": 0,\n  \"tapDance\": [\n    {\n      \"onTap\": 4,\n      \"onHold\": 224,\n      \"onDoubleTap\": 5,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 200\n    },\n    {\n      \"onTap\": 0,\n      \"onHold\": 0,\n      \"onDoubleTap\": 0,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 0\n    }\n  ],\n  \"combo\": [\n    {\n      \"key1\": 4,\n      \"key2\": 5,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 41\n    },\n    {\n      \"key1\": 0,\n      \"key2\": 0,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 0\n    }\n  ],\n  \"keyOverride\": [\n    {\n      \"triggerKey\": 4,\n      \"replacementKey\": 5,\n      \"layers\": 65535,\n      \"triggerMods\": 2,\n      \"negativeMods\": 0,\n      \"suppressedMods\": 2,\n      \"options\": 7,\n      \"enabled\": true\n    }\n  ],\n  \"altRepeatKey\": [\n    {\n      \"lastKey\": 4,\n      \"altKey\": 5,\n      \"allowedMods\": 0,\n      \"options\": 0,\n      \"enabled\": false\n    }\n  ],\n  \"qmkSettings\": {\n    \"1\": [\n      0\n    ],\n    \"7\": [\n      200,\n      0\n    ],\n    \"21\": [\n      2,\n      0,\n      0,\n      0\n    ]\n  },\n  \"macroJson\": [\n    [\n      [\n        \"text\",\n        \"Hi\"\n      ]\n    ],\n    [\n      [\n        \"tap\",\n        \"KC_A\"\n      ]\n    ]\n  ],\n  \"layerNames\": [\n    \"Base\",\n    \"\"\n  ],\n  \"viaProtocol\": 9,\n  \"vialProtocol\": 6,\n  \"featureFlags\": 0\n}",
+  "tooLong": "{\n  \"version\": 2,\n  \"uid\": \"0x1234ABCD\",\n  \"keymap\": {\n    \"0,0,0\": 4,\n    \"0,0,1\": 5,\n    \"0,0,2\": 16684,\n    \"0,1,0\": 21025,\n    \"0,1,1\": 22272,\n    \"0,1,2\": 30464,\n    \"1,0,0\": 30,\n    \"1,0,1\": 1,\n    \"1,0,2\": 0,\n    \"1,1,0\": 1,\n    \"1,1,1\": 1,\n    \"1,1,2\": 1\n  },\n  \"encoderLayout\": {\n    \"0,0,0\": 128,\n    \"0,0,1\": 129,\n    \"1,0,0\": 4,\n    \"1,0,1\": 5\n  },\n  \"macros\": [\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    65,\n    0\n  ],\n  \"layoutOptions\": 0,\n  \"tapDance\": [\n    {\n      \"onTap\": 4,\n      \"onHold\": 224,\n      \"onDoubleTap\": 5,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 200\n    },\n    {\n      \"onTap\": 0,\n      \"onHold\": 0,\n      \"onDoubleTap\": 0,\n      \"onTapHold\": 0,\n      \"tappingTerm\": 0\n    }\n  ],\n  \"combo\": [\n    {\n      \"key1\": 4,\n      \"key2\": 5,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 41\n    },\n    {\n      \"key1\": 0,\n      \"key2\": 0,\n      \"key3\": 0,\n      \"key4\": 0,\n      \"output\": 0\n    }\n  ],\n  \"keyOverride\": [\n    {\n      \"triggerKey\": 4,\n      \"replacementKey\": 5,\n      \"layers\": 65535,\n      \"triggerMods\": 2,\n      \"negativeMods\": 0,\n      \"suppressedMods\": 2,\n      \"options\": 7,\n      \"enabled\": true\n    }\n  ],\n  \"altRepeatKey\": [\n    {\n      \"lastKey\": 4,\n      \"altKey\": 5,\n      \"allowedMods\": 0,\n      \"options\": 0,\n      \"enabled\": false\n    }\n  ],\n  \"qmkSettings\": {\n    \"1\": [\n      0\n    ],\n    \"7\": [\n      200,\n      0\n    ],\n    \"21\": [\n      2,\n      0,\n      0,\n      0\n    ]\n  },\n  \"layerNames\": [\n    \"Base\",\n    \"\"\n  ],\n  \"viaProtocol\": 9,\n  \"vialProtocol\": 6,\n  \"featureFlags\": 0,\n  \"definition\": {\n    \"name\": \"Golden Board\",\n    \"matrix\": {\n      \"rows\": 2,\n      \"cols\": 3\n    },\n    \"lighting\": \"qmk_backlight_rgblight\",\n    \"layouts\": {\n      \"labels\": [\n        \"Split Space\",\n        [\n          \"Bottom Row\",\n          \"ANSI\",\n          \"ISO\",\n          \"WKL\"\n        ]\n      ],\n      \"keymap\": [\n        [\n          \"0,0\",\n          \"0,1\",\n          \"0,2\",\n          \"0,0\\n\\n\\n\\n\\n\\n\\n\\n\\ne\",\n          \"0,1\\n\\n\\n\\n\\n\\n\\n\\n\\ne\"\n        ],\n        [\n          \"1,0\\n\\n\\n0,0\",\n          \"1,1\\n\\n\\n0,1\",\n          \"1,2\\n\\n\\n1,0\",\n          \"1,2\\n\\n\\n1,1\"\n        ]\n      ]\n    }\n  }\n}",
+  "noKeymap": "{}"
+ },
+ "cases": [
+  {
+   "tool": "get_status",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "result": {
+     "shown": true,
+     "name": "Golden Board",
+     "deviceName": "Golden Board USB",
+     "uid": "0x1234ABCD",
+     "vialProtocol": 6,
+     "viaProtocol": 9,
+     "layers": 2,
+     "matrix": {
+      "rows": 2,
+      "cols": 3
+     },
+     "locked": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_keymap",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "layerCount": 2,
+     "layerNames": [
+      "Base",
+      ""
+     ],
+     "keys": [
+      {
+       "row": 0,
+       "col": 0,
+       "x": 0,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 0,
+       "col": 1,
+       "x": 1,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 0,
+       "col": 2,
+       "x": 2,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 1,
+       "col": 0,
+       "x": 0,
+       "y": 1,
+       "w": 1
+      },
+      {
+       "row": 1,
+       "col": 2,
+       "x": 2,
+       "y": 1,
+       "w": 1
+      }
+     ],
+     "layers": [
+      {
+       "layer": 0,
+       "keycodes": [
+        "KC_A",
+        "KC_B",
+        "LT1(KC_SPACE)",
+        "MO(1)",
+        "M0"
+       ]
+      },
+      {
+       "layer": 1,
+       "keycodes": [
+        "KC_1",
+        "KC_TRNS",
+        "KC_NO",
+        "KC_TRNS",
+        "KC_TRNS"
+       ]
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_dynamic_entries",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "result": {
+     "counts": {
+      "tapDance": 2,
+      "combo": 2,
+      "keyOverride": 1,
+      "altRepeatKey": 1
+     },
+     "tapDance": [
+      {
+       "index": 0,
+       "onTap": "KC_A",
+       "onHold": "KC_LCTRL",
+       "onDoubleTap": "KC_B",
+       "onTapHold": "KC_NO",
+       "tappingTerm": 200
+      },
+      {
+       "index": 1,
+       "onTap": "KC_NO",
+       "onHold": "KC_NO",
+       "onDoubleTap": "KC_NO",
+       "onTapHold": "KC_NO",
+       "tappingTerm": 0
+      }
+     ],
+     "combo": [
+      {
+       "index": 0,
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "output": "KC_ESCAPE"
+      },
+      {
+       "index": 1,
+       "keys": [],
+       "output": "KC_NO"
+      }
+     ],
+     "keyOverride": [
+      {
+       "index": 0,
+       "enabled": true,
+       "triggerKey": "KC_A",
+       "replacementKey": "KC_B",
+       "layers": 65535,
+       "triggerMods": 2,
+       "negativeMods": 0,
+       "suppressedMods": 2,
+       "options": 7
+      }
+     ],
+     "altRepeatKey": [
+      {
+       "index": 0,
+       "enabled": false,
+       "lastKey": "KC_A",
+       "altKey": "KC_B",
+       "allowedMods": 0,
+       "options": 0
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_macros",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "result": {
+     "count": 2,
+     "bufferSize": 40,
+     "macros": [
+      {
+       "index": 0,
+       "actions": [
+        [
+         "text",
+         "Hi"
+        ]
+       ]
+      },
+      {
+       "index": 1,
+       "actions": [
+        [
+         "tap",
+         "KC_A"
+        ]
+       ]
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_qmk_settings",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "result": {
+     "settings": [
+      {
+       "tab": "Magic",
+       "title": "Swap Caps Lock and Left Control",
+       "qsid": 21,
+       "bit": 0,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Treat Caps Lock as Control",
+       "qsid": 21,
+       "bit": 1,
+       "value": true
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap Left Alt and GUI",
+       "qsid": 21,
+       "bit": 2,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap Right Alt and GUI",
+       "qsid": 21,
+       "bit": 3,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Disable the GUI keys",
+       "qsid": 21,
+       "bit": 4,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap ` and Escape",
+       "qsid": 21,
+       "bit": 5,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap \\ and Backspace",
+       "qsid": 21,
+       "bit": 6,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Enable N-key rollover",
+       "qsid": 21,
+       "bit": 7,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap Left Control and GUI",
+       "qsid": 21,
+       "bit": 8,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap Right Control and GUI",
+       "qsid": 21,
+       "bit": 9,
+       "value": false
+      },
+      {
+       "tab": "Grave Escape",
+       "title": "Always send Escape if Alt is pressed",
+       "qsid": 1,
+       "bit": 0,
+       "value": false
+      },
+      {
+       "tab": "Grave Escape",
+       "title": "Always send Escape if Control is pressed",
+       "qsid": 1,
+       "bit": 1,
+       "value": false
+      },
+      {
+       "tab": "Grave Escape",
+       "title": "Always send Escape if GUI is pressed",
+       "qsid": 1,
+       "bit": 2,
+       "value": false
+      },
+      {
+       "tab": "Grave Escape",
+       "title": "Always send Escape if Shift is pressed",
+       "qsid": 1,
+       "bit": 3,
+       "value": false
+      },
+      {
+       "tab": "Tap-Hold",
+       "title": "Tapping Term",
+       "qsid": 7,
+       "value": 200,
+       "min": 0,
+       "max": 10000
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_lighting",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "result": {
+     "type": "qmk_backlight_rgblight",
+     "backlight": {
+      "brightness": 100,
+      "effect": 0
+     },
+     "rgblight": {
+      "brightness": 128,
+      "effect": 6,
+      "effectName": "Rainbow Mood 1",
+      "effectSpeed": 1,
+      "hue": 10,
+      "saturation": 20
+     }
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_encoders",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "result": {
+     "encoderCount": 1,
+     "layers": [
+      {
+       "layer": 0,
+       "encoders": [
+        {
+         "index": 0,
+         "cw": "KC__VOLUP",
+         "ccw": "KC__VOLDOWN"
+        }
+       ]
+      },
+      {
+       "layer": 1,
+       "encoders": [
+        {
+         "index": 0,
+         "cw": "KC_A",
+         "ccw": "KC_B"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_layout_options",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "result": {
+     "packed": 0,
+     "options": [
+      {
+       "index": 0,
+       "name": "Split Space",
+       "kind": "boolean",
+       "value": false
+      },
+      {
+       "index": 1,
+       "name": "Bottom Row",
+       "kind": "select",
+       "choices": [
+        "ANSI",
+        "ISO",
+        "WKL"
+       ],
+       "value": 0,
+       "selected": "ANSI"
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_status",
+   "args": {},
+   "state": "rgb",
+   "response": {
+    "result": {
+     "shown": true,
+     "name": "Golden Board",
+     "deviceName": "Golden Board USB",
+     "uid": "0x1234ABCD",
+     "vialProtocol": 6,
+     "viaProtocol": 9,
+     "layers": 2,
+     "matrix": {
+      "rows": 2,
+      "cols": 3
+     },
+     "locked": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_keymap",
+   "args": {},
+   "state": "rgb",
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "layerCount": 2,
+     "layerNames": [
+      "Base",
+      ""
+     ],
+     "keys": [
+      {
+       "row": 0,
+       "col": 0,
+       "x": 0,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 0,
+       "col": 1,
+       "x": 1,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 0,
+       "col": 2,
+       "x": 2,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 1,
+       "col": 0,
+       "x": 0,
+       "y": 1,
+       "w": 1
+      },
+      {
+       "row": 1,
+       "col": 1,
+       "x": 1,
+       "y": 1,
+       "w": 1
+      },
+      {
+       "row": 1,
+       "col": 2,
+       "x": 2,
+       "y": 1,
+       "w": 1
+      },
+      {
+       "row": 1,
+       "col": 2,
+       "x": 3,
+       "y": 1,
+       "w": 1
+      }
+     ],
+     "layers": [
+      {
+       "layer": 0,
+       "keycodes": [
+        "KC_A",
+        "KC_B",
+        "LT1(KC_SPACE)",
+        "MO(1)",
+        "TD(0)",
+        "M0",
+        "M0"
+       ]
+      },
+      {
+       "layer": 1,
+       "keycodes": [
+        "KC_1",
+        "KC_TRNS",
+        "KC_NO",
+        "KC_TRNS",
+        "KC_TRNS",
+        "KC_TRNS",
+        "KC_TRNS"
+       ]
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_dynamic_entries",
+   "args": {},
+   "state": "rgb",
+   "response": {
+    "result": {
+     "counts": {
+      "tapDance": 2,
+      "combo": 2,
+      "keyOverride": 1,
+      "altRepeatKey": 1
+     },
+     "tapDance": [
+      {
+       "index": 0,
+       "onTap": "KC_A",
+       "onHold": "KC_LCTRL",
+       "onDoubleTap": "KC_B",
+       "onTapHold": "KC_NO",
+       "tappingTerm": 200
+      },
+      {
+       "index": 1,
+       "onTap": "KC_NO",
+       "onHold": "KC_NO",
+       "onDoubleTap": "KC_NO",
+       "onTapHold": "KC_NO",
+       "tappingTerm": 0
+      }
+     ],
+     "combo": [
+      {
+       "index": 0,
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "output": "KC_ESCAPE"
+      },
+      {
+       "index": 1,
+       "keys": [],
+       "output": "KC_NO"
+      }
+     ],
+     "keyOverride": [
+      {
+       "index": 0,
+       "enabled": true,
+       "triggerKey": "KC_A",
+       "replacementKey": "KC_B",
+       "layers": 65535,
+       "triggerMods": 2,
+       "negativeMods": 0,
+       "suppressedMods": 2,
+       "options": 7
+      }
+     ],
+     "altRepeatKey": [
+      {
+       "index": 0,
+       "enabled": false,
+       "lastKey": "KC_A",
+       "altKey": "KC_B",
+       "allowedMods": 0,
+       "options": 0
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_macros",
+   "args": {},
+   "state": "rgb",
+   "response": {
+    "result": {
+     "count": 2,
+     "bufferSize": 40,
+     "macros": [
+      {
+       "index": 0,
+       "actions": [
+        [
+         "text",
+         "Hi"
+        ]
+       ]
+      },
+      {
+       "index": 1,
+       "actions": [
+        [
+         "tap",
+         "KC_A"
+        ]
+       ]
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_qmk_settings",
+   "args": {},
+   "state": "rgb",
+   "response": {
+    "result": {
+     "settings": [
+      {
+       "tab": "Magic",
+       "title": "Swap Caps Lock and Left Control",
+       "qsid": 21,
+       "bit": 0,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Treat Caps Lock as Control",
+       "qsid": 21,
+       "bit": 1,
+       "value": true
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap Left Alt and GUI",
+       "qsid": 21,
+       "bit": 2,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap Right Alt and GUI",
+       "qsid": 21,
+       "bit": 3,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Disable the GUI keys",
+       "qsid": 21,
+       "bit": 4,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap ` and Escape",
+       "qsid": 21,
+       "bit": 5,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap \\ and Backspace",
+       "qsid": 21,
+       "bit": 6,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Enable N-key rollover",
+       "qsid": 21,
+       "bit": 7,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap Left Control and GUI",
+       "qsid": 21,
+       "bit": 8,
+       "value": false
+      },
+      {
+       "tab": "Magic",
+       "title": "Swap Right Control and GUI",
+       "qsid": 21,
+       "bit": 9,
+       "value": false
+      },
+      {
+       "tab": "Grave Escape",
+       "title": "Always send Escape if Alt is pressed",
+       "qsid": 1,
+       "bit": 0,
+       "value": false
+      },
+      {
+       "tab": "Grave Escape",
+       "title": "Always send Escape if Control is pressed",
+       "qsid": 1,
+       "bit": 1,
+       "value": false
+      },
+      {
+       "tab": "Grave Escape",
+       "title": "Always send Escape if GUI is pressed",
+       "qsid": 1,
+       "bit": 2,
+       "value": false
+      },
+      {
+       "tab": "Grave Escape",
+       "title": "Always send Escape if Shift is pressed",
+       "qsid": 1,
+       "bit": 3,
+       "value": false
+      },
+      {
+       "tab": "Tap-Hold",
+       "title": "Tapping Term",
+       "qsid": 7,
+       "value": 200,
+       "min": 0,
+       "max": 10000
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_lighting",
+   "args": {},
+   "state": "rgb",
+   "response": {
+    "result": {
+     "type": "vialrgb",
+     "vialRGB": {
+      "mode": 2,
+      "modeName": "Solid Color",
+      "speed": 30,
+      "hue": 40,
+      "saturation": 50,
+      "value": 60,
+      "maxBrightness": 200,
+      "supportedModes": [
+       {
+        "index": 0,
+        "name": "Disable"
+       },
+       {
+        "index": 2,
+        "name": "Solid Color"
+       },
+       {
+        "index": 13,
+        "name": "Cycle All"
+       },
+       {
+        "index": 29,
+        "name": "Typing Heatmap"
+       }
+      ]
+     }
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_encoders",
+   "args": {},
+   "state": "rgb",
+   "response": {
+    "result": {
+     "encoderCount": 0,
+     "layers": []
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_layout_options",
+   "args": {},
+   "state": "rgb",
+   "response": {
+    "result": {
+     "packed": -1,
+     "options": []
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_status",
+   "args": {},
+   "state": null,
+   "response": {
+    "result": {
+     "shown": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_keymap",
+   "args": {},
+   "state": null,
+   "response": {
+    "error": "No keyboard's keymap is shown in Pipette. Select a keyboard from the device list in Pipette to show its keymap."
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_keymap",
+   "args": {
+    "layer": 1
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "layerCount": 2,
+     "layerNames": [
+      "Base",
+      ""
+     ],
+     "keys": [
+      {
+       "row": 0,
+       "col": 0,
+       "x": 0,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 0,
+       "col": 1,
+       "x": 1,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 0,
+       "col": 2,
+       "x": 2,
+       "y": 0,
+       "w": 1
+      },
+      {
+       "row": 1,
+       "col": 0,
+       "x": 0,
+       "y": 1,
+       "w": 1
+      },
+      {
+       "row": 1,
+       "col": 2,
+       "x": 2,
+       "y": 1,
+       "w": 1
+      }
+     ],
+     "layers": [
+      {
+       "layer": 1,
+       "keycodes": [
+        "KC_1",
+        "KC_TRNS",
+        "KC_NO",
+        "KC_TRNS",
+        "KC_TRNS"
+       ]
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_keymap",
+   "args": {
+    "layer": 2
+   },
+   "state": "basic",
+   "response": {
+    "error": "layer must be below 2"
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_keymap",
+   "args": {
+    "layer": 32
+   },
+   "state": "basic",
+   "response": {
+    "error": "layer must be an integer from 0 to 31"
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_keymap",
+   "args": {
+    "layer": "1"
+   },
+   "state": "basic",
+   "response": {
+    "error": "layer must be an integer from 0 to 31"
+   },
+   "writes": []
+  },
+  {
+   "tool": "get_keymap",
+   "args": [],
+   "state": "basic",
+   "response": {
+    "error": "arguments must be an object"
+   },
+   "writes": []
+  },
+  {
+   "tool": "diff_snapshot",
+   "args": {
+    "id": "changed"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "id": "changed",
+     "layers": {
+      "snapshot": 2,
+      "current": 2
+     },
+     "differenceCount": 2,
+     "truncated": false,
+     "differences": [
+      {
+       "layer": 0,
+       "row": 0,
+       "col": 0,
+       "snapshot": "KC_D",
+       "current": "KC_A"
+      },
+      {
+       "layer": 1,
+       "row": 0,
+       "col": 0,
+       "snapshot": "KC_2",
+       "current": "KC_1"
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "diff_snapshot",
+   "args": {
+    "id": "otherProtocol"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "id": "otherProtocol",
+     "layers": {
+      "snapshot": 2,
+      "current": 2
+     },
+     "differenceCount": 2,
+     "truncated": false,
+     "differences": [
+      {
+       "layer": 0,
+       "row": 0,
+       "col": 0,
+       "snapshot": "KC_D",
+       "current": "KC_A"
+      },
+      {
+       "layer": 0,
+       "row": 1,
+       "col": 2,
+       "snapshot": "RMEH_T(KC_NO)",
+       "current": "M0"
+      }
+     ]
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "diff_snapshot",
+   "args": {
+    "id": "noKeymap"
+   },
+   "state": "basic",
+   "response": {
+    "error": "snapshot noKeymap has no keymap"
+   },
+   "writes": []
+  },
+  {
+   "tool": "diff_snapshot",
+   "args": {
+    "id": "missing"
+   },
+   "state": "basic",
+   "response": {
+    "error": "Entry not found"
+   },
+   "writes": []
+  },
+  {
+   "tool": "diff_snapshot",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "error": "id is required (see list_snapshots)"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_Z"
+     },
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 1,
+      "keycode": "KC_B"
+     },
+     {
+      "layer": 1,
+      "row": 1,
+      "col": 2,
+      "keycode": " LT1(KC_A) "
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "keys": [
+      {
+       "layer": 0,
+       "row": 0,
+       "col": 0,
+       "before": "KC_A",
+       "after": "KC_Z"
+      },
+      {
+       "layer": 1,
+       "row": 1,
+       "col": 2,
+       "before": "KC_TRNS",
+       "after": "LT1(KC_A)"
+      }
+     ]
+    }
+   },
+   "request": {
+    "tool": "set_keys",
+    "keys": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "before": "KC_A",
+      "after": "KC_Z"
+     },
+     {
+      "layer": 1,
+      "row": 1,
+      "col": 2,
+      "before": "KC_TRNS",
+      "after": "LT1(KC_A)"
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setKeysBulk",
+     [
+      {
+       "layer": 0,
+       "row": 0,
+       "col": 0,
+       "keycode": 29
+      },
+      {
+       "layer": 1,
+       "row": 1,
+       "col": 2,
+       "keycode": 16644
+      }
+     ],
+     {}
+    ]
+   ]
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_A"
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "keycode": "QK_BOOT"
+     },
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 1,
+      "keycode": "XXXXXXX"
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "keys": [
+      {
+       "layer": 0,
+       "row": 0,
+       "col": 0,
+       "before": "KC_A",
+       "after": "QK_BOOT"
+      },
+      {
+       "layer": 0,
+       "row": 0,
+       "col": 1,
+       "before": "KC_B",
+       "after": "KC_NO"
+      }
+     ]
+    }
+   },
+   "request": {
+    "tool": "set_keys",
+    "keys": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "before": "KC_A",
+      "after": "QK_BOOT"
+     },
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 1,
+      "before": "KC_B",
+      "after": "KC_NO"
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setKeysBulk",
+     [
+      {
+       "layer": 0,
+       "row": 0,
+       "col": 0,
+       "keycode": 31744
+      },
+      {
+       "layer": 0,
+       "row": 0,
+       "col": 1,
+       "keycode": 0
+      }
+     ],
+     {}
+    ]
+   ]
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": []
+   },
+   "state": "basic",
+   "response": {
+    "error": "changes must be a list of 1 to 1024 {layer, row, col, keycode}"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "error": "changes must be a list of 1 to 1024 {layer, row, col, keycode}"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {},
+   "state": null,
+   "response": {
+    "error": "No keyboard's keymap is shown in Pipette. Select a keyboard from the device list in Pipette to show its keymap."
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     1
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "changes[0] must be {layer, row, col, keycode}"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 2,
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_Z"
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "changes[0].layer must be an integer from 0 to 1"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 0,
+      "row": 2,
+      "col": 0,
+      "keycode": "KC_Z"
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "changes[0].row must be an integer from 0 to 1"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 0,
+      "col": 0,
+      "keycode": "KC_Z"
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "changes[0].row is required"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_Z"
+     },
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_Y"
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "changes[1]: the same key is listed twice"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_NOPE"
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "changes[0].keycode: KC_NOPE is not a keycode Pipette knows"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_keys",
+   "args": {
+    "changes": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "keycode": 5
+     }
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "changes[0].keycode must be a QMK id such as KC_A"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layer_name",
+   "args": {
+    "layer": 1,
+    "name": "Nav"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "layer": 1,
+     "name": "Nav"
+    }
+   },
+   "request": {
+    "tool": "set_layer_name",
+    "sections": [
+     {
+      "title": "layerNames",
+      "changes": [
+       {
+        "label": "1",
+        "before": "",
+        "after": "Nav"
+       }
+      ]
+     }
+    ],
+    "backup": false
+   },
+   "writes": [
+    [
+     "setLayerName",
+     1,
+     "Nav"
+    ]
+   ]
+  },
+  {
+   "tool": "set_layer_name",
+   "args": {
+    "layer": 0,
+    "name": "Base"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layer_name",
+   "args": {
+    "layer": 2,
+    "name": "Nav"
+   },
+   "state": "basic",
+   "response": {
+    "error": "layer must be an integer from 0 to 1"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layer_name",
+   "args": {
+    "layer": 1,
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "state": "basic",
+   "response": {
+    "error": "name must be a string of at most 64 characters"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layer_name",
+   "args": {
+    "layer": 1
+   },
+   "state": "basic",
+   "response": {
+    "error": "name must be a string of at most 64 characters"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_finger_assignment",
+   "args": {
+    "assignments": {
+     "0,0": null,
+     "0,1": "right-thumb"
+    }
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "fingerAssignments": {
+      "0,1": "right-thumb"
+     }
+    }
+   },
+   "request": {
+    "tool": "set_finger_assignment",
+    "sections": [
+     {
+      "title": "fingers",
+      "changes": [
+       {
+        "label": "0,0",
+        "before": "left-ring",
+        "after": ""
+       },
+       {
+        "label": "0,1",
+        "before": "",
+        "after": "right-thumb"
+       }
+      ]
+     }
+    ],
+    "backup": false
+   },
+   "writes": [
+    [
+     "pipetteSettingsPatch",
+     "0x1234ABCD",
+     {
+      "analyze": {
+       "fingerAssignments": {
+        "0,1": "right-thumb"
+       }
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "tool": "set_finger_assignment",
+   "args": {
+    "assignments": {
+     "0,0": "left-ring"
+    }
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_finger_assignment",
+   "args": {
+    "assignments": {
+     "0,9": "left-ring"
+    }
+   },
+   "state": "basic",
+   "response": {
+    "error": "assignments: 0,9 is not the \"row,col\" of a key of this keyboard"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_finger_assignment",
+   "args": {
+    "assignments": {
+     "0,0": "toe"
+    }
+   },
+   "state": "basic",
+   "response": {
+    "error": "assignments[\"0,0\"] must be one of left-pinky, left-ring, left-middle, left-index, left-thumb, right-thumb, right-index, right-middle, right-ring, right-pinky or null"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_finger_assignment",
+   "args": {
+    "assignments": {}
+   },
+   "state": "basic",
+   "response": {
+    "error": "assignments must be an object of \"row,col\": finger or null"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_combo",
+   "args": {
+    "index": 1,
+    "keys": [
+     "KC_C",
+     "KC_D"
+    ],
+    "output": "MO(1)"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "index": 1,
+     "entry": {
+      "keys": [
+       "KC_C",
+       "KC_D"
+      ],
+      "output": "MO(1)"
+     }
+    }
+   },
+   "request": {
+    "tool": "set_combo",
+    "sections": [
+     {
+      "title": "combo",
+      "changes": [
+       {
+        "label": "1",
+        "before": "{\"keys\":[],\"output\":\"KC_NO\"}",
+        "after": "{\"keys\":[\"KC_C\",\"KC_D\"],\"output\":\"MO(1)\"}"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setComboEntry",
+     1,
+     {
+      "key1": 6,
+      "key2": 7,
+      "key3": 0,
+      "key4": 0,
+      "output": 21025
+     }
+    ]
+   ]
+  },
+  {
+   "tool": "set_combo",
+   "args": {
+    "index": 0,
+    "keys": [
+     "KC_A",
+     "KC_B"
+    ],
+    "output": "KC_ESCAPE"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_combo",
+   "args": {
+    "index": 1,
+    "keys": [
+     "KC_A",
+     "KC_NO"
+    ],
+    "output": "MO(1)"
+   },
+   "state": "basic",
+   "response": {
+    "error": "keys cannot hold KC_NO; list only the keys of the combo"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_combo",
+   "args": {
+    "index": 1,
+    "keys": [
+     "KC_A",
+     "KC_B",
+     "KC_C",
+     "KC_D",
+     "KC_E"
+    ],
+    "output": "MO(1)"
+   },
+   "state": "basic",
+   "response": {
+    "error": "keys must be a list of at most 4 QMK ids"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_combo",
+   "args": {
+    "index": 2,
+    "keys": [
+     "KC_C",
+     "KC_D"
+    ],
+    "output": "MO(1)"
+   },
+   "state": "basic",
+   "response": {
+    "error": "index must be an integer from 0 to 1"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_combo",
+   "args": {
+    "keys": [],
+    "output": "KC_A"
+   },
+   "state": "basic",
+   "response": {
+    "error": "index is required"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_tap_dance",
+   "args": {
+    "index": 1,
+    "on_tap": "KC_A",
+    "on_hold": "KC_LCTRL",
+    "on_double_tap": "KC_NO",
+    "on_tap_hold": "QK_BOOT",
+    "tapping_term": 250
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "index": 1,
+     "entry": {
+      "onTap": "KC_A",
+      "onHold": "KC_LCTRL",
+      "onDoubleTap": "KC_NO",
+      "onTapHold": "QK_BOOT",
+      "tappingTerm": 250
+     }
+    }
+   },
+   "request": {
+    "tool": "set_tap_dance",
+    "sections": [
+     {
+      "title": "tapDance",
+      "changes": [
+       {
+        "label": "1",
+        "before": "{\"onTap\":\"KC_NO\",\"onHold\":\"KC_NO\",\"onDoubleTap\":\"KC_NO\",\"onTapHold\":\"KC_NO\",\"tappingTerm\":0}",
+        "after": "{\"onTap\":\"KC_A\",\"onHold\":\"KC_LCTRL\",\"onDoubleTap\":\"KC_NO\",\"onTapHold\":\"QK_BOOT\",\"tappingTerm\":250}"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setTapDanceEntry",
+     1,
+     {
+      "onTap": 4,
+      "onHold": 224,
+      "onDoubleTap": 0,
+      "onTapHold": 31744,
+      "tappingTerm": 250
+     }
+    ]
+   ]
+  },
+  {
+   "tool": "set_tap_dance",
+   "args": {
+    "index": 1,
+    "on_tap": "KC_A",
+    "on_hold": "KC_LCTRL",
+    "on_double_tap": "KC_NO",
+    "on_tap_hold": "QK_BOOT",
+    "tapping_term": 10001
+   },
+   "state": "basic",
+   "response": {
+    "error": "tapping_term must be an integer from 0 to 10000"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_tap_dance",
+   "args": {
+    "index": 1,
+    "on_tap": "KC_A",
+    "on_double_tap": "KC_NO",
+    "on_tap_hold": "QK_BOOT",
+    "tapping_term": 250
+   },
+   "state": "basic",
+   "response": {
+    "error": "on_hold must be a QMK id such as KC_A"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_key_override",
+   "args": {
+    "index": 0,
+    "trigger_key": "KC_C",
+    "replacement_key": "KC_D",
+    "layers": 3,
+    "trigger_mods": 1,
+    "negative_mods": 0,
+    "suppressed_mods": 1,
+    "options": 7,
+    "enabled": false
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "index": 0,
+     "entry": {
+      "enabled": false,
+      "triggerKey": "KC_C",
+      "replacementKey": "KC_D",
+      "layers": 3,
+      "triggerMods": 1,
+      "negativeMods": 0,
+      "suppressedMods": 1,
+      "options": 7
+     }
+    }
+   },
+   "request": {
+    "tool": "set_key_override",
+    "sections": [
+     {
+      "title": "keyOverride",
+      "changes": [
+       {
+        "label": "0",
+        "before": "{\"enabled\":true,\"triggerKey\":\"KC_A\",\"replacementKey\":\"KC_B\",\"layers\":65535,\"triggerMods\":2,\"negativeMods\":0,\"suppressedMods\":2,\"options\":7}",
+        "after": "{\"enabled\":false,\"triggerKey\":\"KC_C\",\"replacementKey\":\"KC_D\",\"layers\":3,\"triggerMods\":1,\"negativeMods\":0,\"suppressedMods\":1,\"options\":7}"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setKeyOverrideEntry",
+     0,
+     {
+      "triggerKey": 6,
+      "replacementKey": 7,
+      "layers": 3,
+      "triggerMods": 1,
+      "negativeMods": 0,
+      "suppressedMods": 1,
+      "options": 7,
+      "enabled": false
+     }
+    ]
+   ]
+  },
+  {
+   "tool": "set_key_override",
+   "args": {
+    "index": 0,
+    "trigger_key": "KC_C",
+    "replacement_key": "KC_D",
+    "layers": 3,
+    "trigger_mods": 1,
+    "negative_mods": 0,
+    "suppressed_mods": 1,
+    "options": 64,
+    "enabled": false
+   },
+   "state": "basic",
+   "response": {
+    "error": "options must be an integer from 0 to 63"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_key_override",
+   "args": {
+    "index": 0,
+    "trigger_key": "KC_C",
+    "replacement_key": "KC_D",
+    "layers": 3,
+    "trigger_mods": 1,
+    "negative_mods": 0,
+    "suppressed_mods": 1,
+    "options": 7,
+    "enabled": "yes"
+   },
+   "state": "basic",
+   "response": {
+    "error": "enabled must be true or false"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_alt_repeat_key",
+   "args": {
+    "index": 0,
+    "last_key": "KC_C",
+    "alt_key": "KC_D",
+    "allowed_mods": 5,
+    "options": 3,
+    "enabled": true
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "index": 0,
+     "entry": {
+      "enabled": true,
+      "lastKey": "KC_C",
+      "altKey": "KC_D",
+      "allowedMods": 5,
+      "options": 3
+     }
+    }
+   },
+   "request": {
+    "tool": "set_alt_repeat_key",
+    "sections": [
+     {
+      "title": "altRepeatKey",
+      "changes": [
+       {
+        "label": "0",
+        "before": "{\"enabled\":false,\"lastKey\":\"KC_A\",\"altKey\":\"KC_B\",\"allowedMods\":0,\"options\":0}",
+        "after": "{\"enabled\":true,\"lastKey\":\"KC_C\",\"altKey\":\"KC_D\",\"allowedMods\":5,\"options\":3}"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setAltRepeatKeyEntry",
+     0,
+     {
+      "lastKey": 6,
+      "altKey": 7,
+      "allowedMods": 5,
+      "options": 3,
+      "enabled": true
+     }
+    ]
+   ]
+  },
+  {
+   "tool": "set_alt_repeat_key",
+   "args": {
+    "index": 0,
+    "last_key": "KC_C",
+    "alt_key": "KC_D",
+    "allowed_mods": 5,
+    "options": 8,
+    "enabled": true
+   },
+   "state": "basic",
+   "response": {
+    "error": "options must be an integer from 0 to 7"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0,
+    "actions": [
+     [
+      "text",
+      "ab"
+     ],
+     [
+      "tap",
+      "KC_A",
+      "KC_B"
+     ],
+     [
+      "down",
+      "KC_LSHIFT"
+     ],
+     [
+      "up",
+      "KC_LSHIFT"
+     ],
+     [
+      "delay",
+      100
+     ]
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "index": 0,
+     "actions": [
+      [
+       "text",
+       "ab"
+      ],
+      [
+       "tap",
+       "KC_A",
+       "KC_B"
+      ],
+      [
+       "down",
+       "KC_LSHIFT"
+      ],
+      [
+       "up",
+       "KC_LSHIFT"
+      ],
+      [
+       "delay",
+       100
+      ]
+     ]
+    }
+   },
+   "request": {
+    "tool": "set_macro",
+    "sections": [
+     {
+      "title": "macros",
+      "changes": [
+       {
+        "label": "0",
+        "before": "[[\"text\",\"Hi\"]]",
+        "after": "[[\"text\",\"ab\"],[\"tap\",\"KC_A\",\"KC_B\"],[\"down\",\"KC_LSHIFT\"],[\"up\",\"KC_LSHIFT\"],[\"delay\",100]]"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setMacroBuffer",
+     [
+      97,
+      98,
+      1,
+      1,
+      4,
+      1,
+      1,
+      5,
+      1,
+      2,
+      225,
+      1,
+      3,
+      225,
+      1,
+      4,
+      101,
+      1,
+      0,
+      1,
+      1,
+      4,
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 1,
+    "actions": [
+     [
+      "tap",
+      "KC_A"
+     ]
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 1,
+    "actions": []
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "index": 1,
+     "actions": []
+    }
+   },
+   "request": {
+    "tool": "set_macro",
+    "sections": [
+     {
+      "title": "macros",
+      "changes": [
+       {
+        "label": "1",
+        "before": "[[\"tap\",\"KC_A\"]]",
+        "after": "[]"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setMacroBuffer",
+     [
+      72,
+      105,
+      0,
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0,
+    "actions": [
+     [
+      "text",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ]
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "the macros would take 65 bytes; this keyboard has 40"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0,
+    "actions": [
+     [
+      "text",
+      "é"
+     ]
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "actions[0]: text must be one non-empty string of printable ASCII"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0,
+    "actions": [
+     [
+      "tap",
+      "KC_NO"
+     ]
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "actions[0]: KC_NO cannot be part of a macro"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0,
+    "actions": [
+     [
+      "tap"
+     ]
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "actions[0]: tap needs at least one keycode"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0,
+    "actions": [
+     [
+      "delay",
+      -1
+     ]
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "actions[0]: delay must be an integer from 0 to 64000 ms"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0,
+    "actions": [
+     [
+      "press",
+      "KC_A"
+     ]
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "actions[0]: press is not a macro action"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0,
+    "actions": [
+     "KC_A"
+    ]
+   },
+   "state": "basic",
+   "response": {
+    "error": "actions[0] must be [\"text\", \"...\"], [\"tap\"|\"down\"|\"up\", \"KC_...\", ...] or [\"delay\", ms]"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 2,
+    "actions": []
+   },
+   "state": "basic",
+   "response": {
+    "error": "index must be an integer from 0 to 1"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_macro",
+   "args": {
+    "index": 0
+   },
+   "state": "basic",
+   "response": {
+    "error": "actions must be a list of at most 256 actions"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 7,
+    "value": 180
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "setting": "Tap-Hold/Tapping Term",
+     "qsid": 7,
+     "value": 180
+    }
+   },
+   "request": {
+    "tool": "set_qmk_setting",
+    "sections": [
+     {
+      "title": "qmkSettings",
+      "changes": [
+       {
+        "label": "Tap-Hold/Tapping Term",
+        "before": "200",
+        "after": "180"
+       }
+      ]
+     }
+    ],
+    "backup": true,
+    "caution": "tappingTerm"
+   },
+   "writes": [
+    [
+     "qmkSettingsSet",
+     7,
+     [
+      180,
+      0
+     ]
+    ],
+    [
+     "updateQmkSettingsValue",
+     7,
+     [
+      180,
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 7,
+    "value": 200
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 21,
+    "bit": 0,
+    "value": true
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "setting": "Magic/Swap Caps Lock and Left Control",
+     "qsid": 21,
+     "value": true
+    }
+   },
+   "request": {
+    "tool": "set_qmk_setting",
+    "sections": [
+     {
+      "title": "qmkSettings",
+      "changes": [
+       {
+        "label": "Magic/Swap Caps Lock and Left Control",
+        "before": "false",
+        "after": "true"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "qmkSettingsSet",
+     21,
+     [
+      3,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "updateQmkSettingsValue",
+     21,
+     [
+      3,
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 21,
+    "value": true
+   },
+   "state": "basic",
+   "response": {
+    "error": "more than one setting matches: Magic/Swap Caps Lock and Left Control (qsid 21, bit 0); Magic/Treat Caps Lock as Control (qsid 21, bit 1); Magic/Swap Left Alt and GUI (qsid 21, bit 2); Magic/Swap Right Alt and GUI (qsid 21, bit 3); Magic/Disable the GUI keys (qsid 21, bit 4); Magic/Swap ` and Escape (qsid 21, bit 5); Magic/Swap \\ and Backspace (qsid 21, bit 6); Magic/Enable N-key rollover (qsid 21, bit 7); Magic/Swap Left Control and GUI (qsid 21, bit 8); Magic/Swap Right Control and GUI (qsid 21, bit 9)"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "name": "tapping term",
+    "value": 500
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "setting": "Tap-Hold/Tapping Term",
+     "qsid": 7,
+     "value": 500
+    }
+   },
+   "request": {
+    "tool": "set_qmk_setting",
+    "sections": [
+     {
+      "title": "qmkSettings",
+      "changes": [
+       {
+        "label": "Tap-Hold/Tapping Term",
+        "before": "200",
+        "after": "500"
+       }
+      ]
+     }
+    ],
+    "backup": true,
+    "caution": "tappingTerm"
+   },
+   "writes": [
+    [
+     "qmkSettingsSet",
+     7,
+     [
+      244,
+      1
+     ]
+    ],
+    [
+     "updateQmkSettingsValue",
+     7,
+     [
+      244,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 7,
+    "value": -1
+   },
+   "state": "basic",
+   "response": {
+    "error": "Tapping Term takes an integer from 0 to 10000"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 7,
+    "value": true
+   },
+   "state": "basic",
+   "response": {
+    "error": "Tapping Term takes an integer from 0 to 10000"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 21,
+    "bit": 1,
+    "value": 1
+   },
+   "state": "basic",
+   "response": {
+    "error": "Treat Caps Lock as Control takes true or false"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 2,
+    "value": 1
+   },
+   "state": "basic",
+   "response": {
+    "error": "this keyboard has no such QMK setting (see get_qmk_settings)"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "qsid": 7,
+    "name": "Tapping Term",
+    "value": 1
+   },
+   "state": "basic",
+   "response": {
+    "error": "give either qsid or name"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_qmk_setting",
+   "args": {
+    "value": 1
+   },
+   "state": "basic",
+   "response": {
+    "error": "give either qsid or name"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "backlight": {
+     "brightness": 10,
+     "breathing": true
+    }
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "lighting": {
+      "backlight.brightness": 10,
+      "backlight.breathing": 1
+     },
+     "previous": {
+      "backlight.brightness": 100,
+      "backlight.breathing": 0
+     }
+    }
+   },
+   "request": {
+    "tool": "set_lighting",
+    "sections": [
+     {
+      "title": "lighting",
+      "changes": [
+       {
+        "label": "backlight.brightness",
+        "before": "100",
+        "after": "10"
+       },
+       {
+        "label": "backlight.breathing",
+        "before": "0",
+        "after": "1"
+       }
+      ]
+     }
+    ],
+    "backup": false
+   },
+   "writes": [
+    [
+     "setBacklightBrightness",
+     10
+    ],
+    [
+     "setBacklightEffect",
+     1
+    ],
+    [
+     "saveLighting"
+    ]
+   ]
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "backlight": {
+     "brightness": 100
+    }
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "rgblight": {
+     "brightness": 1,
+     "effect": 15,
+     "effect_speed": 2,
+     "hue": 99
+    }
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "lighting": {
+      "rgblight.brightness": 1,
+      "rgblight.effect": 15,
+      "rgblight.effect_speed": 2,
+      "rgblight.hue": 99
+     },
+     "previous": {
+      "rgblight.brightness": 128,
+      "rgblight.effect": 6,
+      "rgblight.effect_speed": 1,
+      "rgblight.hue": 10
+     }
+    }
+   },
+   "request": {
+    "tool": "set_lighting",
+    "sections": [
+     {
+      "title": "lighting",
+      "changes": [
+       {
+        "label": "rgblight.brightness",
+        "before": "128",
+        "after": "1"
+       },
+       {
+        "label": "rgblight.effect",
+        "before": "6",
+        "after": "15"
+       },
+       {
+        "label": "rgblight.effect_speed",
+        "before": "1",
+        "after": "2"
+       },
+       {
+        "label": "rgblight.hue",
+        "before": "10",
+        "after": "99"
+       }
+      ]
+     }
+    ],
+    "backup": false
+   },
+   "writes": [
+    [
+     "setRgblightBrightness",
+     1
+    ],
+    [
+     "setRgblightEffect",
+     15
+    ],
+    [
+     "setRgblightEffectSpeed",
+     2
+    ],
+    [
+     "setRgblightColor",
+     99,
+     20
+    ],
+    [
+     "saveLighting"
+    ]
+   ]
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "rgblight": {
+     "saturation": 3
+    }
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "lighting": {
+      "rgblight.saturation": 3
+     },
+     "previous": {
+      "rgblight.saturation": 20
+     }
+    }
+   },
+   "request": {
+    "tool": "set_lighting",
+    "sections": [
+     {
+      "title": "lighting",
+      "changes": [
+       {
+        "label": "rgblight.saturation",
+        "before": "20",
+        "after": "3"
+       }
+      ]
+     }
+    ],
+    "backup": false
+   },
+   "writes": [
+    [
+     "setRgblightColor",
+     10,
+     3
+    ],
+    [
+     "saveLighting"
+    ]
+   ]
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "rgblight": {
+     "effect": 37
+    }
+   },
+   "state": "basic",
+   "response": {
+    "error": "rgblight.effect 37 is not an RGB light effect"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "rgblight": {
+     "brightness": 256
+    }
+   },
+   "state": "basic",
+   "response": {
+    "error": "rgblight.brightness must be an integer from 0 to 255"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "vialrgb": {
+     "mode": 2
+    }
+   },
+   "state": "basic",
+   "response": {
+    "error": "this keyboard has no VialRGB (see get_lighting)"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "backlight": 1
+   },
+   "state": "basic",
+   "response": {
+    "error": "backlight must be an object"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "error": "give at least one lighting value (see get_lighting)"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "vialrgb": {
+     "mode": 13,
+     "speed": 1,
+     "hue": 2,
+     "saturation": 3,
+     "brightness": 200
+    }
+   },
+   "state": "rgb",
+   "response": {
+    "result": {
+     "changed": true,
+     "lighting": {
+      "vialrgb.mode": 13,
+      "vialrgb.speed": 1,
+      "vialrgb.hue": 2,
+      "vialrgb.saturation": 3,
+      "vialrgb.brightness": 200
+     },
+     "previous": {
+      "vialrgb.mode": 2,
+      "vialrgb.speed": 30,
+      "vialrgb.hue": 40,
+      "vialrgb.saturation": 50,
+      "vialrgb.brightness": 60
+     }
+    }
+   },
+   "request": {
+    "tool": "set_lighting",
+    "sections": [
+     {
+      "title": "lighting",
+      "changes": [
+       {
+        "label": "vialrgb.mode",
+        "before": "2",
+        "after": "13"
+       },
+       {
+        "label": "vialrgb.speed",
+        "before": "30",
+        "after": "1"
+       },
+       {
+        "label": "vialrgb.hue",
+        "before": "40",
+        "after": "2"
+       },
+       {
+        "label": "vialrgb.saturation",
+        "before": "50",
+        "after": "3"
+       },
+       {
+        "label": "vialrgb.brightness",
+        "before": "60",
+        "after": "200"
+       }
+      ]
+     }
+    ],
+    "backup": false
+   },
+   "writes": [
+    [
+     "setVialRGB",
+     13,
+     1,
+     2,
+     3,
+     200
+    ],
+    [
+     "saveLighting"
+    ]
+   ]
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "vialrgb": {
+     "speed": 31
+    }
+   },
+   "state": "rgb",
+   "response": {
+    "result": {
+     "changed": true,
+     "lighting": {
+      "vialrgb.speed": 31
+     },
+     "previous": {
+      "vialrgb.speed": 30
+     }
+    }
+   },
+   "request": {
+    "tool": "set_lighting",
+    "sections": [
+     {
+      "title": "lighting",
+      "changes": [
+       {
+        "label": "vialrgb.speed",
+        "before": "30",
+        "after": "31"
+       }
+      ]
+     }
+    ],
+    "backup": false
+   },
+   "writes": [
+    [
+     "setVialRGB",
+     2,
+     31,
+     40,
+     50,
+     60
+    ],
+    [
+     "saveLighting"
+    ]
+   ]
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "vialrgb": {
+     "mode": 1
+    }
+   },
+   "state": "rgb",
+   "response": {
+    "error": "vialrgb.mode 1 is not one of this keyboard's modes (see get_lighting)"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "vialrgb": {
+     "brightness": 201
+    }
+   },
+   "state": "rgb",
+   "response": {
+    "error": "vialrgb.brightness must be an integer from 0 to 200"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_lighting",
+   "args": {
+    "rgblight": {
+     "hue": 1
+    }
+   },
+   "state": "rgb",
+   "response": {
+    "error": "this keyboard has no RGB light (see get_lighting)"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_encoder",
+   "args": {
+    "layer": 0,
+    "index": 0,
+    "direction": "cw",
+    "keycode": "KC_A"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "layer": 0,
+     "index": 0,
+     "direction": "cw",
+     "keycode": "KC_A"
+    }
+   },
+   "request": {
+    "tool": "set_encoder",
+    "sections": [
+     {
+      "title": "encoders",
+      "changes": [
+       {
+        "label": "0,0,cw",
+        "before": "KC__VOLUP",
+        "after": "KC_A"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setEncoder",
+     0,
+     0,
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "tool": "set_encoder",
+   "args": {
+    "layer": 1,
+    "index": 0,
+    "direction": "ccw",
+    "keycode": "KC_B"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_encoder",
+   "args": {
+    "layer": 0,
+    "index": 1,
+    "direction": "cw",
+    "keycode": "KC_A"
+   },
+   "state": "basic",
+   "response": {
+    "error": "index must be an integer from 0 to 0"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_encoder",
+   "args": {
+    "layer": 0,
+    "index": 0,
+    "direction": "up",
+    "keycode": "KC_A"
+   },
+   "state": "basic",
+   "response": {
+    "error": "direction must be cw or ccw"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_encoder",
+   "args": {
+    "layer": 0,
+    "index": 0,
+    "direction": "cw",
+    "keycode": "KC_A"
+   },
+   "state": "rgb",
+   "response": {
+    "error": "this keyboard has no encoders"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layout_options",
+   "args": {
+    "option": 0,
+    "value": true
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "option": "Split Space",
+     "value": "true",
+     "layoutOptions": 4
+    }
+   },
+   "request": {
+    "tool": "set_layout_options",
+    "sections": [
+     {
+      "title": "layoutOptions",
+      "changes": [
+       {
+        "label": "Split Space",
+        "before": "false",
+        "after": "true"
+       }
+      ]
+     },
+     {
+      "title": "layoutKeys",
+      "changes": [
+       {
+        "label": "1,0",
+        "before": "MO(1)",
+        "after": ""
+       },
+       {
+        "label": "1,1",
+        "before": "",
+        "after": "TD(0)"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setLayoutOptions",
+     4
+    ]
+   ]
+  },
+  {
+   "tool": "set_layout_options",
+   "args": {
+    "option": "bottom row",
+    "value": 2
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "option": "Bottom Row",
+     "value": "WKL",
+     "layoutOptions": 2
+    }
+   },
+   "request": {
+    "tool": "set_layout_options",
+    "sections": [
+     {
+      "title": "layoutOptions",
+      "changes": [
+       {
+        "label": "Bottom Row",
+        "before": "ANSI",
+        "after": "WKL"
+       }
+      ]
+     },
+     {
+      "title": "layoutKeys",
+      "changes": [
+       {
+        "label": "1,2",
+        "before": "M0",
+        "after": ""
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "setLayoutOptions",
+     2
+    ]
+   ]
+  },
+  {
+   "tool": "set_layout_options",
+   "args": {
+    "option": "Split Space",
+    "value": false
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layout_options",
+   "args": {
+    "option": 1,
+    "value": 3
+   },
+   "state": "basic",
+   "response": {
+    "error": "Bottom Row takes a choice index from 0 to 2"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layout_options",
+   "args": {
+    "option": 0,
+    "value": 1
+   },
+   "state": "basic",
+   "response": {
+    "error": "Split Space takes true or false"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layout_options",
+   "args": {
+    "option": 2,
+    "value": 0
+   },
+   "state": "basic",
+   "response": {
+    "error": "option must be the index or the name of one of the layout options (see get_layout_options)"
+   },
+   "writes": []
+  },
+  {
+   "tool": "set_layout_options",
+   "args": {
+    "option": 0,
+    "value": true
+   },
+   "state": "rgb",
+   "response": {
+    "error": "this keyboard has no layout options"
+   },
+   "writes": []
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {
+    "id": "same"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": false
+    }
+   },
+   "writes": []
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {
+    "id": "changed"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "id": "changed",
+     "source": "snapshot",
+     "keys": 2,
+     "sections": [
+      "layerNames",
+      "encoders",
+      "combo",
+      "macros",
+      "qmkSettings",
+      "layoutOptions"
+     ]
+    }
+   },
+   "request": {
+    "tool": "restore_snapshot",
+    "keys": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "before": "KC_A",
+      "after": "KC_D"
+     },
+     {
+      "layer": 1,
+      "row": 0,
+      "col": 0,
+      "before": "KC_1",
+      "after": "KC_2"
+     }
+    ],
+    "sections": [
+     {
+      "title": "layerNames",
+      "changes": [
+       {
+        "label": "0",
+        "before": "Base",
+        "after": "Main"
+       },
+       {
+        "label": "1",
+        "before": "",
+        "after": "Fn"
+       }
+      ]
+     },
+     {
+      "title": "encoders",
+      "changes": [
+       {
+        "label": "0,0,0",
+        "before": "KC__VOLUP",
+        "after": "KC_A"
+       }
+      ]
+     },
+     {
+      "title": "combo",
+      "changes": [
+       {
+        "label": "1",
+        "before": "{\"key1\":0,\"key2\":0,\"key3\":0,\"key4\":0,\"output\":0}",
+        "after": "{\"key1\":6,\"key2\":7,\"key3\":0,\"key4\":0,\"output\":41}"
+       }
+      ]
+     },
+     {
+      "title": "macros",
+      "changes": [
+       {
+        "label": "0",
+        "before": "[[\"text\",\"Hi\"]]",
+        "after": "[[\"text\",\"H\"]]"
+       },
+       {
+        "label": "1",
+        "before": "[[\"tap\",\"KC_A\"]]",
+        "after": "[[\"tap\",\"KC_B\"]]"
+       }
+      ]
+     },
+     {
+      "title": "qmkSettings",
+      "changes": [
+       {
+        "label": "1",
+        "before": "0",
+        "after": "1"
+       },
+       {
+        "label": "7",
+        "before": "200,0",
+        "after": "180,0"
+       }
+      ]
+     },
+     {
+      "title": "layoutOptions",
+      "changes": [
+       {
+        "label": "",
+        "before": "0",
+        "after": "1"
+       }
+      ]
+     }
+    ],
+    "backup": true
+   },
+   "writes": [
+    [
+     "applyVilFile",
+     {
+      "version": 2,
+      "uid": "0x1234ABCD",
+      "keymap": {
+       "0,0,0": 7,
+       "0,0,1": 5,
+       "0,0,2": 16684,
+       "0,1,0": 21025,
+       "0,1,1": 22272,
+       "0,1,2": 30464,
+       "1,0,0": 31,
+       "1,0,1": 1,
+       "1,0,2": 0,
+       "1,1,0": 1,
+       "1,1,1": 1,
+       "1,1,2": 1,
+       "0,5,5": 7
+      },
+      "encoderLayout": {
+       "0,0,0": 4,
+       "0,0,1": 129,
+       "1,0,0": 4,
+       "1,0,1": 5
+      },
+      "macros": [
+       72,
+       0,
+       1,
+       1,
+       5,
+       0
+      ],
+      "layoutOptions": 1,
+      "tapDance": [
+       {
+        "onTap": 4,
+        "onHold": 224,
+        "onDoubleTap": 5,
+        "onTapHold": 0,
+        "tappingTerm": 200
+       },
+       {
+        "onTap": 0,
+        "onHold": 0,
+        "onDoubleTap": 0,
+        "onTapHold": 0,
+        "tappingTerm": 0
+       },
+       {
+        "onTap": 4,
+        "onHold": 0,
+        "onDoubleTap": 0,
+        "onTapHold": 0,
+        "tappingTerm": 100
+       }
+      ],
+      "combo": [
+       {
+        "key1": 4,
+        "key2": 5,
+        "key3": 0,
+        "key4": 0,
+        "output": 41
+       },
+       {
+        "key1": 6,
+        "key2": 7,
+        "key3": 0,
+        "key4": 0,
+        "output": 41
+       }
+      ],
+      "keyOverride": [
+       {
+        "triggerKey": 4,
+        "replacementKey": 5,
+        "layers": 65535,
+        "triggerMods": 2,
+        "negativeMods": 0,
+        "suppressedMods": 2,
+        "options": 7,
+        "enabled": true
+       }
+      ],
+      "altRepeatKey": [
+       {
+        "lastKey": 4,
+        "altKey": 5,
+        "allowedMods": 0,
+        "options": 0,
+        "enabled": false
+       }
+      ],
+      "qmkSettings": {
+       "1": [
+        1
+       ],
+       "7": [
+        180
+       ],
+       "99": [
+        1
+       ]
+      },
+      "macroJson": [
+       [
+        [
+         "text",
+         "H"
+        ]
+       ],
+       [
+        [
+         "tap",
+         "KC_B"
+        ]
+       ]
+      ],
+      "layerNames": [
+       "Main",
+       "Fn",
+       "Extra"
+      ],
+      "viaProtocol": 9,
+      "vialProtocol": 6,
+      "featureFlags": 0,
+      "definition": {
+       "name": "Golden Board",
+       "matrix": {
+        "rows": 2,
+        "cols": 3
+       },
+       "lighting": "qmk_backlight_rgblight",
+       "layouts": {
+        "labels": [
+         "Split Space",
+         [
+          "Bottom Row",
+          "ANSI",
+          "ISO",
+          "WKL"
+         ]
+        ],
+        "keymap": [
+         [
+          "0,0",
+          "0,1",
+          "0,2",
+          "0,0\n\n\n\n\n\n\n\n\ne",
+          "0,1\n\n\n\n\n\n\n\n\ne"
+         ],
+         [
+          "1,0\n\n\n0,0",
+          "1,1\n\n\n0,1",
+          "1,2\n\n\n1,0",
+          "1,2\n\n\n1,1"
+         ]
+        ]
+       }
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {
+    "id": "otherProtocol"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "id": "otherProtocol",
+     "source": "snapshot",
+     "keys": 2,
+     "sections": []
+    }
+   },
+   "request": {
+    "tool": "restore_snapshot",
+    "keys": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "before": "KC_A",
+      "after": "KC_D"
+     },
+     {
+      "layer": 0,
+      "row": 1,
+      "col": 2,
+      "before": "M0",
+      "after": "RMEH_T(KC_NO)"
+     }
+    ],
+    "sections": [],
+    "backup": true
+   },
+   "writes": [
+    [
+     "applyVilFile",
+     {
+      "version": 2,
+      "uid": "0x1234ABCD",
+      "keymap": {
+       "0,0,0": 7,
+       "0,0,1": 5,
+       "0,0,2": 16684,
+       "0,1,0": 21025,
+       "0,1,1": 22272,
+       "0,1,2": 14080,
+       "1,0,0": 30,
+       "1,0,1": 1,
+       "1,0,2": 0,
+       "1,1,0": 1,
+       "1,1,1": 1,
+       "1,1,2": 1
+      },
+      "encoderLayout": {
+       "0,0,0": 128,
+       "0,0,1": 129,
+       "1,0,0": 4,
+       "1,0,1": 5
+      },
+      "macros": [
+       72,
+       105,
+       0,
+       1,
+       1,
+       4,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "layoutOptions": 0,
+      "tapDance": [
+       {
+        "onTap": 4,
+        "onHold": 224,
+        "onDoubleTap": 5,
+        "onTapHold": 0,
+        "tappingTerm": 200
+       },
+       {
+        "onTap": 0,
+        "onHold": 0,
+        "onDoubleTap": 0,
+        "onTapHold": 0,
+        "tappingTerm": 0
+       }
+      ],
+      "combo": [
+       {
+        "key1": 4,
+        "key2": 5,
+        "key3": 0,
+        "key4": 0,
+        "output": 41
+       },
+       {
+        "key1": 0,
+        "key2": 0,
+        "key3": 0,
+        "key4": 0,
+        "output": 0
+       }
+      ],
+      "keyOverride": [
+       {
+        "triggerKey": 4,
+        "replacementKey": 5,
+        "layers": 65535,
+        "triggerMods": 2,
+        "negativeMods": 0,
+        "suppressedMods": 2,
+        "options": 7,
+        "enabled": true
+       }
+      ],
+      "altRepeatKey": [
+       {
+        "lastKey": 4,
+        "altKey": 5,
+        "allowedMods": 0,
+        "options": 0,
+        "enabled": false
+       }
+      ],
+      "qmkSettings": {
+       "1": [
+        0
+       ],
+       "7": [
+        200,
+        0
+       ],
+       "21": [
+        2,
+        0,
+        0,
+        0
+       ]
+      },
+      "macroJson": [
+       [
+        [
+         "text",
+         "Hi"
+        ]
+       ],
+       [
+        [
+         "tap",
+         "KC_A"
+        ]
+       ]
+      ],
+      "layerNames": [
+       "Base",
+       ""
+      ],
+      "viaProtocol": 9,
+      "vialProtocol": 6,
+      "featureFlags": 0,
+      "definition": {
+       "name": "Golden Board",
+       "matrix": {
+        "rows": 2,
+        "cols": 3
+       },
+       "lighting": "qmk_backlight_rgblight",
+       "layouts": {
+        "labels": [
+         "Split Space",
+         [
+          "Bottom Row",
+          "ANSI",
+          "ISO",
+          "WKL"
+         ]
+        ],
+        "keymap": [
+         [
+          "0,0",
+          "0,1",
+          "0,2",
+          "0,0\n\n\n\n\n\n\n\n\ne",
+          "0,1\n\n\n\n\n\n\n\n\ne"
+         ],
+         [
+          "1,0\n\n\n0,0",
+          "1,1\n\n\n0,1",
+          "1,2\n\n\n1,0",
+          "1,2\n\n\n1,1"
+         ]
+        ]
+       }
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {
+    "id": "older"
+   },
+   "state": "basic",
+   "response": {
+    "result": {
+     "changed": true,
+     "id": "older",
+     "source": "snapshot",
+     "keys": 1,
+     "sections": []
+    }
+   },
+   "request": {
+    "tool": "restore_snapshot",
+    "keys": [
+     {
+      "layer": 0,
+      "row": 0,
+      "col": 0,
+      "before": "KC_A",
+      "after": "KC_D"
+     }
+    ],
+    "sections": [],
+    "backup": true
+   },
+   "writes": [
+    [
+     "applyVilFile",
+     {
+      "uid": "0x1234ABCD",
+      "keymap": {
+       "0,0,0": 7,
+       "0,0,1": 5,
+       "0,0,2": 16684,
+       "0,1,0": 21025,
+       "0,1,1": 22272,
+       "0,1,2": 30464,
+       "1,0,0": 30,
+       "1,0,1": 1,
+       "1,0,2": 0,
+       "1,1,0": 1,
+       "1,1,1": 1,
+       "1,1,2": 1
+      },
+      "encoderLayout": {
+       "0,0,0": 128,
+       "0,0,1": 129,
+       "1,0,0": 4,
+       "1,0,1": 5
+      },
+      "macros": [
+       72,
+       105,
+       0,
+       1,
+       1,
+       4,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "layoutOptions": 0,
+      "tapDance": [
+       {
+        "onTap": 4,
+        "onHold": 224,
+        "onDoubleTap": 5,
+        "onTapHold": 0,
+        "tappingTerm": 200
+       },
+       {
+        "onTap": 0,
+        "onHold": 0,
+        "onDoubleTap": 0,
+        "onTapHold": 0,
+        "tappingTerm": 0
+       }
+      ],
+      "combo": [
+       {
+        "key1": 4,
+        "key2": 5,
+        "key3": 0,
+        "key4": 0,
+        "output": 41
+       },
+       {
+        "key1": 0,
+        "key2": 0,
+        "key3": 0,
+        "key4": 0,
+        "output": 0
+       }
+      ],
+      "keyOverride": [
+       {
+        "triggerKey": 4,
+        "replacementKey": 5,
+        "layers": 65535,
+        "triggerMods": 2,
+        "negativeMods": 0,
+        "suppressedMods": 2,
+        "options": 7,
+        "enabled": true
+       }
+      ],
+      "altRepeatKey": [
+       {
+        "lastKey": 4,
+        "altKey": 5,
+        "allowedMods": 0,
+        "options": 0,
+        "enabled": false
+       }
+      ],
+      "qmkSettings": {
+       "1": [
+        0
+       ],
+       "7": [
+        200,
+        0
+       ],
+       "21": [
+        2,
+        0,
+        0,
+        0
+       ]
+      },
+      "macroJson": [
+       [
+        [
+         "text",
+         "Hi"
+        ]
+       ],
+       [
+        [
+         "tap",
+         "KC_A"
+        ]
+       ]
+      ],
+      "layerNames": [
+       "Base",
+       ""
+      ],
+      "viaProtocol": 9,
+      "vialProtocol": 6,
+      "featureFlags": 0,
+      "version": 2,
+      "definition": {
+       "name": "Golden Board",
+       "matrix": {
+        "rows": 2,
+        "cols": 3
+       },
+       "lighting": "qmk_backlight_rgblight",
+       "layouts": {
+        "labels": [
+         "Split Space",
+         [
+          "Bottom Row",
+          "ANSI",
+          "ISO",
+          "WKL"
+         ]
+        ],
+        "keymap": [
+         [
+          "0,0",
+          "0,1",
+          "0,2",
+          "0,0\n\n\n\n\n\n\n\n\ne",
+          "0,1\n\n\n\n\n\n\n\n\ne"
+         ],
+         [
+          "1,0\n\n\n0,0",
+          "1,1\n\n\n0,1",
+          "1,2\n\n\n1,0",
+          "1,2\n\n\n1,1"
+         ]
+        ]
+       }
+      }
+     }
+    ]
+   ]
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {
+    "id": "tooLong"
+   },
+   "state": "basic",
+   "response": {
+    "error": "the macros of the snapshot do not fit in the 40 bytes this keyboard has for them; nothing was written"
+   },
+   "writes": []
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {
+    "id": "noKeymap"
+   },
+   "state": "basic",
+   "response": {
+    "error": "snapshot noKeymap is not a keyboard file Pipette can restore"
+   },
+   "writes": []
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {
+    "id": "missing"
+   },
+   "state": "basic",
+   "response": {
+    "error": "Entry not found"
+   },
+   "writes": []
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {
+    "id": "same",
+    "source": "cloud"
+   },
+   "state": "basic",
+   "response": {
+    "error": "source must be snapshot or backup"
+   },
+   "writes": []
+  },
+  {
+   "tool": "restore_snapshot",
+   "args": {},
+   "state": "basic",
+   "response": {
+    "error": "id is required (see list_snapshots or list_backups)"
+   },
+   "writes": []
+  }
+ ]
+}

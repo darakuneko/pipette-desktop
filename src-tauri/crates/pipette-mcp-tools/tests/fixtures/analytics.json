@@ -1,0 +1,2995 @@
+{
+ "now": 1781524800000,
+ "data": {
+  "uid": "0x1234ABCD",
+  "rows": "{\"id\":\"own\",\"kind\":\"scope\",\"updated_at\":1,\"payload\":{\"id\":\"own\",\"machineHash\":\"OWN\",\"osPlatform\":\"linux\",\"osRelease\":\"6.8.0\",\"osArch\":\"x64\",\"keyboardUid\":\"0x1234ABCD\",\"keyboardVendorId\":1,\"keyboardProductId\":2,\"keyboardProductName\":\"Golden Board\"}}\n{\"id\":\"other\",\"kind\":\"scope\",\"updated_at\":1,\"payload\":{\"id\":\"other\",\"machineHash\":\"other-machine\",\"osPlatform\":\"linux\",\"osRelease\":\"6.8.0\",\"osArch\":\"x64\",\"keyboardUid\":\"0x1234ABCD\",\"keyboardVendorId\":1,\"keyboardProductId\":2,\"keyboardProductName\":\"Golden Board\"}}\n{\"id\":\"s1\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781524200000,\"keystrokes\":100,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s2\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781524140000,\"keystrokes\":101,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s3\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781524080000,\"keystrokes\":102,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s4\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781437800000,\"keystrokes\":110,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s5\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781437740000,\"keystrokes\":111,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s6\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781437680000,\"keystrokes\":112,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s7\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781351400000,\"keystrokes\":120,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s8\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781351340000,\"keystrokes\":121,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s9\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781351280000,\"keystrokes\":122,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s10\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781265000000,\"keystrokes\":130,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s11\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781264940000,\"keystrokes\":131,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s12\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781264880000,\"keystrokes\":132,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s13\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1780833000000,\"keystrokes\":180,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s14\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1780832940000,\"keystrokes\":181,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s15\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1780832880000,\"keystrokes\":182,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s16\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1780746600000,\"keystrokes\":190,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s17\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1780746540000,\"keystrokes\":191,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s18\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1780746480000,\"keystrokes\":192,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s19\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1778068200000,\"keystrokes\":500,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s20\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1778068140000,\"keystrokes\":501,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"s21\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1778068080000,\"keystrokes\":502,\"activeMs\":30000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"o1\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"other\",\"minuteTs\":1781434200000,\"keystrokes\":50,\"activeMs\":40000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h22\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781172000000,\"keystrokes\":340,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h23\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781171940000,\"keystrokes\":340,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h24\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781171880000,\"keystrokes\":340,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h25\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781171820000,\"keystrokes\":340,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h26\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781171760000,\"keystrokes\":340,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h27\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781171700000,\"keystrokes\":340,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h28\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781168400000,\"keystrokes\":310,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h29\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781168340000,\"keystrokes\":310,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h30\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781168280000,\"keystrokes\":310,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h31\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781168220000,\"keystrokes\":310,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h32\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781168160000,\"keystrokes\":310,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h33\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781168100000,\"keystrokes\":310,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h34\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781164800000,\"keystrokes\":280,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h35\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781164740000,\"keystrokes\":280,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h36\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781164680000,\"keystrokes\":280,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h37\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781164620000,\"keystrokes\":280,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h38\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781164560000,\"keystrokes\":280,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h39\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781164500000,\"keystrokes\":280,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h40\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781161200000,\"keystrokes\":250,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h41\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781161140000,\"keystrokes\":250,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h42\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781161080000,\"keystrokes\":250,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h43\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781161020000,\"keystrokes\":250,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h44\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781160960000,\"keystrokes\":250,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h45\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781160900000,\"keystrokes\":250,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h46\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781157600000,\"keystrokes\":220,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h47\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781157540000,\"keystrokes\":220,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h48\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781157480000,\"keystrokes\":220,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h49\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781157420000,\"keystrokes\":220,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h50\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781157360000,\"keystrokes\":220,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h51\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781157300000,\"keystrokes\":220,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h52\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781154000000,\"keystrokes\":190,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h53\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781153940000,\"keystrokes\":190,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h54\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781153880000,\"keystrokes\":190,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h55\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781153820000,\"keystrokes\":190,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h56\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781153760000,\"keystrokes\":190,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"h57\",\"kind\":\"minute-stats\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781153700000,\"keystrokes\":190,\"activeMs\":60000,\"intervalAvgMs\":150,\"intervalMinMs\":50,\"intervalP25Ms\":90,\"intervalP50Ms\":140,\"intervalP75Ms\":200,\"intervalMaxMs\":900,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"c1\",\"kind\":\"matrix-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781524200000,\"row\":0,\"col\":0,\"layer\":0,\"keycode\":4,\"count\":120,\"tapCount\":0,\"holdCount\":0,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"c2\",\"kind\":\"matrix-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781524200000,\"row\":0,\"col\":1,\"layer\":0,\"keycode\":5,\"count\":80,\"tapCount\":0,\"holdCount\":0,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"c3\",\"kind\":\"matrix-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781437800000,\"row\":0,\"col\":2,\"layer\":0,\"keycode\":16684,\"count\":300,\"tapCount\":250,\"holdCount\":50,\"dh\":[40,100,80,20,5,3,2,0],\"ds\":1000,\"dq\":100000,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"c4\",\"kind\":\"matrix-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781437800000,\"row\":1,\"col\":0,\"layer\":0,\"keycode\":21025,\"count\":40,\"tapCount\":0,\"holdCount\":40,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"c5\",\"kind\":\"matrix-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781351400000,\"row\":0,\"col\":0,\"layer\":1,\"keycode\":30,\"count\":30,\"tapCount\":0,\"holdCount\":0,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"c6\",\"kind\":\"matrix-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"other\",\"minuteTs\":1781437800000,\"row\":0,\"col\":0,\"layer\":0,\"keycode\":4,\"count\":7,\"tapCount\":0,\"holdCount\":0,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"c7\",\"kind\":\"matrix-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781265000000,\"row\":1,\"col\":2,\"layer\":0,\"keycode\":30464,\"count\":2,\"tapCount\":0,\"holdCount\":0,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"c8\",\"kind\":\"matrix-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781351400000,\"row\":1,\"col\":1,\"layer\":0,\"keycode\":42,\"count\":25,\"tapCount\":0,\"holdCount\":0,\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"g1\",\"kind\":\"bigram-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"own\",\"minuteTs\":1781524200000,\"bigrams\":{\"4_5\":{\"c\":600,\"h\":[0,600,0,0,0,0,0,0],\"s\":90000,\"sq\":13500000,\"oc\":1,\"on\":4},\"4_4\":{\"c\":300,\"h\":[0,300,0,0,0,0,0,0],\"s\":63000,\"sq\":13230000,\"oc\":1,\"on\":4},\"5_16684\":{\"c\":250,\"h\":[0,250,0,0,0,0,0,0],\"s\":23750,\"sq\":2256250,\"oc\":1,\"on\":4},\"16684_4\":{\"c\":10,\"h\":[0,10,0,0,0,0,0,0],\"s\":4000,\"sq\":1600000,\"oc\":1,\"on\":4}},\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"g2\",\"kind\":\"bigram-minute\",\"updated_at\":1,\"payload\":{\"scopeId\":\"other\",\"minuteTs\":1781434200000,\"bigrams\":{\"4_5\":{\"c\":30,\"h\":[0,30,0,0,0,0,0,0],\"s\":3600,\"sq\":432000,\"oc\":1,\"on\":4}},\"appName\":\"secret-app\",\"typingTest\":null,\"runId\":\"secret-run\"}}\n{\"id\":\"x1\",\"kind\":\"session\",\"updated_at\":1,\"payload\":{\"id\":\"x1\",\"scopeId\":\"own\",\"startMs\":1781521200000,\"endMs\":1781521800000}}\n{\"id\":\"x2\",\"kind\":\"session\",\"updated_at\":1,\"payload\":{\"id\":\"x2\",\"scopeId\":\"own\",\"startMs\":1781334000000,\"endMs\":1781336700000}}\n{\"id\":\"x3\",\"kind\":\"session\",\"updated_at\":1,\"payload\":{\"id\":\"x3\",\"scopeId\":\"own\",\"startMs\":1778067000000,\"endMs\":1778067120000}}\n",
+  "keymapSnapshot": {
+   "uid": "0x1234ABCD",
+   "productName": "Golden Board",
+   "savedAt": 1772884800000,
+   "layers": 2,
+   "matrix": {
+    "rows": 2,
+    "cols": 3
+   },
+   "keymap": [
+    [
+     [
+      "KC_A",
+      "KC_B",
+      "LT1(KC_SPACE)"
+     ],
+     [
+      "MO(1)",
+      "KC_C",
+      "M0"
+     ]
+    ],
+    [
+     [
+      "KC_1",
+      "KC_TRNS",
+      "KC_NO"
+     ],
+     [
+      "KC_TRNS",
+      "KC_TRNS",
+      "KC_TRNS"
+     ]
+    ]
+   ],
+   "layout": {
+    "keys": [
+     {
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "0,0",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 0,
+      "col": 0,
+      "encoderIdx": -1,
+      "encoderDir": -1,
+      "layoutIndex": -1,
+      "layoutOption": -1,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     },
+     {
+      "x": 1,
+      "y": 0,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "0,1",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 0,
+      "col": 1,
+      "encoderIdx": -1,
+      "encoderDir": -1,
+      "layoutIndex": -1,
+      "layoutOption": -1,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     },
+     {
+      "x": 2,
+      "y": 0,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "0,2",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 0,
+      "col": 2,
+      "encoderIdx": -1,
+      "encoderDir": -1,
+      "layoutIndex": -1,
+      "layoutOption": -1,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     },
+     {
+      "x": 3,
+      "y": 0,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "0,0",
+       null,
+       null,
+       null,
+       "e",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 0,
+      "col": 0,
+      "encoderIdx": 0,
+      "encoderDir": 0,
+      "layoutIndex": -1,
+      "layoutOption": -1,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     },
+     {
+      "x": 4,
+      "y": 0,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "0,1",
+       null,
+       null,
+       null,
+       "e",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 0,
+      "col": 0,
+      "encoderIdx": 0,
+      "encoderDir": 1,
+      "layoutIndex": -1,
+      "layoutOption": -1,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     },
+     {
+      "x": 0,
+      "y": 1,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "1,0",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       "0,0",
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 1,
+      "col": 0,
+      "encoderIdx": -1,
+      "encoderDir": -1,
+      "layoutIndex": 0,
+      "layoutOption": 0,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     },
+     {
+      "x": 1,
+      "y": 1,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "1,1",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       "0,1",
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 1,
+      "col": 1,
+      "encoderIdx": -1,
+      "encoderDir": -1,
+      "layoutIndex": 0,
+      "layoutOption": 1,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     },
+     {
+      "x": 2,
+      "y": 1,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "1,2",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       "1,0",
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 1,
+      "col": 2,
+      "encoderIdx": -1,
+      "encoderDir": -1,
+      "layoutIndex": 1,
+      "layoutOption": 0,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     },
+     {
+      "x": 3,
+      "y": 1,
+      "width": 1,
+      "height": 1,
+      "x2": 0,
+      "y2": 0,
+      "width2": 1,
+      "height2": 1,
+      "rotation": 0,
+      "rotationX": 0,
+      "rotationY": 0,
+      "color": "#cccccc",
+      "labels": [
+       "1,2",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       "1,1",
+       null,
+       null,
+       null
+      ],
+      "textColor": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "textSize": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "row": 1,
+      "col": 2,
+      "encoderIdx": -1,
+      "encoderDir": -1,
+      "layoutIndex": 1,
+      "layoutOption": 1,
+      "decal": false,
+      "nub": false,
+      "stepped": false,
+      "ghost": false
+     }
+    ]
+   },
+   "vialProtocol": 6
+  },
+  "settings": {
+   "layerNames": [
+    "Base",
+    ""
+   ],
+   "analyze": {
+    "fingerAssignments": {
+     "0,0": "left-ring"
+    },
+    "goalDays": 2,
+    "goalKeystrokes": 100
+   }
+  }
+ },
+ "cases": [
+  {
+   "tool": "list_keyboards",
+   "args": {},
+   "response": {
+    "result": {
+     "keyboards": [
+      {
+       "uid": "0x1234ABCD",
+       "name": "Golden Board"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "keystrokes": 12098,
+     "activeMinutes": 45.7,
+     "activeDays": 7,
+     "wpm": 53,
+     "backspacePercent": 0.21,
+     "sessions": {
+      "count": 2,
+      "totalMinutes": 55,
+      "averageMinutes": 27.5
+     },
+     "peaks": {
+      "peakWpm": 76.8,
+      "peakKeystrokesPerMinute": 340,
+      "peakKeystrokesPerDay": {
+       "keystrokes": 9540,
+       "date": "2026-06-11"
+      },
+      "longestSessionMinutes": 45
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "keystrokes": 13551,
+     "activeMinutes": 46.5,
+     "activeDays": 8,
+     "wpm": 58.3,
+     "backspacePercent": 0.18,
+     "sessions": {
+      "count": 3,
+      "totalMinutes": 57,
+      "averageMinutes": 19
+     },
+     "peaks": {
+      "peakWpm": 200.8,
+      "peakKeystrokesPerMinute": 502,
+      "peakKeystrokesPerDay": {
+       "keystrokes": 9540,
+       "date": "2026-06-11"
+      },
+      "longestSessionMinutes": 45
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-09T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "keystrokes": 10982,
+     "activeMinutes": 42.7,
+     "activeDays": 5,
+     "wpm": 51.5,
+     "backspacePercent": 0.23,
+     "sessions": {
+      "count": 2,
+      "totalMinutes": 55,
+      "averageMinutes": 27.5
+     },
+     "peaks": {
+      "peakWpm": 68,
+      "peakKeystrokesPerMinute": 340,
+      "peakKeystrokesPerDay": {
+       "keystrokes": 9540,
+       "date": "2026-06-11"
+      },
+      "longestSessionMinutes": 45
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "result": {
+     "uid": "0xNONE",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "keystrokes": 0,
+     "activeMinutes": 0,
+     "activeDays": 0,
+     "wpm": 0,
+     "backspacePercent": null,
+     "sessions": {
+      "count": 0,
+      "totalMinutes": 0,
+      "averageMinutes": null
+     },
+     "peaks": {
+      "peakWpm": null,
+      "peakKeystrokesPerMinute": null,
+      "peakKeystrokesPerDay": null,
+      "longestSessionMinutes": null
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_wpm_trend",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-03-18T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "granularity": "day",
+     "truncated": false,
+     "points": [
+      {
+       "start": "2026-05-06",
+       "keystrokes": 1503,
+       "wpm": 200.4
+      },
+      {
+       "start": "2026-06-06",
+       "keystrokes": 573,
+       "wpm": 76.4
+      },
+      {
+       "start": "2026-06-07",
+       "keystrokes": 543,
+       "wpm": 72.4
+      },
+      {
+       "start": "2026-06-11",
+       "keystrokes": 9540,
+       "wpm": 53
+      },
+      {
+       "start": "2026-06-12",
+       "keystrokes": 393,
+       "wpm": 52.4
+      },
+      {
+       "start": "2026-06-13",
+       "keystrokes": 363,
+       "wpm": 48.4
+      },
+      {
+       "start": "2026-06-14",
+       "keystrokes": 383,
+       "wpm": 35.4
+      },
+      {
+       "start": "2026-06-15",
+       "keystrokes": 303,
+       "wpm": 40.4
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_wpm_trend",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "granularity": "day",
+     "truncated": false,
+     "points": [
+      {
+       "start": "2026-05-06",
+       "keystrokes": 1503,
+       "wpm": 200.4
+      },
+      {
+       "start": "2026-06-06",
+       "keystrokes": 573,
+       "wpm": 76.4
+      },
+      {
+       "start": "2026-06-07",
+       "keystrokes": 543,
+       "wpm": 72.4
+      },
+      {
+       "start": "2026-06-11",
+       "keystrokes": 9540,
+       "wpm": 53
+      },
+      {
+       "start": "2026-06-12",
+       "keystrokes": 393,
+       "wpm": 52.4
+      },
+      {
+       "start": "2026-06-13",
+       "keystrokes": 363,
+       "wpm": 48.4
+      },
+      {
+       "start": "2026-06-14",
+       "keystrokes": 333,
+       "wpm": 44.4
+      },
+      {
+       "start": "2026-06-15",
+       "keystrokes": 303,
+       "wpm": 40.4
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_wpm_trend",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-09T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "granularity": "day",
+     "truncated": false,
+     "points": [
+      {
+       "start": "2026-06-11",
+       "keystrokes": 9540,
+       "wpm": 53
+      },
+      {
+       "start": "2026-06-12",
+       "keystrokes": 393,
+       "wpm": 52.4
+      },
+      {
+       "start": "2026-06-13",
+       "keystrokes": 363,
+       "wpm": 48.4
+      },
+      {
+       "start": "2026-06-14",
+       "keystrokes": 383,
+       "wpm": 35.4
+      },
+      {
+       "start": "2026-06-15",
+       "keystrokes": 303,
+       "wpm": 40.4
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_wpm_trend",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "result": {
+     "uid": "0xNONE",
+     "from": "2026-03-18T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "granularity": "day",
+     "truncated": false,
+     "points": []
+    }
+   }
+  },
+  {
+   "tool": "get_key_heatmap",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "layers": [
+      {
+       "layer": 0,
+       "total": 574,
+       "keyCount": 6,
+       "keys": [
+        {
+         "row": 0,
+         "col": 2,
+         "keycode": "LT1(KC_SPACE)",
+         "count": 300,
+         "tap": 250,
+         "hold": 50
+        },
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_A",
+         "count": 127,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 0,
+         "col": 1,
+         "keycode": "KC_B",
+         "count": 80,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 1,
+         "col": 0,
+         "keycode": "MO(1)",
+         "count": 40,
+         "tap": 0,
+         "hold": 40
+        },
+        {
+         "row": 1,
+         "col": 1,
+         "keycode": "KC_C",
+         "count": 25,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 1,
+         "col": 2,
+         "keycode": "M0",
+         "count": 2,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      },
+      {
+       "layer": 1,
+       "total": 30,
+       "keyCount": 1,
+       "keys": [
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_1",
+         "count": 30,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_key_heatmap",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "layers": [
+      {
+       "layer": 0,
+       "total": 567,
+       "keyCount": 6,
+       "keys": [
+        {
+         "row": 0,
+         "col": 2,
+         "keycode": "LT1(KC_SPACE)",
+         "count": 300,
+         "tap": 250,
+         "hold": 50
+        },
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_A",
+         "count": 120,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 0,
+         "col": 1,
+         "keycode": "KC_B",
+         "count": 80,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 1,
+         "col": 0,
+         "keycode": "MO(1)",
+         "count": 40,
+         "tap": 0,
+         "hold": 40
+        },
+        {
+         "row": 1,
+         "col": 1,
+         "keycode": "KC_C",
+         "count": 25,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 1,
+         "col": 2,
+         "keycode": "M0",
+         "count": 2,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      },
+      {
+       "layer": 1,
+       "total": 30,
+       "keyCount": 1,
+       "keys": [
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_1",
+         "count": 30,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_key_heatmap",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-09T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "layers": [
+      {
+       "layer": 0,
+       "total": 574,
+       "keyCount": 6,
+       "keys": [
+        {
+         "row": 0,
+         "col": 2,
+         "keycode": "LT1(KC_SPACE)",
+         "count": 300,
+         "tap": 250,
+         "hold": 50
+        },
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_A",
+         "count": 127,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 0,
+         "col": 1,
+         "keycode": "KC_B",
+         "count": 80,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 1,
+         "col": 0,
+         "keycode": "MO(1)",
+         "count": 40,
+         "tap": 0,
+         "hold": 40
+        },
+        {
+         "row": 1,
+         "col": 1,
+         "keycode": "KC_C",
+         "count": 25,
+         "tap": 0,
+         "hold": 0
+        },
+        {
+         "row": 1,
+         "col": 2,
+         "keycode": "M0",
+         "count": 2,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      },
+      {
+       "layer": 1,
+       "total": 30,
+       "keyCount": 1,
+       "keys": [
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_1",
+         "count": 30,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_key_heatmap",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "error": "No keymap was recorded for this keyboard in the range, so per-key data has no layout."
+   }
+  },
+  {
+   "tool": "get_bigram_stats",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "distinctPairsTruncated": false,
+     "mostFrequent": [
+      {
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-index"
+       ],
+       "count": 630,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_A",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-ring"
+       ],
+       "count": 300,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_B",
+        "LT1(KC_SPACE)"
+       ],
+       "fingers": [
+        "left-index",
+        "left-index"
+       ],
+       "count": 250,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "LT1(KC_SPACE)",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-index",
+        "left-ring"
+       ],
+       "count": 10,
+       "avgIntervalMs": 80
+      }
+     ],
+     "slowest": [
+      {
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-index"
+       ],
+       "count": 630,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_A",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-ring"
+       ],
+       "count": 300,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_B",
+        "LT1(KC_SPACE)"
+       ],
+       "fingers": [
+        "left-index",
+        "left-index"
+       ],
+       "count": 250,
+       "avgIntervalMs": 80
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_bigram_stats",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "distinctPairsTruncated": false,
+     "mostFrequent": [
+      {
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-index"
+       ],
+       "count": 600,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_A",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-ring"
+       ],
+       "count": 300,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_B",
+        "LT1(KC_SPACE)"
+       ],
+       "fingers": [
+        "left-index",
+        "left-index"
+       ],
+       "count": 250,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "LT1(KC_SPACE)",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-index",
+        "left-ring"
+       ],
+       "count": 10,
+       "avgIntervalMs": 80
+      }
+     ],
+     "slowest": [
+      {
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-index"
+       ],
+       "count": 600,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_A",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-ring"
+       ],
+       "count": 300,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_B",
+        "LT1(KC_SPACE)"
+       ],
+       "fingers": [
+        "left-index",
+        "left-index"
+       ],
+       "count": 250,
+       "avgIntervalMs": 80
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_bigram_stats",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-09T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "distinctPairsTruncated": false,
+     "mostFrequent": [
+      {
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-index"
+       ],
+       "count": 630,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_A",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-ring"
+       ],
+       "count": 300,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_B",
+        "LT1(KC_SPACE)"
+       ],
+       "fingers": [
+        "left-index",
+        "left-index"
+       ],
+       "count": 250,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "LT1(KC_SPACE)",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-index",
+        "left-ring"
+       ],
+       "count": 10,
+       "avgIntervalMs": 80
+      }
+     ],
+     "slowest": [
+      {
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-index"
+       ],
+       "count": 630,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_A",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-ring"
+       ],
+       "count": 300,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_B",
+        "LT1(KC_SPACE)"
+       ],
+       "fingers": [
+        "left-index",
+        "left-index"
+       ],
+       "count": 250,
+       "avgIntervalMs": 80
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_bigram_stats",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "result": {
+     "uid": "0xNONE",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "distinctPairsTruncated": false,
+     "mostFrequent": [],
+     "slowest": []
+    }
+   }
+  },
+  {
+   "tool": "get_ergonomics",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "keystrokes": 604,
+     "fingerShare": {
+      "left-pinky": 0,
+      "left-ring": 0.2599,
+      "left-middle": 0,
+      "left-index": 0.6291,
+      "left-thumb": 0.1076,
+      "right-thumb": 0.0033,
+      "right-index": 0,
+      "right-middle": 0,
+      "right-ring": 0,
+      "right-pinky": 0
+     },
+     "handShare": {
+      "left": 0.9967,
+      "right": 0.0033
+     },
+     "rowShare": {
+      "function": 0,
+      "number": 0,
+      "top": 0,
+      "home": 0,
+      "bottom": 0.8891,
+      "thumb": 0.1109
+     },
+     "unmappedFingerShare": 0,
+     "sameFingerBigrams": {
+      "label": "high",
+      "rate": 0.4622,
+      "count": 550,
+      "bigrams": 1190,
+      "byFinger": [
+       {
+        "finger": "left-ring",
+        "count": 300
+       },
+       {
+        "finger": "left-index",
+        "count": 250
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_ergonomics",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "keystrokes": 597,
+     "fingerShare": {
+      "left-pinky": 0,
+      "left-ring": 0.2513,
+      "left-middle": 0,
+      "left-index": 0.6365,
+      "left-thumb": 0.1089,
+      "right-thumb": 0.0034,
+      "right-index": 0,
+      "right-middle": 0,
+      "right-ring": 0,
+      "right-pinky": 0
+     },
+     "handShare": {
+      "left": 0.9966,
+      "right": 0.0034
+     },
+     "rowShare": {
+      "function": 0,
+      "number": 0,
+      "top": 0,
+      "home": 0,
+      "bottom": 0.8878,
+      "thumb": 0.1122
+     },
+     "unmappedFingerShare": 0,
+     "sameFingerBigrams": {
+      "label": "high",
+      "rate": 0.4741,
+      "count": 550,
+      "bigrams": 1160,
+      "byFinger": [
+       {
+        "finger": "left-ring",
+        "count": 300
+       },
+       {
+        "finger": "left-index",
+        "count": 250
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_ergonomics",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-09T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "keystrokes": 604,
+     "fingerShare": {
+      "left-pinky": 0,
+      "left-ring": 0.2599,
+      "left-middle": 0,
+      "left-index": 0.6291,
+      "left-thumb": 0.1076,
+      "right-thumb": 0.0033,
+      "right-index": 0,
+      "right-middle": 0,
+      "right-ring": 0,
+      "right-pinky": 0
+     },
+     "handShare": {
+      "left": 0.9967,
+      "right": 0.0033
+     },
+     "rowShare": {
+      "function": 0,
+      "number": 0,
+      "top": 0,
+      "home": 0,
+      "bottom": 0.8891,
+      "thumb": 0.1109
+     },
+     "unmappedFingerShare": 0,
+     "sameFingerBigrams": {
+      "label": "high",
+      "rate": 0.4622,
+      "count": 550,
+      "bigrams": 1190,
+      "byFinger": [
+       {
+        "finger": "left-ring",
+        "count": 300
+       },
+       {
+        "finger": "left-index",
+        "count": 250
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_ergonomics",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "error": "No keymap was recorded for this keyboard in the range, so per-key data has no layout."
+   }
+  },
+  {
+   "tool": "get_layer_usage",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "layers": [
+      {
+       "layer": 0,
+       "name": "Base",
+       "keystrokes": 574,
+       "activations": 0
+      },
+      {
+       "layer": 1,
+       "name": null,
+       "keystrokes": 30,
+       "activations": 90
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_layer_usage",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "layers": [
+      {
+       "layer": 0,
+       "name": "Base",
+       "keystrokes": 567,
+       "activations": 0
+      },
+      {
+       "layer": 1,
+       "name": null,
+       "keystrokes": 30,
+       "activations": 90
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_layer_usage",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-09T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "layers": [
+      {
+       "layer": 0,
+       "name": "Base",
+       "keystrokes": 574,
+       "activations": 0
+      },
+      {
+       "layer": 1,
+       "name": null,
+       "keystrokes": 30,
+       "activations": 90
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_layer_usage",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "result": {
+     "uid": "0xNONE",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "layers": []
+    }
+   }
+  },
+  {
+   "tool": "get_tapping_term_analysis",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "caveat": "This is an estimate from typing data, not a safety guarantee.",
+     "currentTermReported": false,
+     "tapHoldKeys": 1,
+     "durationSamples": 250,
+     "tapPresses": 250,
+     "holdPresses": 50,
+     "verdict": "ok",
+     "unknownReason": null,
+     "tapP95Range": {
+      "lo": 110,
+      "hi": 140
+     },
+     "holdP5Range": {
+      "lo": 250,
+      "hi": 400
+     },
+     "currentMs": 200,
+     "suggestedMs": null
+    }
+   }
+  },
+  {
+   "tool": "get_tapping_term_analysis",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "caveat": "This is an estimate from typing data, not a safety guarantee.",
+     "currentTermReported": false,
+     "tapHoldKeys": 1,
+     "durationSamples": 250,
+     "tapPresses": 250,
+     "holdPresses": 50,
+     "verdict": "ok",
+     "unknownReason": null,
+     "tapP95Range": {
+      "lo": 110,
+      "hi": 140
+     },
+     "holdP5Range": {
+      "lo": 250,
+      "hi": 400
+     },
+     "currentMs": 200,
+     "suggestedMs": null
+    }
+   }
+  },
+  {
+   "tool": "get_tapping_term_analysis",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-09T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "caveat": "This is an estimate from typing data, not a safety guarantee.",
+     "currentTermReported": false,
+     "tapHoldKeys": 1,
+     "durationSamples": 250,
+     "tapPresses": 250,
+     "holdPresses": 50,
+     "verdict": "ok",
+     "unknownReason": null,
+     "tapP95Range": {
+      "lo": 110,
+      "hi": 140
+     },
+     "holdP5Range": {
+      "lo": 250,
+      "hi": 400
+     },
+     "currentMs": 200,
+     "suggestedMs": null
+    }
+   }
+  },
+  {
+   "tool": "get_tapping_term_analysis",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "error": "No keymap was recorded for this keyboard in the range, so per-key data has no layout."
+   }
+  },
+  {
+   "tool": "get_rollover",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "rolloverRatio": 0.25,
+     "measuredMinutes": 2
+    }
+   }
+  },
+  {
+   "tool": "get_rollover",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "own",
+     "rolloverRatio": 0.25,
+     "measuredMinutes": 1
+    }
+   }
+  },
+  {
+   "tool": "get_rollover",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-09T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "rolloverRatio": 0.25,
+     "measuredMinutes": 2
+    }
+   }
+  },
+  {
+   "tool": "get_rollover",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "result": {
+     "uid": "0xNONE",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "rolloverRatio": null,
+     "measuredMinutes": 0
+    }
+   }
+  },
+  {
+   "tool": "get_typing_profile",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "all",
+     "windowDays": 30,
+     "speed": {
+      "label": "fast",
+      "wpm": 53
+     },
+     "handBalance": {
+      "label": "leftBias",
+      "leftRatio": 1
+     },
+     "sameFingerBigrams": {
+      "label": "high",
+      "rate": 0.4622
+     },
+     "fatigue": {
+      "label": "high",
+      "dropPercent": 43.3
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_typing_profile",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "own",
+     "windowDays": 30,
+     "speed": {
+      "label": "fast",
+      "wpm": 53.5
+     },
+     "handBalance": {
+      "label": "leftBias",
+      "leftRatio": 1
+     },
+     "sameFingerBigrams": {
+      "label": "high",
+      "rate": 0.4741
+     },
+     "fatigue": {
+      "label": "high",
+      "dropPercent": 44.1
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_typing_profile",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "all",
+     "windowDays": 30,
+     "speed": {
+      "label": "fast",
+      "wpm": 53
+     },
+     "handBalance": {
+      "label": "leftBias",
+      "leftRatio": 1
+     },
+     "sameFingerBigrams": {
+      "label": "high",
+      "rate": 0.4622
+     },
+     "fatigue": {
+      "label": "high",
+      "dropPercent": 43.3
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_typing_profile",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "result": {
+     "uid": "0xNONE",
+     "deviceScope": "all",
+     "windowDays": 30,
+     "speed": {
+      "label": "unknown",
+      "wpm": 0
+     },
+     "handBalance": {
+      "label": "unknown",
+      "leftRatio": null
+     },
+     "sameFingerBigrams": {
+      "label": "unknown",
+      "rate": null
+     },
+     "fatigue": {
+      "label": "unknown",
+      "dropPercent": null
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_weekly_report",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "all",
+     "current": {
+      "keystrokes": 10982,
+      "activeMs": 2560000,
+      "activeDays": 5,
+      "wpm": 51.5
+     },
+     "previous": {
+      "keystrokes": 1116,
+      "activeMs": 180000,
+      "activeDays": 2,
+      "wpm": 74.4
+     },
+     "keystrokes": {
+      "changePct": 884.1,
+      "trend": "up"
+     },
+     "wpm": {
+      "changePct": -30.8,
+      "trend": "down"
+     },
+     "activeDays": {
+      "changePct": 150,
+      "trend": "up"
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_weekly_report",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "own",
+     "current": {
+      "keystrokes": 10932,
+      "activeMs": 2520000,
+      "activeDays": 5,
+      "wpm": 52.1
+     },
+     "previous": {
+      "keystrokes": 1116,
+      "activeMs": 180000,
+      "activeDays": 2,
+      "wpm": 74.4
+     },
+     "keystrokes": {
+      "changePct": 879.6,
+      "trend": "up"
+     },
+     "wpm": {
+      "changePct": -30,
+      "trend": "down"
+     },
+     "activeDays": {
+      "changePct": 150,
+      "trend": "up"
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_weekly_report",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "all",
+     "current": {
+      "keystrokes": 10982,
+      "activeMs": 2560000,
+      "activeDays": 5,
+      "wpm": 51.5
+     },
+     "previous": {
+      "keystrokes": 1116,
+      "activeMs": 180000,
+      "activeDays": 2,
+      "wpm": 74.4
+     },
+     "keystrokes": {
+      "changePct": 884.1,
+      "trend": "up"
+     },
+     "wpm": {
+      "changePct": -30.8,
+      "trend": "down"
+     },
+     "activeDays": {
+      "changePct": 150,
+      "trend": "up"
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_weekly_report",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "result": {
+     "uid": "0xNONE",
+     "deviceScope": "all",
+     "current": {
+      "keystrokes": 0,
+      "activeMs": 0,
+      "activeDays": 0,
+      "wpm": 0
+     },
+     "previous": {
+      "keystrokes": 0,
+      "activeMs": 0,
+      "activeDays": 0,
+      "wpm": 0
+     },
+     "keystrokes": {
+      "changePct": null,
+      "trend": "flat"
+     },
+     "wpm": {
+      "changePct": null,
+      "trend": "flat"
+     },
+     "activeDays": {
+      "changePct": null,
+      "trend": "flat"
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_streak_goal",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "all",
+     "goal": {
+      "days": 2,
+      "keystrokes": 100
+     },
+     "currentCycle": {
+      "current": 1,
+      "goalDays": 2
+     },
+     "longestStreakDays": 5,
+     "achievementCount": 3,
+     "recentAchievements": [
+      {
+       "startDate": "2026-06-06",
+       "endDate": "2026-06-07",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 1116,
+       "averagePerDay": 558,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      },
+      {
+       "startDate": "2026-06-11",
+       "endDate": "2026-06-12",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 9933,
+       "averagePerDay": 4967,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      },
+      {
+       "startDate": "2026-06-13",
+       "endDate": "2026-06-14",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 746,
+       "averagePerDay": 373,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_streak_goal",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "own",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "own",
+     "goal": {
+      "days": 2,
+      "keystrokes": 100
+     },
+     "currentCycle": {
+      "current": 1,
+      "goalDays": 2
+     },
+     "longestStreakDays": 5,
+     "achievementCount": 3,
+     "recentAchievements": [
+      {
+       "startDate": "2026-06-06",
+       "endDate": "2026-06-07",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 1116,
+       "averagePerDay": 558,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      },
+      {
+       "startDate": "2026-06-11",
+       "endDate": "2026-06-12",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 9933,
+       "averagePerDay": 4967,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      },
+      {
+       "startDate": "2026-06-13",
+       "endDate": "2026-06-14",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 696,
+       "averagePerDay": 348,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_streak_goal",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "7d"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "deviceScope": "all",
+     "goal": {
+      "days": 2,
+      "keystrokes": 100
+     },
+     "currentCycle": {
+      "current": 1,
+      "goalDays": 2
+     },
+     "longestStreakDays": 5,
+     "achievementCount": 3,
+     "recentAchievements": [
+      {
+       "startDate": "2026-06-06",
+       "endDate": "2026-06-07",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 1116,
+       "averagePerDay": 558,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      },
+      {
+       "startDate": "2026-06-11",
+       "endDate": "2026-06-12",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 9933,
+       "averagePerDay": 4967,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      },
+      {
+       "startDate": "2026-06-13",
+       "endDate": "2026-06-14",
+       "consecutiveDays": 2,
+       "keystrokesTotal": 746,
+       "averagePerDay": 373,
+       "goal": {
+        "days": 2,
+        "keystrokes": 100
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_streak_goal",
+   "args": {
+    "uid": "0xNONE"
+   },
+   "response": {
+    "result": {
+     "uid": "0xNONE",
+     "deviceScope": "all",
+     "goal": {
+      "days": 10,
+      "keystrokes": 1000
+     },
+     "currentCycle": {
+      "current": 0,
+      "goalDays": 10
+     },
+     "longestStreakDays": 0,
+     "achievementCount": 0,
+     "recentAchievements": []
+    }
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": {
+     "since": "2026-06-06",
+     "until": "2026-06-14"
+    }
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-06-06T00:00:00.000Z",
+     "to": "2026-06-15T00:00:00.000Z",
+     "deviceScope": "all",
+     "keystrokes": 11795,
+     "activeMinutes": 44.2,
+     "activeDays": 6,
+     "wpm": 53.4,
+     "backspacePercent": 0.21,
+     "sessions": {
+      "count": 1,
+      "totalMinutes": 45,
+      "averageMinutes": 45
+     },
+     "peaks": {
+      "peakWpm": 76.8,
+      "peakKeystrokesPerMinute": 340,
+      "peakKeystrokesPerDay": {
+       "keystrokes": 9540,
+       "date": "2026-06-11"
+      },
+      "longestSessionMinutes": 45
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": {
+     "since": "2026-02-30"
+    }
+   },
+   "response": {
+    "error": "range.since must be a YYYY-MM-DD date"
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": {
+     "since": "2026-06-20"
+    }
+   },
+   "response": {
+    "error": "range.since must be before range.until and not in the future"
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0x1234ABCD",
+    "range": "1d"
+   },
+   "response": {
+    "error": "range must be 7d, 30d, 90d, all or {since, until}"
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {
+    "uid": "0x1234ABCD",
+    "device_scope": "mine"
+   },
+   "response": {
+    "error": "device_scope must be all or own"
+   }
+  },
+  {
+   "tool": "get_typing_summary",
+   "args": {},
+   "response": {
+    "error": "uid is required while no keyboard's keymap is shown in Pipette (see list_keyboards)"
+   }
+  },
+  {
+   "tool": "get_wpm_trend",
+   "args": {
+    "uid": "0x1234ABCD",
+    "granularity": "week",
+    "range": "all"
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "1970-01-01T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "granularity": "week",
+     "truncated": false,
+     "points": [
+      {
+       "start": "2026-05-04",
+       "keystrokes": 1503,
+       "wpm": 200.4
+      },
+      {
+       "start": "2026-06-01",
+       "keystrokes": 1116,
+       "wpm": 74.4
+      },
+      {
+       "start": "2026-06-08",
+       "keystrokes": 10679,
+       "wpm": 51.9
+      },
+      {
+       "start": "2026-06-15",
+       "keystrokes": 303,
+       "wpm": 40.4
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_wpm_trend",
+   "args": {
+    "uid": "0x1234ABCD",
+    "granularity": "month"
+   },
+   "response": {
+    "error": "granularity must be day or week"
+   }
+  },
+  {
+   "tool": "get_key_heatmap",
+   "args": {
+    "uid": "0x1234ABCD",
+    "layer": 1
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "layers": [
+      {
+       "layer": 1,
+       "total": 30,
+       "keyCount": 1,
+       "keys": [
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_1",
+         "count": 30,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_key_heatmap",
+   "args": {
+    "uid": "0x1234ABCD",
+    "limit": 2
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "layers": [
+      {
+       "layer": 0,
+       "total": 574,
+       "keyCount": 6,
+       "keys": [
+        {
+         "row": 0,
+         "col": 2,
+         "keycode": "LT1(KC_SPACE)",
+         "count": 300,
+         "tap": 250,
+         "hold": 50
+        },
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_A",
+         "count": 127,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      },
+      {
+       "layer": 1,
+       "total": 30,
+       "keyCount": 1,
+       "keys": [
+        {
+         "row": 0,
+         "col": 0,
+         "keycode": "KC_1",
+         "count": 30,
+         "tap": 0,
+         "hold": 0
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_key_heatmap",
+   "args": {
+    "uid": "0x1234ABCD",
+    "limit": 201
+   },
+   "response": {
+    "error": "limit must be an integer from 1 to 200"
+   }
+  },
+  {
+   "tool": "get_bigram_stats",
+   "args": {
+    "uid": "0x1234ABCD",
+    "limit": 2
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "distinctPairsTruncated": false,
+     "mostFrequent": [
+      {
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-index"
+       ],
+       "count": 630,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_A",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-ring"
+       ],
+       "count": 300,
+       "avgIntervalMs": 80
+      }
+     ],
+     "slowest": [
+      {
+       "keys": [
+        "KC_A",
+        "KC_B"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-index"
+       ],
+       "count": 630,
+       "avgIntervalMs": 80
+      },
+      {
+       "keys": [
+        "KC_A",
+        "KC_A"
+       ],
+       "fingers": [
+        "left-ring",
+        "left-ring"
+       ],
+       "count": 300,
+       "avgIntervalMs": 80
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "compare_layouts",
+   "args": {
+    "uid": "0x1234ABCD",
+    "changes": [
+     {
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_B"
+     },
+     {
+      "row": 0,
+      "col": 1,
+      "keycode": "KC_A"
+     }
+    ]
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "current": {
+      "placedKeystrokes": 232,
+      "skipRate": 0.5958,
+      "fingerLoad": {
+       "left-ring": 0.5474,
+       "left-index": 0.3448,
+       "left-thumb": 0.1078
+      },
+      "handBalance": {
+       "left": 1,
+       "right": 0
+      },
+      "rowDistribution": {
+       "bottom": 0.8922,
+       "thumb": 0.1078
+      },
+      "homeRowStay": 0
+     },
+     "candidate": {
+      "placedKeystrokes": 232,
+      "skipRate": 0.5958,
+      "fingerLoad": {
+       "left-index": 0.5474,
+       "left-ring": 0.3448,
+       "left-thumb": 0.1078
+      },
+      "handBalance": {
+       "left": 1,
+       "right": 0
+      },
+      "rowDistribution": {
+       "bottom": 0.8922,
+       "thumb": 0.1078
+      },
+      "homeRowStay": 0
+     }
+    }
+   }
+  },
+  {
+   "tool": "compare_layouts",
+   "args": {
+    "uid": "0x1234ABCD",
+    "changes": [
+     {
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_Z"
+     }
+    ]
+   },
+   "response": {
+    "result": {
+     "uid": "0x1234ABCD",
+     "from": "2026-05-17T00:00:00.000Z",
+     "to": "2026-06-15T12:00:00.000Z",
+     "deviceScope": "all",
+     "current": {
+      "placedKeystrokes": 232,
+      "skipRate": 0.5958,
+      "fingerLoad": {
+       "left-ring": 0.5474,
+       "left-index": 0.3448,
+       "left-thumb": 0.1078
+      },
+      "handBalance": {
+       "left": 1,
+       "right": 0
+      },
+      "rowDistribution": {
+       "bottom": 0.8922,
+       "thumb": 0.1078
+      },
+      "homeRowStay": 0
+     },
+     "candidate": {
+      "placedKeystrokes": 105,
+      "skipRate": 0.8171,
+      "fingerLoad": {
+       "left-index": 0.7619,
+       "left-thumb": 0.2381
+      },
+      "handBalance": {
+       "left": 1,
+       "right": 0
+      },
+      "rowDistribution": {
+       "bottom": 0.7619,
+       "thumb": 0.2381
+      },
+      "homeRowStay": 0
+     }
+    }
+   }
+  },
+  {
+   "tool": "compare_layouts",
+   "args": {
+    "uid": "0x1234ABCD",
+    "changes": [
+     {
+      "row": 0,
+      "col": 0,
+      "keycode": "KC_B"
+     }
+    ]
+   },
+   "response": {
+    "error": "changes cannot be compared (positions are row,col): (0,0) and (0,1) both type \"b\""
+   }
+  },
+  {
+   "tool": "compare_layouts",
+   "args": {
+    "uid": "0x1234ABCD",
+    "changes": [
+     {
+      "row": 1,
+      "col": 0,
+      "keycode": "KC_A"
+     }
+    ]
+   },
+   "response": {
+    "error": "changes cannot be compared (positions are row,col): (1,0) records MO(1), which types no character"
+   }
+  },
+  {
+   "tool": "compare_layouts",
+   "args": {
+    "uid": "0x1234ABCD",
+    "changes": [
+     {
+      "row": 2,
+      "col": 0,
+      "keycode": "KC_A"
+     }
+    ]
+   },
+   "response": {
+    "error": "changes[0]: row and col must be inside the 2x3 matrix"
+   }
+  },
+  {
+   "tool": "compare_layouts",
+   "args": {
+    "uid": "0x1234ABCD",
+    "changes": [
+     {
+      "row": 0,
+      "col": 0,
+      "keycode": "NOPE"
+     }
+    ]
+   },
+   "response": {
+    "error": "changes[0]: keycode must be a QMK id such as KC_A"
+   }
+  },
+  {
+   "tool": "compare_layouts",
+   "args": {
+    "uid": "0x1234ABCD"
+   },
+   "response": {
+    "error": "changes must be a list of 1 to 512 {row, col, keycode}"
+   }
+  }
+ ]
+}

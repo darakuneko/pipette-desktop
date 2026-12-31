@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "pipette-mcp-tools"
+description = "The tools the app answers for the MCP bridge: what each reads and how each change to a keyboard is approved, checked and written, without a window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version = "1.90"
+
+[dependencies]
+# The open keyboard and its writes.
+pipette-session = { path = "../pipette-session" }
+# The stores, the typing analytics, the backups and the quit guard.
+pipette-services = { path = "../pipette-services" }
+pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
+# The keyboard state, its files and the plan of applying one.
+pipette-keyboard-data = { path = "../pipette-keyboard-data" }
+pipette-keycodes = { path = "../pipette-keycodes" }
+pipette-layout = { path = "../pipette-layout" }
+# The entries of a keyboard.
+pipette-vial = { path = "../pipette-vial" }
+# The calculations of the analytics tools.
+pipette-analyze = { path = "../pipette-analyze" }
+pipette-stats = { path = "../pipette-stats" }
+pipette-typing-analytics = { path = "../pipette-typing-analytics" }
+pipette-typing-analytics-db = { path = "../pipette-typing-analytics-db" }
+# The word limit of a practice text.
+pipette-typing-text = { path = "../pipette-typing-text" }
+pipette-js-json = { path = "../pipette-js-json" }
+pipette-time = { path = "../pipette-time" }
+indexmap = "=2.14.2"
+serde = { workspace = true }
+# Answers keep the order their fields are written in, as `JSON.stringify`
+# does, and the request shows entries as JSON text.
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "=1.53.3", features = ["rt", "sync", "time", "macros"] }
+
+[dev-dependencies]
+pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
+pipette-typing-analytics = { path = "../pipette-typing-analytics" }
+pipette-mcp-wire = { path = "../pipette-mcp-wire" }
+pipette-services = { path = "../pipette-services", features = ["test-support"] }
+pipette-app-config = { path = "../pipette-app-config" }
+pipette-hid = { path = "../pipette-hid", features = ["test-util"] }
+pipette-net = { path = "../pipette-net" }
+pipette-drive = { path = "../pipette-drive", features = ["test-util"] }
+pipette-secret-store = { path = "../pipette-secret-store", features = ["test-util"] }
+tempfile = { workspace = true }
+tokio = { version = "=1.53.3", features = ["rt", "rt-multi-thread", "sync", "time", "macros"] }
+
+[lints]
+workspace = true

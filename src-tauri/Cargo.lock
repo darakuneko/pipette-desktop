@@ -7170,6 +7170,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "pipette-mcp-tools"
+version = "0.0.0"
+dependencies = [
+ "indexmap 2.14.2",
+ "pipette-analyze",
+ "pipette-app-config",
+ "pipette-drive",
+ "pipette-hid",
+ "pipette-js-json",
+ "pipette-keyboard-data",
+ "pipette-keyboard-stores",
+ "pipette-keycodes",
+ "pipette-layout",
+ "pipette-mcp-wire",
+ "pipette-net",
+ "pipette-secret-store",
+ "pipette-services",
+ "pipette-session",
+ "pipette-stats",
+ "pipette-time",
+ "pipette-typing-analytics",
+ "pipette-typing-analytics-db",
+ "pipette-typing-text",
+ "pipette-vial",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "pipette-mcp-wire"
 version = "0.0.0"
 dependencies = [
