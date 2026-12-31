@@ -50,13 +50,17 @@ export function useLayoutStore({
     () => { void refreshEntries() },
   )
 
-  const saveLayout = useCallback(async (label: string): Promise<string | null> => {
+  /** Serializes the keymap, hands it to `store` and re-reads the list.
+   *  Answers the new entry's id, or null with `error` set. */
+  const storeKeymap = useCallback(async (
+    store: (json: string, vilVersion?: number) => ReturnType<typeof window.vialAPI.snapshotStoreSave>,
+  ): Promise<string | null> => {
     setError(null)
     setSaving(true)
     try {
       const vilFile = serialize()
       const json = JSON.stringify(vilFile, null, 2)
-      const result = await window.vialAPI.snapshotStoreSave(deviceUid, json, deviceName, label, vilFile.version)
+      const result = await store(json, vilFile.version)
       if (!result.success) {
         setError(result.error === 'max entries reached' ? t('layoutStore.maxEntriesReached') : t('layoutStore.saveFailed'))
         return null
@@ -69,7 +73,23 @@ export function useLayoutStore({
     } finally {
       setSaving(false)
     }
-  }, [deviceUid, deviceName, serialize, refreshEntries, t])
+  }, [serialize, refreshEntries, t])
+
+  const saveLayout = useCallback(
+    (label: string) =>
+      storeKeymap((json, vilVersion) =>
+        window.vialAPI.snapshotStoreSave(deviceUid, json, deviceName, label, vilVersion)),
+    [deviceUid, deviceName, storeKeymap],
+  )
+
+  /** Saves the keymap in place of `entryId` in one store write, so a failed
+   *  save keeps that entry. The new entry is linked to `hubPostId`. */
+  const replaceLayout = useCallback(
+    (entryId: string, label: string, hubPostId?: string) =>
+      storeKeymap((json, vilVersion) =>
+        window.vialAPI.snapshotStoreReplace(deviceUid, entryId, json, deviceName, label, vilVersion, hubPostId)),
+    [deviceUid, deviceName, storeKeymap],
+  )
 
   const loadLayout = useCallback(async (entryId: string): Promise<boolean> => {
     setError(null)
@@ -158,6 +178,7 @@ export function useLayoutStore({
     loading,
     refreshEntries,
     saveLayout,
+    replaceLayout,
     loadLayout,
     renameEntry,
     deleteEntry,

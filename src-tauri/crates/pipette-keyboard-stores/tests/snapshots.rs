@@ -14,8 +14,8 @@ use pipette_entry_store::Entry;
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_stores::{
     KEYBOARD_META_SYNC_UNIT, SnapshotError, delete_snapshot, extract_device_name_from_filename,
-    list_snapshots, load_snapshot, rename_snapshot, save_snapshot, set_snapshot_hub_post_id,
-    set_snapshot_hub_private, update_snapshot,
+    list_snapshots, load_snapshot, rename_snapshot, replace_snapshot, save_snapshot,
+    set_snapshot_hub_post_id, set_snapshot_hub_private, update_snapshot,
 };
 
 const UID: &str = "uid-1";
@@ -400,4 +400,66 @@ fn concurrent_saves_of_one_keyboard_never_lose_an_entry() {
         worker.join().unwrap();
     }
     assert_eq!(list_snapshots(&h.ctx, UID).unwrap().len(), 8);
+}
+
+/// Replaces `old` with `json` under the label "new".
+fn replace(h: &Harness, old: &Entry, json: &str) -> Result<Entry, SnapshotError> {
+    let old = old.id().unwrap().as_str().unwrap().to_owned();
+    replace_snapshot(&h.ctx, UID, &old, json, "TestKB", "new", None, None)
+}
+
+#[test]
+fn a_replace_swaps_the_entry_in_one_write_at_the_limit() {
+    let h = Harness::new();
+    let old = save(&h, r#"{"n":0}"#, "TestKB", "old");
+    for n in 1..30 {
+        save(&h, "{}", "TestKB", &format!("L{n}"));
+    }
+    assert!(matches!(
+        save_snapshot(&h.ctx, UID, "{}", "TestKB", "one too many", None),
+        Err(SnapshotError::MaxEntries)
+    ));
+    let before = h.notified().len();
+
+    let new = replace(&h, &old, r#"{"n":1}"#).unwrap();
+
+    let listed = list_snapshots(&h.ctx, UID).unwrap();
+    assert_eq!((listed.len(), text(&listed[0], "label")), (30, "new".to_owned()));
+    assert!(!labels(&listed).contains(&"old".to_owned()));
+    let new_id = new.id().unwrap().as_str().unwrap().to_owned();
+    assert_eq!(load_snapshot(&h.ctx, UID, &new_id).unwrap(), r#"{"n":1}"#);
+    // The old entry stays as a tombstone, for the sync to carry.
+    let old_id = old.id().unwrap().as_str().unwrap().to_owned();
+    assert!(matches!(load_snapshot(&h.ctx, UID, &old_id), Err(SnapshotError::Deleted)));
+    assert_eq!(h.notified()[before..], ["keyboards/uid-1/snapshots"]);
+}
+
+#[test]
+fn a_replace_that_cannot_write_the_body_keeps_the_old_entry() {
+    let h = Harness::new();
+    let old = save(&h, r#"{"n":0}"#, "TestKB", "old");
+    // A directory where the new body would go.
+    let filename = format!("TestKB_2026-10-16T12-00-00.000Z_{}.pipette", id(2));
+    std::fs::create_dir_all(dir(&h, UID).join(filename).join("inside")).unwrap();
+    let index = std::fs::read_to_string(dir(&h, UID).join("index.json")).unwrap();
+
+    assert!(matches!(replace(&h, &old, r#"{"n":1}"#), Err(SnapshotError::Io(_))));
+
+    assert_eq!(std::fs::read_to_string(dir(&h, UID).join("index.json")).unwrap(), index);
+    assert_eq!(labels(&list_snapshots(&h.ctx, UID).unwrap()), ["old"]);
+}
+
+#[test]
+fn a_replace_carries_the_hub_post_and_takes_a_gone_entry_as_a_new_save() {
+    let h = Harness::new();
+    let old = save(&h, "{}", "TestKB", "old");
+    let old_id = old.id().unwrap().as_str().unwrap().to_owned();
+    let new =
+        replace_snapshot(&h.ctx, UID, &old_id, "{}", "TestKB", "new", Some(2.0), Some("post-1")).unwrap();
+    assert_eq!(text(&new, "hubPostId"), "post-1");
+    assert_eq!(new.get("vilVersion"), Some(&Value::Number(2.0)));
+
+    // The old one is a tombstone now: nothing else is deleted for it.
+    replace_snapshot(&h.ctx, UID, &old_id, "{}", "TestKB", "again", None, None).unwrap();
+    assert_eq!(labels(&list_snapshots(&h.ctx, UID).unwrap()), ["again", "new"]);
 }

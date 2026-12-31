@@ -69,7 +69,7 @@ function baseOptions(vialProtocol: number) {
     layoutStoreEntries: [],
     layoutStoreRefreshEntries: vi.fn(),
     layoutStoreDeleteEntry: vi.fn(),
-    layoutStoreSaveLayout: vi.fn(),
+    layoutStoreReplaceLayout: vi.fn(),
     layoutStoreRenameEntry: vi.fn(),
     deviceName: 'Test KB',
     effectiveIsDummy: false,

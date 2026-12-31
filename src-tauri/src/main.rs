@@ -136,6 +136,7 @@ fn app_commands<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'sta
         store_commands::typing_texts::typing_test_text_store_save,
         store_commands::snapshots::snapshot_store_list,
         store_commands::snapshots::snapshot_store_save,
+        store_commands::snapshots::snapshot_store_replace,
         store_commands::snapshots::snapshot_store_load,
         store_commands::snapshots::snapshot_store_update,
         store_commands::snapshots::snapshot_store_rename,

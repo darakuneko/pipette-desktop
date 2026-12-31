@@ -21,6 +21,7 @@ vi.mock('react-i18next', () => ({
 
 const mockSnapshotStoreList = vi.fn()
 const mockSnapshotStoreSave = vi.fn()
+const mockSnapshotStoreReplace = vi.fn()
 const mockSnapshotStoreLoad = vi.fn()
 const mockSnapshotStoreRename = vi.fn()
 const mockSnapshotStoreDelete = vi.fn()
@@ -48,6 +49,7 @@ const backends = [
       installVialAPI({
         snapshotStoreList: mockSnapshotStoreList,
         snapshotStoreSave: mockSnapshotStoreSave,
+        snapshotStoreReplace: mockSnapshotStoreReplace,
         snapshotStoreLoad: mockSnapshotStoreLoad,
         snapshotStoreRename: mockSnapshotStoreRename,
         snapshotStoreDelete: mockSnapshotStoreDelete,
@@ -61,6 +63,8 @@ const backends = [
         switch (cmd) {
           case 'snapshot_store_list': return mockSnapshotStoreList(a.uid)
           case 'snapshot_store_save': return mockSnapshotStoreSave(a.uid, a.json, a.deviceName, a.label, a.vilVersion)
+          case 'snapshot_store_replace':
+            return mockSnapshotStoreReplace(a.uid, a.entryId, a.json, a.deviceName, a.label, a.vilVersion, a.hubPostId)
           case 'snapshot_store_load': return mockSnapshotStoreLoad(a.uid, a.entryId)
           case 'snapshot_store_rename': return mockSnapshotStoreRename(a.uid, a.entryId, a.newLabel)
           case 'snapshot_store_delete': return mockSnapshotStoreDelete(a.uid, a.entryId)
@@ -315,6 +319,47 @@ describe.each(backends)('useLayoutStore ($name)', (backend) => {
         await promise!
       })
       expect(result.current.loading).toBe(false)
+    })
+  })
+
+  describe('useLayoutStore – replaceLayout', () => {
+    it('replaces the entry in one call, refreshes and answers the new id', async () => {
+      const replaced = { ...MOCK_ENTRY, id: 'entry-2' }
+      mockSnapshotStoreReplace.mockResolvedValueOnce({ success: true, entry: replaced })
+      mockSnapshotStoreList.mockResolvedValueOnce({ success: true, entries: [replaced] })
+      const opts = createHookOptions()
+      const { result } = renderHook(() => useLayoutStore(opts))
+
+      let id: string | null | undefined
+      await act(async () => {
+        id = await result.current.replaceLayout('entry-1', 'My Label', 'post-1')
+      })
+
+      expect(id).toBe('entry-2')
+      expect(mockSnapshotStoreReplace).toHaveBeenCalledWith(
+        VALID_VIL.uid, 'entry-1', JSON.stringify(VALID_VIL, null, 2), 'Test Keyboard', 'My Label',
+        VALID_VIL.version, 'post-1',
+      )
+      expect(result.current.entries).toEqual([replaced])
+      expect(result.current.error).toBeNull()
+      expect(result.current.saving).toBe(false)
+    })
+
+    it.each([
+      ['max entries reached', 'layoutStore.maxEntriesReached'],
+      ['Error: no space left', 'layoutStore.saveFailed'],
+    ])('reports "%s" and answers null', async (error, key) => {
+      mockSnapshotStoreReplace.mockResolvedValueOnce({ success: false, error })
+      const opts = createHookOptions()
+      const { result } = renderHook(() => useLayoutStore(opts))
+
+      let id: string | null | undefined
+      await act(async () => {
+        id = await result.current.replaceLayout('entry-1', 'My Label')
+      })
+
+      expect(id).toBeNull()
+      expect(result.current.error).toBe(key)
     })
   })
 

@@ -160,6 +160,7 @@ export interface VialAPI {
   // Snapshot Store (internal save/load)
   snapshotStoreList(uid: string): Promise<{ success: boolean; entries?: SnapshotMeta[]; error?: string }>
   snapshotStoreSave(uid: string, json: string, deviceName: string, label: string, vilVersion?: number): Promise<{ success: boolean; entry?: SnapshotMeta; error?: string }>
+  snapshotStoreReplace(uid: string, entryId: string, json: string, deviceName: string, label: string, vilVersion?: number, hubPostId?: string): Promise<{ success: boolean; entry?: SnapshotMeta; error?: string }>
   snapshotStoreLoad(uid: string, entryId: string): Promise<{ success: boolean; data?: string; error?: string }>
   snapshotStoreUpdate(uid: string, entryId: string, json: string, vilVersion?: number, options?: SnapshotUpdateOptions): Promise<{ success: boolean; error?: string }>
   snapshotStoreRename(uid: string, entryId: string, newLabel: string): Promise<{ success: boolean; error?: string }>

@@ -49,6 +49,49 @@ pub async fn snapshot_store_save(
     .await
 }
 
+/// Saves as [`snapshot_store_save`] does, with `entry_id` taken out in the
+/// same write of the index (`replace_snapshot`). A keyboard name that cannot
+/// be recorded after that write leaves the entries swapped, so it is logged
+/// and the answer is a success.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn snapshot_store_replace(
+    stores: State<'_, StoreContext>,
+    uid: String,
+    entry_id: String,
+    json: String,
+    device_name: String,
+    label: String,
+    vil_version: Option<f64>,
+    hub_post_id: Option<String>,
+) -> Result<Response, CommandError> {
+    answer(&stores, move |stores| -> Answer {
+        let replaced = pipette_keyboard_stores::replace_snapshot(
+            stores,
+            &uid,
+            &entry_id,
+            &json,
+            &device_name,
+            &label,
+            vil_version,
+            hub_post_id.as_deref(),
+        );
+        let entry = match replaced {
+            Err(SnapshotError::Meta(err)) => {
+                log::warn!("The keyboard's name could not be saved: {err}");
+                // The store does not hand the entry over with this error. The
+                // new one comes first in the index.
+                let label = Value::from(label.as_str());
+                let listed = pipette_keyboard_stores::list_snapshots(stores, &uid).unwrap_or_default();
+                listed.into_iter().find(|entry| entry.get("label") == Some(&label))
+            }
+            replaced => Some(replaced?),
+        };
+        Ok(entry.map_or_else(Object::new, |entry| field("entry", entry)))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn snapshot_store_load(
     stores: State<'_, StoreContext>,
@@ -159,6 +202,7 @@ mod tests {
     use pipette_sync_pending::PendingStore;
     use serde_json::json;
     use tauri::Manager;
+    use tauri::ipc::{InvokeResponseBody, IpcResponse};
     use tempfile::TempDir;
 
     use super::*;
@@ -176,6 +220,46 @@ mod tests {
         let pending = app.state::<PendingStore>();
         assert_ne!(pending.pending_generation_of(&snapshots_sync_unit("0xA1")), 0);
         assert_ne!(pending.pending_generation_of(pipette_keyboard_stores::KEYBOARD_META_SYNC_UNIT), 0);
+    }
+
+    #[test]
+    fn a_replace_whose_keyboard_name_cannot_be_recorded_answers_the_new_entry() {
+        let user_data = TempDir::new().unwrap();
+        // A directory where the keyboard names would go.
+        std::fs::create_dir_all(user_data.path().join("sync/meta/keyboard-names.json")).unwrap();
+        let app = tauri::test::mock_app();
+        let ctx = StoreContext::new(
+            user_data.path(),
+            Arc::new(SystemClock),
+            Arc::new(WriteLocks::new()),
+            Arc::new(|_: &str| {}),
+        )
+        .with_ids(Arc::new(SequenceIds::new(["id-1", "id-2"])));
+        let saved = pipette_keyboard_stores::save_snapshot(&ctx, "0xA1", "old", "Board", "L", None);
+        assert!(matches!(saved, Err(SnapshotError::Meta(_))));
+        app.manage(ctx);
+        let stores = app.state::<StoreContext>();
+
+        let response = tauri::async_runtime::block_on(snapshot_store_replace(
+            stores.clone(),
+            "0xA1".into(),
+            "id-1".into(),
+            "new".into(),
+            "Board".into(),
+            "L".into(),
+            Some(2.0),
+            Some("post-1".into()),
+        ))
+        .unwrap();
+
+        let InvokeResponseBody::Json(text) = response.body().unwrap() else { panic!("not JSON") };
+        let answered: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(answered["success"], json!(true));
+        assert_eq!(answered["entry"]["id"], json!("id-2"));
+        assert_eq!(answered["entry"]["hubPostId"], json!("post-1"));
+        let listed = pipette_keyboard_stores::list_snapshots(&stores, "0xA1").unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(pipette_keyboard_stores::load_snapshot(&stores, "0xA1", "id-2").unwrap(), "new");
     }
 
     #[test]

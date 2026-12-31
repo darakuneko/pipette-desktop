@@ -2,9 +2,8 @@
 // @vitest-environment jsdom
 //
 // Focused coverage for the analyze save panel's "overwrite same name"
-// flow. Mirrors the keymap save panel's `useHubState.handleOverwriteSave`
-// behaviour: delete the existing entry, save a fresh one with the same
-// label, and re-stamp the prior `hubPostId` so the Hub link survives.
+// flow: delete the existing entry, save a fresh one with the same label,
+// and re-stamp the prior `hubPostId` so the Hub link survives.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'

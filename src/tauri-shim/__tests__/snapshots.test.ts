@@ -62,6 +62,29 @@ describe('snapshotsApi', () => {
     ])
   })
 
+  it('queues a replace with the other writes of its keyboard', async () => {
+    const { log, release } = heldBackend()
+    const remove = snapshotsApi.snapshotStoreDelete('0xA', 'id')
+    const replace = snapshotsApi.snapshotStoreReplace('0xA', 'id', '{}', 'KB', 'L', 2, 'post')
+    const rename = snapshotsApi.snapshotStoreRename('0xA', 'id', 'New')
+    await settle()
+    expect(log).toEqual(['start snapshot_store_delete 0xA'])
+    release()
+    await remove
+    await settle()
+    expect(log.at(-1)).toBe('start snapshot_store_replace 0xA')
+    release()
+    await replace
+    await settle()
+    release()
+    await rename
+    expect(log).toEqual([
+      'start snapshot_store_delete 0xA', 'end snapshot_store_delete 0xA',
+      'start snapshot_store_replace 0xA', 'end snapshot_store_replace 0xA',
+      'start snapshot_store_rename 0xA', 'end snapshot_store_rename 0xA',
+    ])
+  })
+
   it('does not hold up another keyboard or a read', async () => {
     const { log, releaseAll } = heldBackend()
     const calls = [
