@@ -235,3 +235,25 @@ fn a_half_typed_word_and_its_waiting_n_come_back() {
     assert_eq!(state.current_word_index, 1);
     assert_eq!(state.romaji_keystrokes.as_str(), Some("k"));
 }
+
+#[test]
+fn a_resumed_text_keeps_its_japanese_input_choices() {
+    let json = r#"{"mode":"fileImport","textId":"t","romajiInput":true,
+        "romaji":{"inputMethod":"kana","lineEndEnter":false,"disabledStyles":["kunrei"]}}"#;
+    let config = pipette_js_json::parse(json).ok().and_then(|v| TypingTestConfig::from_value(&v));
+    let config = config.expect("a config");
+    let mut rig = Rig::text_with("ほん かわ", true, config.clone());
+    rig.stroke('ほ');
+    let outcome = rig.host.handle(Event::Pause, rig.clocks());
+    let memory = outcome.save_memory.clone().expect("a paused test");
+    rig.keep(outcome);
+    rig.send(Event::Restore { memory: memory.clone(), resume: true });
+    assert_eq!(rig.host.config(), &config);
+
+    // Resumed while another config is in force: the choices are carried.
+    let words = TypingTestConfig { romaji: config.romaji.clone(), ..TypingTestConfig::default() };
+    rig.send(Event::SetConfig(words));
+    rig.send(Event::Restore { memory, resume: true });
+    assert_eq!(rig.host.config().romaji, config.romaji);
+    assert_eq!(rig.host.config().mode, Mode::FileImport { text_id: "t".into() });
+}

@@ -14,9 +14,11 @@ mod layouts;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod services;
+
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Bounds, Entity, Keystroke, QuitMode, WindowBounds, WindowOptions, point, px, size};
-use pipette_js_json::Value;
+use pipette_js_json::{Object, Value};
 use pipette_session::{Clock, SystemClock, TypingRecorder};
 use pipette_typing_test::config::TypingTestConfig;
 use pipette_typing_test::memory::TypingTestMemory;
@@ -25,11 +27,14 @@ use pipette_typing_test::run_log::RunKeystrokeLog;
 use pipette_typing_test::words::library::TextLibrary;
 use pipette_ui::assets::Assets;
 use pipette_ui::typing_test::{
-    SystemEntropy, TypingOptions, TypingPorts, TypingScreen, TypingSetup, TypingStore, key_event,
+    SystemEntropy, TypingPorts, TypingPrefs, TypingScreen, TypingSettings, TypingSetup, TypingStore,
+    key_event,
 };
-use pipette_ui::{app, theme, theme::ThemeSelection};
 
-const SIZE: (f32, f32) = (1136., 1024.);
+use pipette_ui::{app, theme, theme::ThemeSelection};
+use services::Held;
+
+const SIZE: (f32, f32) = (1440., 1024.);
 
 struct Print;
 
@@ -43,6 +48,12 @@ impl TypingStore for Print {
     fn save_run_log(&self, _: &str, _: &RunKeystrokeLog) {}
     fn save_memory(&self, _: &str, _: &TypingTestMemory) {}
     fn clear_memory(&self, _: &str) {}
+}
+
+impl TypingSettings for Print {
+    fn patch(&self, _: &str, fields: Object) {
+        println!("SETTINGS {}", pipette_js_json::stringify(&Value::Object(fields)));
+    }
 }
 
 impl TypingRecorder for Print {
@@ -63,16 +74,19 @@ fn setup(config: &str, language: &str, list: Option<&[String]>) -> TypingSetup {
         let words: Vec<String> = list.iter().map(|w| format!("\"{w}\"")).collect();
         library.insert_language(language, &json(&format!(r#"{{"words":[{}]}}"#, words.join(","))));
     }
+    let prefs = TypingPrefs {
+        config: TypingTestConfig::from_value(&json(config)).unwrap_or_default(),
+        language: language.to_owned(),
+        ..TypingPrefs::default()
+    };
     TypingSetup {
         uid: "example".to_owned(),
         device_name: "Example".to_owned(),
-        config: TypingTestConfig::from_value(&json(config)).unwrap_or_default(),
-        language: language.to_owned(),
+        prefs,
+        host: Default::default(),
+        layers: vec!["0".into(), "1".into()],
         library,
-        history: Some(Vec::new()),
         run_logs: Default::default(),
-        memory: None,
-        options: TypingOptions::default(),
     }
 }
 
@@ -108,6 +122,8 @@ fn open(
         WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..app::window_options(cx) };
     let ports = TypingPorts {
         store: Arc::new(Print),
+        settings: Arc::new(Print),
+        services: Arc::new(Held),
         recorder: Arc::new(Print),
         clock: Arc::new(SystemClock::default()) as Arc<dyn Clock>,
         entropy: Box::new(SystemEntropy::default()),

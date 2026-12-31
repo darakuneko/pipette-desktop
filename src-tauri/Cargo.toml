@@ -187,8 +187,11 @@ lzma-rs = "=0.3.0"
 # release that accepts the rustix pinned by crates/pipette-fs.
 tempfile = "=3.23.0"
 
-# The published crate plus one function, `last_key_code`: GPUI's key events
-# carry characters only, and the kana typing test judges by key position.
+# The published crate with two changes. A function, `last_key_code`: GPUI's
+# key events carry characters only, and the kana typing test judges by key
+# position. And X11 asks for XKB detectable auto repeat, so that a held key
+# sends no releases: telling them from real ones by their timing lets some
+# through. The timing rule stays for servers that refuse it.
 [patch.crates-io]
 gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
 

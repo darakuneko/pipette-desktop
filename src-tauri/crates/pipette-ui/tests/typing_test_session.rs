@@ -11,26 +11,31 @@ mod os;
 #[allow(dead_code, reason = "this test uses a part of the rig")]
 #[path = "app/rig.rs"]
 mod rig;
+#[allow(dead_code, reason = "this test uses the services only")]
+#[path = "typing_support/services.rs"]
+mod services;
 #[allow(dead_code, reason = "this test uses a part of the device")]
 #[path = "app/wire.rs"]
 mod wire;
 
 use std::sync::Arc;
+
+use services::Services;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Keystroke, TestAppContext, px, size};
-use pipette_js_json::Value;
+use pipette_js_json::{Object, Value};
 use pipette_session::{SystemClock, TypingMode, TypingRecorder};
-use pipette_typing_test::config::TypingTestConfig;
+use pipette_typing_test::host::HostOptions;
 use pipette_typing_test::memory::TypingTestMemory;
 use pipette_typing_test::results::TypingTestResult;
 use pipette_typing_test::run_log::RunKeystrokeLog;
 use pipette_typing_test::words::library::TextLibrary;
 use pipette_ui::state::app_state;
 use pipette_ui::typing_test::{
-    SystemEntropy, TypingOptions, TypingPorts, TypingScreen, TypingSetup, TypingStore,
+    SystemEntropy, TypingPorts, TypingPrefs, TypingScreen, TypingSetup, TypingStore,
 };
 
 const MO_1: u16 = 0x5221;
@@ -60,31 +65,45 @@ impl TypingStore for Nothing {
 fn the_matrix_reaches_the_host_and_closing_the_window_ends_the_mode(cx: &mut TestAppContext) {
     let rig = rig::start(cx, "");
     rig.connect(cx);
+    let uid = rig.snapshot(cx).keyboard.as_ref().expect("a keyboard").uid();
+    // A setting of a later version in the stored config.
+    cx.update(|cx| {
+        let session = app_state(cx).session.read(cx).handle().clone();
+        let config = pipette_js_json::parse(
+            r#"{"mode":"words","wordCount":30,"punctuation":false,"numbers":false,"later":"kept"}"#,
+        )
+        .expect("json");
+        let mut patch = Object::new();
+        patch.insert("typingTestConfig", config);
+        drop(session.patch_settings(&uid, patch));
+    });
+    let file = rig.settings_file(&uid);
+    let stored = || std::fs::read_to_string(&file).unwrap_or_default();
+    rig.wait(cx, "the stored config", |_, _| stored().contains("later"));
     let events = Arc::new(Events::default());
     let recorder = Arc::clone(&events) as Arc<dyn TypingRecorder>;
-    let mut options = TypingOptions::default();
-    options.host.recording_active = true;
-    options.host.consent_accepted = true;
+    let switches = HostOptions { recording_active: true, consent_accepted: true, ..HostOptions::default() };
 
     let mut screen = None;
     let window = cx.open_window(size(px(1100.), px(900.)), |window, cx| {
+        let session = app_state(cx).session.read(cx).handle().clone();
         let ports = TypingPorts {
             store: Arc::new(Nothing),
+            settings: Arc::new(session.clone()),
+            services: Services::new(),
             recorder,
             clock: Arc::new(SystemClock::default()),
             entropy: Box::new(SystemEntropy::default()),
-            session: Some(app_state(cx).session.read(cx).handle().clone()),
+            session: Some(session),
         };
         let setup = TypingSetup {
-            uid: "uid".to_owned(),
+            uid: uid.clone(),
             device_name: String::new(),
-            config: TypingTestConfig::default(),
-            language: "english".to_owned(),
+            prefs: TypingPrefs::default(),
+            host: switches,
+            layers: Vec::new(),
             library: TextLibrary::new(),
-            history: Some(Vec::new()),
             run_logs: Default::default(),
-            memory: None,
-            options,
         };
         let view = cx.new(|cx| TypingScreen::new(setup, ports, window, cx));
         screen = Some(view.clone());
@@ -121,6 +140,13 @@ fn the_matrix_reaches_the_host_and_closing_the_window_ends_the_mode(cx: &mut Tes
     })
     .expect("open");
     assert!(events.0.load(Ordering::SeqCst) > before);
+
+    // A change made in the panel is written beside what it does not know.
+    cx.update_window(window.into(), |_, window, cx| window.click("typing-punctuation", cx)).expect("open");
+    rig.wait(cx, "the changed config", |_, _| {
+        stored().contains(r#""punctuation":true"#) || stored().contains(r#""punctuation": true"#)
+    });
+    assert!(stored().contains("later"), "{}", stored());
 
     cx.update_window(window.into(), |_, window, _| window.remove_window()).expect("open");
     drop(screen);

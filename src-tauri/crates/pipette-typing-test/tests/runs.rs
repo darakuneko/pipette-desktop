@@ -382,6 +382,18 @@ struct Differences {
     /// An IME commit is ignored in kana input, as in romaji input, so it
     /// neither becomes input nor stays as composition text.
     kana_ime: usize,
+    /// A resumed imported text keeps its Japanese input settings; the
+    /// TypeScript goes back to the defaults. Its keys are then judged
+    /// otherwise, so such a run is compared only up to the resume.
+    resumed: usize,
+}
+
+/// Whether the recorded config is ours without the Japanese input settings.
+fn lost_japanese_input(want: &Value, got: &Value) -> bool {
+    let Value::Object(got) = got else { return false };
+    let kept = got.iter().filter(|(key, _)| !matches!(key.as_str(), Some("romajiInput" | "romaji")));
+    let bare = Value::Object(kept.map(|(k, v)| (k.clone(), v.clone())).collect());
+    *want == bare && bare != Value::Object(got.clone())
 }
 
 /// A run log without what joining characters to presses decides, the
@@ -575,7 +587,13 @@ fn replay(data: &Value, scenario: &Value, coverage: &mut Coverage) {
             }
         }
         let actual = run.observe(now);
-        let at = format!("{name} step {index} {}", pipette_js_json::stringify(get(step, "op")));
+        let op = pipette_js_json::stringify(get(step, "op"));
+        let at = format!("{name} step {index} {op}");
+        let config = |values: &Flat| values.get("config").cloned().unwrap_or(Value::Null);
+        if op == "\"restore\"" && lost_japanese_input(&config(&expected), &config(&actual)) {
+            coverage.differences.resumed += 1;
+            return;
+        }
         let keys: BTreeSet<&String> = expected.keys().chain(actual.keys()).collect();
         for key in keys {
             let (want, got) = (expected.get(key).unwrap_or(&NULL), actual.get(key).unwrap_or(&NULL));
@@ -614,8 +632,8 @@ fn whole_runs_match_the_typescript_hooks() {
         replay(&data, scenario, &mut coverage);
     }
     println!("{:?}", coverage.differences);
-    let Differences { own_result, pairing, kana_ime } = coverage.differences;
-    let shown = [own_result, pairing, kana_ime];
+    let Differences { own_result, pairing, kana_ime, resumed } = coverage.differences;
+    let shown = [own_result, pairing, kana_ime, resumed];
     assert!(shown.iter().all(|&n| n > 0), "every stated difference shows: {shown:?}");
     println!(
         "{} events, {} finished runs, {} results, {} run logs with {} keystrokes, {} analytics events, statuses {:?}",

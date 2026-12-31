@@ -26,8 +26,8 @@ use crate::matrix::tracker::{FrameRun, MatrixFrame, MatrixTracker};
 use crate::memory::{TypingTestMemory, build_memory_snapshot, build_restored_state};
 use crate::metrics::{TypingTestMetrics, metrics, tick};
 use crate::romaji::input::{
-    RomajiGuide, build_romaji_guide_progress, build_romaji_words_table, cased_word, hold_current_matcher,
-    is_romaji_input_active, process_romaji_key, romaji_detail,
+    RomajiGuide, build_romaji_guide_progress, build_romaji_words_table, carry_romaji_fields, cased_word,
+    hold_current_matcher, is_romaji_input_active, process_romaji_key, romaji_detail,
 };
 use crate::run_state::{Now, RunContext, RunStatus, TypingTestState, is_submit_key};
 use crate::weak_spot::profile::{
@@ -319,7 +319,13 @@ impl<P: Clone> TypingTest<P> {
     /// Loads a paused test and restores its progress: running when
     /// `resume`, else paused until confirmed.
     pub fn restore_state(&mut self, memory: TypingTestMemory, resume: bool, env: &mut Env<'_>) -> Load {
-        self.config = TypingTestConfig::new(Mode::FileImport { text_id: memory.text_id.clone() });
+        // The paused run goes on with the Japanese input choices of its text:
+        // those of the config in force, carried over if that is of another.
+        if !matches!(&self.config.mode, Mode::FileImport { text_id } if *text_id == memory.text_id) {
+            let mut config = TypingTestConfig::new(Mode::FileImport { text_id: memory.text_id.clone() });
+            carry_romaji_fields(&self.config, &mut config);
+            self.config = config;
+        }
         self.seq += 1;
         let pending = PendingRun {
             resource: Resource::FileImport(memory.text_id.clone()),

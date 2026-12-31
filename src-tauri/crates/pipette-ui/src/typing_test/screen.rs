@@ -1,35 +1,43 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The screen's state: the host it drives, its timers, its input and its
-//! dialogs. [`render`](super::render) draws it.
+//! The screen's state: the host it drives, its timers and what it follows of
+//! it. [`actions`](super::actions) holds what the user can do,
+//! [`render`](super::view) draws it.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::{
-    App, AppContext as _, Bounds, Context, Entity, EntityInputHandler, EventEmitter, FocusHandle,
-    KeyDownEvent, KeyUpEvent, Modifiers, Pixels, Point, SharedString, Subscription, Task, UTF16Selection,
-    Window,
+    AppContext as _, Bounds, Context, Entity, FocusHandle, Pixels, ScrollHandle, SharedString, Subscription,
+    Task, Window,
 };
-use pipette_js_json::Value;
+use pipette_js_json::{Object, Value};
 use pipette_session::{SessionHandle, TypingMode, TypingRun};
-use pipette_typing_test::config::{DEFAULT_DISPLAY_LINES, DEFAULT_FONT_SIZE, Mode, TypingTestConfig};
+use pipette_typing_test::config::{
+    DEFAULT_DISPLAY_LINES, DEFAULT_FONT_SIZE, MAX_TYPING_TEST_RESULTS, Mode, TypingTestConfig,
+};
 use pipette_typing_test::host::{Event, HostOptions, HostSetup, Outcome, TypingTestHost};
 use pipette_typing_test::memory::TypingTestMemory;
-use pipette_typing_test::results::TypingTestResult;
+use pipette_typing_test::results::{TypingTestResult, trim_results};
 use pipette_typing_test::run_state::RunStatus;
-use pipette_typing_test::typing_test::{COUNTDOWN_MS, Load, PendingRun};
+use pipette_typing_test::typing_test::{COUNTDOWN_MS, Load, PendingRun, Resource};
 use pipette_typing_test::weak_spot::profile::RunLogs;
 use pipette_typing_test::words::library::TextLibrary;
 use tokio::sync::mpsc::unbounded_channel;
 
+use super::comparison::ComparisonDialog;
 use super::composition::Composition;
-use super::keys::{HeldKeys, key_event};
-use super::ports::{Keeper, SharedHost, TypingPorts, lock, now};
+use super::config_ops::Toggles;
+use super::keys::HeldKeys;
+use super::language::LanguageDialog;
+use super::panel::SettingsPanel;
+use super::ports::{Followed, Keeper, SharedHost, TypingPorts, lock, now};
+use super::services::{MONKEYTYPE, TATOEBA, TypingServices};
+use super::settings::{TypingPrefs, TypingSettings, field};
+use super::stats::Compared;
 use super::words::LayoutCache;
-use crate::components::modal_open;
 use crate::keyboard::{KeyboardProps, KeyboardView};
 
 /// The switches of the screen besides the test's config.
@@ -64,66 +72,65 @@ pub struct TypingSetup {
     pub uid: String,
     /// The keyboard's name, a chip of the result name.
     pub device_name: String,
-    pub config: TypingTestConfig,
-    pub language: String,
+    /// The keyboard's settings of the typing test.
+    pub prefs: TypingPrefs,
+    /// The switches the settings do not hold: recording, consent and the view
+    /// only mode.
+    pub host: HostOptions,
+    /// The names of the keyboard's layers, empty ones numbered.
+    pub layers: Vec<SharedString>,
     /// The word sources loaded already.
     pub library: TextLibrary,
-    /// The saved results, newest first; `None` while not read.
-    pub history: Option<Vec<TypingTestResult>>,
     pub run_logs: RunLogs,
-    /// The keyboard's paused test.
-    pub memory: Option<TypingTestMemory>,
-    pub options: TypingOptions,
-}
-
-/// What the screen asks of the application.
-#[derive(Debug, Clone)]
-pub enum TypingEvent {
-    /// Read what the run needs and give it back with
-    /// [`TypingScreen::supply`].
-    Load(Box<PendingRun>),
-}
-
-/// What reading a [`PendingRun`]'s resource gave.
-#[derive(Debug, Clone)]
-pub enum Supplied {
-    /// The `lang_get` answer of a word list.
-    Language(Value),
-    /// The sentence pack of a language.
-    TatoebaPack(Value),
-    /// The `{meta, data}` record of an imported text.
-    FileImport(Value),
-    /// There is no such resource.
-    Missing,
-    /// Reading it failed.
-    Failed,
 }
 
 /// The dialog open over the screen.
 pub(super) enum Dialog {
     Name { input: Entity<InputState>, _enter: Subscription },
     Resume,
+    Language(Entity<LanguageDialog>),
+    Romaji(ScrollHandle),
+    WeakSpot(ScrollHandle),
+    Comparison(Entity<ComparisonDialog>),
 }
 
-/// The typing test of one keyboard: the reading window, guides, figures,
-/// keymap and controls.
+/// The typing test of one keyboard: the settings panel, reading window,
+/// guides, figures, keymap and controls.
 pub struct TypingScreen {
     pub(super) host: SharedHost,
     pub(super) keeper: Arc<Keeper>,
     pub(super) clock: Arc<dyn pipette_session::Clock>,
     session: Option<SessionHandle>,
+    settings: Arc<dyn TypingSettings>,
+    pub(super) services: Arc<dyn TypingServices>,
     pub(super) focus: FocusHandle,
     pub(super) options: TypingOptions,
     pub(super) device_name: String,
     pub(super) memory: Option<TypingTestMemory>,
+    pub(super) monkeytype_config: Option<TypingTestConfig>,
+    /// The saved results of this keyboard, newest first.
+    pub(super) history: Vec<TypingTestResult>,
+    /// The comparison baseline of each condition.
+    pub(super) baselines: Object,
+    /// Every keyboard's results, for a pinned baseline.
+    pub(super) pool: Rc<Vec<TypingTestResult>>,
+    pub(super) compared: Option<Compared>,
+    /// Goes up with every change of the history or the pool.
+    pub(super) results_version: u64,
+    pub(super) layers: Vec<SharedString>,
+    pub(super) panel_open: bool,
+    pub(super) panel: Entity<SettingsPanel>,
+    pub(super) toggles: Toggles,
+    /// The chosen language is still to be stored: its word list is loading.
+    pub(super) save_language: bool,
     /// The name given to the finished result, and the run it is of.
     pub(super) name: (String, String),
     pub(super) dialog: Option<Dialog>,
     pub(super) held: HeldKeys,
-    repeated: bool,
+    pub(super) repeated: bool,
     pub(super) composition: Composition,
     pub(super) layout: Rc<RefCell<LayoutCache>>,
-    /// The width the screen had when it was last laid out.
+    /// The width the test's column had when it was last laid out.
     pub(super) pane_width: Rc<Cell<Option<Pixels>>>,
     pub(super) board: Entity<KeyboardView>,
     pub(super) has_board: bool,
@@ -139,15 +146,20 @@ pub struct TypingScreen {
     _subscriptions: Vec<Subscription>,
 }
 
-impl EventEmitter<TypingEvent> for TypingScreen {}
-
 impl TypingScreen {
     pub fn new(setup: TypingSetup, ports: TypingPorts, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let TypingSetup { uid, device_name, config, language, library, history, run_logs, memory, options } =
-            setup;
-        let TypingPorts { store, recorder, clock, entropy, session } = ports;
+        let TypingSetup { uid, device_name, prefs, host: switches, layers, library, run_logs } = setup;
+        let TypingPorts { store, settings, services, recorder, clock, entropy, session } = ports;
+        let options = prefs.options(TypingOptions { host: switches, ..TypingOptions::default() });
         let host = TypingTestHost::new(
-            HostSetup { config, language, library, entropy, history, run_logs },
+            HostSetup {
+                config: prefs.config.clone(),
+                language: prefs.language.clone(),
+                library,
+                entropy,
+                history: Some(prefs.history.clone()),
+                run_logs,
+            },
             now(clock.as_ref()),
         );
         let host = Arc::new(Mutex::new(host));
@@ -177,15 +189,33 @@ impl TypingScreen {
                 async {}
             }),
         ];
+        let mut toggles = Toggles::default();
+        toggles.remember(&prefs.config);
+        let model = super::actions::initial_model(&prefs, &options, &layers);
+        let weak = cx.weak_entity();
+        let panel = cx.new(|_| SettingsPanel::new(weak, model));
         let mut this = Self {
             host,
             keeper,
             clock,
             session,
+            settings,
+            services,
             focus,
-            options: options.clone(),
+            options,
             device_name,
-            memory,
+            memory: prefs.memory,
+            monkeytype_config: prefs.monkeytype_config,
+            history: prefs.history,
+            baselines: prefs.baselines,
+            pool: Rc::default(),
+            compared: None,
+            results_version: 0,
+            layers,
+            panel_open: prefs.panel_open,
+            panel,
+            toggles,
+            save_language: false,
             name: (String::new(), String::new()),
             dialog: None,
             held: HeldKeys::default(),
@@ -206,8 +236,10 @@ impl TypingScreen {
             _subscriptions: subscriptions,
         };
         super::bind_keys(cx);
-        this.send(Event::Options(options.host), cx);
+        this.send(Event::Options(this.options.host), cx);
         this.send(Event::Focus(window.is_window_active()), cx);
+        this.refresh_panel(cx);
+        this.read_pool(cx);
         window.focus(&this.focus, cx);
         this
     }
@@ -221,20 +253,20 @@ impl TypingScreen {
         keeper: &Arc<Keeper>,
         cx: &mut Context<Self>,
     ) -> Task<()> {
-        let (sender, mut receiver) = unbounded_channel::<Load>();
+        let (sender, mut receiver) = unbounded_channel::<Followed>();
         let kept = Arc::clone(keeper);
         let on_outcome = Arc::new(move |outcome: Outcome| {
             kept.keep(&outcome);
             // The view may be gone; what had to be kept has been.
-            let _ = sender.send(outcome.load);
+            let _ = sender.send(Followed::of(outcome));
         });
         let snapshot = session.snapshot();
         let commands = session.on(&snapshot);
         commands.set_typing_mode(Some(TypingMode::Test));
         commands.set_typing_run(Some(TypingRun { host: Arc::clone(host), on_outcome }));
         cx.spawn(async move |this, cx| {
-            while let Some(load) = receiver.recv().await {
-                if this.update(cx, |this, cx| this.after(load, cx)).is_err() {
+            while let Some(followed) = receiver.recv().await {
+                if this.update(cx, |this, cx| this.after(followed, cx)).is_err() {
                     break;
                 }
             }
@@ -243,7 +275,7 @@ impl TypingScreen {
 
     /// Ends the screen's part: a run whose time is up is saved, and the
     /// session stops feeding the host.
-    fn close(&mut self) {
+    pub(super) fn close(&mut self) {
         if std::mem::replace(&mut self.closed, true) {
             return;
         }
@@ -259,27 +291,108 @@ impl TypingScreen {
         let _ = self.keeper.run(&self.host, Event::Close, now);
     }
 
+    /// Writes fields of the keyboard's settings.
+    pub(super) fn write(&self, fields: Object) {
+        self.settings.patch(&self.keeper.uid, fields);
+    }
+
     /// Gives the host one event and follows what it asks.
     pub(super) fn send(&mut self, event: Event<'_>, cx: &mut Context<Self>) {
         let now = now(self.clock.as_ref());
-        let load = self.keeper.run(&self.host, event, now);
-        self.after(load, cx);
+        let followed = self.keeper.run(&self.host, event, now);
+        self.after(followed, cx);
     }
 
-    fn after(&mut self, load: Load, cx: &mut Context<Self>) {
+    pub(super) fn after(&mut self, followed: Followed, cx: &mut Context<Self>) {
+        let Followed { load, saved, renamed } = followed;
+        if saved.is_some() || renamed.is_some() {
+            self.follow_history(saved, renamed, cx);
+        }
         match load {
-            Load::Needs(pending) => cx.emit(TypingEvent::Load(pending)),
+            Load::Needs(pending) => self.read_resource(pending, cx),
             // The paused test's text is gone: start over.
             Load::Failed => {
-                self.memory = None;
-                self.keeper.store.clear_memory(&self.keeper.uid);
+                self.drop_memory();
                 self.send(Event::Restart { countdown: false }, cx);
                 return;
             }
             Load::Done | Load::Superseded => {}
         }
+        if self.save_language {
+            let language = {
+                let host = lock(&self.host);
+                (!host.is_language_loading()).then(|| host.language().to_owned())
+            };
+            if let Some(language) = language {
+                self.save_language = false;
+                self.write(field("typingTestLanguage", language.as_str()));
+            }
+        }
         self.sync_timers(cx);
+        self.follow_panel(cx);
         cx.notify();
+    }
+
+    /// The host asks to read back what it saved, as the settings would tell
+    /// it.
+    fn follow_history(
+        &mut self,
+        saved: Option<TypingTestResult>,
+        renamed: Option<(String, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(result) = saved {
+            self.history.insert(0, result);
+            trim_results(&mut self.history, MAX_TYPING_TEST_RESULTS);
+        }
+        if let Some((date, name)) = renamed
+            && let Some(result) = self.history.iter_mut().find(|r| r.date() == date)
+        {
+            result.set_name(&name.as_str().into());
+        }
+        self.results_version += 1;
+        self.send(Event::History(Some(self.history.clone())), cx);
+        self.read_pool(cx);
+    }
+
+    /// Reads what a run needs from the services and goes on with it.
+    fn read_resource(&mut self, pending: Box<PendingRun>, cx: &mut Context<Self>) {
+        let answer = match &pending.resource {
+            Resource::Language(name) => self.services.pack(MONKEYTYPE, name.clone()),
+            Resource::TatoebaPack(language) => self.services.pack(TATOEBA, language.clone()),
+            Resource::FileImport(id) => self.services.text(id.clone()),
+        };
+        cx.spawn(async move |this, cx| {
+            let read = answer.await;
+            // Gone with the screen.
+            let _ = this.update(cx, |this, cx| this.supply(pending, read, cx));
+        })
+        .detach();
+    }
+
+    fn supply(&mut self, pending: Box<PendingRun>, read: Result<Option<Value>, ()>, cx: &mut Context<Self>) {
+        let event = match read {
+            Ok(value) => {
+                if let Some(value) = &value {
+                    let mut host = lock(&self.host);
+                    let library = host.library_mut();
+                    match &pending.resource {
+                        Resource::Language(name) => {
+                            library.insert_language(name, value);
+                        }
+                        Resource::TatoebaPack(language) => {
+                            library.insert_tatoeba_pack(language, value);
+                        }
+                        Resource::FileImport(id) => {
+                            library.insert_file_import(pending.ticket, id, value);
+                        }
+                    }
+                }
+                Event::Loaded(pending)
+            }
+            Err(()) => Event::LoadFailed(pending),
+        };
+        self.send(event, cx);
     }
 
     /// Runs the clock the run needs: the countdown, then a tick each second.
@@ -355,76 +468,50 @@ impl TypingScreen {
         }
     }
 
-    /// Gives what a [`TypingEvent::Load`] asked for.
-    pub fn supply(&mut self, pending: PendingRun, supplied: Supplied, cx: &mut Context<Self>) {
-        {
-            let mut host = lock(&self.host);
-            let library = host.library_mut();
-            match (&supplied, &pending.resource) {
-                (Supplied::Language(data), pipette_typing_test::typing_test::Resource::Language(name)) => {
-                    library.insert_language(name, data);
-                }
-                (
-                    Supplied::TatoebaPack(data),
-                    pipette_typing_test::typing_test::Resource::TatoebaPack(name),
-                ) => {
-                    library.insert_tatoeba_pack(name, data);
-                }
-                (
-                    Supplied::FileImport(record),
-                    pipette_typing_test::typing_test::Resource::FileImport(id),
-                ) => {
-                    library.insert_file_import(pending.ticket, id, record);
-                }
-                _ => {}
-            }
-        }
-        let pending = Box::new(pending);
-        let event = match supplied {
-            Supplied::Failed => Event::LoadFailed(pending),
-            _ => Event::Loaded(pending),
+    pub(super) fn drop_memory(&mut self) {
+        self.memory = None;
+        self.keeper.store.clear_memory(&self.keeper.uid);
+    }
+
+    /// The keyboard's settings changed elsewhere: a sync, or another window.
+    pub fn set_prefs(&mut self, prefs: TypingPrefs, cx: &mut Context<Self>) {
+        self.options = prefs.options(self.options.clone());
+        self.memory = prefs.memory;
+        self.monkeytype_config = prefs.monkeytype_config;
+        self.baselines = prefs.baselines;
+        self.panel_open = prefs.panel_open;
+        self.history = prefs.history;
+        self.results_version += 1;
+        self.send(Event::Options(self.options.host), cx);
+        self.send(Event::History(Some(self.history.clone())), cx);
+        let (config, language) = {
+            let host = lock(&self.host);
+            (host.config().clone(), host.language().to_owned())
         };
-        self.send(event, cx);
+        if config != prefs.config {
+            self.send(Event::SetConfig(prefs.config), cx);
+        }
+        if language != prefs.language {
+            self.send(Event::SetLanguage(prefs.language), cx);
+        }
+        self.read_pool(cx);
+        self.refresh_panel(cx);
     }
 
-    pub fn options(&self) -> &TypingOptions {
-        &self.options
-    }
-
-    pub fn set_options(&mut self, options: TypingOptions, cx: &mut Context<Self>) {
-        let host = options.host;
-        self.options = options;
+    /// The switches the settings do not hold.
+    pub fn set_host_options(&mut self, mut host: HostOptions, cx: &mut Context<Self>) {
+        host.save_unnamed = self.options.host.save_unnamed;
+        self.options.host = host;
         self.send(Event::Options(host), cx);
-    }
-
-    pub fn set_history(&mut self, history: Option<Vec<TypingTestResult>>, cx: &mut Context<Self>) {
-        self.send(Event::History(history), cx);
     }
 
     pub fn set_run_logs(&mut self, run_logs: RunLogs, cx: &mut Context<Self>) {
         self.send(Event::RunLogs(run_logs), cx);
     }
 
-    /// Takes a config the user chose, or the stored one. Another imported
-    /// text drops the paused test.
-    pub fn set_config(&mut self, config: TypingTestConfig, cx: &mut Context<Self>) {
-        if let (Some(memory), Mode::FileImport { text_id }) = (&self.memory, &config.mode)
-            && memory.text_id != *text_id
-        {
-            self.memory = None;
-            self.keeper.store.clear_memory(&self.keeper.uid);
-        }
-        self.send(Event::SetConfig(config), cx);
-    }
-
-    pub fn set_language(&mut self, language: &str, cx: &mut Context<Self>) {
-        self.send(Event::SetLanguage(language.to_owned()), cx);
-    }
-
-    /// The keyboard's paused test, after a sync.
-    pub fn set_memory(&mut self, memory: Option<TypingTestMemory>, cx: &mut Context<Self>) {
-        self.memory = memory;
-        cx.notify();
+    pub fn set_layers(&mut self, layers: Vec<SharedString>, cx: &mut Context<Self>) {
+        self.layers = layers;
+        self.refresh_panel(cx);
     }
 
     /// The imported texts changed (a sync or an edit): `metas` is the store's
@@ -461,6 +548,19 @@ impl TypingScreen {
         self.repeated
     }
 
+    /// How many times the panel was given something else to draw, for
+    /// tests.
+    pub fn panel_updates(&self, cx: &gpui_kit::App) -> usize {
+        self.panel.read(cx).updates
+    }
+
+    /// The WPM the run is compared with, for tests.
+    pub fn compared_wpm(&mut self) -> Option<f64> {
+        let host = Arc::clone(&self.host);
+        let host = lock(&host);
+        self.comparison(&host).map(|stats| stats.wpm)
+    }
+
     /// How many times the words were laid out, for tests.
     pub fn layouts_built(&self) -> usize {
         self.layout.borrow().built
@@ -469,261 +569,5 @@ impl TypingScreen {
     /// Reads the run, for the owner and for tests.
     pub fn with_host<R>(&self, read: impl FnOnce(&TypingTestHost) -> R) -> R {
         read(&lock(&self.host))
-    }
-
-    // --- Controls ---
-
-    pub(super) fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
-        self.send(Event::Restart { countdown: false }, cx);
-    }
-
-    pub(super) fn pause(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
-        let now = now(self.clock.as_ref());
-        let load = {
-            let mut outcome = lock(&self.host).handle(Event::Pause, now);
-            for event in std::mem::take(&mut outcome.events) {
-                self.keeper.recorder.event(event);
-            }
-            if let Some(memory) = &outcome.save_memory {
-                self.memory = Some(memory.clone());
-            }
-            self.keeper.keep(&outcome);
-            outcome.load
-        };
-        self.after(load, cx);
-    }
-
-    pub(super) fn ask_resume(&mut self, cx: &mut Context<Self>) {
-        self.dialog = Some(Dialog::Resume);
-        cx.notify();
-    }
-
-    pub(super) fn resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_dialog(window, cx);
-        if let Some(memory) = self.memory.clone() {
-            self.send(Event::Restore { memory, resume: true }, cx);
-        }
-    }
-
-    /// Drops the paused test and starts the text again.
-    pub(super) fn restart_from_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_dialog(window, cx);
-        self.memory = None;
-        self.keeper.store.clear_memory(&self.keeper.uid);
-        self.send(Event::Restart { countdown: false }, cx);
-    }
-
-    pub(super) fn ask_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let input = cx.new(|cx| InputState::new(window, cx));
-        let name = self.current_name();
-        input.update(cx, |input, cx| input.set_value(name, window, cx));
-        let enter = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.save_name(window, cx);
-            }
-        });
-        self.dialog = Some(Dialog::Name { input, _enter: enter });
-        cx.notify();
-    }
-
-    /// The name given to the finished run shown.
-    pub(super) fn current_name(&self) -> String {
-        let run_id = lock(&self.host).state().run_id.clone();
-        if self.name.0 == run_id { self.name.1.clone() } else { String::new() }
-    }
-
-    pub(super) fn save_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Dialog::Name { input, .. }) = &self.dialog else { return };
-        let name = input.read(cx).value().trim().to_owned();
-        self.close_dialog(window, cx);
-        self.name = (lock(&self.host).state().run_id.clone(), name.clone());
-        self.send(Event::Name(name), cx);
-    }
-
-    pub(super) fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.dialog = None;
-        window.focus(&self.focus, cx);
-        cx.notify();
-    }
-
-    // --- Keys ---
-
-    fn taking_keys(&self, window: &Window, cx: &App) -> bool {
-        self.dialog.is_none() && !modal_open(window, cx) && !self.options.host.view_only
-    }
-
-    pub(super) fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.taking_keys(window, cx) {
-            return;
-        }
-        let keycode = keycode();
-        if self.take_key(&event.keystroke, window.modifiers(), keycode, event.is_held, cx) {
-            cx.stop_propagation();
-            window.prevent_default();
-        }
-    }
-
-    /// Types one key press; `keycode` is the XKB keycode where the platform
-    /// gives one. Returns whether the test took it, so that nothing else
-    /// does.
-    pub fn take_key(
-        &mut self,
-        keystroke: &gpui_kit::Keystroke,
-        modifiers: Modifiers,
-        keycode: Option<u32>,
-        is_held: bool,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let repeat = self.held.press(keycode, is_held);
-        self.repeated = repeat;
-        if self.composition.is_composing() {
-            // A key of a dead key or compose sequence, which types nothing
-            // by itself.
-            if keystroke.key_char.is_none() {
-                return true;
-            }
-            // The key that completes the sequence, or one that went past the
-            // input method.
-            for event in self.composition.end("") {
-                self.send(event, cx);
-            }
-        }
-        let Some(key) = key_event(keystroke, modifiers, keycode, repeat).for_test(false) else {
-            return false;
-        };
-        self.send(Event::Key(key), cx);
-        true
-    }
-
-    pub(super) fn key_up(&mut self, _: &KeyUpEvent, _: &mut Window, _: &mut Context<Self>) {
-        self.held.release(keycode());
-    }
-
-    pub(super) fn window_active(&mut self, active: bool, cx: &mut Context<Self>) {
-        if !active {
-            // Releases made elsewhere are not seen.
-            self.held.clear();
-            for event in self.composition.end("") {
-                self.send(event, cx);
-            }
-        }
-        self.send(Event::Focus(active), cx);
-    }
-
-    // --- Input method ---
-
-    fn guide_shown(&self) -> bool {
-        let mut host = lock(&self.host);
-        host.romaji_guide().is_some() || host.kana_guide().is_some()
-    }
-
-    fn accepts_text(&self, window: &Window, cx: &App) -> bool {
-        let status = lock(&self.host).state().status;
-        matches!(status, RunStatus::Waiting | RunStatus::Running) && self.taking_keys(window, cx)
-    }
-
-    fn send_all(&mut self, events: Vec<Event<'static>>, cx: &mut Context<Self>) {
-        for event in events {
-            self.send(event, cx);
-        }
-    }
-}
-
-/// The XKB keycode of the key event being handled, where the platform tells.
-fn keycode() -> Option<u32> {
-    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-    {
-        gpui_platform_linux::last_key_code()
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
-    {
-        None
-    }
-}
-
-impl EntityInputHandler for TypingScreen {
-    fn text_for_range(
-        &mut self,
-        range: std::ops::Range<usize>,
-        _: &mut Option<std::ops::Range<usize>>,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<String> {
-        let units: Vec<u16> = self.composition.marked().encode_utf16().collect();
-        units.get(range.start.min(units.len())..range.end.min(units.len())).map(String::from_utf16_lossy)
-    }
-
-    fn selected_text_range(
-        &mut self,
-        _: bool,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<UTF16Selection> {
-        let end = self.composition.marked().encode_utf16().count();
-        Some(UTF16Selection { range: end..end, reversed: false })
-    }
-
-    fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<std::ops::Range<usize>> {
-        let end = self.composition.marked().encode_utf16().count();
-        (end > 0).then_some(0..end)
-    }
-
-    fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        let events = self.composition.end("");
-        self.send_all(events, cx);
-    }
-
-    fn replace_text_in_range(
-        &mut self,
-        _: Option<std::ops::Range<usize>>,
-        text: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        // Typed text comes without a composition only on Linux, where keys a
-        // compose sequence or an input method commits reach the field alone.
-        let allowed = cfg!(any(target_os = "linux", target_os = "freebsd")) && self.taking_keys(window, cx);
-        let now = self.clock.monotonic_ms() as f64;
-        let events = self.composition.commit(text, allowed, now);
-        self.send_all(events, cx);
-    }
-
-    fn replace_and_mark_text_in_range(
-        &mut self,
-        _: Option<std::ops::Range<usize>>,
-        new_text: &str,
-        _: Option<std::ops::Range<usize>>,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let guide_shown = self.guide_shown();
-        let events = self.composition.preedit(new_text, guide_shown);
-        self.send_all(events, cx);
-    }
-
-    fn bounds_for_range(
-        &mut self,
-        _: std::ops::Range<usize>,
-        element_bounds: Bounds<Pixels>,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<Bounds<Pixels>> {
-        // Where the candidate window goes: at the caret.
-        Some(self.caret_bounds.get().unwrap_or(element_bounds))
-    }
-
-    fn character_index_for_point(
-        &mut self,
-        _: Point<Pixels>,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<usize> {
-        None
-    }
-
-    fn accepts_text_input(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        self.accepts_text(window, cx)
     }
 }

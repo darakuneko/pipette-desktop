@@ -406,6 +406,12 @@ impl TypingTestHost {
         outcome.rec_keystrokes += self.sink.take_rec_keystrokes();
     }
 
+    /// The saved results as the host knows them, newest first: those it was
+    /// given and those it has asked to save since.
+    pub fn history(&self) -> &[TypingTestResult] {
+        self.profiles.history()
+    }
+
     pub fn state(&self) -> &TypingTestState {
         self.test.state()
     }

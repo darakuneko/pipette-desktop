@@ -13,6 +13,9 @@ use pipette_typing_test::run_log::RunKeystrokeLog;
 use pipette_typing_test::run_state::Now;
 use pipette_typing_test::typing_test::Load;
 
+use super::services::TypingServices;
+use super::settings::TypingSettings;
+
 /// The storage of what a run leaves: the keyboard's results, run logs and
 /// paused test. The screen calls it as the host says so, on the thread of the
 /// view or of the session, so that nothing waits for a window that may close.
@@ -36,6 +39,10 @@ pub trait TypingStore: Send + Sync {
 /// The services the screen runs on.
 pub struct TypingPorts {
     pub store: Arc<dyn TypingStore>,
+    /// Writes the keyboard's settings; the session's handle does.
+    pub settings: Arc<dyn TypingSettings>,
+    /// The word lists, texts and results.
+    pub services: Arc<dyn TypingServices>,
     /// Takes the analytics events in the order the session records its own.
     pub recorder: Arc<dyn TypingRecorder>,
     pub clock: Arc<dyn Clock>,
@@ -56,6 +63,21 @@ pub(super) fn now(clock: &dyn Clock) -> Now {
     Now { monotonic_ms: clock.monotonic_ms() as f64, wall_ms: clock.now_ms() as f64 }
 }
 
+/// What of an outcome the view follows.
+pub(super) struct Followed {
+    pub load: Load,
+    /// A result added to the history.
+    pub saved: Option<TypingTestResult>,
+    /// A saved result's date and new name.
+    pub renamed: Option<(String, String)>,
+}
+
+impl Followed {
+    pub(super) fn of(outcome: Outcome) -> Self {
+        Self { load: outcome.load, saved: outcome.save_result, renamed: outcome.rename }
+    }
+}
+
 /// Keeps what the outcomes of one keyboard's host ask to keep.
 pub(super) struct Keeper {
     /// The keyboard the screen is of: results are kept under it, also when it
@@ -69,7 +91,7 @@ impl Keeper {
     /// Gives the host an event of the view and keeps what comes of it. The
     /// events reach the recorder before the host is let go, so that they
     /// stay in order with those of the matrix.
-    pub fn run(&self, host: &Mutex<TypingTestHost>, event: Event<'_>, now: Now) -> Load {
+    pub fn run(&self, host: &Mutex<TypingTestHost>, event: Event<'_>, now: Now) -> Followed {
         let outcome = {
             let mut host = lock(host);
             let mut outcome = host.handle(event, now);
@@ -82,7 +104,7 @@ impl Keeper {
             outcome
         };
         self.keep(&outcome);
-        outcome.load
+        Followed::of(outcome)
     }
 
     /// The saves of an outcome. The session's own calls have sent the events

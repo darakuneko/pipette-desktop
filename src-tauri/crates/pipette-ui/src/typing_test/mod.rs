@@ -1,26 +1,39 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The typing test screen: the words and their guides, the figures of the
-//! run, the keymap and the controls, drawn from a [`TypingTestHost`] that the
-//! session feeds with the key matrix.
+//! The typing test screen: the settings panel and its dialogs, the words and
+//! their guides, the figures of the run, the keymap and the controls, drawn
+//! from a [`TypingTestHost`] that the session feeds with the key matrix.
 //!
 //! The application gives [`TypingScreen`] a [`TypingSetup`] and its
-//! [`TypingPorts`], answers its [`TypingEvent`]s and tells it what changes
-//! outside: the config, the history, the paused test and the keymap. Results,
-//! run logs and the paused test are handed to the [`TypingStore`] as soon as
-//! the host asks, on whichever thread that is.
+//! [`TypingPorts`], and tells it what changes outside: the keyboard's
+//! settings, the keymap and the imported texts. The screen reads word lists,
+//! texts and results through [`TypingServices`] and writes the keyboard's
+//! settings through [`TypingSettings`]. Results, run logs and the paused test
+//! are handed to the [`TypingStore`] as soon as the host asks, on whichever
+//! thread that is.
 //!
 //! [`TypingTestHost`]: pipette_typing_test::host::TypingTestHost
 
+mod actions;
+mod comparison;
 mod composition;
+mod config_ops;
 mod controls;
 mod dialogs;
 mod entropy;
 mod guide;
+mod input;
 mod keys;
+mod language;
 mod layout;
+mod panel;
 mod ports;
+mod romaji_dialog;
 mod screen;
+mod services;
+mod settings;
+mod stats;
 mod view;
+mod weak_spot_dialog;
 mod words;
 
 use gpui_kit::{App, Global, KeyBinding, NoAction};
@@ -28,7 +41,9 @@ use gpui_kit::{App, Global, KeyBinding, NoAction};
 pub use entropy::SystemEntropy;
 pub use keys::key_event;
 pub use ports::{TypingPorts, TypingStore};
-pub use screen::{Supplied, TypingEvent, TypingOptions, TypingScreen, TypingSetup};
+pub use screen::{TypingOptions, TypingScreen, TypingSetup};
+pub use services::{Answer, TypingServices};
+pub use settings::{TypingPrefs, TypingSettings};
 
 /// The key context of the screen.
 const KEY_CONTEXT: &str = "TypingTest";

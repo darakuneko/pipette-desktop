@@ -2,214 +2,16 @@
 //! The typing test screen in a headless window: keys, input methods, focus,
 //! timers, and that results and paused tests are kept.
 
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+mod typing_support;
 
-use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    App, AppContext as _, Entity, EntityInputHandler as _, Keystroke, Modifiers, TestAppContext,
-    VisualTestContext, Window, WindowHandle, px, size,
+    AppContext as _, EntityInputHandler as _, Keystroke, Modifiers, TestAppContext, VisualTestContext,
 };
 use pipette_js_json::Value;
-use pipette_session::{ManualClock, TypingRecorder};
-use pipette_typing_test::config::TypingTestConfig;
-use pipette_typing_test::memory::TypingTestMemory;
-use pipette_typing_test::results::TypingTestResult;
-use pipette_typing_test::run_log::RunKeystrokeLog;
 use pipette_typing_test::run_state::RunStatus;
-use pipette_typing_test::words::library::TextLibrary;
-use pipette_ui::typing_test::{
-    Supplied, SystemEntropy, TypingEvent, TypingOptions, TypingPorts, TypingScreen, TypingSetup, TypingStore,
-};
-
-/// What the screen asked to keep and record.
-#[derive(Default)]
-struct Kept {
-    calls: Mutex<Vec<String>>,
-    memory: Mutex<Option<TypingTestMemory>>,
-}
-
-impl Kept {
-    fn push(&self, call: String) {
-        self.calls.lock().unwrap_or_else(PoisonError::into_inner).push(call);
-    }
-
-    fn calls(&self, of: &str) -> Vec<String> {
-        let calls = self.calls.lock().unwrap_or_else(PoisonError::into_inner);
-        calls.iter().filter(|call| call.starts_with(of)).cloned().collect()
-    }
-}
-
-impl TypingStore for Kept {
-    fn save_result(&self, uid: &str, result: &TypingTestResult) {
-        self.push(format!("result {uid} {}", result.wpm()));
-    }
-
-    fn rename_result(&self, _: &str, _: &str, name: &str) {
-        self.push(format!("rename {name}"));
-    }
-
-    fn save_run_log(&self, _: &str, _: &RunKeystrokeLog) {
-        self.push("log".to_owned());
-    }
-
-    fn save_memory(&self, uid: &str, memory: &TypingTestMemory) {
-        *self.memory.lock().unwrap_or_else(PoisonError::into_inner) = Some(memory.clone());
-        self.push(format!("memory {uid} {}", memory.text_id));
-    }
-
-    fn clear_memory(&self, uid: &str) {
-        self.push(format!("clear {uid}"));
-    }
-}
-
-impl TypingRecorder for Kept {
-    fn event(&self, _: Value) {
-        self.push("event".to_owned());
-    }
-
-    fn flush(&self, uid: &str) {
-        self.push(format!("flush {uid}"));
-    }
-
-    fn keymap_snapshot(&self, _: Value) {}
-}
-
-struct Fixture {
-    window: WindowHandle<Root>,
-    screen: Entity<TypingScreen>,
-    kept: Arc<Kept>,
-    clock: Arc<ManualClock>,
-}
-
-fn json(text: &str) -> Value {
-    pipette_js_json::parse(text).expect("json")
-}
-
-fn config(text: &str) -> TypingTestConfig {
-    TypingTestConfig::from_value(&json(text)).expect("a config")
-}
-
-fn setup(config_json: &str, language: &str, words: &str) -> TypingSetup {
-    let mut library = TextLibrary::new();
-    assert!(library.insert_language(language, &json(&format!(r#"{{"words":[{words}]}}"#))));
-    TypingSetup {
-        uid: "uid".to_owned(),
-        device_name: "Board".to_owned(),
-        config: config(config_json),
-        language: language.to_owned(),
-        library,
-        history: Some(Vec::new()),
-        run_logs: Default::default(),
-        memory: None,
-        options: TypingOptions::default(),
-    }
-}
-
-const WORDS: &str = r#"{"mode":"words","wordCount":15}"#;
-
-fn open_with(cx: &mut TestAppContext, setup: TypingSetup, countdown: bool) -> Fixture {
-    cx.update(pipette_ui::app::init);
-    let kept = Arc::new(Kept::default());
-    let clock = Arc::new(ManualClock::new(1_000_000));
-    let ports = TypingPorts {
-        store: Arc::clone(&kept) as Arc<dyn TypingStore>,
-        recorder: Arc::clone(&kept) as Arc<dyn TypingRecorder>,
-        clock: Arc::clone(&clock) as _,
-        entropy: Box::new(SystemEntropy::default()),
-        session: None,
-    };
-    let mut screen = None;
-    let window = cx.open_window(size(px(1100.), px(900.)), |window, cx| {
-        let view = cx.new(|cx| TypingScreen::new(setup, ports, window, cx));
-        screen = Some(view.clone());
-        Root::new(view, window, cx)
-    });
-    let fixture = Fixture { window, screen: screen.expect("built"), kept, clock };
-    VisualTestContext::from_window(window.into(), cx).update(|window, _| window.activate_window());
-    fixture.screen.update(cx, |screen, cx| screen.begin(countdown, cx));
-    fixture.frame(cx);
-    fixture
-}
-
-fn open(cx: &mut TestAppContext) -> Fixture {
-    open_with(cx, setup(WORDS, "t", r#""abc""#), false)
-}
-
-impl Fixture {
-    fn with<R>(&self, cx: &mut TestAppContext, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
-        let result = cx.update_window(self.window.into(), |_, window, cx| act(window, cx)).expect("open");
-        cx.run_until_parked();
-        result
-    }
-
-    fn frame(&self, cx: &mut TestAppContext) {
-        cx.run_until_parked();
-        self.with(cx, |window, cx| window.render_frame(cx));
-        self.with(cx, |window, cx| window.render_frame(cx));
-    }
-
-    fn keys(&self, cx: &mut TestAppContext, keys: &'static str) {
-        for key in keys.split(' ') {
-            let keystroke = Keystroke::parse(key).expect("a keystroke");
-            self.with(cx, |window, cx| {
-                window.dispatch_keystroke(keystroke, cx);
-            });
-            self.frame(cx);
-        }
-    }
-
-    /// Calls the screen as the platform's input method does.
-    fn ime(
-        &self,
-        cx: &mut TestAppContext,
-        act: impl FnOnce(&mut TypingScreen, &mut Window, &mut gpui_kit::Context<TypingScreen>),
-    ) {
-        let screen = self.screen.clone();
-        self.with(cx, |window, cx| screen.update(cx, |screen, cx| act(screen, window, cx)));
-        self.frame(cx);
-    }
-
-    fn advance(&self, cx: &mut TestAppContext, seconds: u64) {
-        for _ in 0..seconds {
-            self.clock.advance(1000);
-            cx.executor().advance_clock(Duration::from_secs(1));
-            self.frame(cx);
-        }
-    }
-
-    fn read<R>(
-        &self,
-        cx: &mut TestAppContext,
-        read: impl FnOnce(&pipette_typing_test::host::TypingTestHost) -> R,
-    ) -> R {
-        self.screen.read_with(cx, |screen, _| screen.with_host(read))
-    }
-
-    fn input(&self, cx: &mut TestAppContext) -> (usize, String) {
-        self.read(cx, |host| {
-            (host.state().current_word_index, host.state().current_input.to_string_lossy().into_owned())
-        })
-    }
-
-    fn status(&self, cx: &mut TestAppContext) -> RunStatus {
-        self.read(cx, |host| host.state().status)
-    }
-
-    fn exists(&self, cx: &mut TestAppContext, id: &'static str) -> bool {
-        self.with(cx, |window, _| window.try_find(id).is_some())
-    }
-
-    fn click(&self, cx: &mut TestAppContext, id: &'static str) {
-        self.with(cx, |window, cx| window.click(id, cx));
-        self.frame(cx);
-    }
-
-    fn layouts(&self, cx: &mut TestAppContext) -> usize {
-        self.screen.read_with(cx, |screen, _| screen.layouts_built())
-    }
-}
+use typing_support::screen::{Fixture, WORDS, open, open_with, setup};
+use typing_support::{json, lock};
 
 #[gpui_kit::test]
 fn keys_are_typed_and_the_words_laid_out_again_only_past_a_word(cx: &mut TestAppContext) {
@@ -372,24 +174,11 @@ fn record() -> Value {
 }
 
 #[gpui_kit::test]
-fn an_imported_text_is_asked_for_paused_and_resumed(cx: &mut TestAppContext) {
-    let mut start = setup(TEXT, "t", r#""abc""#);
-    start.memory = None;
+fn an_imported_text_is_read_paused_and_resumed(cx: &mut TestAppContext) {
+    let start = setup(TEXT, "t", r#""abc""#);
+    lock(&start.services.records).push(record());
     let fixture = open_with(cx, start, false);
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let seen = Arc::clone(&asked);
-    let _subscription = cx.update(|cx| {
-        cx.subscribe(&fixture.screen, move |_, event: &TypingEvent, _| {
-            let TypingEvent::Load(pending) = event;
-            seen.lock().unwrap_or_else(PoisonError::into_inner).push(pending.clone());
-        })
-    });
-    // The first request came before the subscription; ask again.
-    fixture.screen.update(cx, |screen, cx| screen.begin(false, cx));
-    cx.run_until_parked();
-    let pending = asked.lock().unwrap_or_else(PoisonError::into_inner).pop().expect("a request");
-    fixture.screen.update(cx, |screen, cx| screen.supply(*pending, Supplied::FileImport(record()), cx));
-    fixture.frame(cx);
+    assert_eq!(fixture.services.called("text "), ["text text"]);
     assert_eq!(fixture.read(cx, |host| host.state().words.len()), 4);
 
     fixture.keys(cx, "a b space c");
@@ -406,7 +195,7 @@ fn an_imported_text_is_asked_for_paused_and_resumed(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_view_only_screen_takes_no_keys(cx: &mut TestAppContext) {
     let mut start = setup(WORDS, "t", r#""abc""#);
-    start.options.host.view_only = true;
+    start.setup.host.view_only = true;
     let fixture = open_with(cx, start, false);
     fixture.keys(cx, "a");
     assert_eq!(fixture.input(cx), (0, String::new()));
