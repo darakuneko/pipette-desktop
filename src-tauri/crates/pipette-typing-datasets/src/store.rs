@@ -16,7 +16,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use pipette_entry_store::is_safe_path_segment;
+use pipette_entry_store::{is_safe_path_segment, set_aside_invalid_index};
 use pipette_js_json::{JsString, Object, Value};
 use pipette_net::Http;
 
@@ -251,7 +251,8 @@ impl Inner {
     }
 
     /// The file's object or array, else an empty object
-    /// (no file, not JSON, any other value). Read once, then cached.
+    /// (no file, not JSON, any other value). Read once, then cached; a file
+    /// that cannot be read reads as empty and is read again next time.
     fn overrides(&self) -> Result<Arc<Value>, DatasetError> {
         let mut cache = lock(&self.overrides);
         if let Some(overrides) = cache.as_ref() {
@@ -265,7 +266,8 @@ impl Inner {
                 Err(err) if err.is_nesting_too_deep() => return Err(DatasetError::TooDeep(path)),
                 Ok(_) | Err(_) => empty,
             },
-            Err(_) => empty,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => empty,
+            Err(_) => return Ok(Arc::new(empty)),
         };
         let value = Arc::new(value);
         *cache = Some(Arc::clone(&value));
@@ -289,13 +291,19 @@ impl Inner {
     }
 
     /// Stores `fresh` as `provider`'s override, keeping every other entry
-    /// of the file where it is, then removes the provider's downloads.
+    /// of the file where it is, then removes the provider's downloads. A
+    /// file that holds no object is set aside first; one that cannot be read
+    /// fails the update.
     fn apply_update(&self, provider: &str, fresh: Object) -> Result<(), DatasetError> {
         let _write = lock(&self.write);
+        let path = self.overrides_path();
+        // An array is read as overrides too, so it is not set aside.
+        if !matches!(*self.overrides()?, Value::Array(_)) {
+            set_aside_invalid_index(&path, |_| true)?;
+        }
         let mut next = spread(&*self.overrides()?);
         next.insert(provider, Value::Object(fresh));
         let next = Value::Object(next);
-        let path = self.overrides_path();
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
