@@ -190,6 +190,33 @@ describe.each(BACKENDS)('useFileIO ($name)', (backend) => {
       })
     })
 
+    it('reads hex keycodes with the protocol of the file, as it does names', async () => {
+      // LCSG(KC_A) has one number in both protocols, LCSG_T(KC_A) another in each.
+      const data = vialGui({
+        vial_protocol: 6,
+        layout: [[['0x2b04', '0xb04', -1]]],
+        encoder_layout: [[['0x2b04', 'KC_A']]],
+        macro: [[['tap', '0x2b04'], ['text', '0x2b04']]],
+        tap_dance: [['0x2b04', 'KC_NO', 'KC_NO', 'KC_NO', 200]],
+        combo: [['KC_A', 'KC_B', 'KC_NO', 'KC_NO', '0x2b04']],
+        key_override: [{ trigger: '0x2b04', replacement: '0x2b04' }],
+        alt_repeat_key: [{ keycode: '0x2b04', alt_keycode: '0x2b04' }],
+      })
+      mockLoadLayout.mockResolvedValueOnce({ success: true, data: JSON.stringify(data) })
+      const opts = createHookOptions({ vialProtocol: 5 })
+      const { result } = renderHook(() => useFileIO(opts))
+      await act(async () => { await result.current.loadLayout() })
+      expect(opts.applyVilFile).toHaveBeenCalledWith(expect.objectContaining({
+        keymap: { '0,0,0': 0x6b04, '0,0,1': 0xb04 },
+        encoderLayout: { '0,0,0': 0x6b04, '0,0,1': 4 },
+        macros: [1, 5, 4, 0x6b, ...new TextEncoder().encode('0x2b04'), 0],
+        tapDance: [expect.objectContaining({ onTap: 0x6b04, tappingTerm: 200 })],
+        combo: [expect.objectContaining({ output: 0x6b04 })],
+        keyOverride: [expect.objectContaining({ triggerKey: 0x6b04, replacementKey: 0x6b04 })],
+        altRepeatKey: [expect.objectContaining({ lastKey: 0x6b04, altKey: 0x6b04 })],
+      }))
+    })
+
     it('loads a vial-gui file with -1 for a missing encoder', async () => {
       const { ok, opts } = await load(vialGui({ encoder_layout: [[[-1, -1], ['KC_A', 'KC_B']]] }))
       expect(ok).toBe(true)

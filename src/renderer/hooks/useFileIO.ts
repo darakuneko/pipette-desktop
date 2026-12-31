@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { VilFile } from '../../shared/types/protocol'
 import { hasValidKeycodes, isVilFile } from '../../shared/vil-file'
 import { isVialGuiFile, vialGuiToVil } from '../../shared/vil-compat'
-import { withoutInvalidMacroText } from '../../shared/vial-gui-dialect'
+import { withHexKeycodesOf, withoutInvalidMacroText } from '../../shared/vial-gui-dialect'
 import { isKnownVialProtocol } from '../../shared/keycodes/convert-keycode'
 import { serializeMacro, jsonToMacroActions, macroKeycodesFit } from '../../shared/macro'
 import { applyVilErrorKey, type ApplyVilResult } from './keyboard-types'
@@ -95,10 +95,11 @@ export function useFileIO({
         vil = parsed
       } else if (isVialGuiFile(parsed)) {
         // vial-gui format: convert macros and build VilFile
-        const data = parsed as Record<string, unknown>
-        // Its keycodes are names, read as the keycodes of the keyboard on
-        // screen, so the file made of them is one of that keyboard's protocol.
-        const vialProtocol = isKnownVialProtocol(keyboardProtocol) ? keyboardProtocol : (data.vial_protocol as number) ?? 6
+        const fileData = parsed as Record<string, unknown>
+        // Its keycodes, names or hex, are read as the keycodes of the keyboard
+        // on screen, so the file made of them is one of that keyboard's protocol.
+        const vialProtocol = isKnownVialProtocol(keyboardProtocol) ? keyboardProtocol : (fileData.vial_protocol as number) ?? 6
+        const data = withHexKeycodesOf(fileData, vialProtocol)
         const { macros: macroJsonArrays, changed } = withoutInvalidMacroText((data.macro as unknown[][]) ?? [])
         macrosWithInvalidText = changed
         const macroBuffer = convertVialGuiMacros(macroJsonArrays, vialProtocol)
