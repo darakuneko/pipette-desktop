@@ -1,5 +1,7 @@
 The AppImage starts with the type2 runtime
-(https://github.com/AppImage/type2-runtime).
+(https://github.com/AppImage/type2-runtime). Its LICENSE below covers its own
+code. The runtime is statically linked with musl libc, libfuse, squashfuse,
+zlib, zstd and mimalloc, each listed here with its own text.
 
 MIT License
 

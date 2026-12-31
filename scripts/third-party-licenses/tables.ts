@@ -88,6 +88,7 @@ export const TABLES: Tables = {
 
 const EVERY = 'all packages'
 const APPIMAGE = 'the Linux AppImage'
+const WINDOWS = 'the Windows installer'
 
 /** The software, fonts and data in the packages that are no crates. */
 export const COMPONENTS: Component[] = [
@@ -116,14 +117,14 @@ export const COMPONENTS: Component[] = [
     license: 'OFL-1.1',
     source: 'https://github.com/liberationfonts/liberation-fonts',
     packages: EVERY,
-    files: ['LICENSES/liberation-fonts.txt'],
+    files: [`${TEXTS}/liberation-sans.txt`],
   },
   {
     name: 'Lucide icons',
     license: 'ISC AND MIT',
     source: 'https://lucide.dev',
     packages: EVERY,
-    files: ['LICENSES/lucide.txt'],
+    files: ['src-tauri/crates/pipette-ui/assets/icons/LICENSE'],
   },
   {
     name: 'Word lists, keyboard graphs and password rating of zxcvbn-ts',
@@ -203,10 +204,24 @@ export const COMPONENTS: Component[] = [
     files: [`${TEXTS}/zlib.txt`],
   },
   {
-    name: 'NSIS and nsis_tauri_utils',
-    license: 'Zlib, CPL-1.0 with an exception; MIT OR Apache-2.0',
+    name: 'mimalloc (in the AppImage runtime)',
+    license: 'MIT',
+    source: 'https://github.com/microsoft/mimalloc',
+    packages: APPIMAGE,
+    files: [`${TEXTS}/mimalloc.txt`],
+  },
+  {
+    name: 'NSIS',
+    license: 'Zlib, bzip2 and CPL-1.0 with an exception',
     source: 'https://nsis.sourceforge.io',
-    packages: 'the Windows installer',
+    packages: WINDOWS,
     files: [`${TEXTS}/nsis.txt`],
+  },
+  {
+    name: 'nsis_tauri_utils',
+    license: 'MIT OR Apache-2.0',
+    source: 'https://github.com/tauri-apps/nsis-tauri-utils',
+    packages: WINDOWS,
+    files: [`${TEXTS}/nsis-tauri-utils.txt`, `${TEXTS}/Apache-2.0.txt`],
   },
 ]
