@@ -12,6 +12,26 @@ interface Props {
 
 const TAP_THRESHOLD_MS = 200
 
+/** The `KeyboardEvent.key` names, in lower case, that are not the recorder
+ *  alias of their keycode. */
+const BROWSER_KEY_ALIASES: Record<string, string> = {
+  ' ': 'space',
+  arrowup: 'up',
+  arrowdown: 'down',
+  arrowleft: 'left',
+  arrowright: 'right',
+  control: 'ctrl',
+  escape: 'esc',
+  pageup: 'page up',
+  pagedown: 'page down',
+  capslock: 'caps lock',
+  numlock: 'num lock',
+  scrolllock: 'scroll lock',
+  contextmenu: 'menu',
+  meta: 'windows',
+  super: 'windows',
+}
+
 interface PendingKey {
   code: string
   downTime: number
@@ -33,8 +53,8 @@ export function MacroRecorder({ onRecordComplete, onRecordingChange }: Props) {
     pendingRef.current.delete(code)
 
     const elapsed = Date.now() - pending.downTime
-    const alias = pending.code.toLowerCase()
-    const keycode = findByRecorderAlias(alias)
+    const name = pending.code.toLowerCase()
+    const keycode = findByRecorderAlias(BROWSER_KEY_ALIASES[name] ?? name)
 
     if (elapsed <= TAP_THRESHOLD_MS) {
       // Short press = tap
