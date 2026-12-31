@@ -48,6 +48,10 @@ vi.mock('../../../../shared/macro', () => ({
   deserializeAllMacros: (_buf: number[], _proto: number, count: number) =>
     Array.from({ length: count }, () => []),
   serializeAllMacros: () => [0],
+  serializeMacrosOver: () => [0],
+  splitMacroBuffer: () => [],
+  macroShowsAll: () => true,
+  macroReadsAs: () => false,
   serializeMacro: () => [],
   MAX_MACRO_DELAY_MS: 64000,
   macroActionsToJson: () => '[]',

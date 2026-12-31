@@ -110,7 +110,7 @@ describe('applyVilFile layer names', () => {
   it('takes the names the file has, empty ones included, and keeps the rest', async () => {
     const { state } = await apply({ layerNames: [''] })
     expect(state.layerNames).toEqual(['', 'Nav'])
-    expect(saveLayerNames).toHaveBeenCalledWith(['', 'Nav'])
+    expect(saveLayerNames).toHaveBeenCalledWith(['', 'Nav'], [0])
   })
 })
 
@@ -227,5 +227,15 @@ describe('applyVilFile with a file of another size than the keyboard', () => {
     expect(Object.fromEntries(state.keymap)).toEqual({ '2,0,0': 0x15 })
     expect(state.comboEntries).toEqual([combo(0x14)])
     expect(state.macroBuffer).toEqual(FILE.macros)
+  })
+})
+
+describe('applyVilFile – macro text that only the bytes hold', () => {
+  it('shows it as the keyboard holds it, not as an empty macro', async () => {
+    const { result } = renderHook(() => useHarness())
+    await act(async () => {
+      await result.current.applyVilFile({ ...FILE, macros: [0x61, 0x0a, 0, 0], macroJson: [[['text', 'a\n']], []] })
+    })
+    expect(result.current.state.parsedMacros?.[0]).toEqual([{ type: 'text', text: 'a\n' }])
   })
 })

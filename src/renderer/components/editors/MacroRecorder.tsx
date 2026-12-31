@@ -8,6 +8,7 @@ import { findByRecorderAlias, deserialize, type Keycode } from '../../../shared/
 interface Props {
   onRecordComplete: (actions: MacroAction[]) => void
   onRecordingChange?: (recording: boolean) => void
+  disabled?: boolean
 }
 
 const TAP_THRESHOLD_MS = 200
@@ -105,7 +106,7 @@ function recordedActions(edges: Edge[]): MacroAction[] {
   return actions
 }
 
-export function MacroRecorder({ onRecordComplete, onRecordingChange }: Props) {
+export function MacroRecorder({ onRecordComplete, onRecordingChange, disabled }: Props) {
   const { t } = useTranslation()
   const [recording, setRecording] = useState(false)
 
@@ -192,8 +193,9 @@ export function MacroRecorder({ onRecordComplete, onRecordingChange }: Props) {
       className={`rounded px-2.5 py-1 text-xs ${
         recording
           ? 'bg-danger text-content-inverse hover:bg-danger'
-          : 'bg-surface-dim hover:bg-surface-raised'
+          : 'bg-surface-dim hover:bg-surface-raised disabled:opacity-50'
       }`}
+      disabled={disabled}
       onClick={handleToggle}
     >
       {recording ? t('editor.macro.stopRecording') : t('editor.macro.record')}

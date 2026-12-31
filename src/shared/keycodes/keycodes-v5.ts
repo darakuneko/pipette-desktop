@@ -634,15 +634,16 @@ function buildV5(): VersionedKeycodeMap {
     QK_KEY_OVERRIDE_ON: 0x999c4,
     QK_KEY_OVERRIDE_OFF: 0x999c5,
 
-    // Swap Hands (not in v5, fake addresses)
-    'SH_T(kc)': 0x999d0,
-    SH_TOGG: 0x999d1,
-    SH_TT: 0x999d2,
-    SH_MON: 0x999d3,
-    SH_MOFF: 0x999d4,
-    SH_OFF: 0x999d5,
-    SH_ON: 0x999d6,
-    SH_OS: 0x999d7,
+    // Swap Hands: the firmware of every protocol has these numbers. From 0xf0
+    // of SH_T's range are the SH_ keys.
+    'SH_T(kc)': 0x5600,
+    SH_TOGG: 0x56f0,
+    SH_TT: 0x56f1,
+    SH_MON: 0x56f2,
+    SH_MOFF: 0x56f3,
+    SH_OFF: 0x56f4,
+    SH_ON: 0x56f5,
+    SH_OS: 0x56f6,
 
     // Sequencer (not in v5, fake addresses)
     SQ_ON: 0x999e0,
@@ -739,3 +740,9 @@ function buildV5(): VersionedKeycodeMap {
 }
 
 export const keycodesV5: VersionedKeycodeMap = buildV5()
+
+/** `code`, with the stand-in that stored files can hold for SH_TOGG to SH_OS
+ *  (0x999d1 to 0x999d7) as the number of the key. */
+export function swapHandsFromStandIn(code: number): number {
+  return code >= 0x999d1 && code <= 0x999d7 ? keycodesV5.kc.SH_TOGG + code - 0x999d1 : code
+}

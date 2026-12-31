@@ -69,7 +69,7 @@ export interface UseDevicePrefsReturn {
   setSplitKeyMode: (mode: SplitKeyMode) => void
   setQuickSelect: (enabled: boolean) => void
   setKeymapScale: (scale: number) => void
-  setLayerNames: (names: string[], uid?: string) => void
+  setLayerNames: (names: string[], uid?: string, edited?: readonly number[]) => void
   addTypingTestResult: (result: TypingTestResult) => void
   renameTypingTestResult: (date: string, name: string) => void
   deleteTypingTestResult: (date: string) => void
@@ -117,7 +117,9 @@ export interface UseDevicePrefsReturn {
   setDefaultQuickSelect: (enabled: boolean) => void
   autoLockTime: AutoLockMinutes
   setAutoLockTime: (m: AutoLockMinutes) => void
+  followKeyboard: (uid: string) => void
   applyDevicePrefs: (uid: string) => Promise<void>
+  saveWaitingPrefs: (uid: string) => Promise<void>
   /** Holds back part of the sync reload (`use-device-prefs-reload.ts`)
    *  while a mode that edits those fields is open; returns the release. */
   holdSyncReload: (hold: SyncReloadHold) => () => void

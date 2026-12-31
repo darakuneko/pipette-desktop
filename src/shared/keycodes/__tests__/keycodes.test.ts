@@ -1244,9 +1244,22 @@ describe('Swap Hands keycodes', () => {
     expect(keycodesV6.kc['SH_T(kc)']).toBe(0x5600)
   })
 
-  it('v5 has fake addresses for swap hands', () => {
-    expect(keycodesV5.kc.SH_TOGG).toBe(0x999d1)
-    expect(keycodesV5.kc['SH_T(kc)']).toBe(0x999d0)
+  // The firmware of every protocol has these numbers.
+  it('v5 numbers swap hands as v6 does', () => {
+    for (const name of ['SH_T(kc)', 'SH_TOGG', 'SH_TT', 'SH_MON', 'SH_MOFF', 'SH_OFF', 'SH_ON', 'SH_OS']) {
+      expect(keycodesV5.kc[name]).toBe(keycodesV6.kc[name])
+    }
+  })
+
+  // 0xF0 to 0xFF are mouse keys in v5, but the SH_ keys inside SH_T's range.
+  it('names the swap hands keys in v5, also from the numbers files hold for them', () => {
+    const previous = getProtocol()
+    setProtocol(5)
+    recreateKeycodes()
+    expect([0x56f0, 0x56f6, 0x5604].map((code) => serialize(code))).toEqual(['SH_TOGG', 'SH_OS', 'SH_T(KC_A)'])
+    expect([0x999d1, 0x999d7].map((code) => serialize(code))).toEqual(['SH_TOGG', 'SH_OS'])
+    setProtocol(previous)
+    recreateKeycodes()
   })
 
   it('serializes SH_TOGG correctly in v6 (fallback for static in masked range)', () => {
@@ -1622,9 +1635,7 @@ describe('serializeForCExport', () => {
       const shTBase = kc['SH_T(kc)']
       if (shTBase === undefined) return
       const withA = shTBase | 0x04
-      // v5: SH_T(KC_A) collides with SH_MOFF (same code), serialize resolves to SH_MOFF
-      const expected = proto === 6 ? 'SH_T(KC_A)' : 'SH_MOFF'
-      expect(serializeForCExport(withA)).toBe(expected)
+      expect(serializeForCExport(withA)).toBe('SH_T(KC_A)')
     })
 
     it('Sequencer keycodes return hex when MIDI keycodes not loaded', () => {

@@ -50,6 +50,11 @@ describe('isMacroKeycodeValue', () => {
     expect(isMacroKeycodeValue(0x100, 2)).toBe(true)
   })
 
+  // A macro stores 16 bits, so a stand-in would be written as another key.
+  it.each([1, 2, 5, 6])('rejects a v5 stand-in on protocol %d', (protocol) => {
+    expect(isMacroKeycodeValue(0x999d1, protocol)).toBe(false)
+  })
+
   it('rejects what is not a keycode value at all', () => {
     for (const v of [-1, 0x10000, 1.5, NaN, '4']) {
       expect(isMacroKeycodeValue(v, 6)).toBe(false)

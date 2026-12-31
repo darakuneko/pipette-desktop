@@ -51,6 +51,7 @@ function makeOptions(overrides: Partial<{
       : { ok: true, uid: overrides.reloadUid ?? 'uid-1' },
   )
   const applyDevicePrefs = mocks?.applyDevicePrefs ?? vi.fn().mockResolvedValue(undefined)
+  const saveWaitingPrefs = vi.fn().mockResolvedValue(undefined)
   const syncNow = mocks?.syncNow ?? vi.fn().mockResolvedValue(undefined)
   const markPacksPulledOnce = mocks?.markPacksPulledOnce ?? vi.fn()
 
@@ -76,6 +77,7 @@ function makeOptions(overrides: Partial<{
       unlocked: false,
       activityCount: 0,
       applyDevicePrefs,
+      saveWaitingPrefs,
       autoLockTime: 0,
       autoSync: overrides.autoSync ?? true,
       authenticated: overrides.authenticated ?? true,
@@ -94,7 +96,7 @@ function makeOptions(overrides: Partial<{
       saveLastDevice: vi.fn(),
       clearLastDevice: vi.fn(),
     },
-    mocks: { connectDevice, disconnectDevice, keyboardReload, applyDevicePrefs, syncNow, markPacksPulledOnce },
+    mocks: { connectDevice, disconnectDevice, keyboardReload, applyDevicePrefs, saveWaitingPrefs, syncNow, markPacksPulledOnce },
   }
 }
 
@@ -396,3 +398,34 @@ describe('useDeviceLifecycle saved-file browser sync refresh', () => {
     expect(result.current.pipetteFileKeyboards).toEqual([{ uid: 'u1', name: 'Renamed', entryCount: 2 }])
   })
 })
+
+// The preferences of a keyboard are applied after the connect-time sync, by
+// which time another one, a dummy or nothing may be open.
+describe('useDeviceLifecycle preferences after a connect that was left', () => {
+  async function leaveDuringSync(leave: (lifecycle: ReturnType<typeof useDeviceLifecycle>) => Promise<void>) {
+    let finish!: () => void
+    const syncNow = vi.fn().mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve })).mockResolvedValue(undefined)
+    const { options, mocks } = makeOptions({}, { syncNow })
+    ;(window.vialAPI as unknown as Record<string, unknown>).sideloadJson = vi.fn().mockResolvedValue({ success: false, error: 'cancelled' })
+    const { result } = renderHook(() => useDeviceLifecycle(options))
+    let connected!: Promise<void>
+    act(() => { connected = result.current.handleConnect(mockDevice) })
+    await waitFor(() => expect(syncNow).toHaveBeenCalled())
+    await act(async () => { await leave(result.current) })
+    await act(async () => { finish(); await connected })
+    return mocks
+  }
+
+  it('applies none after a disconnect, and saves what was changed meanwhile', async () => {
+    const mocks = await leaveDuringSync((lifecycle) => lifecycle.handleDisconnect())
+    expect(mocks.applyDevicePrefs).not.toHaveBeenCalled()
+    expect(mocks.saveWaitingPrefs).toHaveBeenCalledExactlyOnceWith('uid-1')
+  })
+
+  it('applies them once when nothing else was opened', async () => {
+    const mocks = await leaveDuringSync(async () => {})
+    expect(mocks.applyDevicePrefs).toHaveBeenCalledExactlyOnceWith('uid-1')
+    expect(mocks.saveWaitingPrefs).not.toHaveBeenCalled()
+  })
+})
+

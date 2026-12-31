@@ -7,7 +7,7 @@ import {
   splitMacroBuffer,
   deserializeMacro,
   macroActionsToJson,
-  jsonToMacroActions,
+  macrosOfFile,
 } from '../../shared/macro'
 import { withStoredMacros } from '../../shared/vil-macros'
 import { withKeycodesOf } from '../../shared/vil-protocol'
@@ -54,7 +54,7 @@ export function buildSnapshotExportParams(vilData: VilFile, opts: SnapshotExport
     macros: withKeycodesOf(vilData, () => {
       const { macros, macroJson } = withStoredMacros(vilData, opts.vialProtocol)
       return macroJson
-        ? macroJson.map((m) => jsonToMacroActions(JSON.stringify(m)) ?? [])
+        ? macrosOfFile(macroJson, macros, opts.vialProtocol)
         : splitMacroBuffer(macros, opts.macroCount).map((m) => deserializeMacro(m, opts.vialProtocol))
     }),
   }
