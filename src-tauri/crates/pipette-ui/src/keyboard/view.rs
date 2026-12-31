@@ -68,6 +68,11 @@ impl Focusable for KeyboardView {
 }
 
 /// Whether the shared values are the same one or hold the same.
+/// Whether `b` would draw and behave as `a` does.
+fn same_props(a: &KeyboardProps, b: &KeyboardProps) -> bool {
+    same_geometry(a, b) && a.marks == b.marks && a.options == b.options
+}
+
 fn same<T: PartialEq + ?Sized>(a: &Arc<T>, b: &Arc<T>) -> bool {
     Arc::ptr_eq(a, b) || a == b
 }
@@ -124,8 +129,11 @@ impl KeyboardView {
     }
 
     /// Takes what to draw from now on. The owner redraws too when the size of
-    /// the keyboard changes.
+    /// the keyboard changes. Nothing is redrawn when nothing changed.
     pub fn set_props(&mut self, props: KeyboardProps, window: &mut Window, cx: &mut Context<Self>) {
+        if same_props(&self.props, &props) {
+            return;
+        }
         let geometry = !same_geometry(&self.props, &props);
         // Legends and wires change under a press or a drag; keys that move do
         // not stay the ones it started on.

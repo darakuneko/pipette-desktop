@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! What the window shows. The views read the app's state ([`crate::state`])
+//! and send it commands.
+
+mod banners;
+mod connecting;
+mod device_selector;
+mod keymap;
+mod lock_confirm;
+mod quitting;
+mod root;
+mod spinner;
+mod status_bar;
+mod tracked;
+mod unlock;
+
+pub use keymap::KeymapPane;
+pub use root::RootView;

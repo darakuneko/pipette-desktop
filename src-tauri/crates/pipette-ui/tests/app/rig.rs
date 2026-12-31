@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The app set up as the program sets it up, on a temporary userData
+//! directory and the virtual keyboard.
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use gpui_kit::test::{ElementSnapshot, TestWindowExt as _};
+use gpui_kit::{
+    AnyWindowHandle, App, AppContext as _, ElementId, Entity, Modifiers, Pixels, Point, TestAppContext,
+    Window,
+};
+use pipette_app_config::AppConfigStore;
+use pipette_layout::MatrixPos;
+use pipette_services::owner::UserDataLock;
+use pipette_session::Snapshot;
+use pipette_ui::keyboard::{KeyboardView, Part, Slot};
+use pipette_ui::screens::{KeymapPane, RootView};
+use pipette_ui::state::{self, Backend, BackendDeps, FRAME, Inbound, app_state};
+use tempfile::TempDir;
+
+use crate::os::{self, Answer, Asked};
+use crate::wire::{Plug, service};
+use tokio::sync::mpsc::UnboundedSender;
+
+const WAIT: Duration = Duration::from_secs(30);
+
+pub struct Rig {
+    pub dir: TempDir,
+    pub plug: Arc<Plug>,
+    /// What the app asked of the tray and the sign-in entry.
+    pub os: Rc<Asked>,
+    /// Sends what would come from outside the main thread.
+    pub inbound: UnboundedSender<Inbound>,
+    window: Option<(AnyWindowHandle, Option<Entity<RootView>>)>,
+}
+
+/// Starts the app on a fresh userData directory with `config` in its
+/// `config.json` (empty for the defaults), and opens the window.
+pub fn start(cx: &mut TestAppContext, config: &str) -> Rig {
+    let dir = TempDir::new().unwrap();
+    if !config.is_empty() {
+        std::fs::write(dir.path().join("config.json"), config).unwrap();
+    }
+    start_in(cx, dir, Plug::new())
+}
+
+/// Starts the app on `dir`, as the next launch does.
+pub fn start_in(cx: &mut TestAppContext, dir: TempDir, plug: Arc<Plug>) -> Rig {
+    let mut rig = launch(cx, dir, plug, Answer::Shown, |_| {});
+    rig.open_window(cx);
+    rig
+}
+
+/// Starts the app as the program does, with the first window opened or not
+/// as the config says, and a tray that answers `answer`.
+pub fn start_as_program(cx: &mut TestAppContext, config: &str, answer: Answer) -> Rig {
+    let dir = TempDir::new().unwrap();
+    std::fs::write(dir.path().join("config.json"), config).unwrap();
+    launch_program(cx, dir, Plug::new(), answer)
+}
+
+/// Starts the app on `dir` as the program does.
+pub fn launch_program(cx: &mut TestAppContext, dir: TempDir, plug: Arc<Plug>, answer: Answer) -> Rig {
+    launch(cx, dir, plug, answer, state::open_first_window)
+}
+
+/// Starts the app without opening a window, as a launch whose window fails.
+pub fn start_without_window(cx: &mut TestAppContext) -> Rig {
+    let dir = TempDir::new().unwrap();
+    launch(cx, dir, Plug::new(), Answer::Shown, |_| {})
+}
+
+/// Sets the app up, and runs `then` before anything from outside the main
+/// thread is taken in.
+fn launch(
+    cx: &mut TestAppContext,
+    dir: TempDir,
+    plug: Arc<Plug>,
+    answer: Answer,
+    then: impl FnOnce(&mut App),
+) -> Rig {
+    // The session and the services answer from threads of their own.
+    cx.executor().allow_parking();
+    let user_data = dir.path().to_path_buf();
+    let lock = UserDataLock::take(&user_data).unwrap();
+    let config = Arc::new(AppConfigStore::open(&user_data));
+    let hid = service(&plug);
+    let (backend, received) = Backend::start(BackendDeps { user_data, lock, config, hid }).unwrap();
+    let asked = Rc::new(Asked::default());
+    asked.answer.set(answer);
+    let inbound = backend.inbound();
+    let hooks = os::hooks(&asked, inbound.clone());
+    cx.update(|cx| {
+        pipette_ui::app::init(cx);
+        state::init(backend, received, hooks, cx);
+        then(cx);
+    });
+    cx.run_until_parked();
+    Rig { dir, plug, os: asked, inbound, window: None }
+}
+
+impl Rig {
+    pub fn user_data(&self) -> &Path {
+        self.dir.path()
+    }
+
+    pub fn open_window(&mut self, cx: &mut TestAppContext) {
+        let opened = Rc::new(RefCell::new(None));
+        let slot = Rc::clone(&opened);
+        cx.update(|cx| {
+            let task = state::open_main_window(cx);
+            cx.spawn(async move |_| *slot.borrow_mut() = Some(task.await.map_err(|e| e.to_string())))
+                .detach();
+        });
+        cx.run_until_parked();
+        let (window, root) =
+            opened.borrow_mut().take().expect("the window task ended").expect("the window opened");
+        self.window = Some((window, Some(root)));
+        self.frame(cx);
+    }
+
+    pub fn close_window(&mut self, cx: &mut TestAppContext) {
+        let (window, _) = self.window.take().expect("a window");
+        cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
+        cx.run_until_parked();
+    }
+
+    fn handle(&self) -> AnyWindowHandle {
+        self.window.as_ref().expect("a window").0
+    }
+
+    pub fn has_window(&self) -> bool {
+        self.window.is_some()
+    }
+
+    pub fn with<R>(&self, cx: &mut TestAppContext, act: impl FnOnce(&mut Window, &mut App) -> R) -> R {
+        let result = cx.update_window(self.handle(), |_, window, cx| act(window, cx)).unwrap();
+        cx.run_until_parked();
+        result
+    }
+
+    /// Follows the window the app opened on its own.
+    pub fn adopt_window(&mut self, cx: &mut TestAppContext) {
+        let handle = cx.update(|cx| state::main_window(cx)).expect("the app opened a window");
+        self.window = Some((handle, None));
+        self.frame(cx);
+    }
+
+    /// Closes the window the app opened, as its close button does.
+    pub fn close_app_window(&mut self, cx: &mut TestAppContext) {
+        cx.run_until_parked();
+        let handle = cx.update(|cx| state::main_window(cx)).expect("a window is open");
+        cx.update_window(handle, |_, window, _| window.remove_window()).unwrap();
+        cx.run_until_parked();
+        self.window = None;
+    }
+
+    pub fn frame(&self, cx: &mut TestAppContext) {
+        cx.run_until_parked();
+        // A frame may close the window.
+        for _ in 0..2 {
+            let Some((handle, _)) = &self.window else { return };
+            let handle = *handle;
+            if !cx.update(|cx| cx.windows().contains(&handle)) {
+                return;
+            }
+            self.with(cx, |window, cx| window.render_frame(cx));
+        }
+    }
+
+    /// Lets the app run until `done`, giving its threads time to answer.
+    pub fn wait(
+        &self,
+        cx: &mut TestAppContext,
+        what: &str,
+        mut done: impl FnMut(&Rig, &mut TestAppContext) -> bool,
+    ) {
+        let until = Instant::now() + WAIT;
+        loop {
+            cx.run_until_parked();
+            cx.executor().advance_clock(FRAME);
+            self.frame(cx);
+            if done(self, cx) {
+                return;
+            }
+            assert!(Instant::now() < until, "timed out waiting for {what}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    pub fn snapshot(&self, cx: &mut TestAppContext) -> Arc<Snapshot> {
+        cx.update(|cx| Arc::clone(app_state(cx).session.read(cx).snapshot()))
+    }
+
+    pub fn exists(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) -> bool {
+        let id = id.into();
+        self.with(cx, |window, _| window.try_find(id).is_some())
+    }
+
+    pub fn find(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) -> ElementSnapshot {
+        let id = id.into();
+        self.with(cx, |window, _| window.find(id))
+    }
+
+    pub fn label(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) -> String {
+        self.find(cx, id).label().unwrap_or_default().to_owned()
+    }
+
+    pub fn click(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) {
+        let id = id.into();
+        self.with(cx, |window, cx| window.click(id, cx));
+        self.frame(cx);
+    }
+
+    pub fn press(&self, cx: &mut TestAppContext, key: &str) {
+        self.with(cx, |window, cx| window.press(key, cx));
+        self.frame(cx);
+    }
+
+    pub fn type_text(&self, cx: &mut TestAppContext, text: &str) {
+        self.with(cx, |window, cx| window.input(text, cx));
+        self.frame(cx);
+    }
+
+    /// The keymap pane and its keyboard.
+    pub fn keymap(&self, cx: &mut TestAppContext) -> (Entity<KeymapPane>, Entity<KeyboardView>) {
+        let (_, root) = self.window.as_ref().expect("a window");
+        let root = root.clone().expect("the window was opened by the rig");
+        cx.update(|cx| {
+            let pane = root.read(cx).keymap().clone();
+            let board = pane.read(cx).board().clone();
+            (pane, board)
+        })
+    }
+
+    fn board(&self, cx: &mut TestAppContext) -> Entity<KeyboardView> {
+        let (_, root) = self.window.as_ref().expect("a window");
+        let root = root.clone().expect("the window was opened by the rig");
+        cx.update(|cx| root.read(cx).keymap().read(cx).board().clone())
+    }
+
+    /// Where the outer part of a key is drawn on the keymap.
+    pub fn key_at(&self, cx: &mut TestAppContext, row: u32, col: u32) -> Point<Pixels> {
+        let board = self.board(cx);
+        let slot = Slot::Key(MatrixPos::new(row, col));
+        cx.update(|cx| board.read(cx).part_position(slot, Part::Outer).expect("the key is drawn"))
+    }
+
+    pub fn click_point(&self, cx: &mut TestAppContext, at: Point<Pixels>, modifiers: Modifiers) {
+        self.with(cx, |window, cx| {
+            use gpui_kit::{InputEvent as _, MouseButton, MouseDownEvent, MouseUpEvent};
+            let down = MouseDownEvent {
+                button: MouseButton::Left,
+                position: at,
+                modifiers,
+                click_count: 1,
+                first_mouse: false,
+            };
+            window.dispatch_event(down.to_platform_input(), cx);
+            window.render_frame(cx);
+            let up = MouseUpEvent { button: MouseButton::Left, position: at, modifiers, click_count: 1 };
+            window.dispatch_event(up.to_platform_input(), cx);
+        });
+        self.frame(cx);
+    }
+
+    pub fn click_key(&self, cx: &mut TestAppContext, row: u32, col: u32) {
+        let at = self.key_at(cx, row, col);
+        self.click_point(cx, at, Modifiers::default());
+    }
+
+    pub fn drag_keys(&self, cx: &mut TestAppContext, from: (u32, u32), to: (u32, u32)) {
+        let from = self.key_at(cx, from.0, from.1);
+        let to = self.key_at(cx, to.0, to.1);
+        self.with(cx, |window, cx| window.drag(from, to, cx));
+        self.frame(cx);
+    }
+
+    /// Connects the virtual keyboard from the device list.
+    pub fn connect(&self, cx: &mut TestAppContext) {
+        self.wait(cx, "the device list", |rig, cx| rig.exists(cx, ("device-button", 0usize)));
+        self.click(cx, ("device-button", 0usize));
+        self.wait(cx, "the keymap", |rig, cx| {
+            let snapshot = rig.snapshot(cx);
+            snapshot.keyboard.is_some() && snapshot.settings.is_some() && rig.exists(cx, "primary-pane")
+        });
+    }
+
+    /// Unlocks by holding the unlock keys while the prompt polls.
+    pub fn unlock(&self, cx: &mut TestAppContext) {
+        self.plug.hold_unlock_keys();
+        self.wait(cx, "the unlock", |rig, cx| {
+            let snapshot = rig.snapshot(cx);
+            snapshot.unlock.is_none() && snapshot.keyboard.as_ref().is_some_and(|k| k.unlocked())
+        });
+        self.plug.release(0, 0);
+        self.plug.release(0, 1);
+    }
+
+    /// Turns REC on for the keyboard `uid` and unlocks it.
+    pub fn record(&self, cx: &mut TestAppContext, uid: &str) {
+        let uid = uid.to_owned();
+        cx.update(|cx| {
+            let session = app_state(cx).session.read(cx).handle().clone();
+            let mut patch = pipette_js_json::Object::new();
+            patch.insert("typingRecordEnabled", pipette_js_json::Value::Bool(true));
+            drop(session.patch_settings(&uid, patch));
+        });
+        // Recording a locked keyboard asks for the unlock.
+        self.wait(cx, "the unlock prompt", |rig, cx| rig.exists(cx, "unlock-dialog"));
+        self.unlock(cx);
+        self.wait(cx, "the recording", |rig, cx| rig.snapshot(cx).recording.recording);
+    }
+
+    /// Presses a key long enough for the recorder to see it.
+    pub fn tap(&self, cx: &mut TestAppContext, row: i32, col: i32) {
+        let before = self.snapshot(cx).recording.keystrokes;
+        self.plug.press(row, col);
+        self.wait(cx, "the press", |rig, cx| rig.snapshot(cx).recording.keystrokes > before);
+        std::thread::sleep(Duration::from_millis(40));
+        self.plug.release(row, col);
+        std::thread::sleep(Duration::from_millis(60));
+    }
+
+    /// The userData directory copied for a next launch of this test: the lock
+    /// on a directory lasts as long as the process.
+    pub fn copy_user_data(&self) -> TempDir {
+        let next = TempDir::new().unwrap();
+        copy(self.user_data(), next.path());
+        next
+    }
+
+    pub fn settled(&self, cx: &mut TestAppContext) {
+        self.wait(cx, "the writes", |_, cx| cx.update(|cx| app_state(cx).editor.read(cx).settled()));
+    }
+
+    /// The settings file of the connected keyboard.
+    pub fn settings_file(&self, uid: &str) -> PathBuf {
+        self.user_data().join("sync/keyboards").join(uid).join("pipette_settings.json")
+    }
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}

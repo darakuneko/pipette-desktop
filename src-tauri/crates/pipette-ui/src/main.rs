@@ -1,30 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Pipette desktop program.
 
+// A release build must not open a console next to the window on Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::process::ExitCode;
 
-use gpui_kit::{AppContext as _, TaskExt as _};
 use pipette_ui::data_dir::{USER_DATA_DIR_VAR, require_user_data_dir};
-use pipette_ui::{app, assets::Assets, trial::Trial};
+use pipette_ui::state::start;
 
 fn main() -> ExitCode {
-    if let Err(message) = require_user_data_dir(std::env::var_os(USER_DATA_DIR_VAR)) {
-        eprintln!("{message}");
-        return ExitCode::FAILURE;
+    match require_user_data_dir(std::env::var_os(USER_DATA_DIR_VAR)) {
+        Ok(user_data) => start::run(user_data),
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
     }
-    let autoconnect = std::env::var_os("TRIAL_AUTOCONNECT").is_some();
-    gpui_kit::application().with_assets(Assets).run(move |cx| {
-        app::init(cx);
-        app::open_window(app::window_options(cx), cx, move |window, cx| {
-            cx.new(|cx| {
-                let mut trial = Trial::new(window, cx);
-                if autoconnect {
-                    trial.connect(cx);
-                }
-                trial
-            })
-        })
-        .detach_and_log_err(cx);
-    });
-    ExitCode::SUCCESS
 }

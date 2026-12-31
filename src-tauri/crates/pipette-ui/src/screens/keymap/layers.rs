@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The list of layers with their names (LayerListPanel.tsx): a number
+//! switches to the layer, a click on the name renames it in place.
+
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AppContext as _, Context, ElementId, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
+    TestSupportExt as _, Window, div,
+};
+
+use super::shows::Shows;
+use crate::assets::IconName;
+use crate::components::{IconButton, RemStyled as _, TextInput, Tooltip};
+use crate::i18n::{Args, Translate as _};
+use crate::metrics::{ICON_SM, LINE_XS, RADIUS_MD, RADIUS_XL, TEXT_XS, rem, space};
+use crate::state::app_state;
+use crate::theme::{ActivePalette as _, color::with_alpha};
+
+/// The longest layer name.
+const MAX_NAME_LENGTH: usize = 32;
+const WIDTH: f32 = 176.;
+
+struct Rename {
+    layer: usize,
+    input: Entity<InputState>,
+    _events: Subscription,
+}
+
+pub(super) struct LayerPanel {
+    /// What was last drawn of the session.
+    shows: Shows,
+    rename: Option<Rename>,
+    _subscriptions: [Subscription; 2],
+}
+
+/// The names shown for the layers: the keyboard's, or "Layer N".
+pub(super) fn layer_label(names: &[String], layer: usize, cx: &gpui_kit::App) -> SharedString {
+    match names.get(layer).filter(|name| !name.is_empty()) {
+        Some(name) => name.clone().into(),
+        None => cx.t_args("editor.keymap.layerN", &Args::new().with("n", layer as f64)),
+    }
+}
+
+impl LayerPanel {
+    pub(super) fn new(cx: &mut Context<Self>) -> Self {
+        let state = app_state(cx);
+        let (session, editor) = (state.session.clone(), state.editor.clone());
+        let subscriptions = [
+            cx.observe(&session, |this: &mut Self, session, cx| {
+                let shows = Shows::of(session.read(cx).snapshot());
+                if shows != this.shows {
+                    this.shows = shows;
+                    cx.notify();
+                }
+            }),
+            cx.observe(&editor, |_, _, cx| cx.notify()),
+        ];
+        Self { rename: None, shows: Shows::default(), _subscriptions: subscriptions }
+    }
+
+    fn start_rename(&mut self, layer: usize, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let label = cx.t_args("editor.keymap.layerN", &Args::new().with("n", layer as f64));
+        let name = name.to_owned();
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(name).placeholder(label));
+        let events = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| match event {
+            InputEvent::PressEnter { .. } | InputEvent::Blur => this.commit(cx),
+            _ => {}
+        });
+        input.update(cx, |input, cx| input.focus(window, cx));
+        self.rename = Some(Rename { layer, input, _events: events });
+        cx.notify();
+    }
+
+    fn commit(&mut self, cx: &mut Context<Self>) {
+        let Some(rename) = self.rename.take() else { return };
+        let typed = rename.input.read(cx).value();
+        let name: String = typed.trim().chars().take(MAX_NAME_LENGTH).collect();
+        let state = app_state(cx);
+        let current = state
+            .session
+            .read(cx)
+            .snapshot()
+            .keyboard
+            .as_ref()
+            .and_then(|k| k.layer_names().get(rename.layer).cloned())
+            .unwrap_or_default();
+        if name != current {
+            let editor = state.editor.clone();
+            editor.update(cx, |editor, cx| editor.set_layer_name(rename.layer, name, cx));
+        }
+        cx.notify();
+    }
+
+    fn cancel(&mut self, cx: &mut Context<Self>) {
+        self.rename = None;
+        cx.notify();
+    }
+}
+
+impl Render for LayerPanel {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = cx.palette();
+        let state = app_state(cx);
+        let snapshot = state.session.read(cx).snapshot().clone();
+        let editor = state.editor.clone();
+        let current = usize::from(editor.read(cx).layer());
+        let open = editor.read(cx).layer_panel_open(cx);
+        let Some(keyboard) = snapshot.keyboard.clone() else { return div() };
+        let names = keyboard.layer_names();
+        let renamable = snapshot.connection.mode().is_some_and(|m| keyboard.capabilities(m).edit_keymap);
+
+        let rows = (0..keyboard.layers() as usize).map(|layer| {
+            let active = layer == current;
+            let switch = editor.clone();
+            let number = div()
+                .id(("layer-num", layer))
+                .test_support()
+                .role(gpui_kit::Role::Button)
+                .aria_label(layer.to_string())
+                .aria_selected(active)
+                .flex_shrink_0()
+                .w(space(8.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .py(space(1.5))
+                .rounded(RADIUS_MD)
+                .border_rem(1.)
+                .cursor_pointer()
+                .text_size(TEXT_XS)
+                .line_height(LINE_XS)
+                .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                .map(|this| {
+                    if active {
+                        this.border_color(palette.accent)
+                            .bg(palette.accent)
+                            .text_color(palette.content_inverse)
+                    } else {
+                        this.border_color(palette.edge)
+                            .bg(with_alpha(palette.surface, 0.2))
+                            .text_color(palette.content_muted)
+                            .hover(move |style| style.bg(palette.surface_dim))
+                    }
+                })
+                .on_click(move |_, _, cx| {
+                    let layer = u8::try_from(layer).unwrap_or(u8::MAX);
+                    switch.update(cx, |editor, cx| editor.set_layer(layer, cx));
+                })
+                .child(layer.to_string());
+
+            let editing = self.rename.as_ref().filter(|r| r.layer == layer && open);
+            let label = layer_label(&names, layer, cx);
+            let name = names.get(layer).cloned().unwrap_or_default();
+            let content = match editing {
+                Some(rename) => div()
+                    .w_full()
+                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        if event.keystroke.key == "escape" {
+                            cx.stop_propagation();
+                            window.prevent_default();
+                            this.cancel(cx);
+                        }
+                    }))
+                    .child(TextInput::new(("layer-name-input", layer), &rename.input, label.clone())),
+                None => div()
+                    .truncate()
+                    .text_color(if active { palette.content } else { palette.content_secondary })
+                    .child(label.clone()),
+            };
+            let name_box = div()
+                .id(("layer-name", layer))
+                .test_support()
+                .aria_label(label)
+                .flex_1()
+                .min_w_0()
+                .px(space(3.))
+                .py(space(1.5))
+                .rounded(RADIUS_MD)
+                .border_rem(1.)
+                .text_size(TEXT_XS)
+                .line_height(LINE_XS)
+                .map(|this| {
+                    if active {
+                        this.border_color(with_alpha(palette.accent, 0.5))
+                            .bg(with_alpha(palette.accent, 0.05))
+                    } else {
+                        this.border_color(palette.edge)
+                            .bg(with_alpha(palette.surface, 0.2))
+                            .hover(move |style| style.border_color(with_alpha(palette.content_muted, 0.3)))
+                    }
+                })
+                .when(renamable && editing.is_none(), |this| {
+                    this.role(gpui_kit::Role::Button).cursor_pointer().on_click(
+                        cx.listener(move |this, _, window, cx| this.start_rename(layer, &name, window, cx)),
+                    )
+                })
+                .child(content);
+            div()
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(space(1.5))
+                .child(number)
+                .when(open, |row| row.child(name_box))
+        });
+        let rows: Vec<_> = rows.collect();
+
+        let toggle_label =
+            cx.t(if open { "editor.keymap.collapseLayers" } else { "editor.keymap.expandLayers" });
+        let toggle_editor = editor.clone();
+        let icon = if open { IconName::ChevronsLeft } else { IconName::ChevronsRight };
+        let id = if open { "layer-panel-collapse" } else { "layer-panel-expand" };
+        let toggle =
+            IconButton::new(id, icon, toggle_label.clone()).size(ICON_SM).on_click(move |_, _, cx| {
+                toggle_editor.update(cx, |editor, cx| editor.set_layer_panel_open(!open, cx));
+            });
+        let width = if open { rem(WIDTH) } else { rem(super::toolbar::COLUMN_WIDTH) };
+        div()
+            .flex_shrink_0()
+            .h_full()
+            .w(width)
+            .flex()
+            .flex_col()
+            .p(space(2.))
+            .rounded(RADIUS_XL)
+            .border_rem(1.)
+            .border_color(palette.edge)
+            .bg(palette.picker_bg)
+            .child(
+                div()
+                    .id(ElementId::Name("layer-list".into()))
+                    .test_support()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(div().flex().flex_col().gap(space(1.)).pb(space(1.)).children(rows)),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .child(
+                        div()
+                            .border_top_rem(1.)
+                            .border_color(palette.edge)
+                            .when(!open, |line| line.max_w(space(8.))),
+                    )
+                    .child(div().flex().pt(space(2.)).child(Tooltip::new(
+                        "layer-panel-toggle-tip",
+                        toggle_label,
+                        toggle,
+                    ))),
+            )
+    }
+}

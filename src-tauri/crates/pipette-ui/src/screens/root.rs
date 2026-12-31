@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The window's content (App.tsx): the device list while nothing is open,
+//! else the connected view with its banners and status bar, the connecting
+//! overlay and the unlock dialog over it.
+
+use std::sync::Arc;
+
+use gpui_kit::{
+    AnyElement, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ParentElement as _, Render, StyleRefinement, Styled as _, Subscription, Window, div,
+};
+use pipette_session::{ConnectStage, Connection, Mode, Snapshot};
+
+use super::banners::banners;
+use super::connecting::Connecting;
+use super::device_selector::DeviceSelector;
+use super::keymap::KeymapPane;
+use super::lock_confirm::lock_confirm;
+use super::quitting::quitting;
+use super::status_bar::Footer;
+use super::unlock::UnlockDialog;
+use crate::app::APP_TITLE;
+use crate::components::{cached_view, modal_open};
+use crate::metrics::space;
+use crate::shell::WindowShell;
+use crate::state::{Quitting, app_state, is_quitting, remember};
+
+/// What the window shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Screen {
+    Selector,
+    /// The connected view, under the overlay while it is being opened.
+    Connected,
+}
+
+fn screen_of(connection: &Connection) -> Screen {
+    match connection {
+        // Until the keyboard is open the list stays, with its buttons off.
+        Connection::Disconnected | Connection::Connecting { stage: ConnectStage::Opening, .. } => {
+            Screen::Selector
+        }
+        _ => Screen::Connected,
+    }
+}
+
+pub struct RootView {
+    focus: FocusHandle,
+    selector: Entity<DeviceSelector>,
+    keymap: Entity<KeymapPane>,
+    footer: Entity<Footer>,
+    unlock: Entity<UnlockDialog>,
+    connecting: Option<Entity<Connecting>>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl RootView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let state = app_state(cx);
+        let (session, editor) = (state.session.clone(), state.editor.clone());
+        let selector = cx.new(|cx| DeviceSelector::new(window, cx));
+        let keymap = cx.new(|cx| KeymapPane::new(window, cx));
+        let footer = cx.new(Footer::new);
+        let unlock = cx.new(|cx| UnlockDialog::new(window, cx));
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        let subscriptions = vec![
+            cx.observe(&session, |_, _, cx| cx.notify()),
+            cx.observe(&editor, |_, _, cx| cx.notify()),
+            cx.observe_global::<Quitting>(|_, cx| cx.notify()),
+            cx.observe_window_bounds(window, |_, window, cx| remember(window, cx)),
+            // A focused field that goes away would leave the keys nowhere.
+            cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)),
+        ];
+        Self { focus, selector, keymap, footer, unlock, connecting: None, _subscriptions: subscriptions }
+    }
+
+    /// The keymap editor's shortcuts, unless a text input or a modal has the
+    /// keys.
+    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let typing = window.context_stack().iter().any(|context| context.contains("Input"));
+        if typing || modal_open(window, cx) {
+            return;
+        }
+        let state = app_state(cx);
+        let snapshot = state.session.read(cx).snapshot();
+        if screen_of(&snapshot.connection) != Screen::Connected {
+            return;
+        }
+        let editor = state.editor.clone();
+        let keystroke = &event.keystroke;
+        let modifiers = keystroke.modifiers;
+        let command = modifiers.control || modifiers.platform;
+        let key = keystroke.key.to_ascii_lowercase();
+        match key.as_str() {
+            "escape" => editor.update(cx, |editor, cx| editor.deselect(cx)),
+            "z" if command && !modifiers.shift => {
+                cx.stop_propagation();
+                editor.update(cx, |editor, cx| editor.undo(None, cx));
+            }
+            "z" if command => {
+                cx.stop_propagation();
+                editor.update(cx, |editor, cx| editor.redo(cx));
+            }
+            "y" if command && !modifiers.shift => {
+                cx.stop_propagation();
+                editor.update(cx, |editor, cx| editor.redo(cx));
+            }
+            _ => {}
+        }
+    }
+
+    /// The keymap editor, for tests and tools.
+    pub fn keymap(&self) -> &Entity<KeymapPane> {
+        &self.keymap
+    }
+
+    fn connecting_view(&mut self, snapshot: &Snapshot, cx: &mut Context<Self>) -> Option<Entity<Connecting>> {
+        let overlay = match &snapshot.connection {
+            Connection::Connecting { stage, .. } => *stage != ConnectStage::Opening,
+            // A cloud download for the keyboard just opened.
+            Connection::Connected { mode: Mode::Device, .. } => snapshot.syncing,
+            _ => false,
+        };
+        if !overlay {
+            self.connecting = None;
+        } else if self.connecting.is_none() {
+            self.connecting = Some(cx.new(Connecting::new));
+        }
+        self.connecting.clone()
+    }
+
+    fn connected(&self, snapshot: &Snapshot, window: &Window, cx: &App) -> Vec<AnyElement> {
+        let keymap =
+            cached_view(&self.keymap, StyleRefinement::default().flex_1().min_h_0().w_full(), window);
+        let editor = div().flex().flex_col().flex_1().min_h_0().p(space(4.)).child(keymap);
+        let mut children = banners(snapshot, cx);
+        children.push(editor.into_any_element());
+        children
+    }
+}
+
+impl Render for RootView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Nothing is left to use once the quit has started.
+        if is_quitting(cx) {
+            return div()
+                .size_full()
+                .track_focus(&self.focus)
+                .child(WindowShell::new(APP_TITLE).child(quitting(cx)));
+        }
+        let snapshot = Arc::clone(app_state(cx).session.read(cx).snapshot());
+        let screen = screen_of(&snapshot.connection);
+        let overlay = self.connecting_view(&snapshot, cx);
+        let shell = match screen {
+            Screen::Selector => WindowShell::new(APP_TITLE).child(self.selector.clone()),
+            Screen::Connected => WindowShell::new(APP_TITLE)
+                .status_bar(self.footer.clone())
+                .children(self.connected(&snapshot, window, cx)),
+        };
+        div()
+            .size_full()
+            .relative()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key_down))
+            .child(shell)
+            .children(overlay)
+            .child(self.unlock.clone())
+            .children(lock_confirm(cx))
+    }
+}

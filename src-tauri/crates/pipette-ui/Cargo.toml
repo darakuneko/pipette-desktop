@@ -15,6 +15,24 @@ gpui-kit = { version = "=1.2.0", default-features = false, features = ["gpui-pre
 pipette-hid = { path = "../pipette-hid" }
 # The UI texts.
 pipette-i18n = { path = "../pipette-i18n" }
+# The app behind the screens (src/state): the services, the session on them,
+# the app config and the stores the screens read.
+pipette-services = { path = "../pipette-services" }
+pipette-session = { path = "../pipette-session" }
+pipette-app-config = { path = "../pipette-app-config" }
+pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
+pipette-net = { path = "../pipette-net" }
+pipette-fs = { path = "../pipette-fs" }
+pipette-logger = { path = "../pipette-logger" }
+# Starting at sign-in.
+pipette-autostart = { path = "../pipette-autostart" }
+# The tray icon's pixels.
+image = { version = "=0.25.9", default-features = false, features = ["png"] }
+# The services' runtime, the channels into the main thread and the signals.
+tokio = { version = "=1.53.3", features = ["rt", "rt-multi-thread", "sync", "signal", "time"] }
+log = "=0.4.34"
+thiserror = "=2.0.21"
+indexmap = "=2.14.2"
 # Theme pack files are read as the pack store reads and checks them.
 pipette-js-json = { path = "../pipette-js-json" }
 # The keyboard widget: key shapes and hit test, keycode labels.
@@ -24,16 +42,34 @@ pipette-layout = { path = "../pipette-layout" }
 pipette-keyboard-data = { path = "../pipette-keyboard-data" }
 pipette-vial = { path = "../pipette-vial" }
 pipette-pack-stores = { path = "../pipette-pack-stores" }
-log = "=0.4.34"
+
+# The tray icon on Windows and macOS.
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+tray-icon = "=0.25.1"
 
 # The position of the pressed key (vendor/gpui_platform_linux).
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform_linux = "=0.3.0"
+# The tray icon (StatusNotifierItem, without GTK) and the single instance name
+# on the session bus.
+ksni = { version = "=0.4.0", default-features = false, features = ["tokio"] }
+zbus = { version = "=6.11.1", default-features = false, features = ["service", "tokio"] }
+# The window manager's frame around the window, whose position is saved (x11rb's
+# pure-Rust connection).
+raw-window-handle = "=0.6.2"
+x11rb = { version = "=0.14.0", default-features = false }
 
 [features]
 # Forcing the app's own title bar on a decorated window, for the tests and the
 # gallery.
 test-support = []
+# The development tools, as in the Tauri app: the endpoint variables that
+# point the sync at servers on the loopback interface and the plain-text key
+# file. build.rs refuses it in the release profile.
+dev-tools = ["pipette-services/dev-tools"]
+# gpui-kit's UI driver, for the screenshot script; it starts only in a build
+# with debug assertions, and only when GPUI_KIT_DRIVER is set.
+driver = ["gpui-kit/driver"]
 
 [dev-dependencies]
 # The tests and the gallery are built with "test-support".
@@ -42,6 +78,11 @@ pipette-ui = { path = ".", features = ["test-support"] }
 gpui-kit = { version = "=1.2.0", default-features = false, features = ["test-support"] }
 # The recorded goldens and test keyboard definitions.
 serde_json = "=1.0.154"
+# The virtual keyboard the app tests plug in and pull out.
+pipette-hid = { path = "../pipette-hid", features = ["test-util"] }
+pipette-virtual-device = { workspace = true }
+pipette-protocol = { path = "../pipette-protocol" }
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

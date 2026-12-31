@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The theme, the language and the zoom: what the app config and the open
+//! keyboard ask for, with the installed packs, applied to the whole app.
+
+use std::sync::Arc;
+
+use gpui_kit::{App, AppContext as _, Context, Entity, Subscription};
+use pipette_i18n::Catalog;
+use pipette_js_json::{JsString, Value};
+use pipette_keyboard_stores::StoreContext;
+use pipette_pack_stores::i18n::{self as language_packs, BUILTIN_ENGLISH_PACK_ID};
+use pipette_pack_stores::theme as theme_packs;
+use pipette_session::Mode;
+
+use super::config::ConfigModel;
+use super::session::SessionModel;
+use crate::theme::{self, ThemePack, ThemeSelection};
+use crate::{i18n, zoom};
+
+/// The config value of the built-in English texts.
+pub const BUILTIN_LANGUAGE: &str = "builtin:en";
+const PACK_PREFIX: &str = "pack:";
+
+/// One entry of the footer's theme or language select.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackChoice {
+    /// The config value: `pack:{id}` for an installed pack.
+    pub value: String,
+    pub name: String,
+}
+
+pub struct AppearanceModel {
+    stores: StoreContext,
+    config: Entity<ConfigModel>,
+    session: Entity<SessionModel>,
+    themes: Vec<PackChoice>,
+    languages: Vec<PackChoice>,
+    theme: Option<String>,
+    language: Option<String>,
+    _subscriptions: [Subscription; 2],
+}
+
+fn text_of(value: Option<&Value>) -> Option<String> {
+    value.and_then(Value::as_str).map(str::to_owned)
+}
+
+fn theme_choices(stores: &StoreContext) -> Vec<PackChoice> {
+    let metas = theme_packs::list_metas(stores).unwrap_or_else(|err| {
+        log::warn!("The theme packs could not be listed: {err:?}");
+        Vec::new()
+    });
+    metas
+        .iter()
+        .filter_map(|meta| {
+            let id = text_of(meta.get("id"))?;
+            Some(PackChoice { value: format!("{PACK_PREFIX}{id}"), name: text_of(meta.get("name"))? })
+        })
+        .collect()
+}
+
+/// The enabled language packs, in the order of the store, and English.
+fn language_choices(stores: &StoreContext) -> Vec<PackChoice> {
+    let metas = language_packs::list_metas(stores).unwrap_or_else(|err| {
+        log::warn!("The language packs could not be listed: {err:?}");
+        Vec::new()
+    });
+    let mut choices: Vec<PackChoice> = Vec::new();
+    for meta in &metas {
+        if meta.get("enabled") != Some(&Value::Bool(true)) {
+            continue;
+        }
+        let (Some(id), Some(name)) = (text_of(meta.get("id")), text_of(meta.get("name"))) else { continue };
+        let value = if id == BUILTIN_ENGLISH_PACK_ID {
+            BUILTIN_LANGUAGE.to_owned()
+        } else {
+            format!("{PACK_PREFIX}{id}")
+        };
+        choices.push(PackChoice { value, name });
+    }
+    if !choices.iter().any(|choice| choice.value == BUILTIN_LANGUAGE) {
+        choices.push(PackChoice { value: BUILTIN_LANGUAGE.to_owned(), name: "English".to_owned() });
+    }
+    choices
+}
+
+/// The theme of a config value; a pack that cannot be read follows the
+/// system.
+fn selection_of(stores: &StoreContext, value: &str) -> ThemeSelection {
+    match value {
+        "light" => ThemeSelection::Light,
+        "dark" => ThemeSelection::Dark,
+        _ => {
+            let Some(id) = value.strip_prefix(PACK_PREFIX) else { return ThemeSelection::System };
+            let record = theme_packs::get_pack(stores, &JsString::from(id));
+            let pack = record.map_err(|err| format!("{err:?}")).and_then(|record| {
+                let pack = record.get("pack").ok_or_else(|| "no pack".to_owned())?;
+                ThemePack::from_value(pack).map_err(|err| err.to_string())
+            });
+            match pack {
+                Ok(pack) => ThemeSelection::Pack { id: id.to_owned(), pack: Arc::new(pack) },
+                Err(err) => {
+                    log::warn!("The theme pack {id} could not be read: {err}");
+                    ThemeSelection::System
+                }
+            }
+        }
+    }
+}
+
+/// The texts of a config value; a pack that cannot be read leaves English.
+fn catalog_of(stores: &StoreContext, value: &str) -> Catalog {
+    let Some(id) = value.strip_prefix(PACK_PREFIX) else { return Catalog::english() };
+    match language_packs::get_pack(stores, &JsString::from(id)) {
+        Ok(record) => match record.get("pack") {
+            Some(pack) => Catalog::with_pack(id, pack),
+            None => Catalog::english(),
+        },
+        Err(err) => {
+            log::warn!("The language pack {id} could not be read: {err:?}");
+            Catalog::english()
+        }
+    }
+}
+
+impl AppearanceModel {
+    pub fn new(
+        stores: StoreContext,
+        config: Entity<ConfigModel>,
+        session: Entity<SessionModel>,
+        cx: &mut App,
+    ) -> Entity<Self> {
+        cx.new(|cx| {
+            let subscriptions = [
+                cx.observe(&config, |this: &mut Self, _, cx| this.apply(cx)),
+                cx.observe(&session, |this: &mut Self, _, cx| this.apply_zoom(cx)),
+            ];
+            let mut this = Self {
+                themes: theme_choices(&stores),
+                languages: language_choices(&stores),
+                stores,
+                config,
+                session,
+                theme: None,
+                language: None,
+                _subscriptions: subscriptions,
+            };
+            this.apply(cx);
+            this
+        })
+    }
+
+    /// The installed theme packs, in their order.
+    pub fn themes(&self) -> &[PackChoice] {
+        &self.themes
+    }
+
+    pub fn languages(&self) -> &[PackChoice] {
+        &self.languages
+    }
+
+    /// The installed packs changed: lists them again and reads the chosen
+    /// ones again.
+    pub fn packs_changed(&mut self, cx: &mut Context<Self>) {
+        self.themes = theme_choices(&self.stores);
+        self.languages = language_choices(&self.stores);
+        self.theme = None;
+        self.language = None;
+        self.apply(cx);
+        cx.notify();
+    }
+
+    fn apply(&mut self, cx: &mut Context<Self>) {
+        let config = self.config.read(cx);
+        let theme = config.text("theme").unwrap_or("system").to_owned();
+        let language = config.text("language").unwrap_or(BUILTIN_LANGUAGE).to_owned();
+        if self.theme.as_ref() != Some(&theme) {
+            theme::set_selection(selection_of(&self.stores, &theme), cx);
+            self.theme = Some(theme);
+            cx.notify();
+        }
+        if self.language.as_ref() != Some(&language) {
+            i18n::set_catalog(catalog_of(&self.stores, &language), cx);
+            self.language = Some(language);
+            cx.notify();
+        }
+        self.apply_zoom(cx);
+    }
+
+    /// A connected keyboard in the editor has a zoom of its own when one is
+    /// set; everything else has the app's.
+    fn apply_zoom(&mut self, cx: &mut Context<Self>) {
+        let app = self.config.read(cx).number("zoomFactor");
+        let snapshot = self.session.read(cx).snapshot();
+        let keyboard = snapshot
+            .settings
+            .as_ref()
+            // The editor is what is on screen for a keyboard, whatever view
+            // its settings store: the typing views are not built.
+            .filter(|_| snapshot.connection.mode() == Some(Mode::Device))
+            .and_then(|s| s.prefs.key_editor_zoom);
+        let percent = keyboard.or(app).unwrap_or(f64::from(zoom::ZOOM_FACTOR_DEFAULT));
+        // The setter keeps the value in range.
+        let percent = percent.round().clamp(0., 1000.) as u32;
+        let percent = percent.clamp(zoom::ZOOM_FACTOR_MIN, zoom::ZOOM_FACTOR_MAX);
+        if zoom::zoom_factor(cx) != percent {
+            zoom::set_zoom_factor(percent, cx);
+        }
+    }
+}

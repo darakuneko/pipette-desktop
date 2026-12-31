@@ -8,8 +8,8 @@ use gpui_kit::accesskit::Toggled;
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::{
     App, ClickEvent, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Refineable as _, RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window, div, prelude::*,
+    ParentElement as _, Refineable as _, Rems, RenderOnce, Rgba, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div, prelude::*,
 };
 
 use super::{Icon, RemStyled as _, focus_ring, keyed_focus};
@@ -205,6 +205,7 @@ pub struct Button {
     label: Option<SharedString>,
     name: SharedString,
     icon: Option<IconName>,
+    icon_size: Option<Rems>,
     variant: ButtonVariant,
     disabled: bool,
     pressed: Option<bool>,
@@ -223,6 +224,7 @@ impl Button {
             name: label.clone(),
             label: Some(label),
             icon: None,
+            icon_size: None,
             variant: ButtonVariant::default(),
             disabled: false,
             pressed: None,
@@ -242,6 +244,12 @@ impl Button {
     /// An icon before the text.
     pub fn icon(mut self, icon: IconName) -> Self {
         self.icon = Some(icon);
+        self
+    }
+
+    /// The icon's size, in place of the one the button's text gives it.
+    pub fn icon_size(mut self, size: Rems) -> Self {
+        self.icon_size = Some(size);
         self
     }
 
@@ -350,10 +358,11 @@ impl RenderOnce for Button {
             });
         button.style().refine(&self.style);
 
+        let icon_size = self.icon_size;
         button
             .when_some(self.icon, |this, icon| {
                 // An icon alone keeps the height of a text button.
-                let size = if has_text { ICON_SM } else { rem(look.text_size) };
+                let size = icon_size.unwrap_or_else(|| if has_text { ICON_SM } else { rem(look.text_size) });
                 this.child(Icon::new(icon).size(size))
             })
             .when_some(self.label, |this, label| this.child(div().min_w_0().child(label)))

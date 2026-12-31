@@ -10,7 +10,10 @@
 //! - [`keyboard`]: the keyboard widget and keycode tiles;
 //! - [`picker`]: the keycode picker, its popover and dialog parts;
 //! - [`shell`]: the window's frame and status bar;
-//! - [`assets`]: the icons.
+//! - [`assets`]: the icons;
+//! - [`state`]: the app's state, which holds no window, and its start and
+//!   quit;
+//! - [`screens`]: what the window shows.
 //!
 //! # Redrawing
 //!
@@ -31,8 +34,9 @@ pub mod i18n;
 pub mod keyboard;
 pub mod metrics;
 pub mod picker;
+pub mod screens;
 pub mod shell;
+pub mod state;
 pub mod theme;
 mod title_bar;
-pub mod trial;
 pub mod zoom;

@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The bar under the connected view (AppStatusBar.tsx, StatusBar.tsx and
+//! QuickSettingsSelects.tsx): what is open and its state, the language,
+//! theme and keyboard layout, and Disconnect. The pack dialogs, Analyze, the
+//! typing views and Record are not built yet.
+
+use std::sync::Arc;
+
+use gpui_kit::{
+    App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    Styled as _, Subscription, TestSupportExt as _, Window, div,
+};
+use pipette_js_json::Value;
+use pipette_session::{Connection, Keyboard, Mode, Snapshot};
+
+use crate::components::{Button, ButtonVariant, ListSide, Select, SelectKind, SelectOption, SelectOptions};
+use crate::i18n::Translate as _;
+use crate::metrics::space;
+use crate::shell::{StatusBar, status_separator};
+use crate::state::{QWERTY_LAYOUT, app_state};
+use crate::theme::ActivePalette as _;
+
+pub(super) struct Footer {
+    languages: SelectOptions,
+    themes: SelectOptions,
+    layouts: SelectOptions,
+    _subscriptions: [Subscription; 5],
+}
+
+/// A short text of the bar, named for the tests.
+fn item(id: &'static str, text: impl Into<SharedString>) -> gpui_kit::Stateful<gpui_kit::Div> {
+    let text = text.into();
+    div().id(id).flex_shrink_0().whitespace_nowrap().child(text)
+}
+
+fn has_active_combo(keyboard: &Keyboard) -> bool {
+    (0..usize::from(keyboard.dynamic_counts.combo)).any(|i| keyboard.combo(i).is_some_and(|e| e.output != 0))
+}
+
+fn has_active_alt_repeat(keyboard: &Keyboard) -> bool {
+    (0..usize::from(keyboard.dynamic_counts.alt_repeat_key))
+        .any(|i| keyboard.alt_repeat_key(i).is_some_and(|e| e.enabled))
+}
+
+fn has_active_override(keyboard: &Keyboard) -> bool {
+    (0..usize::from(keyboard.dynamic_counts.key_override))
+        .any(|i| keyboard.key_override(i).is_some_and(|e| e.enabled))
+}
+
+impl Footer {
+    pub(super) fn new(cx: &mut Context<Self>) -> Self {
+        let state = app_state(cx);
+        let (session, config, appearance, labels, editor) = (
+            state.session.clone(),
+            state.config.clone(),
+            state.appearance.clone(),
+            state.labels.clone(),
+            state.editor.clone(),
+        );
+        let subscriptions = [
+            cx.observe(&session, |_, _, cx| cx.notify()),
+            cx.observe(&config, |_, _, cx| cx.notify()),
+            cx.observe(&appearance, |this: &mut Self, _, cx| this.refresh(cx)),
+            cx.observe(&labels, |this: &mut Self, _, cx| this.refresh(cx)),
+            cx.observe(&editor, |_, _, cx| cx.notify()),
+        ];
+        let empty = || SelectOptions::new(Vec::new());
+        let mut this =
+            Self { languages: empty(), themes: empty(), layouts: empty(), _subscriptions: subscriptions };
+        this.refresh(cx);
+        this
+    }
+
+    /// Lists the options again: the packs or the language changed.
+    fn refresh(&mut self, cx: &mut Context<Self>) {
+        let state = app_state(cx);
+        let (appearance, labels) = (state.appearance.clone(), state.labels.clone());
+        let option = |value: &str, name: &str| SelectOption::new(value.to_owned(), name.to_owned());
+        let languages = appearance.read(cx).languages();
+        self.languages = SelectOptions::new(languages.iter().map(|c| option(&c.value, &c.name)).collect());
+        let mut themes: Vec<SelectOption> =
+            [("system", "theme.system"), ("light", "theme.light"), ("dark", "theme.dark")]
+                .into_iter()
+                .map(|(value, key)| SelectOption::new(value, cx.t(key)))
+                .collect();
+        themes.extend(appearance.read(cx).themes().iter().map(|c| option(&c.value, &c.name)));
+        self.themes = SelectOptions::new(themes);
+        let choices = labels.read(cx).choices().to_vec();
+        let (write, view) = (cx.t("keyLabels.typeKeymapWriteShort"), cx.t("keyLabels.typeViewOnlyShort"));
+        let default_name = cx.t("keyLabels.qwertyDefaultName");
+        let layouts = choices
+            .into_iter()
+            .map(|choice| {
+                if choice.id == QWERTY_LAYOUT {
+                    return SelectOption::new(choice.id, default_name.clone());
+                }
+                let pack = labels.update(cx, |labels, _| labels.pack(&choice.id));
+                let option = SelectOption::new(choice.id, choice.name);
+                match pack {
+                    Some(pack) if pack.writable => option.tag(write.clone(), true),
+                    Some(_) => option.tag(view.clone(), false),
+                    None => option,
+                }
+            })
+            .collect();
+        self.layouts = SelectOptions::new(layouts);
+        cx.notify();
+    }
+
+    fn lock_status(
+        &self,
+        snapshot: &Snapshot,
+        keyboard: Option<&Keyboard>,
+        cx: &App,
+    ) -> impl IntoElement + use<> {
+        let palette = cx.palette();
+        let device = snapshot.connection.mode() == Some(Mode::Device);
+        let unlocked = !device || keyboard.is_some_and(Keyboard::unlocked);
+        let (key, color) = if unlocked {
+            ("statusBar.unlocked", palette.warning)
+        } else {
+            ("statusBar.locked", palette.accent)
+        };
+        item("lock-status", cx.t(key)).test_support().text_color(color)
+    }
+
+    fn config_value(cx: &App, key: &str, default: &str) -> SharedString {
+        app_state(cx).config.read(cx).text(key).unwrap_or(default).to_owned().into()
+    }
+
+    fn selects(&self, snapshot: &Snapshot, cx: &mut Context<Self>) -> Vec<gpui_kit::AnyElement> {
+        let language = Self::config_value(cx, "language", "builtin:en");
+        let theme = Self::config_value(cx, "theme", "system");
+        let layout: SharedString = snapshot
+            .settings
+            .as_ref()
+            .map(|s| s.prefs.keyboard_layout.to_string_lossy().into_owned())
+            .unwrap_or_else(|| app_state(cx).editor.read(cx).local_layout().to_owned())
+            .into();
+        let language =
+            Select::new("language-select", cx.t("i18n.modalTitle"), self.languages.clone(), language)
+                .kind(SelectKind::Footer)
+                .opens(ListSide::Above)
+                .on_change(|value, _, cx| set_config("language", value, cx));
+        let theme = Select::new("theme-select", cx.t("themePacks.title"), self.themes.clone(), theme)
+            .kind(SelectKind::Footer)
+            .opens(ListSide::Above)
+            .on_change(|value, _, cx| set_config("theme", value, cx));
+        let mut select =
+            Select::new("layout-select", cx.t("keyLabels.title"), self.layouts.clone(), layout.clone())
+                .kind(SelectKind::Footer)
+                .opens(ListSide::Above)
+                .on_change(|value, _, cx| {
+                    let editor = app_state(cx).editor.clone();
+                    editor.update(cx, |editor, cx| editor.set_keyboard_layout(value, cx));
+                });
+        // The closed trigger shows the stored name without "(Default)".
+        if layout.as_ref() == QWERTY_LAYOUT {
+            let labels = app_state(cx).labels.read(cx);
+            let name = labels.choices().iter().find(|c| c.id == QWERTY_LAYOUT).map(|c| c.name.clone());
+            select = select.trigger_name(name.unwrap_or_else(|| "QWERTY".to_owned()));
+        }
+        vec![language.into_any_element(), theme.into_any_element(), select.into_any_element()]
+    }
+}
+
+fn set_config(key: &'static str, value: &SharedString, cx: &mut App) {
+    let config = app_state(cx).config.clone();
+    let value = Value::from(value.as_ref());
+    config.update(cx, |config, cx| config.set(key, value, cx));
+}
+
+/// A footer button whose screen is not built yet.
+fn unbuilt(id: &'static str, label: SharedString) -> Button {
+    Button::new(id, label).variant(ButtonVariant::StatusBarInactive).disabled(true)
+}
+
+impl Render for Footer {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let snapshot = Arc::clone(app_state(cx).session.read(cx).snapshot());
+        let keyboard = snapshot.keyboard.clone();
+        let keyboard = keyboard.as_deref();
+        let mode = snapshot.connection.mode();
+        let settings = snapshot.settings.as_ref();
+        let name = match &snapshot.connection {
+            Connection::Disconnected => String::new(),
+            other => other.device().map(|d| d.info.product_name.clone()).unwrap_or_default(),
+        };
+        let name = if name.is_empty() { "Unknown".to_owned() } else { name };
+        let device_name =
+            div().id("status-device-name").test_support().min_w(space(10.)).truncate().child(name);
+        let separator = |cx: &App| status_separator(cx);
+        let mut bar = StatusBar::new("status-bar").left(device_name);
+        if let Some(file) = &snapshot.file {
+            bar = bar.left(separator(cx)).left(item("loaded-label", file.label.clone()).test_support());
+        }
+        bar = bar.left(separator(cx));
+        if app_state(cx).editor.read(cx).auto_advance(cx) {
+            let text = cx.t("statusBar.autoAdvance");
+            bar = bar.left(item("auto-advance-status", text).test_support()).left(separator(cx));
+        }
+        if let (Some(keyboard), Some(mode)) = (keyboard, mode) {
+            let capabilities = keyboard.capabilities(mode);
+            let badges = [
+                ("combo-status", "editor.combo.title", capabilities.combo && has_active_combo(keyboard)),
+                (
+                    "alt-repeat-key-status",
+                    "editor.altRepeatKey.title",
+                    capabilities.alt_repeat_key && has_active_alt_repeat(keyboard),
+                ),
+                (
+                    "key-override-status",
+                    "editor.keyOverride.title",
+                    capabilities.key_override && has_active_override(keyboard),
+                ),
+            ];
+            for (id, key, shown) in badges {
+                if shown {
+                    let text = cx.t(key);
+                    bar = bar.left(item(id, text).test_support()).left(separator(cx));
+                }
+            }
+        }
+        bar = bar.left(self.lock_status(&snapshot, keyboard, cx));
+        if settings.is_some_and(|s| s.prefs.typing_record_enabled) {
+            let text = cx.t("editor.typingTest.recordingIndicator");
+            let color = cx.palette().accent;
+            bar =
+                bar.left(separator(cx)).left(item("recording-status", text).test_support().text_color(color));
+        }
+
+        // The quick settings keep a narrower gap than the rest of the bar.
+        let quick_settings = div()
+            .flex()
+            .min_w_0()
+            .items_center()
+            .gap(space(2.))
+            .children(self.selects(&snapshot, cx))
+            .child(unbuilt("quick-edit-button", cx.t("common.edit")));
+        bar = bar
+            .right(quick_settings)
+            .right(separator(cx))
+            .right(unbuilt("status-analyze-button", cx.t("app.analyzeTab")));
+        let tester = keyboard.zip(mode).is_some_and(|(k, m)| k.capabilities(m).matrix_tester);
+        if tester {
+            let palette = cx.palette();
+            let group = item("typing-group", cx.t("statusBar.typingGroup")).text_color(palette.content_muted);
+            bar = bar
+                .right(separator(cx))
+                .right(group)
+                .right(unbuilt("view-only-button", cx.t("statusBar.typingViewShort")))
+                .right(unbuilt("typing-test-button", cx.t("statusBar.typingTestShort")))
+                .right(unbuilt("typing-record-button", cx.t("statusBar.typingRecordShort")));
+        }
+        let disconnect = Button::new("disconnect-button", cx.t("common.disconnect"))
+            .variant(ButtonVariant::StatusBarDanger)
+            .on_click(|_, _, cx| {
+                let editor = app_state(cx).editor.clone();
+                editor.update(cx, |editor, cx| editor.disconnect(cx));
+            });
+        bar.right(separator(cx)).right(disconnect)
+    }
+}

@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Closing the last window, and the quit sequence every way out goes through:
+//! the session's shutdown, the recorder drained and the services' quit, then
+//! the app ends.
+//!
+//! The first request starts the sequence. A request while it runs ends the
+//! app at once, after writing the marker that names the running phase.
+
+use gpui_kit::{App, Global};
+use pipette_services::shutdown::{ExitDecision, MARKER_TIMEOUT, QUIT_DEADLINE, record_interruption};
+
+use super::{app_state, window};
+
+/// Set when the quit starts, for the window to stop looking usable.
+#[derive(Default)]
+pub struct Quitting;
+
+impl Global for Quitting {}
+
+/// Set when the first window could not be opened: the process then ends with
+/// a failure.
+#[derive(Default)]
+struct Failed(bool);
+
+impl Global for Failed {}
+
+/// Whether the quit sequence has run to its end.
+#[derive(Default)]
+struct Finished(bool);
+
+impl Global for Finished {}
+
+pub(crate) fn init(cx: &mut App) {
+    cx.set_global(Finished::default());
+    cx.set_global(Failed::default());
+    cx.on_window_closed(|cx, _| window_closed(cx)).detach();
+    // An end the system asks for that no request came before (the macOS
+    // Dock's Quit, a logout): the sequence runs here, holding the app.
+    cx.on_app_quit(|cx| {
+        ending(cx);
+        async {}
+    })
+    .detach();
+}
+
+/// Whether the app stays when its last window closes: while the tray icon is
+/// shown, which can open it again, and on macOS, where an app without windows
+/// keeps running.
+pub fn keeps_running_without_windows(cx: &App) -> bool {
+    cfg!(target_os = "macos") || app_state(cx).tray.read(cx).is_shown()
+}
+
+fn window_closed(cx: &mut App) {
+    window::save_window_state(cx);
+    if !cx.windows().is_empty() || is_quitting(cx) {
+        return;
+    }
+    if keeps_running_without_windows(cx) {
+        log::info!("[app] the last window closed; the app keeps running");
+    } else {
+        request_quit(cx);
+    }
+}
+
+/// Whether the quit has started.
+pub fn is_quitting(cx: &App) -> bool {
+    app_state(cx).backend().services.quit_guard().is_quitting()
+}
+
+/// No window could be opened and there is no tray icon to open one from: the
+/// app says why and quits with a failure, rather than run unseen.
+pub fn window_failed(reason: &str, cx: &mut App) {
+    eprintln!("Pipette could not open its window: {reason}");
+    log::error!("[app] the window could not be opened: {reason}");
+    cx.set_global(Failed(true));
+    request_quit(cx);
+}
+
+/// Whether the app ends because its window could not be opened.
+pub fn has_failed(cx: &App) -> bool {
+    cx.try_global::<Failed>().is_some_and(|failed| failed.0)
+}
+
+/// Whether the quit sequence has run to its end.
+pub fn quit_finished(cx: &App) -> bool {
+    cx.try_global::<Finished>().is_some_and(|finished| finished.0)
+}
+
+/// Quits: the first call runs the quit sequence and then ends the app, a
+/// second one ends it at once.
+pub fn request_quit(cx: &mut App) {
+    window::save_window_state(cx);
+    let backend = app_state(cx).backend();
+    let guard = backend.services.quit_guard();
+    match guard.on_exit_requested() {
+        ExitDecision::StartSequence => {
+            log::info!("[quit] starting the quit sequence");
+            cx.set_global(Quitting);
+            let sequence = backend.quit_sequence();
+            cx.spawn(async move |cx| {
+                if let Err(err) = sequence.await {
+                    log::error!("[quit] the quit sequence did not finish: {err}");
+                }
+                cx.update(|cx| {
+                    cx.set_global(Finished(true));
+                    cx.quit();
+                });
+            })
+            .detach();
+        }
+        ExitDecision::ExitNow => {
+            backend.record_interrupted_quit();
+            cx.quit();
+        }
+        ExitDecision::Exit => {
+            guard.wait_until_finished(MARKER_TIMEOUT);
+            cx.quit();
+        }
+    }
+}
+
+/// The app is ending, whether a quit was asked for or not (the system can end
+/// it). After a quit that went through there is nothing left to do; during
+/// one, it is recorded as interrupted; with none, the sequence runs on this
+/// thread, the marker written first, as the system may end the process before
+/// the sequence does.
+pub fn ending(cx: &mut App) {
+    let backend = app_state(cx).backend();
+    let guard = backend.services.quit_guard();
+    match guard.on_exit_requested() {
+        ExitDecision::StartSequence => {
+            log::info!("[quit] the app is ending without a quit request; running the quit sequence");
+            window::save_window_state(cx);
+            backend.block_on(record_interruption(None, QUIT_DEADLINE, backend.user_data()));
+            let sequence = backend.quit_sequence();
+            backend.block_on(sequence);
+            cx.set_global(Finished(true));
+        }
+        ExitDecision::ExitNow => backend.record_interrupted_quit(),
+        ExitDecision::Exit => guard.wait_until_finished(MARKER_TIMEOUT),
+    }
+}

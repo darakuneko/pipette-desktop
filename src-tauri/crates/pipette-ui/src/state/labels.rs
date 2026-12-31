@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The Key Labels: the installed legend packs, and each one read when it is
+//! first asked for (`useKeyLabels` and `useKeyLabelLookup`).
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use gpui_kit::{App, AppContext as _, Context, Entity};
+use indexmap::IndexMap;
+use pipette_js_json::{JsString, Value};
+use pipette_keyboard_stores::{QWERTY_ENTRY_ID, StoreContext, get_key_label, list_key_labels};
+use pipette_keycodes::{KeycodeTable, build_keymap_rewrite_table};
+
+use crate::picker::labels::KeyLabels;
+
+/// The layout whose legends are the keycodes' own.
+pub const QWERTY_LAYOUT: &str = QWERTY_ENTRY_ID;
+
+/// One installed pack.
+#[derive(Debug, PartialEq, Eq)]
+pub struct LabelPack {
+    pub name: String,
+    pub labels: KeyLabels,
+    /// The pack can rewrite the keymap (`isKeymapWritable`); its legends then
+    /// show what a rewrite would type.
+    pub writable: bool,
+}
+
+/// One entry of the footer's keyboard layout select.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LayoutChoice {
+    pub id: String,
+    pub name: String,
+}
+
+pub struct LabelsModel {
+    stores: StoreContext,
+    choices: Vec<LayoutChoice>,
+    /// `None` for an id that has no pack.
+    packs: HashMap<String, Option<Arc<LabelPack>>>,
+    revision: u64,
+}
+
+fn list(stores: &StoreContext) -> Vec<LayoutChoice> {
+    let entries = list_key_labels(stores, false).unwrap_or_else(|err| {
+        log::warn!("The key labels could not be listed: {err:?}");
+        Vec::new()
+    });
+    let text = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
+    let mut choices: Vec<LayoutChoice> = entries
+        .iter()
+        .filter_map(|entry| Some(LayoutChoice { id: text(entry.get("id"))?, name: text(entry.get("name"))? }))
+        .collect();
+    if !choices.iter().any(|choice| choice.id == QWERTY_LAYOUT) {
+        choices.push(LayoutChoice { id: QWERTY_LAYOUT.to_owned(), name: "QWERTY".to_owned() });
+    }
+    choices
+}
+
+fn string_map(value: Option<&Value>) -> HashMap<String, String> {
+    let Some(Value::Object(map)) = value else { return HashMap::new() };
+    map.iter()
+        .filter_map(|(key, value)| Some((key.as_str()?.to_owned(), value.as_str()?.to_owned())))
+        .collect()
+}
+
+fn read(stores: &StoreContext, id: &str) -> Option<Arc<LabelPack>> {
+    let record = get_key_label(stores, &JsString::from(id))
+        .map_err(|err| log::debug!("No key label {id}: {err:?}"))
+        .ok()?;
+    let data = record.get("data")?.as_object()?;
+    let map = string_map(data.get("map"));
+    let applicable = data.get("keymapApplicable") == Some(&Value::Bool(true));
+    let ordered: IndexMap<String, String> = match data.get("map") {
+        Some(Value::Object(object)) => object
+            .iter()
+            .filter_map(|(k, v)| Some((k.as_str()?.to_owned(), v.as_str()?.to_owned())))
+            .collect(),
+        _ => IndexMap::new(),
+    };
+    let writable = applicable
+        && !ordered.is_empty()
+        && build_keymap_rewrite_table(&KeycodeTable::new(6), &ordered).is_ok();
+    Some(Arc::new(LabelPack {
+        name: data.get("name").and_then(Value::as_str).unwrap_or(id).to_owned(),
+        labels: KeyLabels { composite: string_map(data.get("compositeLabels")), map },
+        writable,
+    }))
+}
+
+impl LabelsModel {
+    pub fn new(stores: StoreContext, cx: &mut App) -> Entity<Self> {
+        cx.new(|_| {
+            let choices = list(&stores);
+            Self { stores, choices, packs: HashMap::new(), revision: 0 }
+        })
+    }
+
+    /// The layouts the select offers, in the store's order.
+    pub fn choices(&self) -> &[LayoutChoice] {
+        &self.choices
+    }
+
+    /// Goes up when the store's content changed.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// The pack of `id`; `None` for QWERTY, which changes no legend, and for
+    /// an id that is not installed.
+    pub fn pack(&mut self, id: &str) -> Option<Arc<LabelPack>> {
+        if id == QWERTY_LAYOUT {
+            return None;
+        }
+        let stores = &self.stores;
+        self.packs.entry(id.to_owned()).or_insert_with(|| read(stores, id)).clone()
+    }
+
+    /// The store changed.
+    pub fn reload(&mut self, cx: &mut Context<Self>) {
+        self.choices = list(&self.stores);
+        self.packs.clear();
+        self.revision += 1;
+        cx.notify();
+    }
+}
