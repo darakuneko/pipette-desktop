@@ -189,3 +189,17 @@ fn imports_as_the_handler_does() {
         assert_eq!(t.pending(), notified, "{name}: units reported for sync");
     }
 }
+
+#[test]
+fn an_export_replaces_the_chosen_file_instead_of_writing_into_it() {
+    let user_data = TempDir::new().unwrap();
+    let out = user_data.path().join("exported.json");
+    let witness = user_data.path().join("witness.json");
+    std::fs::write(&out, "old").unwrap();
+    std::fs::hard_link(&out, &witness).unwrap();
+    let t = test_app(user_data.path(), now(&fixture()), Some(out.clone()));
+    let result = block_on(export_local_data(t.app.state(), t.app.state())).unwrap();
+    assert_eq!(serde_json::to_value(result).unwrap(), serde_json::json!({ "success": true }));
+    assert!(std::fs::read_to_string(&out).unwrap().contains("exportedAt"));
+    assert_eq!(std::fs::read_to_string(&witness).unwrap(), "old");
+}

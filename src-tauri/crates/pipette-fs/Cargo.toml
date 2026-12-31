@@ -12,7 +12,8 @@ rust-version.workspace = true
 # The OS config directory, the base of the default userData (the same one
 # the 0.4 build's userData is under). Tauri already pulls it in.
 dirs = "=7.0.0"
-# The errors of the removal of the 0.4 leftovers (src/v04_leftovers.rs).
+# The errors of the removal of the 0.4 leftovers (src/v04_leftovers.rs) and
+# of a chosen file that cannot be put back (src/user_file.rs).
 log = "=0.4.34"
 thiserror = "=2.0.21"
 
