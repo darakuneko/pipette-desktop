@@ -7,7 +7,7 @@
 import { createRomajiMatcher, canonicalRomaji, type RomajiMatcher, type RomajiMatcherOptions } from './romaji-engine'
 import type { TypingTestConfig, RomajiDetailSettings, RomajiGuide } from './types'
 import { ROMAJI_INPUT_LANGUAGES, isTimeBoundedRun } from './types'
-import { type TypingTestState, isSubmitKey, advanceAfterWord } from './run-state'
+import { type TypingTestState, isSubmitKey, advanceAfterWord, runStart } from './run-state'
 
 /** True when the romaji-keystroke matcher can operate at all for the given
  *  config, independent of whether the user has actually opted in via
@@ -296,7 +296,7 @@ export function processRomajiKeyEvent(state: TypingTestState, key: string, confi
   }
   if (key === 'Backspace') return state
   if (key.length === 1) {
-    const current = state.status === 'waiting' ? { ...state, status: 'running' as const, startTime: Date.now() } : state
+    const current = state.status === 'waiting' ? { ...state, status: 'running' as const, ...runStart() } : state
     return handleRomajiChar(current, key, config, language)
   }
   return state

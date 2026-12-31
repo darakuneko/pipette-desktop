@@ -167,7 +167,9 @@ export interface UseTypingTestReturn {
   setWindowFocused: (focused: boolean) => void
   captureMemory: () => TypingTestMemory | null
   pause: () => void
-  restoreState: (memory: TypingTestMemory, resume: boolean) => Promise<boolean>
+  /** `saved` is the config the settings are kept from when the hook may not
+   *  have it yet; otherwise the config in force. */
+  restoreState: (memory: TypingTestMemory, resume: boolean, saved?: TypingTestConfig) => Promise<boolean>
   /** Live Weak Spot Training gate status for the CURRENT config/language
    *  (see weak-spot-profile.ts's `WeakSpotGateInfo`) — recomputed on every
    *  config/language change, independent of the active run's own

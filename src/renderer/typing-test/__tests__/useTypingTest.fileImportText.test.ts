@@ -151,6 +151,37 @@ describe('useTypingTest — memory mode (pause / capture / restore)', () => {
     expect(result.current.state.currentInput).toBe('')
   })
 
+  it('takes a sleep out of a resumed run that has had no update yet', async () => {
+    let wall = Date.now()
+    let mono = 1000
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => wall)
+    const monotonic = vi.spyOn(performance, 'now').mockImplementation(() => mono)
+    const { result } = await setupFileImport()
+    type(result, 'a')
+    const memory = result.current.captureMemory()!
+    await act(async () => { await result.current.restoreState(memory, true) })
+
+    wall += 600_000
+    mono += 600_000
+    type(result, ' ')
+
+    expect(result.current.captureMemory()!.elapsedMs).toBeLessThan(2000)
+    clock.mockRestore()
+    monotonic.mockRestore()
+  })
+
+  it('captureMemory leaves a sleep out of the time', async () => {
+    let wall = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => wall)
+    const { result } = await setupFileImport()
+    type(result, 'a')
+
+    wall += 600_000
+
+    expect(result.current.captureMemory()!.elapsedMs).toBeLessThan(2000)
+    clock.mockRestore()
+  })
+
   it('captureMemory returns null for non-fileImport modes', () => {
     const { result } = renderHook(() => useTypingTest({ mode: 'words', wordCount: 5, punctuation: false, numbers: false }, 'english'))
     expect(result.current.captureMemory()).toBeNull()
@@ -174,6 +205,40 @@ describe('useTypingTest — memory mode (pause / capture / restore)', () => {
     expect(result.current.state.currentWordIndex).toBe(2)
     expect(result.current.state.currentInput).toBe('c')
     expect(result.current.state.wpmHistory).toEqual([10, 20])
+  })
+
+  it('keeps the Japanese input settings across pause and resume', async () => {
+    mockGet.mockResolvedValue({ success: true, data: { meta: { id: 't' }, data: { name: 'T', text: 'かな\nかな' } } })
+    await getFileImportTextData('t')
+    const config = {
+      mode: 'fileImport' as const,
+      textId: 't',
+      romajiInput: true,
+      romaji: { lineEndEnter: false, inputMethod: 'kana' as const, guideStyles: ['kunrei' as const] },
+    }
+    const { result } = renderHook(() => useTypingTest(config, 'english'))
+
+    const memory = result.current.captureMemory()!
+    act(() => result.current.pause())
+    await act(async () => { await result.current.restoreState(memory, true) })
+
+    expect(result.current.config).toEqual(config)
+  })
+
+  it('takes the settings of the config saved for the text when the hook does not have it yet', async () => {
+    mockGet.mockResolvedValue({ success: true, data: { meta: { id: 't' }, data: { name: 'T', text: 'かな' } } })
+    await getFileImportTextData('t')
+    const saved = { mode: 'fileImport' as const, textId: 't', romajiInput: false }
+    const { result } = renderHook(() => useTypingTest(undefined, 'english'))
+    const memory = {
+      textId: 't', currentWordIndex: 0, currentInput: '', wordResults: [],
+      correctChars: 0, incorrectChars: 0, elapsedMs: 0, wpmHistory: [],
+      savedAt: new Date(0).toISOString(),
+    }
+
+    await act(async () => { await result.current.restoreState(memory, false, saved) })
+
+    expect(result.current.config).toEqual(saved)
   })
 
   it('restoreState(resume=false) restores the snapshot frozen as paused', async () => {
