@@ -212,6 +212,45 @@ mod restoring_the_pending_state_at_startup {
     }
 
     #[test]
+    fn keeps_a_copy_of_a_malformed_file_before_writing_over_it() {
+        for content in [
+            r#"{"version":1,"#,
+            r#"{"version":2,"owner":"someone","units":["favorites/tapDance"],"held":{}}"#,
+            "[1,2]",
+        ] {
+            let h = Harness::new();
+            h.write_file(content);
+            h.launch();
+            let copies: Vec<String> = std::fs::read_dir(h.user_data().join("local"))
+                .unwrap()
+                .flatten()
+                .filter(|item| item.file_name().to_string_lossy().starts_with("sync-pending.json.corrupt-"))
+                .map(|item| std::fs::read_to_string(item.path()).unwrap())
+                .collect();
+            assert_eq!(copies, [content], "{content}");
+        }
+    }
+
+    // The folder holds the copies of the other state files too.
+    #[test]
+    fn removes_the_copies_that_have_expired() {
+        let h = Harness::new();
+        h.write_file(EMPTY);
+        let local = h.user_data().join("local");
+        let old = ["sync-pending.json.corrupt-1000", "typing-test-dataset.json.corrupt-1000"];
+        let recent = local.join("sync-pending.json.corrupt-99999999999999");
+        for name in old {
+            std::fs::write(local.join(name), "old").unwrap();
+        }
+        std::fs::write(&recent, "recent").unwrap();
+        h.launch();
+        for name in old {
+            assert!(!local.join(name).exists(), "{name}");
+        }
+        assert!(recent.exists());
+    }
+
+    #[test]
     fn drops_units_with_an_unsafe_segment() {
         let h = Harness::new();
         h.write_file(
