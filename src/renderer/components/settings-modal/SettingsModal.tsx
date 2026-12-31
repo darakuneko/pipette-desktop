@@ -137,7 +137,7 @@ export function SettingsModal({
               passwordFeedback={syncState.passwordFeedback}
               passwordError={syncState.passwordError}
               passwordMode={syncState.passwordMode}
-              setPasswordMode={syncState.setPasswordMode}
+              startChangePassword={syncState.startChangePassword}
               startReenterPassword={syncState.startReenterPassword}
               passwordMismatch={syncState.passwordMismatch}
               syncDisabled={syncState.syncDisabled}

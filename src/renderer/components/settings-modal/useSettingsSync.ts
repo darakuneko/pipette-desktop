@@ -151,13 +151,32 @@ export function useSettingsSync({
     [sync],
   )
 
-  const clearPasswordForm = useCallback(() => {
+  // The typed password and its rating; a save's failure stays.
+  const dropTypedPassword = useCallback(() => {
+    // A rating still on its way is of the dropped text.
+    validationSeq.current++
     setPassword('')
     setPasswordScore(null)
     setPasswordFeedback([])
+  }, [])
+
+  const clearPasswordForm = useCallback(() => {
+    dropTypedPassword()
     setPasswordError(null)
     setPasswordMode('idle')
-  }, [])
+  }, [dropTypedPassword])
+
+  // The stored password's row, or the keychain notice, takes the field's
+  // place: what was typed does not stay in a field out of sight.
+  const fieldReplaced = sync.hasPassword || sync.passwordStatus === 'keystoreUnavailable'
+  useEffect(() => {
+    if (fieldReplaced && passwordMode === 'idle' && !busy) dropTypedPassword()
+  }, [fieldReplaced, passwordMode, busy, dropTypedPassword])
+
+  const startChangePassword = useCallback(() => {
+    clearPasswordForm()
+    setPasswordMode('change')
+  }, [clearPasswordForm])
 
   const startReenterPassword = useCallback(() => {
     clearPasswordForm()
@@ -238,7 +257,7 @@ export function useSettingsSync({
     passwordFeedback,
     passwordError,
     passwordMode,
-    setPasswordMode,
+    startChangePassword,
     startReenterPassword,
     passwordMismatch,
     busy,
