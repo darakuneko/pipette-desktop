@@ -39,6 +39,7 @@ function makeState(overrides: Partial<TypingTestState> = {}): TypingTestState {
     romajiCapable: false,
     mistakes: {},
     romajiSegmentErred: false,
+    romajiNextSegmentErred: false,
     missedPositions: [],
     ...overrides,
   }
@@ -845,6 +846,34 @@ describe('TypingTestView romaji guide — line-synchronized (real lines)', () =>
     })
     const guide = screen.getByTestId('typing-test-romaji-guide')
     expect(guide.style.height).toBe('')
+  })
+})
+
+describe('TypingTestView romaji guide — the next word while a final ん waits', () => {
+  const guide = { typed: 'hon', remaining: '', kanaCompleted: 1, words: ['hon', 'kawa', 'ishi'], showRow: true }
+  const state = makeState({ status: 'running', words: ['ほん', 'かわ', 'いし'], lineBreaks: new Set([0]) })
+
+  it('adds the next word to a guide line that stops at the current one', () => {
+    renderView({ state, romajiGuide: { ...guide, lineCount: 1, nextWordDue: true } })
+    expect(screen.getByTestId('typing-test-romaji-guide-line-0').textContent).toBe('hon kawa')
+  })
+
+  it('does not repeat a next word that a later guide line already shows', () => {
+    renderView({ state, romajiGuide: { ...guide, lineCount: 2, nextWordDue: true } })
+    expect(screen.getByTestId('typing-test-romaji-guide').textContent).toBe('honkawa ishi')
+  })
+
+  it('leaves the line alone otherwise', () => {
+    renderView({ state, romajiGuide: { ...guide, lineCount: 1 } })
+    expect(screen.getByTestId('typing-test-romaji-guide-line-0').textContent).toBe('hon')
+  })
+
+  it('shows the next word in the flat fallback too', () => {
+    renderView({
+      state: makeState({ status: 'running', words: ['ほん', 'かわ'] }),
+      romajiGuide: { ...guide, words: ['hon', 'kawa'], lineCount: 1, nextWordDue: true },
+    })
+    expect(screen.getByTestId('typing-test-romaji-guide').textContent).toBe('hon kawa')
   })
 })
 

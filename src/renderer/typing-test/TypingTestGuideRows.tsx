@@ -85,6 +85,14 @@ function renderGuideWord(guide: RomajiGuide, wordIdx: number, isFirst: boolean, 
   )
 }
 
+/** `guideLines`, with the next word added to the current word's line when it
+ *  is due and none of the lines shows it. */
+function withDueWord(lines: number[][], guide: RomajiGuide, currentWordIndex: number): number[][] {
+  const next = currentWordIndex + 1
+  if (!guide.nextWordDue || lines.some((line) => line.includes(next))) return lines
+  return lines.map((line) => (line.includes(currentWordIndex) ? [...line, next] : line))
+}
+
 export function TypingTestGuideRows({ isFinished, romajiGuide, kanaGuide, imeDetected, guideLines, currentWordIndex, style }: Props) {
   return (
     <>
@@ -112,7 +120,7 @@ export function TypingTestGuideRows({ isFinished, romajiGuide, kanaGuide, imeDet
           imeHintTestId="typing-test-romaji-ime-hint" imeHintKey="editor.typingTest.romaji.imeHint" style={style}
         >
           {guideLines ? (
-            guideLines.map((lineWordIdxs, lineIdx) => (
+            withDueWord(guideLines, romajiGuide, currentWordIndex).map((lineWordIdxs, lineIdx) => (
               <p key={lineIdx} data-testid={`typing-test-romaji-guide-line-${lineIdx}`} className="typing-romaji-guide-text">
                 {lineWordIdxs.map((wordIdx, j) => renderGuideWord(romajiGuide, wordIdx, j === 0, currentWordIndex))}
               </p>
@@ -122,7 +130,7 @@ export function TypingTestGuideRows({ isFinished, romajiGuide, kanaGuide, imeDet
               <span className="text-success">{romajiGuide.typed}</span>
               <span className="text-content-muted">{romajiGuide.remaining}</span>
               {romajiGuide.words
-                .slice(currentWordIndex + 1, currentWordIndex + romajiGuide.lineCount)
+                .slice(currentWordIndex + 1, currentWordIndex + Math.max(romajiGuide.lineCount, romajiGuide.nextWordDue ? 2 : 1))
                 .map((word, i) => (
                   <span key={i} data-testid="typing-test-romaji-lookahead" className="text-content-muted/40">{' ' + word}</span>
                 ))}

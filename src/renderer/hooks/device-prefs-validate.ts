@@ -231,6 +231,7 @@ function validateTypingTestMemory(raw: unknown): TypingTestMemory | undefined {
     textId: o.textId,
     currentWordIndex: o.currentWordIndex,
     currentInput: o.currentInput,
+    romajiKeystrokes: typeof o.romajiKeystrokes === 'string' ? o.romajiKeystrokes : undefined,
     wordResults,
     correctChars: o.correctChars,
     incorrectChars: o.incorrectChars,

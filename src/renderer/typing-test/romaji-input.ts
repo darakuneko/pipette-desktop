@@ -6,7 +6,7 @@
 
 import { createRomajiMatcher, canonicalRomaji, type RomajiMatcher, type RomajiMatcherOptions } from './romaji-engine'
 import type { TypingTestConfig, RomajiDetailSettings, RomajiGuide } from './types'
-import { ROMAJI_INPUT_LANGUAGES } from './types'
+import { ROMAJI_INPUT_LANGUAGES, isTimeBoundedRun } from './types'
 import { type TypingTestState, isSubmitKey, advanceAfterWord } from './run-state'
 
 /** True when the romaji-keystroke matcher can operate at all for the given
@@ -143,22 +143,91 @@ export function buildRomajiMatcher(word: string, keystrokes: string, opts?: Roma
   return matcher
 }
 
-/** The single next character romaji judging expects for `word`, given
- *  what's been typed so far — `buildRomajiMatcher(...).nextGuideChar()`,
- *  which (unlike reading `remainingGuide()[0]`) never builds the guide
- *  for the rest of the word just to read one character off it. Used by
- *  expected-char.ts's `deriveExpectedChar` for the romaji branch. */
-export function romajiNextExpectedChar(word: string, keystrokes: string, opts?: RomajiMatcherOptions): string | undefined {
-  return buildRomajiMatcher(word, keystrokes, opts).nextGuideChar()
+/** Keystrokes that never confirm a waiting ん by starting the next word:
+ *  after a single "n", a vowel or "y" reads as な/にゃ-row kana, and "n" is
+ *  ん's own second keystroke. */
+const NEVER_CONFIRMS_N = /^[aiueony]/
+
+/** True when the word at `index` ends a line and only Enter may commit it. */
+function holdsForEnter(state: TypingTestState, index: number, config: TypingTestConfig): boolean {
+  return state.lineBreaks.has(index) && isLineEndEnterRequired(config)
 }
 
-/** The mistake-map key for a REJECTED keystroke at this exact point in
- *  `word` (given what's been typed so far) —
- *  `buildRomajiMatcher(...).currentSegmentCanonicalKey()`. Used by
- *  expected-char.ts's `deriveMistakeKey` for the romaji branch; see that
- *  matcher method's own doc comment for the best-effort caveat. */
-export function currentRomajiMistakeKey(word: string, keystrokes: string, opts?: RomajiMatcherOptions): string | undefined {
-  return buildRomajiMatcher(word, keystrokes, opts).currentSegmentCanonicalKey()
+/** True when `char` confirms the current word's waiting final ん (see
+ *  `RomajiMatcher.isPendingFinalN`) as the next word's first keystroke. A
+ *  keystroke the current word accepts ("n", "n'") is always ん's own. */
+function confirmsPendingN(state: TypingTestState, char: string, config: TypingTestConfig): boolean {
+  const word = state.words[state.currentWordIndex]
+  const next = state.words[state.currentWordIndex + 1]
+  if (word === undefined || next === undefined || NEVER_CONFIRMS_N.test(char)) return false
+  if (holdsForEnter(state, state.currentWordIndex, config)) return false
+  const detail = romajiDetail(config)
+  const matcher = buildRomajiMatcher(word, state.romajiKeystrokes, detail)
+  if (!matcher.isPendingFinalN() || matcher.acceptChar(char) !== 'reject') return false
+  return buildRomajiMatcher(next, '', detail).acceptChar(char) !== 'reject'
+}
+
+/** The state a keystroke is judged in: already on the next word when `char`
+ *  confirms a waiting ん (that keystroke belongs to the next word), otherwise
+ *  `state` itself. */
+export function romajiStateForKey(state: TypingTestState, char: string, config: TypingTestConfig): TypingTestState {
+  if (!confirmsPendingN(state, char, config)) return state
+  return { ...state, currentWordIndex: state.currentWordIndex + 1, romajiKeystrokes: '' }
+}
+
+/** Matcher options for displaying the word at `index`: the config's detail
+ *  settings, plus `doubleFinalN` when the next word's guide starts with a
+ *  keystroke that cannot confirm a single "n". A line end held for Enter
+ *  needs no such keystroke. */
+function romajiMatcherOptions(state: TypingTestState, index: number, config: TypingTestConfig): RomajiMatcherOptions | undefined {
+  const detail = romajiDetail(config)
+  const next = state.words[index + 1]
+  if (next === undefined || holdsForEnter(state, index, config)) return detail
+  const head = buildRomajiMatcher(next, '', detail).nextGuideChar()
+  return head !== undefined && NEVER_CONFIRMS_N.test(head) ? { ...detail, doubleFinalN: true } : detail
+}
+
+/** The single next character romaji judging expects for the current word —
+ *  `nextGuideChar()`, which (unlike reading `remainingGuide()[0]`) never
+ *  builds the guide for the rest of the word just to read one character off
+ *  it. While a final ん waits on its single "n", that is the next word's
+ *  first guide character, and a `key` that is ん's own second keystroke is
+ *  what was expected. Used by expected-char.ts's `deriveExpectedChar`. */
+export function romajiNextExpectedChar(state: TypingTestState, config: TypingTestConfig, key?: string): string | undefined {
+  const index = state.currentWordIndex
+  const word = state.words[index]
+  const matcher = buildRomajiMatcher(word, state.romajiKeystrokes, romajiMatcherOptions(state, index, config))
+  if (!matcher.isPendingFinalN()) return matcher.nextGuideChar()
+  if (key !== undefined && buildRomajiMatcher(word, state.romajiKeystrokes, romajiDetail(config)).acceptChar(key) !== 'reject') {
+    return key
+  }
+  const own = matcher.nextGuideChar()
+  const next = state.words[index + 1]
+  if (own !== undefined || next === undefined || holdsForEnter(state, index, config)) return own
+  return buildRomajiMatcher(next, '', romajiMatcherOptions(state, index + 1, config)).nextGuideChar()
+}
+
+/** True when the current word's final ん waits and the next word's first key
+ *  can confirm it: that word's first kana is what is expected, so a rejected
+ *  keystroke is its mistake rather than ん's. `matcher` is the current
+ *  word's. */
+function isNextWordExpected(state: TypingTestState, matcher: RomajiMatcher, config: TypingTestConfig): boolean {
+  const index = state.currentWordIndex
+  return matcher.isPendingFinalN() && state.words[index + 1] !== undefined && !holdsForEnter(state, index, config)
+    && !romajiMatcherOptions(state, index, config)?.doubleFinalN
+}
+
+/** The mistake-map key for a keystroke REJECTED now: the canonical spelling
+ *  of the kana segment whose character is expected, on the current word or,
+ *  per `isNextWordExpected`, on the next one. Used by expected-char.ts's
+ *  `deriveMistakeKey` for the romaji branch; see
+ *  `RomajiMatcher.currentSegmentCanonicalKey` for the best-effort caveat. */
+export function currentRomajiMistakeKey(state: TypingTestState, config: TypingTestConfig): string | undefined {
+  const index = state.currentWordIndex
+  const detail = romajiDetail(config)
+  const matcher = buildRomajiMatcher(state.words[index], state.romajiKeystrokes, detail)
+  if (!isNextWordExpected(state, matcher, config)) return matcher.currentSegmentCanonicalKey()
+  return buildRomajiMatcher(state.words[index + 1], '', detail).currentSegmentCanonicalKey()
 }
 
 /** Romaji Settings modal detail fields (disabledStyles / guideStyles /
@@ -237,11 +306,11 @@ export function processRomajiKeyEvent(state: TypingTestState, key: string, confi
  *  path and `processRomajiKeyEvent`'s Enter-at-line-end path: pushes the
  *  finished word into `wordResults` (typed spelling read from `matcher`),
  *  resets the word-scoped fields (`currentInput`/`romajiKeystrokes`/
- *  `missedPositions`), advances `currentWordIndex`, and unconditionally
- *  resets `romajiSegmentErred` to false — a printable keystroke rejected
- *  AFTER completion while a line-end word is held (see `handleRomajiChar`)
- *  sets that flag, and it must not leak into the next word's mistake
- *  attribution. Delegates the actual run-continuation/refill/finish
+ *  `missedPositions`), advances `currentWordIndex`, and replaces
+ *  `romajiSegmentErred` with `romajiNextSegmentErred`, the next word's own —
+ *  a printable keystroke rejected AFTER completion while a line-end word is
+ *  held (see `handleRomajiChar`) sets the former, and it must not leak into
+ *  the next word's mistake attribution. Delegates the actual run-continuation/refill/finish
  *  decision to `advanceAfterWord`, same as the non-romaji Space/Enter path. */
 function commitRomajiWord(state: TypingTestState, matcher: RomajiMatcher, config: TypingTestConfig, language: string): TypingTestState {
   const word = state.words[state.currentWordIndex]
@@ -252,9 +321,18 @@ function commitRomajiWord(state: TypingTestState, matcher: RomajiMatcher, config
     romajiKeystrokes: '',
     missedPositions: [],
     currentWordIndex: state.currentWordIndex + 1,
-    romajiSegmentErred: false,
+    romajiSegmentErred: state.romajiNextSegmentErred,
+    romajiNextSegmentErred: false,
   }
   return advanceAfterWord(base, config, language)
+}
+
+/** Tallies one mistake for a just-completed kana segment if any keystroke
+ *  in it was rejected, keyed by the segment's canonical romaji spelling. */
+function completeSegment(state: TypingTestState, kana: string): TypingTestState {
+  if (!state.romajiSegmentErred) return state
+  const key = canonicalRomaji(kana)
+  return { ...state, mistakes: { ...state.mistakes, [key]: (state.mistakes[key] ?? 0) + 1 }, romajiSegmentErred: false }
 }
 
 /** Sequential romaji-keystroke judging (romajiInput mode). Unlike
@@ -277,18 +355,23 @@ function commitRomajiWord(state: TypingTestState, matcher: RomajiMatcher, config
  *  regardless (see `processRomajiKeyEvent`), so there is no separate
  *  Space-triggered finalize path to keep in sync for non-line-end words.
  *
- *  Mistake tracking (romaji mode): a rejected keystroke marks
- *  `romajiSegmentErred` true for the kana segment currently in progress,
- *  without touching `mistakes` itself. Once that segment actually completes
- *  (detected via `completedKanaCount()` advancing across the keystroke),
- *  the flag decides whether to tally one mistake — keyed by the canonical
- *  romaji spelling of the just-completed kana slice — before resetting the
- *  flag for the next segment. This counts one mistake per erred segment
- *  regardless of how many keystrokes inside it were rejected. A reject
- *  while a line-end word is held (the word is already complete, so any
- *  further printable is necessarily a reject) still sets
- *  `romajiSegmentErred` this same way, but `commitRomajiWord` unconditionally
- *  clears it on commit so it can never leak into the next word's tally. */
+ *  A word-final ん typed as a single "n" waits (a second "n" may follow).
+ *  The next word's first keystroke commits it and counts on that word (see
+ *  `confirmsPendingN`); on the run's final word, which nothing follows, the
+ *  single "n" commits at once.
+ *
+ *  Mistake tracking (romaji mode): a rejected keystroke marks the kana
+ *  segment whose character is expected as erred, without touching `mistakes`
+ *  itself. That is `romajiSegmentErred`, the segment in progress, except
+ *  while a final ん waits for a next word that can confirm it, where it is
+ *  `romajiNextSegmentErred` (see `isNextWordExpected`), which stays on that
+ *  word even if ん then gets its second "n". A segment is tallied by
+ *  `completeSegment` when `completedKanaCount()` advances across a
+ *  keystroke, or when a waiting ん is committed by the next word's first
+ *  keystroke or as the run's final word: one mistake per erred segment,
+ *  keyed by the canonical romaji spelling of its kana, however many
+ *  keystrokes were rejected. Enter at a line end commits the word without
+ *  `completeSegment`, so a still waiting ん's mistake goes untallied. */
 function handleRomajiChar(state: TypingTestState, char: string, config: TypingTestConfig, language: string): TypingTestState {
   if (state.currentWordIndex >= state.words.length) return state
 
@@ -298,41 +381,33 @@ function handleRomajiChar(state: TypingTestState, char: string, config: TypingTe
   const result = matcher.acceptChar(char)
 
   if (result === 'reject') {
-    return { ...state, incorrectChars: state.incorrectChars + 1, romajiSegmentErred: true }
-  }
-
-  const correctChars = state.correctChars + 1
-  // One accepted keystroke confirms exactly one character in this mode
-  // (see `TypingTestState.confirmedChars`) — rejects (handled above)
-  // don't advance it.
-  const confirmedChars = state.confirmedChars + 1
-  const kanaAfter = matcher.completedKanaCount()
-
-  let mistakes = state.mistakes
-  let romajiSegmentErred = state.romajiSegmentErred
-  if (kanaAfter > kanaBefore) {
-    if (romajiSegmentErred) {
-      const key = canonicalRomaji(word.slice(kanaBefore, kanaAfter))
-      mistakes = { ...mistakes, [key]: (mistakes[key] ?? 0) + 1 }
+    if (confirmsPendingN(state, char, config)) {
+      const committed = commitRomajiWord(completeSegment(state, word.slice(kanaBefore)), matcher, config, language)
+      return handleRomajiChar(committed, char, config, language)
     }
-    romajiSegmentErred = false
+    const rejected = { ...state, incorrectChars: state.incorrectChars + 1 }
+    return isNextWordExpected(state, matcher, config)
+      ? { ...rejected, romajiNextSegmentErred: true }
+      : { ...rejected, romajiSegmentErred: true }
   }
 
-  const held: TypingTestState = {
+  let held: TypingTestState = {
     ...state,
     romajiKeystrokes: state.romajiKeystrokes + char,
-    correctChars,
-    confirmedChars,
-    mistakes,
-    romajiSegmentErred,
+    // One accepted keystroke confirms exactly one character in this mode
+    // (see `TypingTestState.confirmedChars`) — rejects don't advance it.
+    correctChars: state.correctChars + 1,
+    confirmedChars: state.confirmedChars + 1,
   }
+  const kanaAfter = matcher.completedKanaCount()
+  if (kanaAfter > kanaBefore) held = completeSegment(held, word.slice(kanaBefore, kanaAfter))
 
-  if (result === 'complete' && matcher.isComplete()) {
-    if (state.lineBreaks.has(state.currentWordIndex) && isLineEndEnterRequired(config)) return held
-    return commitRomajiWord(held, matcher, config, language)
-  }
-
-  return held
+  if (!matcher.isComplete() || holdsForEnter(state, state.currentWordIndex, config)) return held
+  if (result === 'complete') return commitRomajiWord(held, matcher, config, language)
+  // Still extendable: a waiting final ん, which only a following word can
+  // confirm.
+  if (!matcher.isPendingFinalN() || isTimeBoundedRun(config) || state.currentWordIndex < state.words.length - 1) return held
+  return commitRomajiWord(completeSegment(held, word.slice(kanaAfter)), matcher, config, language)
 }
 
 /** Full-run per-word canonical romaji table (romajiInput mode only),
@@ -349,8 +424,7 @@ function handleRomajiChar(state: TypingTestState, char: string, config: TypingTe
  *  Returns null once romaji judging isn't active for this config/language. */
 export function buildRomajiWordsTable(config: TypingTestConfig, language: string, state: TypingTestState): string[] | null {
   if (!isRomajiInputActive(config, language, state.romajiCapable)) return null
-  const detail = romajiDetail(config)
-  return state.words.map((w) => buildRomajiMatcher(w, '', detail).remainingGuide())
+  return state.words.map((w, i) => buildRomajiMatcher(w, '', romajiMatcherOptions(state, i, config)).remainingGuide())
 }
 
 /** Current word's romaji progress (romajiInput mode only), re-derived from
@@ -370,11 +444,16 @@ export function buildRomajiGuideProgress(config: TypingTestConfig, language: str
   if (state.currentWordIndex >= state.words.length) return null
   const word = state.words[state.currentWordIndex]
   const detail = romajiDetail(config)
-  const matcher = buildRomajiMatcher(word, state.romajiKeystrokes, detail)
+  const matcher = buildRomajiMatcher(word, state.romajiKeystrokes, romajiMatcherOptions(state, state.currentWordIndex, config))
   const lineCount = detail?.guideLineCount ?? 1
+  const remaining = matcher.remainingGuide()
+  // Nothing left to type on this word: the next keystroke is the next word's
+  // first.
+  const nextWordDue = remaining === '' && isNextWordExpected(state, matcher, config)
   return {
+    ...(nextWordDue ? { nextWordDue } : {}),
     typed: matcher.typedRomaji(),
-    remaining: matcher.remainingGuide(),
+    remaining,
     kanaCompleted: matcher.completedKanaCount(),
     lineCount,
     showRow: lineCount > 0,

@@ -337,6 +337,9 @@ export interface TypingTestMemory {
   runId?: string
   currentWordIndex: number
   currentInput: string
+  /** Romaji keystrokes accepted for the current word, so a half-typed word
+   *  resumes where it was. Absent when there are none. */
+  romajiKeystrokes?: string
   wordResults: TypingTestMemoryWord[]
   correctChars: number
   incorrectChars: number

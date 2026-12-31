@@ -131,6 +131,10 @@ export interface TypingTestState {
    *  point it is tallied into `mistakes` and this resets to false). Reset
    *  on word advance / new run alongside `romajiKeystrokes`. */
   romajiSegmentErred: boolean
+  /** Romaji mode only: true once a keystroke was rejected while the current
+   *  word's final ん waited and the next word's first kana was what was
+   *  expected. It becomes `romajiSegmentErred` when the word advances. */
+  romajiNextSegmentErred: boolean
   /** Verbatim mode only: positions within the CURRENT word already tallied
    *  into `mistakes` via Backspace, so the word-submit pass doesn't
    *  double-count them. Reset on word advance / new run. */
@@ -197,6 +201,7 @@ export function freshState(
     romajiCapable,
     mistakes: {},
     romajiSegmentErred: false,
+    romajiNextSegmentErred: false,
     missedPositions: [],
     weakSpotProfile,
     lastRawWord,
