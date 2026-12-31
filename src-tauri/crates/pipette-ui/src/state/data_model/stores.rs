@@ -13,6 +13,7 @@ use pipette_keyboard_stores::{
 use pipette_services::Services;
 use pipette_sync::trash::manual::{SyncTrashFile, TrashEnv, list_trash_files};
 
+use super::typing;
 use crate::data::model::{Keyboard, NavPath};
 use crate::data::{Content, FavoriteRow, SaveRow, TrashRow};
 use crate::picker::entries::EntryKind;
@@ -50,8 +51,14 @@ pub(super) fn unread(page: &NavPath) -> Content {
     match page {
         NavPath::Keyboard { uid, .. } => Content::Saves { uid: uid.clone(), entries: None },
         NavPath::Trash => Content::Trash { entries: None, error: None },
+        NavPath::Typing { uid, .. } => unread_typing(uid, None),
+        NavPath::DeviceTyping { uid, hash, .. } => unread_typing(uid, Some(hash.clone())),
         NavPath::Favorites(_) | NavPath::Application | NavPath::CloudData => Content::None,
     }
+}
+
+fn unread_typing(uid: &str, hash: Option<String>) -> Content {
+    Content::Typing { uid: uid.to_owned(), hash, days: None, zone: String::new(), unlock: String::new() }
 }
 
 fn text(entry: &Entry, key: &str) -> String {
@@ -129,7 +136,11 @@ fn read(stores: &StoreContext, page: &NavPath) -> Content {
             });
             Content::Saves { uid: uid.clone(), entries: Some(entries.iter().filter_map(save_row).collect()) }
         }
-        NavPath::Application | NavPath::CloudData | NavPath::Trash => Content::None,
+        NavPath::Application
+        | NavPath::CloudData
+        | NavPath::Trash
+        | NavPath::Typing { .. }
+        | NavPath::DeviceTyping { .. } => Content::None,
     }
 }
 
@@ -140,8 +151,13 @@ pub(super) async fn content(
     page: NavPath,
     before: Content,
 ) -> Content {
-    if page == NavPath::Trash {
-        return trash(&services, before).await;
+    match &page {
+        NavPath::Trash => return trash(&services, before).await,
+        NavPath::Typing { uid, .. } => return typing::content(services, uid.clone(), None).await,
+        NavPath::DeviceTyping { uid, hash, .. } => {
+            return typing::content(services, uid.clone(), Some(hash.clone())).await;
+        }
+        _ => {}
     }
     match tokio::task::spawn_blocking(move || read(&stores, &page)).await {
         Ok(content) => content,

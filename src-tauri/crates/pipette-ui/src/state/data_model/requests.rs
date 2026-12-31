@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use gpui_kit::{AppContext as _, AsyncApp, Context, PathPromptOptions};
 use pipette_entry_store::sanitize_filename;
+use pipette_fs::write_user_file;
 use pipette_js_json::Value;
 use pipette_keyboard_data::favorite_transfer::{
     build_favorite_export, plan_favorite_import, read_favorite_export_file,
@@ -30,10 +31,10 @@ use pipette_sync::trash::manual::{TrashEnv, delete_trash, restore_trash};
 
 use super::DataModel;
 use super::stores::favorite_type;
+use super::typing::{self, Days};
 use crate::data::model::{CloudTarget, Scan};
 use crate::data::{DataAnswer, DataRequest, SaveFormat};
 use crate::picker::entries::EntryKind;
-use crate::state::layouts::user_file;
 use crate::state::settings_sync;
 
 /// The protocol a favorites export is written with, and what a save that
@@ -57,6 +58,7 @@ fn scan_of(found: SyncDataScanResult) -> Scan {
         theme_packs: found.has_themes_data,
         key_labels: found.key_labels,
         typing_test_texts: found.typing_test_texts,
+        typing_keyboards: found.typing_keyboards,
         undecryptable: found
             .undecryptable
             .into_iter()
@@ -105,7 +107,7 @@ async fn save_as(cx: &mut AsyncApp, name: String, content: String) -> Result<(),
     match chosen.await {
         // The dialog has asked before a file that exists is taken.
         Ok(Ok(Some(path))) => cx
-            .background_spawn(async move { user_file::write(&path, content.as_bytes()) })
+            .background_spawn(async move { write_user_file(&path, content.as_bytes()) })
             .await
             .map_err(|err| err.to_string()),
         Ok(Ok(None)) => Ok(()),
@@ -343,6 +345,26 @@ fn reset_app_settings(model: &mut DataModel, origin: u64, number: u64, cx: &mut 
     });
 }
 
+/// A delete of typing records. A refused one changes nothing.
+fn delete_typing(
+    model: &mut DataModel,
+    (origin, number): (u64, u64),
+    (uid, hash): (String, Option<String>),
+    days: Days,
+    cx: &mut Context<DataModel>,
+) {
+    // Taken at the press that confirmed, before any wait.
+    let cutoff = model.services.analytics.now_ms();
+    let work = typing::delete(Arc::clone(&model.services), uid, hash, days, cutoff);
+    model.run(cx, work, move |this, result, cx| match result {
+        Ok(()) => {
+            this.refresh_typing(cx);
+            this.answer(origin, number, DataAnswer::Done(Ok(())), cx);
+        }
+        Err(err) => DataModel::tell(origin, number, DataAnswer::Done(Err(Some(err))), cx),
+    });
+}
+
 /// Does `request`, the `number`th of the window `origin`, and answers it.
 pub(super) fn run(
     model: &mut DataModel,
@@ -412,5 +434,15 @@ pub(super) fn run(
         DataRequest::ImportData => import_data(model, origin, number, cx),
         DataRequest::ExportData => export_data(model, origin, number, cx),
         DataRequest::ResetAppSettings => reset_app_settings(model, origin, number, cx),
+        DataRequest::DeleteTypingDays { uid, hash, dates } => {
+            delete_typing(model, (origin, number), (uid, hash), Days::Chosen(dates), cx);
+        }
+        DataRequest::DeleteAllTyping { uid, hash } => {
+            delete_typing(model, (origin, number), (uid, hash), Days::All, cx);
+        }
+        DataRequest::ExportTyping { uid, dates } => {
+            typing::export(model, (origin, number), uid, dates, cx);
+        }
+        DataRequest::ImportTyping => typing::import(model, (origin, number), cx),
     }
 }

@@ -42,6 +42,11 @@ interface Backend {
   saves: Json[]
   trash: Json[]
   trashError: string | null
+  /** The keyboards with typing records here, their days, and another
+   *  device's days. */
+  typing: Json[]
+  days: Json[]
+  remoteDays: Json[]
   /** The keyboard a download brings. */
   downloads?: { uid: string; name: string }
   /** The answer of the next writing call. */
@@ -67,7 +72,18 @@ function installDom(): void {
   const api: Json = {
     appConfigGetAll: async () => ({}),
     listStoredKeyboards: async () => backend.stored,
-    typingAnalyticsListKeyboards: async () => [],
+    typingAnalyticsListKeyboards: async () => backend.typing,
+    typingAnalyticsListItemsLocal: async () => backend.days,
+    typingAnalyticsListItemsForHash: async () => backend.remoteDays,
+    typingAnalyticsListDeviceInfos: async () => ({ own: { machineHash: OWN }, remotes: [{ machineHash: CACHED }] }),
+    typingAnalyticsListRemoteCloudHashes: async () => [CLOUD, CACHED],
+    typingAnalyticsListRemoteCloudDays: async () => [],
+    typingAnalyticsListLocalDeviceDays: async () => [],
+    typingAnalyticsDeleteItems: write('typingDeleteDays'),
+    typingAnalyticsDeleteAll: write('typingDeleteAll'),
+    typingAnalyticsDeleteDeviceData: write('typingDeleteDevice'),
+    typingAnalyticsExport: write('typingExport'),
+    typingAnalyticsImport: write('typingImport'),
     syncScanRemote: async () => { calls.push(['scan']); return backend.scan },
     syncExecute: async (...args: unknown[]) => {
       calls.push(['syncExecute', ...args])
@@ -96,6 +112,13 @@ function installDom(): void {
   Object.assign(dom.window as object, { vialAPI })
 }
 
+const OWN = 'ffffffff00000000'
+const CACHED = 'aaaaaaaabbbbbbbb'
+const CLOUD = 'cccccccc11111111'
+const typingKeyboard = (uid: string, productName: string): Json => ({ uid, productName, vendorId: 1, productId: 2 })
+const day = (date: string, keystrokes: number, activeMs: number): Json => ({ date, keystrokes, activeMs })
+const days = [day('2026-04-14', 1234567, 7_384_000), day('2026-04-13', 42, 65_000), day('2026-04-01', 3, 800)]
+
 const keyboards = [{ uid: 'b', name: 'beta' }, { uid: 'a', name: 'Alpha' }]
 const scan = {
   keyboards: ['a', 'z', 'y'], typingKeyboards: [], keyboardNames: { z: 'Zulu', y: 'echo' },
@@ -115,6 +138,8 @@ const trash = [
 const BASE: Backend = {
   stored: keyboards, scan, favorites: [favorite('f1', 'First'), favorite('f2', '')],
   saves: [save('s1', 'Daily', 2), save('s2', 'Old')], trash, trashError: null, answer: { success: true },
+  typing: [typingKeyboard('t2', 'zeta'), typingKeyboard('t1', 'Board'), typingKeyboard('t3', '')],
+  days, remoteDays: days.slice(1),
 }
 
 interface Case { name: string; backend?: Partial<Backend>; sync?: boolean; steps: Step[] }
@@ -122,6 +147,9 @@ interface Case { name: string; backend?: Partial<Backend>; sync?: boolean; steps
 const open = (...ids: string[]): Step[] => ids.map((id): Step => ['click', id])
 const favoritesPage = open('nav-local', 'nav-local-favorites', 'nav-fav-combo')
 const savesPage = open('nav-local', 'nav-local-keyboards', 'nav-kb-a')
+const typingPage = open('nav-local', 'nav-local-typing', 'nav-typing-t1')
+const devicePage = open('nav-sync', 'nav-sync-typing', 'nav-sync-typing-t1', `nav-sync-typing-t1-${CACHED}`)
+const check = (date: string): Step => ['check', `typing-row-${date}`]
 
 const CASES: Case[] = [
   { name: 'tree', steps: open('nav-local', 'nav-local-keyboards', 'nav-local-favorites', 'nav-sync', 'nav-sync-keyboards') },
@@ -169,6 +197,36 @@ const CASES: Case[] = [
     steps: [...open('nav-sync', 'nav-sync-trash'), ['click', 'trash-delete-f2'], ['click', 'trash-delete-confirm-f2']] },
   { name: 'trash empty', backend: { trash: [] }, steps: open('nav-sync', 'nav-sync-trash') },
   { name: 'trash unreadable', backend: { trashError: 'sync.trashBusy' }, steps: open('nav-sync', 'nav-sync-trash') },
+  { name: 'typing tree', steps: open('nav-local', 'nav-local-typing', 'nav-sync', 'nav-sync-typing',
+    'nav-sync-typing-t1', 'nav-sync-typing-t1') },
+  { name: 'typing tree without records', backend: { typing: [] }, steps: open('nav-local', 'nav-local-typing', 'nav-sync') },
+  { name: 'typing days', steps: [...typingPage,
+    check('2026-04-14'), check('2026-04-01'), ['click', 'typing-delete-selected'], ['click', 'typing-delete-selected-cancel'],
+    ['click', 'typing-delete-selected'], ['click', 'typing-delete-selected-confirm'],
+    ['click', 'typing-delete-all'], ['click', 'typing-delete-all-cancel'],
+    ['click', 'typing-delete-all'], ['click', 'typing-delete-all-confirm'],
+    ['click', 'typing-select-all'], ['click', 'typing-select-all'],
+  ] },
+  { name: 'typing delete refused', backend: { answer: { success: false, error: 'sync.deleteBusy' } },
+    steps: [...typingPage, ['click', 'typing-delete-all'], ['click', 'typing-delete-all-confirm'], ['click', 'typing-delete-all-cancel']] },
+  { name: 'no typing days', backend: { days: [] }, steps: typingPage },
+  { name: 'typing export', backend: { answer: { success: true, written: 2, cancelled: false } },
+    steps: [...typingPage, check('2026-04-13'), check('2026-04-14'), ['click', 'typing-export'], ['click', 'typing-import-status-dismiss']] },
+  { name: 'typing export cancelled', backend: { answer: { success: true, written: 0, cancelled: true } },
+    steps: [...typingPage, ['click', 'typing-select-all'], ['click', 'typing-export']] },
+  { name: 'typing import', backend: { answer: { success: true, cancelled: false, result: { imported: 2, rejections: [
+    { fileName: 'a', reason: 'invalid-filename' }, { fileName: 'b', reason: 'read-error' }, { fileName: 'c', reason: 'invalid-filename' },
+  ] } } }, steps: [...typingPage, ['click', 'typing-import'], ['click', 'typing-import-status-dismiss']] },
+  { name: 'typing import nothing', backend: { answer: { success: true, cancelled: false, result: { imported: 0, rejections: [] } } },
+    steps: [...typingPage, ['click', 'typing-import']] },
+  { name: 'typing import cancelled', backend: { answer: { success: true, cancelled: true, result: { imported: 0, rejections: [] } } },
+    steps: [...typingPage, ['click', 'typing-import']] },
+  { name: 'typing import refused', backend: { answer: { success: false, error: 'sync.importBusy' } },
+    steps: [...typingPage, ['click', 'typing-import']] },
+  { name: 'typing of another device', steps: [...devicePage,
+    check('2026-04-13'), ['click', 'typing-delete-selected'], ['click', 'typing-delete-selected-confirm'],
+    ['click', 'typing-delete-all'], ['click', 'typing-delete-all-confirm'],
+  ] },
   { name: 'application', steps: [...open('nav-local', 'nav-local-application'),
     ['click', 'local-data-export'], ['click', 'local-data-import'],
     ['click', 'app-reset-btn'], ['click', 'app-reset-cancel'], ['click', 'app-reset-btn'], ['click', 'app-reset-confirm'],
@@ -234,8 +292,9 @@ async function main(): Promise<void> {
     for (const step of spec.steps) {
       const [kind, id, text] = step
       const target = result.getAllByTestId(id)[0]
-      fireEvent.click(target)
-      if (kind !== 'click') {
+      // A day's box is inside its row.
+      fireEvent.click(kind === 'check' ? target.querySelector('input')! : target)
+      if (kind !== 'click' && kind !== 'check') {
         const input = result.getByTestId('data-modal-fav-rename-input')
         fireEvent.change(input, { target: { value: text } })
         fireEvent.keyDown(input, { key: kind === 'escape' ? 'Escape' : 'Enter' })

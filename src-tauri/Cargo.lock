@@ -7550,6 +7550,7 @@ dependencies = [
  "icu_collator",
  "image",
  "indexmap 2.14.2",
+ "jiff 0.2.38",
  "ksni",
  "log",
  "pipette-analyze",

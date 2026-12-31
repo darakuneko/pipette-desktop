@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, PathPromptOptions, Subscription};
+use pipette_fs::write_user_file;
 use pipette_js_json::Value;
 use pipette_keyboard_data::MacroAction;
 use pipette_keyboard_data::entries::{
@@ -28,7 +29,6 @@ use pipette_keyboard_stores::{
 };
 use pipette_keycodes::KeycodeTable;
 
-use super::layouts::user_file;
 use super::{FileWatcher, LayoutsModel, app_state};
 use crate::editors::model::Entry;
 
@@ -408,7 +408,7 @@ impl FavoritesModel {
                         Ok(Ok(Some(path))) => {
                             let write = move || {
                                 files("write");
-                                user_file::write(&path, file.content.as_bytes())
+                                write_user_file(&path, file.content.as_bytes())
                                     .map(|()| true)
                                     .map_err(|e| e.to_string())
                             };

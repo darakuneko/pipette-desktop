@@ -67,6 +67,8 @@ pipette-typing-analytics = { path = "../pipette-typing-analytics" }
 # The Analyze screen (src/analyze): its calculations and the rows they read.
 pipette-analyze = { path = "../pipette-analyze" }
 pipette-typing-analytics-db = { path = "../pipette-typing-analytics-db" }
+# The time zone's name beside the typing days of the Data window.
+jiff = "=0.2.38"
 # The times the goal history is stamped with.
 pipette-time = { path = "../pipette-time" }
 

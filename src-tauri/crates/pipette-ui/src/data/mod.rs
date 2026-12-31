@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Data window (DataModal.tsx): the stored keyboards' saves, the
-//! favorites, what is only on Google Drive with its Trash, and the app's own
-//! data.
+//! favorites, the typing records of this computer and of the others, what is
+//! only on Google Drive with its Trash, and the app's own data.
 //!
 //! [`DataDialog`] shows what it is given ([`DataProps`]) and sends
 //! [`DataEvent`]s; it reads and writes nothing itself. The owner:
@@ -10,6 +10,8 @@
 //!   Drive, scanning once when it turns on and on [`DataEvent::ScanSync`];
 //! - on [`DataEvent::Open`], gives the page's [`Content`] (reading the Trash
 //!   again each time), and re-reads it after a request that changes it;
+//! - gives the keyboards typed on, and on [`DataEvent::ShowDevices`] the
+//!   other devices of one;
 //! - on [`DataEvent::DownloadKeyboard`], downloads the keyboard, then opens
 //!   its page with [`DataDialog::open`], or gives the error;
 //! - does each [`DataRequest`] with the stores and services, and answers it
@@ -25,6 +27,6 @@ mod dialog;
 pub mod model;
 
 pub use dialog::{
-    Content, DataAnswer, DataDialog, DataEvent, DataProps, DataRequest, FavoriteRow, Features, SaveFormat,
-    SaveRow, TrashRow,
+    Content, DataAnswer, DataDialog, DataEvent, DataProps, DataRequest, DayRow, FavoriteRow, Features,
+    SaveFormat, SaveRow, TrashRow, TypingImport,
 };

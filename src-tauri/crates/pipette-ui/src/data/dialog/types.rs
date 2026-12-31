@@ -44,8 +44,26 @@ pub struct TrashRow {
     pub restorable: bool,
 }
 
-/// What the open page shows.
+/// A local day of typing records.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DayRow {
+    /// `YYYY-MM-DD`.
+    pub date: String,
+    pub keystrokes: f64,
+    pub active_ms: f64,
+}
+
+/// What an import of typing records did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TypingImport {
+    /// The days written.
+    pub imported: u64,
+    /// Why each rejected file was rejected.
+    pub rejected: Vec<String>,
+}
+
+/// What the open page shows.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum Content {
     #[default]
     None,
@@ -64,10 +82,21 @@ pub enum Content {
         entries: Option<Vec<TrashRow>>,
         error: Option<String>,
     },
+    /// A keyboard's typing days, newest first: this computer's, or those of
+    /// the device `hash`. `days` is `None` while they are read.
+    Typing {
+        uid: String,
+        hash: Option<String>,
+        days: Option<Vec<DayRow>>,
+        /// The time zone the days are of.
+        zone: String,
+        /// When a day still being recorded can be imported, in local time.
+        unlock: String,
+    },
 }
 
 /// What the window shows.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct DataProps {
     pub stored: Vec<Keyboard>,
     /// Signed in, with a readable password.
@@ -80,6 +109,10 @@ pub struct DataProps {
     pub download_errors: Vec<(String, String)>,
     pub content: Content,
     pub features: Features,
+    /// The keyboards with typing records here.
+    pub typing: Vec<Keyboard>,
+    /// The other devices of the keyboards asked for, as `(uid, hashes)`.
+    pub devices: Vec<(String, Vec<String>)>,
 }
 
 /// A file a save can be written to.
@@ -127,6 +160,22 @@ pub enum DataRequest {
     ImportData,
     ExportData,
     ResetAppSettings,
+    /// Days of this computer's typing records, or of the device `hash`'s.
+    DeleteTypingDays {
+        uid: String,
+        hash: Option<String>,
+        dates: Vec<String>,
+    },
+    DeleteAllTyping {
+        uid: String,
+        hash: Option<String>,
+    },
+    /// Days of this computer's typing records, into a folder.
+    ExportTyping {
+        uid: String,
+        dates: Vec<String>,
+    },
+    ImportTyping,
 }
 
 /// What the window asks of its owner.
@@ -137,6 +186,8 @@ pub enum DataEvent {
     /// A page was opened: give its content.
     Open(NavPath),
     DownloadKeyboard(String),
+    /// A keyboard of Sync > Typing was opened: give its devices.
+    ShowDevices(String),
     /// Answered with [`DataDialog::answer`] under `number`.
     Request {
         number: u64,
@@ -154,4 +205,9 @@ pub enum DataAnswer {
     Imported(Option<(usize, usize)>),
     /// The import of the app's data; `None` when no file was picked.
     DataImported(Option<Result<(), String>>),
+    /// The days of typing records written; `None` when no folder was picked.
+    /// A failed export is answered with [`DataAnswer::Done`].
+    TypingExported(Option<u64>),
+    /// The import of typing records; `None` when no file was picked.
+    TypingImported(Option<Result<TypingImport, String>>),
 }

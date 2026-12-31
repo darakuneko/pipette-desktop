@@ -14,7 +14,7 @@ use crate::state::data_model::{self, DataModel, DataOutcome};
 use crate::state::settings_sync;
 
 /// Where a window was: its open page and the open groups of its tree.
-pub(in crate::screens) type Place = (Option<NavPath>, HashSet<&'static str>);
+pub(in crate::screens) type Place = (Option<NavPath>, HashSet<String>);
 
 pub(in crate::screens) struct DataHost {
     origin: u64,
@@ -37,6 +37,8 @@ fn props(data: &Entity<DataModel>, cx: &App) -> DataProps {
         content: data.content().clone(),
         // Writing a save as a PDF is not built.
         features: Features { pdf_export: false },
+        typing: data.typing_keyboards().to_vec(),
+        devices: data.devices().to_vec(),
     }
 }
 
@@ -92,6 +94,10 @@ impl DataHost {
             DataEvent::Open(page) => {
                 let page = page.clone();
                 self.data.update(cx, |data, cx| data.show(page, cx));
+            }
+            DataEvent::ShowDevices(uid) => {
+                let uid = uid.clone();
+                self.data.update(cx, |data, cx| data.show_devices(uid, cx));
             }
             DataEvent::DownloadKeyboard(uid) => {
                 let (origin, uid) = (self.origin, uid.clone());

@@ -23,7 +23,6 @@ use pipette_session::{Applied, ApplyError, Keyboard, Mode, Snapshot};
 use super::session::SessionModel;
 
 mod files;
-pub(crate) mod user_file;
 
 /// Called with each step of reading or writing a file, on the thread that
 /// takes it.

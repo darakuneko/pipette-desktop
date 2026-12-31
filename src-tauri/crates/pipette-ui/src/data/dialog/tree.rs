@@ -9,7 +9,10 @@ use gpui_kit::{
 
 use super::{DataDialog, DataEvent};
 use crate::components::DisclosureRow;
-use crate::data::model::{FAVORITE_KINDS, NavPath, kind_name, local_keyboards, sync_keyboards};
+use crate::data::model::{
+    FAVORITE_KINDS, Keyboard, NavPath, by_name, device_label, kind_name, local_keyboards, sync_keyboards,
+    sync_typing_keyboards,
+};
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, RADIUS, TEXT_SM, TEXT_XS, rem, space};
 use crate::theme::{ActivePalette as _, color::with_alpha};
@@ -17,6 +20,9 @@ use crate::theme::{ActivePalette as _, color::with_alpha};
 type Cx<'a> = Context<'a, DataDialog>;
 
 /// The indentation of a level of the tree (`depth * 14 + 8` pixels).
+/// The group of a keyboard's other devices in Sync > Typing, before its uid.
+pub(super) const DEVICES: &str = "sync-typing-";
+
 fn indent(depth: u8) -> gpui_kit::Rems {
     rem(f32::from(depth) * 14. + 8.)
 }
@@ -29,14 +35,19 @@ struct Tree<'a, 'b> {
 
 impl Tree<'_, '_> {
     /// A group's heading; whether its rows are to follow.
-    fn branch(&mut self, id: &'static str, label: SharedString, depth: u8) -> bool {
+    fn branch(&mut self, id: &str, label: SharedString, depth: u8) -> bool {
         let open = self.this.expanded.contains(id);
         let entity = self.cx.entity();
+        let node = id.to_owned();
         let row = DisclosureRow::new(format!("nav-{id}"), label, open).indent(indent(depth)).on_toggle(
             move |_, cx| {
                 entity.update(cx, |this, cx| {
-                    if !this.expanded.remove(id) {
-                        this.expanded.insert(id);
+                    if !this.expanded.remove(&node) {
+                        this.expanded.insert(node.clone());
+                    }
+                    // The devices are read the first time a keyboard is opened.
+                    if let Some(uid) = node.strip_prefix(DEVICES) {
+                        cx.emit(DataEvent::ShowDevices(uid.to_owned()));
                     }
                     cx.notify();
                 });
@@ -132,9 +143,19 @@ impl Tree<'_, '_> {
                 self.page(format!("nav-fav-{}", kind_name(kind)), label, 2, NavPath::Favorites(kind));
             }
         }
-        // The app has no page of the typing records yet.
-        let typing = self.cx.t("dataModal.typing.title");
-        self.leaf("nav-local-typing".to_owned(), typing, 1, false, None);
+        let title = self.cx.t("dataModal.typing.title");
+        if self.branch("local-typing", title, 1) {
+            let mut keyboards: Vec<&Keyboard> = self.this.props.typing.iter().collect();
+            keyboards.sort_by(|a, b| by_name(&a.name, &b.name));
+            if keyboards.is_empty() {
+                let text = self.cx.t("dataModal.typing.noKeyboards");
+                self.note("nav-no-typing", text, 3, muted);
+            }
+            for keyboard in keyboards {
+                let path = NavPath::Typing { uid: keyboard.uid.clone(), name: keyboard.name.clone() };
+                self.page(format!("nav-typing-{}", keyboard.uid), keyboard.name.clone().into(), 2, path);
+            }
+        }
         let application = self.cx.t("dataModal.application");
         self.page("nav-local-application".to_owned(), application, 1, NavPath::Application);
     }
@@ -170,10 +191,49 @@ impl Tree<'_, '_> {
                 }
             }
         }
+        self.sync_typing();
         let cloud = self.cx.t("dataModal.cloudData");
         self.page("nav-sync-cloud-data".to_owned(), cloud, 1, NavPath::CloudData);
         let trash = self.cx.t("dataModal.trash");
         self.page("nav-sync-trash".to_owned(), trash, 1, NavPath::Trash);
+    }
+
+    /// Sync > Typing: each keyboard's other devices.
+    fn sync_typing(&mut self) {
+        let this = self.this;
+        if !this.props.sync_enabled || this.props.scanning {
+            return;
+        }
+        let keyboards =
+            sync_typing_keyboards(this.props.scan.as_ref(), &this.props.stored, &this.props.typing);
+        if keyboards.is_empty() {
+            return;
+        }
+        let title = self.cx.t("dataModal.typing.title");
+        if !self.branch("sync-typing", title, 1) {
+            return;
+        }
+        for keyboard in keyboards {
+            let node = format!("{DEVICES}{}", keyboard.uid);
+            if !self.branch(&node, keyboard.name.clone().into(), 2) {
+                continue;
+            }
+            let devices = this.props.devices.iter().find(|(uid, _)| *uid == keyboard.uid);
+            let hashes = devices.map(|(_, hashes)| hashes.as_slice()).unwrap_or_default();
+            if hashes.is_empty() {
+                let text = self.cx.t("dataModal.typing.noRemoteDevices");
+                let muted = self.cx.palette().content_muted;
+                self.note(format!("nav-{node}-empty"), text, 4, muted);
+            }
+            for hash in hashes {
+                let path = NavPath::DeviceTyping {
+                    uid: keyboard.uid.clone(),
+                    name: keyboard.name.clone(),
+                    hash: hash.clone(),
+                };
+                self.page(format!("nav-{node}-{hash}"), device_label(hash).into(), 3, path);
+            }
+        }
     }
 
     fn sync_keyboard(&mut self, uid: &str, name: &str) {

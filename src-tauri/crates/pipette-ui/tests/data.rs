@@ -15,8 +15,8 @@ use gpui_kit::{App, ElementId, Entity, TestAppContext, Window};
 use picker_support::{Fixture, Shown, show};
 use pipette_ui::data::model::{CloudTarget, Keyboard, NavPath, Scan};
 use pipette_ui::data::{
-    Content, DataAnswer, DataDialog, DataEvent, DataProps, DataRequest, FavoriteRow, Features, SaveFormat,
-    SaveRow, TrashRow,
+    Content, DataAnswer, DataDialog, DataEvent, DataProps, DataRequest, DayRow, FavoriteRow, Features,
+    SaveFormat, SaveRow, TrashRow, TypingImport,
 };
 use pipette_ui::picker::entries::EntryKind;
 use serde_json::{Value, json};
@@ -62,7 +62,43 @@ fn scan(value: &Value) -> Option<Scan> {
                 (text(&file["fileId"]), label.to_owned())
             })
             .collect(),
+        typing_keyboards: list(&value["typingKeyboards"]).iter().map(text).collect(),
     })
+}
+
+/// The devices the recording's stand-ins knew, from the cache and from Drive.
+const DEVICES: [&str; 2] = ["aaaaaaaabbbbbbbb", "cccccccc11111111"];
+
+fn days(value: &Value) -> Vec<DayRow> {
+    list(value)
+        .iter()
+        .map(|day| DayRow {
+            date: text(&day["date"]),
+            keystrokes: day["keystrokes"].as_f64().unwrap(),
+            active_ms: day["activeMs"].as_f64().unwrap(),
+        })
+        .collect()
+}
+
+fn typing_content(uid: &str, hash: Option<&str>, days: Vec<DayRow>) -> Content {
+    Content::Typing {
+        uid: uid.to_owned(),
+        hash: hash.map(str::to_owned),
+        days: Some(days),
+        zone: "UTC".to_owned(),
+        unlock: "01/02, 12:00 AM".to_owned(),
+    }
+}
+
+fn typing_keyboards(value: &Value) -> Vec<Keyboard> {
+    list(value)
+        .iter()
+        .map(|k| {
+            let uid = text(&k["uid"]);
+            let name = Some(text(&k["productName"])).filter(|name| !name.is_empty());
+            Keyboard { name: name.unwrap_or_else(|| uid.clone()), uid }
+        })
+        .collect()
 }
 
 /// The content the owner gives for `path`, from the case's stores.
@@ -111,6 +147,10 @@ fn content(path: &NavPath, stores: &Value) -> Content {
             },
         },
         NavPath::Application | NavPath::CloudData => Content::None,
+        NavPath::Typing { uid, .. } => typing_content(uid, None, days(&stores["days"])),
+        NavPath::DeviceTyping { uid, hash, .. } => {
+            typing_content(uid, Some(hash), days(&stores["remoteDays"]))
+        }
     }
 }
 
@@ -170,6 +210,16 @@ fn calls_of(request: &DataRequest) -> Value {
         DataRequest::ResetAppSettings => {
             json!(["resetLocal", { "keyboards": false, "favorites": false, "appSettings": true }])
         }
+        DataRequest::DeleteTypingDays { uid, hash: None, dates } => json!(["typingDeleteDays", uid, dates]),
+        DataRequest::DeleteTypingDays { uid, hash: Some(hash), dates } => {
+            json!(["typingDeleteDevice", uid, hash, dates])
+        }
+        DataRequest::DeleteAllTyping { uid, hash: None } => json!(["typingDeleteAll", uid]),
+        DataRequest::DeleteAllTyping { uid, hash: Some(hash) } => {
+            json!(["typingDeleteDevice", uid, hash, "all"])
+        }
+        DataRequest::ExportTyping { uid, dates } => json!(["typingExport", uid, dates]),
+        DataRequest::ImportTyping => json!(["typingImport"]),
     }
 }
 
@@ -199,6 +249,20 @@ impl Owner {
                 Some(Err(error.unwrap_or_default()))
             } else {
                 Some(Ok(()))
+            }),
+            DataRequest::ExportTyping { .. } => DataAnswer::TypingExported(
+                (!flag(&answer["cancelled"])).then(|| answer["written"].as_u64().unwrap()),
+            ),
+            DataRequest::ImportTyping => DataAnswer::TypingImported(if flag(&answer["cancelled"]) {
+                None
+            } else if failed {
+                Some(Err(error.unwrap_or_default()))
+            } else {
+                let result = &answer["result"];
+                Some(Ok(TypingImport {
+                    imported: result["imported"].as_u64().unwrap(),
+                    rejected: list(&result["rejections"]).iter().map(|r| text(&r["reason"])).collect(),
+                }))
             }),
             DataRequest::DeleteTrash(id) if list(&answer["skipped"]).iter().any(|s| s == id.as_str()) => {
                 DataAnswer::Done(Err(Some("sync.trash.notFound".to_owned())))
@@ -244,6 +308,13 @@ impl Owner {
                             set_props(ui, cx, self.props.clone());
                         }
                     }
+                    DataEvent::ShowDevices(uid) => {
+                        if !self.props.devices.iter().any(|(have, _)| *have == uid) {
+                            let hashes = DEVICES.map(str::to_owned).to_vec();
+                            self.props.devices.push((uid, hashes));
+                            set_props(ui, cx, self.props.clone());
+                        }
+                    }
                     DataEvent::Request { number, request } => {
                         calls.push(calls_of(&request));
                         let answer = self.answer_of(&request);
@@ -270,6 +341,9 @@ fn element_ids(test_id: &str, stores: &Value) -> Vec<String> {
     if test_id.starts_with("data-modal-fav-") && !whole_page.iter().any(|id| test_id.starts_with(id)) {
         return of_each("favorites");
     }
+    if test_id == "typing-select" {
+        return vec![test_id.to_owned()];
+    }
     if test_id.starts_with("layout-store-") {
         return of_each("saves");
     }
@@ -289,6 +363,7 @@ fn compared(test_id: &str) -> bool {
         "cloud-data-undecryptable",
         "trash-content",
         "local-tab-content",
+        "typing-list",
     ];
     !containers.contains(&test_id)
 }
@@ -324,6 +399,7 @@ fn the_window_does_what_the_react_one_did(cx: &mut TestAppContext) {
             sync_enabled: flag(&case["sync"]),
             scan: flag(&case["sync"]).then(|| scan(&stores["scan"])).flatten(),
             features: Features { pdf_export: true },
+            typing: typing_keyboards(&stores["typing"]),
             ..DataProps::default()
         };
         let mut owner = Owner { stores: stores.clone(), props: props.clone() };
@@ -335,9 +411,14 @@ fn the_window_does_what_the_react_one_did(cx: &mut TestAppContext) {
                 if at_step == 0 && flag(&case["sync"]) { vec![json!(["scan"])] } else { Vec::new() };
             if let Some(action) = step["step"].as_array() {
                 let kind = action[0].as_str().unwrap();
-                let id = element_ids(action[1].as_str().unwrap(), &stores).remove(0);
+                let target = action[1].as_str().unwrap();
+                let id = if kind == "check" {
+                    target.replace("typing-row-", "typing-select-")
+                } else {
+                    element_ids(target, &stores).remove(0)
+                };
                 ui.press_id(cx, &id);
-                if kind != "click" {
+                if kind != "click" && kind != "check" {
                     ui.press(cx, "ctrl-a");
                     ui.type_text(cx, action[2].as_str().unwrap());
                     ui.press(cx, if kind == "escape" { "escape" } else { "enter" });
@@ -353,8 +434,7 @@ fn the_window_does_what_the_react_one_did(cx: &mut TestAppContext) {
                     continue;
                 };
                 let (label, disabled) = found.unwrap_or_else(|| panic!("{at}: {test_id} is missing"));
-                // The typing records have no page in this app.
-                if disabled.is_some() && test_id != "nav-local-typing" {
+                if disabled.is_some() {
                     assert_eq!(
                         disabled == Some(true),
                         flag(&recorded[1]["disabled"]),
@@ -363,12 +443,15 @@ fn the_window_does_what_the_react_one_did(cx: &mut TestAppContext) {
                 }
                 if let (Some(recorded), Some(label)) = (recorded[1]["text"].as_str(), label)
                     && !recorded.is_empty()
+                    // A cross there, an icon with its name here.
+                    && test_id != "typing-import-status-dismiss"
                 {
                     let mut recorded = without_marks(recorded);
                     // The breadcrumb's name ends with the keyboard's uid.
                     if test_id == "data-nav-breadcrumb"
-                        && let Some(NavPath::Keyboard { uid, .. }) =
-                            ui.view(cx).read_with(cx, |view, _| view.path().cloned())
+                        && let Some(uid) = ui
+                            .view(cx)
+                            .read_with(cx, |view, _| view.path().and_then(NavPath::uid).map(str::to_owned))
                     {
                         recorded = recorded.strip_suffix(&uid).unwrap().to_owned();
                     }
@@ -481,4 +564,65 @@ fn what_the_app_cannot_write_is_disabled(cx: &mut TestAppContext) {
 fn a_reset_of_drive_data_names_its_kind() {
     assert_eq!(CloudTarget::TypingTestTexts.id(), "typingTestTexts");
     assert_eq!(kind_of("combo"), EntryKind::Combo);
+}
+
+fn typing_page() -> NavPath {
+    NavPath::Typing { uid: "a".to_owned(), name: "Alpha".to_owned() }
+}
+
+fn two_days(newest: f64) -> Vec<DayRow> {
+    let day = |date: &str, keystrokes| DayRow { date: date.to_owned(), keystrokes, active_ms: 1. };
+    vec![day("2026-01-02", newest), day("2026-01-01", 5.)]
+}
+
+/// The window on a keyboard's typing days.
+fn open_typing(cx: &mut TestAppContext) -> Ui {
+    let ui = open(cx, props_with(typing_content("a", None, two_days(9.))));
+    ui.change(cx, |view, _, cx| view.open(typing_page(), cx));
+    ui.take(cx);
+    ui
+}
+
+#[gpui_kit::test]
+fn chosen_days_are_given_up_when_the_days_are_read_again(cx: &mut TestAppContext) {
+    let ui = open_typing(cx);
+    ui.press_id(cx, "typing-select-2026-01-02");
+    ui.press_id(cx, "typing-delete-selected");
+    assert!(ui.has(cx, "typing-delete-selected-confirm"));
+    // The same days change nothing.
+    set_props(&ui, cx, props_with(typing_content("a", None, two_days(9.))));
+    assert!(ui.has(cx, "typing-delete-selected-confirm"));
+    // What was confirmed is not what is listed now.
+    set_props(&ui, cx, props_with(typing_content("a", None, two_days(12.))));
+    assert!(!ui.has(cx, "typing-delete-selected-confirm"));
+    assert_eq!(ui.label_of(cx, "typing-delete-selected").as_deref(), Some("Delete selected (0)"));
+    assert!(requests(&ui, cx).is_empty());
+}
+
+#[gpui_kit::test]
+fn an_import_says_why_files_were_rejected(cx: &mut TestAppContext) {
+    let ui = open_typing(cx);
+    ui.press_id(cx, "typing-import");
+    let sent = requests(&ui, cx);
+    let [(number, DataRequest::ImportTyping)] = sent.as_slice() else { panic!("{sent:?}") };
+    let number = *number;
+    assert_eq!(ui.label_of(cx, "typing-import-status").as_deref(), Some("Importing\u{2026}"));
+    let rejected = ["invalid-filename", "live-day-locked", "invalid-filename", "something-new"];
+    let import = TypingImport { imported: 2, rejected: rejected.map(str::to_owned).to_vec() };
+    ui.change(cx, |view, _, cx| view.answer(number, DataAnswer::TypingImported(Some(Ok(import))), cx));
+    let said = ui.label_of(cx, "typing-import-status").unwrap();
+    assert!(said.starts_with("Imported 2 day(s)."), "{said}");
+    assert!(said.contains("filename does not match the export pattern (\u{d7}2)"), "{said}");
+    assert!(said.contains("unlocks at 01/02, 12:00 AM"), "{said}");
+    assert!(said.contains("something-new"), "{said}");
+}
+
+#[test]
+fn a_zone_is_named_with_its_offset() {
+    use pipette_ui::data::model::zone_label;
+    assert_eq!(zone_label(Some("Asia/Tokyo"), 540), "Asia/Tokyo GMT+9");
+    assert_eq!(zone_label(Some("Asia/Kolkata"), 330), "Asia/Kolkata GMT+5:30");
+    assert_eq!(zone_label(Some("America/Sao_Paulo"), -180), "America/Sao_Paulo GMT-3");
+    assert_eq!(zone_label(Some("Etc/UTC"), 0), "UTC");
+    assert_eq!(zone_label(None, 0), "GMT+0");
 }

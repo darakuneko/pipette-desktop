@@ -13,6 +13,7 @@ mod os;
 mod rig;
 mod settings;
 mod startup;
+mod typing;
 #[allow(dead_code)]
 #[path = "../app/wire.rs"]
 mod wire;

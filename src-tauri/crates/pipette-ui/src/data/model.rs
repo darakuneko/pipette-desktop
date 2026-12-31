@@ -32,7 +32,21 @@ pub fn kind_name(kind: EntryKind) -> &'static str {
 /// A page of the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NavPath {
-    Keyboard { uid: String, name: String },
+    Keyboard {
+        uid: String,
+        name: String,
+    },
+    /// This computer's typing records of a keyboard.
+    Typing {
+        uid: String,
+        name: String,
+    },
+    /// Another device's typing records of a keyboard.
+    DeviceTyping {
+        uid: String,
+        name: String,
+        hash: String,
+    },
     Favorites(EntryKind),
     Application,
     CloudData,
@@ -59,6 +73,15 @@ impl NavPath {
                 key("dataModal.favorites"),
                 key(&format!("editor.{}.title", kind_name(*kind))),
             ],
+            Self::Typing { name: keyboard, .. } => {
+                vec![key("dataModal.local"), key("dataModal.typing.title"), name(keyboard)]
+            }
+            Self::DeviceTyping { name: keyboard, hash, .. } => vec![
+                key("dataModal.sync"),
+                key("dataModal.typing.title"),
+                name(keyboard),
+                name(&device_label(hash)),
+            ],
             Self::Application => vec![key("dataModal.local"), key("dataModal.application")],
             Self::CloudData => vec![key("dataModal.sync"), key("dataModal.cloudData")],
             Self::Trash => vec![key("dataModal.sync"), key("dataModal.trash")],
@@ -68,7 +91,9 @@ impl NavPath {
     /// The keyboard the page is about, shown beside the breadcrumb.
     pub fn uid(&self) -> Option<&str> {
         match self {
-            Self::Keyboard { uid, .. } => Some(uid),
+            Self::Keyboard { uid, .. } | Self::Typing { uid, .. } | Self::DeviceTyping { uid, .. } => {
+                Some(uid)
+            }
             _ => None,
         }
     }
@@ -76,7 +101,12 @@ impl NavPath {
     /// Whether both are the same page, whatever names they were given.
     pub fn same_page(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Keyboard { uid: a, .. }, Self::Keyboard { uid: b, .. }) => a == b,
+            (Self::Keyboard { uid: a, .. }, Self::Keyboard { uid: b, .. })
+            | (Self::Typing { uid: a, .. }, Self::Typing { uid: b, .. }) => a == b,
+            (
+                Self::DeviceTyping { uid: a, hash: first, .. },
+                Self::DeviceTyping { uid: b, hash: second, .. },
+            ) => a == b && first == second,
             _ => self == other,
         }
     }
@@ -103,6 +133,8 @@ pub struct Scan {
     pub typing_test_texts: bool,
     /// The files the password does not open, as `(file id, label)`.
     pub undecryptable: Vec<(String, String)>,
+    /// The keyboards with typing days of another device.
+    pub typing_keyboards: Vec<String>,
 }
 
 /// The data on Drive that is not one keyboard's and can be reset.
@@ -174,4 +206,71 @@ pub fn sync_keyboards(scan: &Scan, stored: &[Keyboard]) -> Vec<Keyboard> {
         .collect();
     keyboards.sort_by(|a, b| by_name(&a.name, &b.name));
     keyboards
+}
+
+/// How another device is named, by the start of its hash.
+pub fn device_label(hash: &str) -> String {
+    format!("Device {}", hash.chars().take(8).collect::<String>())
+}
+
+/// The keyboards of Sync > Typing: those typed on here (`typing`) and those
+/// Drive holds another device's days of, named as Sync > Keyboards names them,
+/// by name.
+pub fn sync_typing_keyboards(scan: Option<&Scan>, stored: &[Keyboard], typing: &[Keyboard]) -> Vec<Keyboard> {
+    let mut fallbacks: Vec<(&str, &str)> =
+        typing.iter().map(|keyboard| (keyboard.uid.as_str(), keyboard.name.as_str())).collect();
+    for uid in scan.map(|scan| scan.typing_keyboards.as_slice()).unwrap_or_default() {
+        if !fallbacks.iter().any(|(have, _)| have == uid) {
+            fallbacks.push((uid, uid));
+        }
+    }
+    let synced = |uid: &str| {
+        let names = scan.map(|scan| scan.names.as_slice()).unwrap_or_default();
+        names.iter().find(|(have, _)| have == uid).map(|(_, name)| name.clone())
+    };
+    let stored_name =
+        |uid: &str| stored.iter().find(|keyboard| keyboard.uid == uid).map(|keyboard| keyboard.name.clone());
+    let mut keyboards: Vec<Keyboard> = fallbacks
+        .into_iter()
+        .map(|(uid, fallback)| {
+            let name = synced(uid).or_else(|| stored_name(uid)).unwrap_or_else(|| fallback.to_owned());
+            Keyboard { uid: uid.to_owned(), name }
+        })
+        .collect();
+    keyboards.sort_by(|a, b| by_name(&a.name, &b.name));
+    keyboards
+}
+
+/// A day's active time (`formatActiveMs`).
+pub fn format_active_ms(ms: f64) -> String {
+    if ms < 1000. {
+        return format!("{ms} ms");
+    }
+    let total = (ms / 1000.).floor() as u64;
+    let (hours, minutes, seconds) = (total / 3600, (total % 3600) / 60, total % 60);
+    if hours > 0 {
+        format!("{hours}h {minutes}m")
+    } else if minutes > 0 {
+        format!("{minutes}m {seconds}s")
+    } else {
+        format!("{seconds}s")
+    }
+}
+
+const UTC_ZONES: [&str; 6] = ["UTC", "Etc/UTC", "Etc/Universal", "Etc/Zulu", "Universal", "Zulu"];
+
+/// The time zone the days are of (`localTimeZoneLabel`): its name and offset
+/// from UTC, `UTC` alone for UTC.
+pub fn zone_label(name: Option<&str>, offset_minutes: i32) -> String {
+    if name.is_some_and(|name| UTC_ZONES.contains(&name)) {
+        return "UTC".to_owned();
+    }
+    let sign = if offset_minutes < 0 { '-' } else { '+' };
+    let (hours, minutes) = (offset_minutes.abs() / 60, offset_minutes.abs() % 60);
+    let offset =
+        if minutes == 0 { format!("GMT{sign}{hours}") } else { format!("GMT{sign}{hours}:{minutes:02}") };
+    match name {
+        Some(name) => format!("{name} {offset}"),
+        None => offset,
+    }
 }

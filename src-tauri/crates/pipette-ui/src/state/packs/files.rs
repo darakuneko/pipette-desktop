@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Context, PathPromptOptions};
+use pipette_fs::write_user_file;
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_stores::{StoreContext, export_key_label, import_key_label_files};
 use pipette_pack_stores::i18n::{self as language_packs, BUILTIN_ENGLISH_PACK_ID, SavePackInput};
@@ -21,7 +22,6 @@ use super::{
     Badge, Failure, Feedback, Message, Notice, PackKind, PackRow, PacksModel, SortDirection, choice_of,
     reorder_stored, rows, set_config,
 };
-use crate::state::layouts::user_file;
 use crate::state::{APP_VERSION, app_state};
 
 /// The keys a language pack does not translate.
@@ -377,7 +377,7 @@ impl PacksModel {
                         Ok(Ok(Some(path))) => {
                             let write = move || {
                                 files("write");
-                                user_file::write(&path, file.content.as_bytes())
+                                write_user_file(&path, file.content.as_bytes())
                                     .map_err(|err| Message::Text(err.to_string()))
                             };
                             cx.background_spawn(async move { write() }).await

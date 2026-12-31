@@ -9,6 +9,7 @@ mod saves;
 mod trash;
 mod tree;
 mod types;
+mod typing;
 
 use std::collections::HashSet;
 
@@ -26,8 +27,8 @@ use crate::i18n::Translate as _;
 use crate::metrics::{LINE_XS, MODAL_DATA, MODAL_DATA_MAX_HEIGHT, MODAL_HEIGHT_80VH, TEXT_XS, rem, space};
 use crate::theme::ActivePalette as _;
 pub use types::{
-    Content, DataAnswer, DataEvent, DataProps, DataRequest, FavoriteRow, Features, SaveFormat, SaveRow,
-    TrashRow,
+    Content, DataAnswer, DataEvent, DataProps, DataRequest, DayRow, FavoriteRow, Features, SaveFormat,
+    SaveRow, TrashRow, TypingImport,
 };
 
 /// The longest name a saved entry can be given.
@@ -58,12 +59,18 @@ struct Page {
     error: Option<String>,
     imported: Option<(usize, usize)>,
     rename: Option<Rename>,
+    /// The chosen days of the typing records, in the order they were chosen.
+    selected: Vec<String>,
+    /// Deleting the chosen days waits for its second press.
+    confirming_days: bool,
+    /// What the import or export of typing records says.
+    typing_status: Option<typing::Status>,
 }
 
 pub struct DataDialog {
     props: DataProps,
     path: Option<NavPath>,
-    expanded: HashSet<&'static str>,
+    expanded: HashSet<String>,
     page: Page,
     /// The number of the last request.
     number: u64,
@@ -89,14 +96,17 @@ impl DataDialog {
 
     /// The open page and the open groups of the tree, to start the next
     /// window with.
-    pub fn place(&self) -> (Option<NavPath>, HashSet<&'static str>) {
+    pub fn place(&self) -> (Option<NavPath>, HashSet<String>) {
         (self.path.clone(), self.expanded.clone())
     }
 
     /// Takes up where [`DataDialog::place`] was.
-    pub fn resume(&mut self, place: (Option<NavPath>, HashSet<&'static str>), cx: &mut Context<Self>) {
+    pub fn resume(&mut self, place: (Option<NavPath>, HashSet<String>), cx: &mut Context<Self>) {
         (self.path, self.expanded) = place;
         self.page = Page::default();
+        for uid in self.expanded.iter().filter_map(|node| node.strip_prefix(tree::DEVICES)) {
+            cx.emit(DataEvent::ShowDevices(uid.to_owned()));
+        }
         if let Some(path) = &self.path {
             cx.emit(DataEvent::Open(path.clone()));
         }
@@ -120,7 +130,12 @@ impl DataDialog {
     }
 
     pub fn set_props(&mut self, props: DataProps, window: &mut Window, cx: &mut Context<Self>) {
-        self.props = props;
+        let before = std::mem::replace(&mut self.props, props);
+        // Days read again are chosen again.
+        if typing::days_of(&before.content) != typing::days_of(&self.props.content) {
+            self.page.selected.clear();
+            self.page.confirming_days = false;
+        }
         // A keyboard's page takes the name it has now.
         if let Some(NavPath::Keyboard { uid, name }) = &mut self.path
             && let Some(keyboard) = self.props.stored.iter().find(|keyboard| keyboard.uid == *uid)
@@ -137,7 +152,7 @@ impl DataDialog {
             Content::Favorites { entries, .. } => entries.iter().map(|row| row.id.as_str()).collect(),
             Content::Saves { entries, .. } => entries.iter().flatten().map(|row| row.id.as_str()).collect(),
             Content::Trash { entries, .. } => entries.iter().flatten().map(|row| row.id.as_str()).collect(),
-            Content::None => Vec::new(),
+            Content::None | Content::Typing { .. } => Vec::new(),
         };
         let gone = |id: &String| !ids.contains(&id.as_str());
         if matches!(&self.page.confirming, Some(Confirming::Entry(id)) if gone(id)) {
@@ -183,6 +198,38 @@ impl DataDialog {
                 cx.emit(DataEvent::Open(NavPath::Trash));
             }
             (DataRequest::ResetAppSettings, DataAnswer::Done(Ok(()))) => self.page.confirming_all = false,
+            (
+                DataRequest::DeleteTypingDays { .. } | DataRequest::DeleteAllTyping { .. },
+                DataAnswer::Done(result),
+            ) => match result {
+                Ok(()) => {
+                    self.page.confirming_all = false;
+                    self.page.confirming_days = false;
+                    self.page.selected.clear();
+                }
+                // The confirmation stays, to try again or give up.
+                Err(message) => self.page.error = Some(failure(message)),
+            },
+            (DataRequest::ExportTyping { .. }, DataAnswer::TypingExported(written)) => {
+                self.page.typing_status = written.map(typing::Status::Exported);
+            }
+            (DataRequest::ExportTyping { .. }, DataAnswer::Done(Err(message))) => {
+                self.page.typing_status = None;
+                self.page.error = Some(failure(message));
+            }
+            (DataRequest::ImportTyping, DataAnswer::TypingImported(result)) => {
+                self.page.typing_status = None;
+                match result {
+                    Some(Ok(import)) => {
+                        if import.imported > 0 {
+                            self.page.selected.clear();
+                        }
+                        self.page.typing_status = Some(typing::Status::Imported(import));
+                    }
+                    Some(Err(message)) => self.page.error = Some(failure(Some(message))),
+                    None => {}
+                }
+            }
             (
                 DataRequest::DeleteKeyboard(_)
                 | DataRequest::ResetCloud(_)
@@ -298,13 +345,15 @@ impl DataDialog {
 /// A page's scrolling part and the part that stays under it.
 #[derive(Default)]
 struct Shown {
+    /// Over the scrolling part.
+    head: Option<AnyElement>,
     body: Option<AnyElement>,
     footer: Option<AnyElement>,
 }
 
 impl From<AnyElement> for Shown {
     fn from(body: AnyElement) -> Self {
-        Self { body: Some(body), footer: None }
+        Self { head: None, body: Some(body), footer: None }
     }
 }
 
@@ -326,6 +375,8 @@ impl Render for DataDialog {
             None => Shown::default(),
             Some(path) => match &path {
                 NavPath::Keyboard { uid, .. } => saves::view(self, uid, cx),
+                NavPath::Typing { uid, .. } => typing::view(self, uid, None, cx),
+                NavPath::DeviceTyping { uid, hash, .. } => typing::view(self, uid, Some(hash), cx),
                 NavPath::Favorites(kind) => favorites::view(self, *kind, cx),
                 NavPath::Application => application::view(self, cx).into(),
                 NavPath::CloudData => cloud::view(self, cx).into(),
@@ -376,6 +427,7 @@ impl Render for DataDialog {
                             .min_w_0()
                             .min_h_0()
                             .children(breadcrumb)
+                            .children(shown.head.map(|head| div().flex_shrink_0().px(space(5.)).child(head)))
                             .child(ModalBody::new("data-content").tab(page).children(shown.body))
                             .children(shown.footer.map(|footer| {
                                 div().flex_shrink_0().px(space(5.)).pb(space(5.)).child(footer)

@@ -7,6 +7,7 @@
 //! left. Deletes and restores on Google Drive are given the ids and targets
 //! the user confirmed, and the services act on nothing else.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription};
@@ -18,6 +19,7 @@ use pipette_sync_runtime::SyncDirection;
 
 mod requests;
 mod stores;
+mod typing;
 
 use super::app_state;
 use super::settings_sync::{self, SyncModel};
@@ -68,6 +70,14 @@ pub struct DataModel {
     /// A window waits for the sync state to download the favorites.
     favorites_wanted: bool,
     stored_number: u64,
+    /// The keyboards with typing records here.
+    typing: Vec<Keyboard>,
+    typing_number: u64,
+    /// The other devices of the keyboards asked for.
+    devices: Vec<(String, Vec<String>)>,
+    devices_asked: HashSet<String>,
+    /// Goes up to drop devices still being read.
+    devices_number: u64,
     sync: Entity<SyncModel>,
     _sync: Subscription,
 }
@@ -99,6 +109,11 @@ pub fn model(cx: &mut App) -> Entity<DataModel> {
             favorites_synced: false,
             favorites_wanted: false,
             stored_number: 0,
+            typing: Vec::new(),
+            typing_number: 0,
+            devices: Vec::new(),
+            devices_asked: HashSet::new(),
+            devices_number: 0,
             sync: sync.clone(),
             _sync: observe,
         }
@@ -152,6 +167,49 @@ impl DataModel {
         &self.content
     }
 
+    pub fn typing_keyboards(&self) -> &[Keyboard] {
+        &self.typing
+    }
+
+    pub fn devices(&self) -> &[(String, Vec<String>)] {
+        &self.devices
+    }
+
+    /// Reads the keyboards with typing records again.
+    pub(super) fn refresh_typing(&mut self, cx: &mut Context<Self>) {
+        self.typing_number += 1;
+        let number = self.typing_number;
+        let services = Arc::clone(&self.services);
+        self.run(cx, typing::keyboards(services), move |this, typing, cx| {
+            if this.typing_number == number {
+                this.typing = typing;
+                cx.notify();
+            }
+        });
+    }
+
+    fn forget_devices(&mut self) {
+        self.devices.clear();
+        self.devices_asked.clear();
+        self.devices_number += 1;
+    }
+
+    /// Reads the other devices of `uid`, once for each window.
+    pub fn show_devices(&mut self, uid: String, cx: &mut Context<Self>) {
+        if !self.devices_asked.insert(uid.clone()) {
+            return;
+        }
+        let number = self.devices_number;
+        let services = Arc::clone(&self.services);
+        let work = typing::devices(services, uid.clone());
+        self.run(cx, work, move |this, hashes, cx| {
+            if this.devices_number == number {
+                this.devices.push((uid, hashes));
+                cx.notify();
+            }
+        });
+    }
+
     /// Signed in, with a password that can be read.
     pub fn sync_enabled(&self, cx: &App) -> bool {
         let data = self.sync.read(cx).data(cx);
@@ -165,7 +223,9 @@ impl DataModel {
         self.content = Content::None;
         self.content_number += 1;
         self.download_errors.clear();
+        self.forget_devices();
         self.refresh_stored(cx);
+        self.refresh_typing(cx);
         self.favorites_wanted = !self.favorites_synced;
         // A scan of an earlier window is made again.
         self.scan = None;
@@ -182,6 +242,10 @@ impl DataModel {
         }
         if !self.sync_enabled(cx) {
             // What was read from Drive may be of the account signed out of.
+            if !self.devices_asked.is_empty() {
+                self.forget_devices();
+                cx.notify();
+            }
             if self.scanned || self.scan.is_some() || self.scanning {
                 self.scanned = false;
                 self.scanning = false;
@@ -334,6 +398,11 @@ impl DataModel {
     /// Does `request`, the `number`th of the window `origin`.
     pub fn request(&mut self, origin: u64, number: u64, request: DataRequest, cx: &mut Context<Self>) {
         requests::run(self, origin, number, request, cx);
+    }
+
+    /// Answers a request that changed nothing that is listed.
+    pub(super) fn tell(origin: u64, number: u64, answer: DataAnswer, cx: &mut Context<Self>) {
+        cx.emit(DataOutcome::Answered { origin, number, answer });
     }
 
     /// Reads what a request may have changed, then answers it.

@@ -163,5 +163,5 @@ pub(super) fn view(this: &DataDialog, uid: &str, cx: &mut Cx) -> Shown {
     } else {
         div().flex().flex_col().gap(space(1.5)).children(entries.iter().map(|row| entry(this, uid, row, cx)))
     };
-    Shown { body: Some(body.into_any_element()), footer: Some(footer(this, uid, cx)) }
+    Shown { head: None, body: Some(body.into_any_element()), footer: Some(footer(this, uid, cx)) }
 }

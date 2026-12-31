@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use gpui_kit::{AppContext as _, Context, PathPromptOptions};
 use pipette_entry_store::sanitize_filename;
+use pipette_fs::write_user_file;
 use pipette_js_json::Value;
 use pipette_keyboard_data::file_export::{ConnectedProtocols, keymap_c_of_file, vial_gui_of_file};
 use pipette_keyboard_data::vil_file::{VilFile, is_keyboard_definition};
@@ -14,7 +15,7 @@ use pipette_keyboard_data::{keymap_c_table_for_file, read_layout_file, vial_gui_
 use pipette_keyboard_stores::load_snapshot;
 use pipette_session::Keyboard;
 
-use super::{After, ExportAs, LayoutsModel, device_name, parse_entry, user_file};
+use super::{After, ExportAs, LayoutsModel, device_name, parse_entry};
 
 /// The suggested name of an exported file, as the Tauri app's dialog has it.
 fn file_name(name: &str, export: ExportAs) -> String {
@@ -188,7 +189,7 @@ impl LayoutsModel {
                 Ok(Ok(Some(path))) => {
                     let write = move || {
                         steps("write");
-                        user_file::write(&path, text.as_bytes()).map(|()| true).map_err(|e| e.to_string())
+                        write_user_file(&path, text.as_bytes()).map(|()| true).map_err(|e| e.to_string())
                     };
                     cx.background_spawn(async move { write() }).await
                 }

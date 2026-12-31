@@ -228,5 +228,5 @@ pub(super) fn view(this: &DataDialog, kind: EntryKind, cx: &mut Cx) -> Shown {
             .gap(space(1.5))
             .children(entries.iter().map(|row| entry(this, kind, row, cx))),
     };
-    Shown { body: Some(body.into_any_element()), footer: Some(footer(this, kind, cx)) }
+    Shown { head: None, body: Some(body.into_any_element()), footer: Some(footer(this, kind, cx)) }
 }
