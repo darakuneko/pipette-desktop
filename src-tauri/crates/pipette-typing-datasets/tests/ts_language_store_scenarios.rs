@@ -140,6 +140,19 @@ fn the_scenarios_match_the_golden() {
         };
         assert_eq!(h.urls(), urls, "{name}: fetched URLs");
         let want: BTreeMap<_, _> = tree_of(scenario.get("after").unwrap()).into_iter().collect();
-        assert_eq!(recorded(h.user_data()), want, "{name}: files");
+        // An overrides file that holds no object is set aside before an update
+        // writes over it, which the recorded app did not do: each copy holds
+        // what a file of the starting tree held.
+        let mut got = recorded(h.user_data());
+        let start: Vec<_> =
+            tree_of(scenario.get("tree").unwrap()).into_iter().map(|(_, node)| node).collect();
+        got.retain(|path, node| {
+            if !path.contains("typing-test-dataset.json.corrupt-") {
+                return true;
+            }
+            assert!(start.contains(node), "{name}: {path}");
+            false
+        });
+        assert_eq!(got, want, "{name}: files");
     }
 }

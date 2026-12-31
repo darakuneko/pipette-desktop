@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use indexmap::{IndexMap, IndexSet};
-use pipette_entry_store::is_safe_path_segment;
+use pipette_entry_store::{expire_copies, is_safe_path_segment, set_aside_invalid_index};
 use pipette_js_json::{JsString, Object, Value};
 
 /// The `version` of the file.
@@ -49,10 +49,15 @@ fn string_array<'a>(list: impl Iterator<Item = &'a JsString>) -> Value {
 }
 
 /// The pending state the file at `path` holds; `None` when it exists but
-/// cannot be read. A missing file, or one that is not JSON of the expected
-/// shape, reads as an empty state. Units are checked against
-/// `keyboards_dir` (`sync/keyboards` of the userData directory).
+/// cannot be read. A missing file reads as an empty state. So does one that
+/// is not JSON of the expected shape, which is first set aside beside it;
+/// `None` when it cannot be. Units are checked against `keyboards_dir`
+/// (`sync/keyboards` of the userData directory). Copies set aside too long
+/// ago are removed from the file's directory.
 pub(crate) fn read(path: &Path, keyboards_dir: &Path) -> Option<PendingFile> {
+    if let Some(dir) = path.parent() {
+        expire_copies(dir);
+    }
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(err) if err.kind() == ErrorKind::NotFound => return Some(PendingFile::default()),
@@ -64,7 +69,7 @@ pub(crate) fn read(path: &Path, keyboards_dir: &Path) -> Option<PendingFile> {
     // readFileSync(…, 'utf-8') reads each invalid sequence as U+FFFD.
     let text = String::from_utf8_lossy(&bytes);
     let parsed = match pipette_js_json::parse(&text) {
-        Ok(parsed) => parsed,
+        Ok(parsed) => Some(parsed),
         // JSON.parse reads any depth, so the units of such a file are kept
         // by leaving it as it is.
         Err(err) if err.is_nesting_too_deep() => {
@@ -73,10 +78,27 @@ pub(crate) fn read(path: &Path, keyboards_dir: &Path) -> Option<PendingFile> {
         }
         Err(err) => {
             log::warn!("[sync-pending] ignoring a malformed pending file: {err}");
-            return Some(PendingFile::default());
+            None
         }
     };
-    Some(from_value(&parsed, keyboards_dir))
+    if let Some(parsed) = parsed.filter(is_pending_file) {
+        return Some(from_value(&parsed, keyboards_dir));
+    }
+    match set_aside_invalid_index(path, |_| false) {
+        Ok(()) => Some(PendingFile::default()),
+        Err(err) => {
+            log::warn!("[sync-pending] cannot keep the pending file; changes are kept in memory only: {err}");
+            None
+        }
+    }
+}
+
+/// Whether `parsed` has the version and the unit list of a pending file.
+fn is_pending_file(parsed: &Value) -> bool {
+    parsed.as_object().is_some_and(|file| {
+        matches!(file.get("version"), Some(Value::Number(n)) if *n == FILE_VERSION)
+            && matches!(file.get("units"), Some(Value::Array(_)))
+    })
 }
 
 fn from_value(parsed: &Value, keyboards_dir: &Path) -> PendingFile {
