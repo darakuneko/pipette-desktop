@@ -7,7 +7,7 @@ import { FAV_KEYCODE_FIELDS } from './favorite-data'
 import { convertKeycode, isKnownVialProtocol, keycodesDiffer } from './keycodes/convert-keycode'
 import { isMacroKeycodeValue } from './keycodes/keycode-range'
 import { withSerializeProtocol } from './keycodes/with-protocol'
-import { deserializeAllMacros, serializeAllMacros, type MacroAction } from './macro'
+import { deserializeAllMacros, serializeMacrosOver, type MacroAction } from './macro'
 import type { VilFile } from './types/protocol'
 import { macroJsonOf, withStoredMacros } from './vil-macros'
 
@@ -49,7 +49,7 @@ export function vilForKeyboard(vil: VilFile, vialProtocol: number): VilFile {
   }
   if (stored.macros.length > 0) {
     const macros = deserializeAllMacros(stored.macros, from, stored.macroJson?.length ?? Infinity)
-    converted.macros = serializeAllMacros(macros.map((actions) => actions.map(convertAction)), vialProtocol)
+    converted.macros = serializeMacrosOver(stored.macros, macros.map((actions) => actions.map(convertAction)), vialProtocol)
     // Keep the length: the zeros end the macros that only the keyboard has.
     while (converted.macros.length < stored.macros.length) converted.macros.push(0)
     if (stored.macroJson) converted.macroJson = macroJsonOf(converted.macros, stored.macroJson.length, vialProtocol)

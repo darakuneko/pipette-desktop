@@ -6,7 +6,7 @@ import type { VialAPI } from '../../shared/types/vial-api'
 import { mapToRecord, recordToMap, VILFILE_CURRENT_VERSION } from '../../shared/vil-file'
 import { vilToVialGuiJson } from '../../shared/vil-compat'
 import { vilForKeyboard } from '../../shared/vil-protocol'
-import { splitMacroBuffer, deserializeMacro, macroActionsToJson, jsonToMacroActions } from '../../shared/macro'
+import { splitMacroBuffer, deserializeMacro, macroActionsToJson, macrosOfFile } from '../../shared/macro'
 import { parseDefinitionLayout } from '../../shared/kle/definition-layout'
 import type { SetState, KeyboardRefs, BootGuardRef, ApplyVilResult, KeyboardState } from './keyboard-types'
 import { emptyState } from './keyboard-types'
@@ -250,9 +250,7 @@ export function useKeyboardPersistence(
         ? {}
         : {
             macroBuffer: vil.macros,
-            parsedMacros: vil.macroJson
-              ? vil.macroJson.map((m) => jsonToMacroActions(JSON.stringify(m)) ?? [])
-              : null,
+            parsedMacros: vil.macroJson ? macrosOfFile(vil.macroJson, vil.macros, vialProtocol) : null,
           }
 
     setState((s) => ({

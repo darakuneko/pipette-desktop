@@ -205,6 +205,36 @@ describe('the other entries', () => {
 })
 
 describe('set_macro', () => {
+  describe('on a macro that holds data that cannot be shown', () => {
+    // Macro 0 is `a` and a control sequence, macro 1 only the sequence.
+    const locked = () => harness({ ...deviceState(), macroBuffer: [0x61, 1, 8, 0, 1, 8, 0], parsedMacros: null })
+
+    it.each([0, 1])('refuses new actions for macro %d, naming Clear', async (index) => {
+      const h = locked()
+      await expect(setMacro({ index, actions: [['text', 'x']] }, h.context)).rejects.toThrow(/Clear in the macro editor/)
+      expect(h.approve).not.toHaveBeenCalled()
+      expect(h.actions.setMacroBuffer).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [0, [0, 1, 8, 0]],
+      [1, [0x61, 1, 8, 0, 0]],
+    ])('clears macro %d with an empty list', async (index, buffer) => {
+      const h = locked()
+      await setMacro({ index, actions: [] }, h.context)
+      expect(h.approve).toHaveBeenCalled()
+      expect(h.state().macroBuffer).toEqual(buffer)
+    })
+  })
+
+  it('writes the macros it was not given back byte for byte', async () => {
+    // A line feed, which the firmware types, and a control sequence that no
+    // action stands for.
+    const h = harness({ ...deviceState(), macroBuffer: [0x61, 0x0a, 1, 8, 0, 0], parsedMacros: null })
+    await setMacro({ index: 1, actions: [['text', 'x']] }, h.context)
+    expect(h.state().macroBuffer).toEqual([0x61, 0x0a, 1, 8, 0, 0x78, 0])
+  })
+
   it('shows the old and new macro and always unlocks a locked keyboard', async () => {
     const h = harness()
     const result = await setMacro({ index: 1, actions: [['tap', 'KC_A', 'KC_B'], ['delay', 100], ['text', 'ok']] }, h.context)

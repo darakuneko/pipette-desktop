@@ -168,6 +168,16 @@ describe.each(BACKENDS)('useFileIO ($name)', (backend) => {
       )
     })
 
+    it.each([
+      ['an operation Pipette does not know', [['text', 'a'], ['hold', 'KC_A']]],
+      ['a keycode name Pipette does not know', [['tap', 'KC_A', 'KC_NOPE']]],
+      ['an unknown keycode name inside a mask', [['tap', 'LSFT(KC_NOPE)']]],
+    ])('refuses a vial-gui file with a macro that has %s', async (_name, macro) => {
+      const { opts, error } = await load(vialGui({ macro: [macro] }))
+      expect(error).toBe('error.loadFailed')
+      expect(opts.applyVilFile).not.toHaveBeenCalled()
+    })
+
     describe('macro text that a macro cannot type', () => {
       const file = vialGui({ macro: [[['text', 'ok']], [['tap', 'KC_A'], ['text', 'é'], ['text', 'x\ty'], ['tap', 'KC_B']]] })
 

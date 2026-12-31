@@ -8,7 +8,7 @@
 import { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useUnlockGate } from '../../hooks/useUnlockGate'
-import { serializeAllMacros, type MacroAction } from '../../../shared/macro'
+import { serializeMacrosOver, splitMacroBuffer, macroShowsAll, macroReadsAs, type MacroAction } from '../../../shared/macro'
 import type { TapDanceEntry, ComboEntry, KeyOverrideEntry, AltRepeatKeyEntry } from '../../../shared/types/protocol'
 
 /** Extracts the raw keycodes an entry holds, for the QK_BOOT unlock check. */
@@ -108,7 +108,10 @@ export interface UseKeymapJsonEditorsOptions {
   altRepeatKeyEntries?: AltRepeatKeyEntry[]
   onSetAltRepeatKeyEntry?: (index: number, entry: AltRepeatKeyEntry) => Promise<void>
   onSaveMacros?: (buffer: number[], parsedMacros?: MacroAction[][]) => Promise<void>
+  macroBuffer?: number[]
   macroBufferSize?: number
+  /** False for a keyboard opened from a file: see `keymap-editor-types.ts`. */
+  macroSizeKnown?: boolean
   vialProtocol?: number
   tapHoldSupported?: boolean
   mouseKeysSupported?: boolean
@@ -149,7 +152,7 @@ export function useKeymapJsonEditors({
   comboEntries, onSetComboEntry,
   keyOverrideEntries, onSetKeyOverrideEntry,
   altRepeatKeyEntries, onSetAltRepeatKeyEntry,
-  onSaveMacros, macroBufferSize, vialProtocol,
+  onSaveMacros, macroBuffer, macroBufferSize, macroSizeKnown = true, vialProtocol,
   tapHoldSupported, mouseKeysSupported, magicSupported, graveEscapeSupported,
   autoShiftSupported, oneShotKeysSupported, comboSettingsSupported,
 }: UseKeymapJsonEditorsOptions): UseKeymapJsonEditorsReturn {
@@ -199,14 +202,24 @@ export function useKeymapJsonEditors({
     async (macros: MacroAction[][]) => {
       if (!onSaveMacros || !macroBufferSize) return
       await macroJsonGate.guardAll(async () => {
-        const buffer = serializeAllMacros(macros, vialProtocol ?? 0)
-        if (buffer.length > macroBufferSize) {
+        const protocol = vialProtocol ?? 0
+        // A macro holding data that no action stands for takes no change but
+        // to nothing, which clears it.
+        const held = splitMacroBuffer(macroBuffer ?? [], macros.length)
+        const edited = macros.findIndex((actions, i) =>
+          held[i] !== undefined && actions.length > 0
+          && !macroShowsAll(held[i], protocol) && !macroReadsAs(held[i], actions, protocol))
+        if (edited >= 0) {
+          throw new Error(`${t('editor.macro.editTitle', { index: edited })}: ${t('editor.macro.unshownContent', { bytes: '…' })}`)
+        }
+        const buffer = serializeMacrosOver(macroBuffer ?? [], macros, protocol)
+        if (macroSizeKnown && buffer.length > macroBufferSize) {
           throw new Error(t('editor.macro.memoryUsage', { used: buffer.length, total: macroBufferSize }))
         }
         await onSaveMacros(buffer, macros)
       })
     },
-    [onSaveMacros, macroBufferSize, vialProtocol, t, macroJsonGate],
+    [onSaveMacros, macroBuffer, macroBufferSize, macroSizeKnown, vialProtocol, t, macroJsonGate],
   )
 
   return {

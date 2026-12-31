@@ -71,6 +71,10 @@ describe('convertKeycode', () => {
     expect(convertKeycode(code, from, to)).toBe(0)
   })
 
+  it('converts the number a file holds for a swap-hands key in v5', () => {
+    expect([0x999d1, 0x999d7].map((code) => convertKeycode(code, 5, 6))).toEqual([0x56f0, 0x56f6])
+  })
+
   it.each([0x56f0, 0x56f6, 0x5604])('keeps the swap-hands key %d both ways', (code) => {
     expect(convertKeycode(code, 5, 6)).toBe(code)
     expect(convertKeycode(code, 6, 5)).toBe(code)

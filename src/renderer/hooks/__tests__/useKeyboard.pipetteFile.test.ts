@@ -74,6 +74,30 @@ describe('useKeyboard — pipette file mode', () => {
       expect(result.current.definition).toEqual(testDefinition)
     })
 
+    it('shows macro text that only the bytes hold as the keyboard would, not as an empty macro', () => {
+      const { result } = renderHook(() => useKeyboard())
+      act(() => {
+        result.current.loadPipetteFile(makeV2Vil({
+          vialProtocol: 6,
+          macros: [0x61, 0x0a, 0, 0x43, 0],
+          macroJson: [[['text', 'a\n']], [['text', 'C']]],
+        }))
+      })
+      expect(result.current.parsedMacros).toEqual([[{ type: 'text', text: 'a\n' }], [{ type: 'text', text: 'C' }]])
+    })
+
+    it('takes a key whose name it does not know from the bytes', () => {
+      const { result } = renderHook(() => useKeyboard())
+      act(() => {
+        result.current.loadPipetteFile(makeV2Vil({
+          vialProtocol: 6,
+          macros: [1, 1, 4, 1, 1, 5, 0],
+          macroJson: [[['tap', 'KC_A', 'KC_FUTURE']]],
+        }))
+      })
+      expect(result.current.parsedMacros).toEqual([[{ type: 'tap', keycodes: [4, 5] }]])
+    })
+
     it('gives the macros of a file with a KC_NO in its bytes their right numbers', () => {
       const { result } = renderHook(() => useKeyboard())
       act(() => {

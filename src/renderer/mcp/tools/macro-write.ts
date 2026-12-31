@@ -10,7 +10,9 @@ import { VIAL_PROTOCOL_ADVANCED_MACROS } from '../../../shared/constants/protoco
 import {
   isValidMacroText,
   macroActionsToJson,
-  serializeAllMacros,
+  serializeMacrosOver,
+  splitMacroBuffer,
+  macroShowsAll,
   MAX_MACRO_DELAY_MS,
   type MacroAction,
 } from '../../../shared/macro'
@@ -88,9 +90,17 @@ export async function setMacro(args: unknown, context: McpToolContext): Promise<
   }
   const protocol = state.vialProtocol
   const next = raw.map((action: unknown, i) => parseAction(action, protocol, `actions[${i}]`))
+  // A macro holding data that no action stands for takes no change but to
+  // nothing, which clears it.
+  const held = splitMacroBuffer(state.macroBuffer ?? [], state.macroCount)[index]
+  const unshown = held !== undefined && !macroShowsAll(held, protocol)
+  if (unshown && next.length > 0) {
+    throw new Error(`macro ${index} holds data that cannot be shown and is kept as it is. Only Clear in the macro editor removes it, or set_macro with an empty list of actions.`)
+  }
   const macros = currentMacros(state)
   const updated = macros.map((m, i) => (i === index ? next : m))
-  const buffer = serializeAllMacros(updated, protocol)
+  const cleared = next.length === 0 ? new Set([index]) : undefined
+  const buffer = serializeMacrosOver(state.macroBuffer ?? [], updated, protocol, cleared)
   if (buffer.length > state.macroBufferSize) {
     throw new Error(`the macros would take ${buffer.length} bytes; this keyboard has ${state.macroBufferSize}`)
   }
@@ -101,7 +111,7 @@ export async function setMacro(args: unknown, context: McpToolContext): Promise<
     context, writer, actions,
     uid: state.uid,
     request: { tool: 'set_macro', sections: [{ title: 'macros', changes: [{ label: String(index), before, after }] }], backup: true },
-    hasChanges: before !== after,
+    hasChanges: before !== after || unshown,
     before: read(state),
     readBefore: () => read(context.keyboard()?.state),
     needsUnlock: () => context.keyboard()?.state.unlockStatus.unlocked === false,
