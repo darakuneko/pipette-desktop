@@ -76,10 +76,10 @@ import type { UpdateCheckResult, UpdateFailure, UpdateInstallResult, UpdateProgr
 export interface VialAPI {
   // Device Management
   listDevices(): Promise<DeviceInfo[]>
-  openDevice(vendorId: number, productId: number): Promise<boolean>
+  openDevice(vendorId: number, productId: number, serialNumber?: string, path?: string): Promise<boolean>
   closeDevice(): Promise<void>
   isDeviceOpen(): Promise<boolean>
-  probeDevice(vendorId: number, productId: number, serialNumber?: string): Promise<ProbeResult>
+  probeDevice(vendorId: number, productId: number, serialNumber?: string, path?: string): Promise<ProbeResult>
 
   // VIA Protocol
   getProtocolVersion(): Promise<number>

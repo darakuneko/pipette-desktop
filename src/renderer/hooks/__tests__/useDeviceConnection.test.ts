@@ -30,7 +30,7 @@ const mockDevice: DeviceInfo = {
 }
 
 const mockListDevices = vi.fn<() => Promise<DeviceInfo[]>>()
-const mockOpenDevice = vi.fn<(v: number, p: number) => Promise<boolean>>()
+const mockOpenDevice = vi.fn<(v: number, p: number, serialNumber?: string, path?: string) => Promise<boolean>>()
 const mockCloseDevice = vi.fn<() => Promise<void>>()
 const mockIsDeviceOpen = vi.fn<() => Promise<boolean>>()
 
@@ -494,5 +494,33 @@ describe('useDeviceConnection', () => {
       expect(result.current.connectDevice).toBe(connectDevice)
       expect(result.current.refreshDevices).toBe(refreshDevices)
     })
+  })
+})
+
+// Keyboards of one model share every field but the path.
+describe('useDeviceConnection with two keyboards of one model', () => {
+  const left: DeviceInfo = { ...mockDevice, path: '/dev/hidraw0' }
+  const right: DeviceInfo = { ...mockDevice, path: '/dev/hidraw1' }
+
+  it('opens the one that was chosen', async () => {
+    mockListDevices.mockResolvedValue([left, right])
+    const { result } = renderHook(() => useDeviceConnection())
+
+    await act(async () => { await result.current.connectDevice(right) })
+
+    expect(mockOpenDevice).toHaveBeenCalledWith(right.vendorId, right.productId, 'SN001', '/dev/hidraw1')
+    expect(result.current.connectedDevice).toEqual(right)
+  })
+
+  it('takes a list whose paths changed as a new list', async () => {
+    mockListDevices.mockResolvedValue([left])
+    const { result } = renderHook(() => useDeviceConnection())
+    await act(async () => { await result.current.refreshDevices() })
+    expect(result.current.devices).toEqual([left])
+
+    mockListDevices.mockResolvedValue([right])
+    await act(async () => { await result.current.refreshDevices() })
+
+    expect(result.current.devices).toEqual([right])
   })
 })
