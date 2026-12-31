@@ -511,3 +511,59 @@ describe('run log', () => {
     expect(noted[3]).toEqual([1, 'u', 'u'])
   })
 })
+
+describe('a miss on a final ん that Enter commits', () => {
+  it('is counted', () => {
+    const config = textConfig()
+    const rejected = typeKeys(makeState(['ほん', 'かわ'], [0]), 'honj', config)
+    const entered = typeKeys(rejected, 'Enter', config)
+    expect(entered.currentWordIndex).toBe(1)
+    expect(entered.mistakes).toEqual({ n: 1 })
+  })
+
+  it('is not made of a key rejected after a word that was complete', () => {
+    const config = textConfig()
+    const rejected = typeKeys(makeState(['かわ', 'ほん'], [0]), 'kawaj', config)
+    expect(typeKeys(rejected, 'Enter', config).mistakes).toEqual({})
+  })
+})
+
+describe('the guide of んん', () => {
+  it('spells the first ん with two keys, which is what completes the word', () => {
+    const state = makeState(['あんんか'])
+    expect(guideOf(state)?.remaining).toBe('annnka')
+    const done = typeKeys(state, 'annnka')
+    expect(done.wordResults).toHaveLength(1)
+    expect(done.incorrectChars).toBe(0)
+  })
+
+  it('expects the second n of the first ん', () => {
+    const state = typeKeys(makeState(['あんんか']), 'an')
+    expect(deriveExpectedChar(state, wordsConfig(), KANA)).toBe('n')
+    expect(guideOf(state)?.remaining).toBe('nnka')
+  })
+
+  it('counts a mistake on the first ん under n', () => {
+    const done = typeKeys(makeState(['あんんか']), 'ajnnnka')
+    expect(done.mistakes).toEqual({ n: 1 })
+  })
+})
+
+describe('a single n before another ん, with xn shown', () => {
+  const config = wordsConfig({ guideStyles: ['xn'] })
+
+  // The guide asks for the second n of the first ん then, and the next ん's
+  // x is taken just as well.
+  it('expects the x that starts the next ん', () => {
+    const state = typeKeys(makeState(['んんか']), 'n', config)
+    expect(deriveExpectedChar(state, config, KANA, 'x')).toBe('x')
+    const done = typeKeys(state, 'xnka', config)
+    expect(done.wordResults).toHaveLength(1)
+    expect(done.incorrectChars).toBe(0)
+  })
+
+  it('still expects the second n of a key that is not taken', () => {
+    const state = typeKeys(makeState(['んんか']), 'n', config)
+    expect(deriveExpectedChar(state, config, KANA, 'q')).toBe('n')
+  })
+})

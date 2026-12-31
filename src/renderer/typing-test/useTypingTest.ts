@@ -10,6 +10,7 @@ import {
 } from './types'
 import type { TypingTestMemory } from '../../shared/types/pipette-settings'
 import { createWordsForConfig } from './word-supply'
+import { isMacWebView } from './ime-insert-text'
 import {
   type TypingTestState,
   freshState,
@@ -299,13 +300,15 @@ export function useTypingTest<TPreparedEvent = unknown>(
     windowFocusedRef.current = focused
   }, [])
 
-  const processKeyEvent = useCallback((key: string, ctrlKey: boolean, altKey: boolean, metaKey: boolean, code?: string, shiftKey?: boolean) => {
+  const processKeyEvent = useCallback((key: string, ctrlKey: boolean, altKey: boolean, metaKey: boolean, code?: string, shiftKey?: boolean, repeat?: boolean) => {
     if (!windowFocusedRef.current) return
-    // Ignore modifier combos, but allow AltGr (Ctrl+Alt) when it produces a printable character
+    // Modifier combos are shortcuts, but AltGr (Ctrl+Alt) types characters,
+    // as Option does on macOS, which has no AltGr.
     if (metaKey) return
-    if ((ctrlKey || altKey) && key.length !== 1) return
-    if (ctrlKey && !altKey) return
-    if (altKey && !ctrlKey) return
+    if (ctrlKey || altKey) {
+      const types = altKey && ctrlKey !== isMacWebView()
+      if (key.length !== 1 || !types) return
+    }
     if (IGNORED_KEYS.has(key)) return
 
     // Char events never queue (unlike matrix events, they have no tap-hold
@@ -322,7 +325,8 @@ export function useTypingTest<TPreparedEvent = unknown>(
         // — before the reducer below advances state for this same key —
         // see onNoteCharContext's doc comment. Gated on focus the same
         // way as onNoteKeystrokeRegistration's own call site.
-        if (windowFocusedRef.current) {
+        // A repeat is joined to no press.
+        if (windowFocusedRef.current && !repeat) {
           const target = stateForKeystroke(stateRef.current, configRef.current, languageRef.current, key)
           noteCharContextRef.current?.(
             target.runId, target.currentWordIndex,
@@ -332,7 +336,7 @@ export function useTypingTest<TPreparedEvent = unknown>(
             () => deriveKanaCorrectOverride(stateRef.current, configRef.current, languageRef.current, key, code, shiftKey === true),
           )
         }
-        emitAnalyticsEventRef.current?.(prepared, { kind: 'char', key, ts: Date.now() })
+        emitAnalyticsEventRef.current?.(prepared, { kind: 'char', key, ts: Date.now(), ...(repeat ? { repeat } : {}) })
       }
     }
 
