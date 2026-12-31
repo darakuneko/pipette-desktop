@@ -192,6 +192,10 @@ export type ApplyVilResult =
   | { ok: false; rolledBack: boolean }
   | { ok: false; reason: 'macrosTooLarge' }
 
+/** Saves the layer names of the keyboard held; `edited` are the layers this
+ *  change names. */
+export type SaveLayerNames = (names: string[], edited: readonly number[]) => void
+
 /** Maps a failed `applyVilFile` result to the i18n key describing why the
  *  file was refused or whether the device was restored. Every call site that surfaces an
  *  `ApplyVilResult` failure to the user (useFileIO, useLayoutStore) shares
@@ -205,5 +209,5 @@ export function applyVilErrorKey(r: Extract<ApplyVilResult, { ok: false }>): 'er
 export interface KeyboardRefs {
   stateRef: React.MutableRefObject<KeyboardState>
   qmkSettingsBaselineRef: React.MutableRefObject<Record<string, number[]>>
-  saveLayerNamesRef: React.MutableRefObject<((names: string[]) => void) | null>
+  saveLayerNamesRef: React.MutableRefObject<SaveLayerNames | null>
 }

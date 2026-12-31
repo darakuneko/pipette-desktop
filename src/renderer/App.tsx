@@ -70,6 +70,11 @@ export function App() {
     keyboard.setSaveLayerNamesCallback(devicePrefs.setLayerNames)
   }, [keyboard.setSaveLayerNamesCallback, devicePrefs.setLayerNames])
 
+  // Preference changes are of the keyboard that is open.
+  useEffect(() => {
+    devicePrefs.followKeyboard(keyboard.uid)
+  }, [keyboard.uid, devicePrefs.followKeyboard])
+
   const decodedLayoutOptions = useMemo(() => {
     const labels = keyboard.definition?.layouts?.labels
     if (!labels) return new Map<number, number>()
@@ -165,6 +170,7 @@ export function App() {
     unlocked: keyboard.unlockStatus.unlocked,
     activityCount: keyboard.activityCount,
     applyDevicePrefs: devicePrefs.applyDevicePrefs,
+    saveWaitingPrefs: devicePrefs.saveWaitingPrefs,
     autoLockTime: devicePrefs.autoLockTime,
     autoSync: sync.config.autoSync,
     authenticated: sync.authStatus.authenticated,

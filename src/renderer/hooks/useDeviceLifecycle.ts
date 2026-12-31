@@ -29,6 +29,7 @@ interface Options {
   activityCount: number
   // Device prefs
   applyDevicePrefs: (uid: string) => Promise<void>
+  saveWaitingPrefs: (uid: string) => Promise<void>
   autoLockTime: number
   // Sync
   autoSync: boolean
@@ -78,6 +79,7 @@ export function useDeviceLifecycle(options: Options) {
     unlocked,
     activityCount,
     applyDevicePrefs,
+    saveWaitingPrefs,
     autoLockTime,
     autoSync,
     authenticated,
@@ -114,7 +116,12 @@ export function useDeviceLifecycle(options: Options) {
     if (!isPipetteFile) setLastLoadedLabel('')
   }, [keyboardUid, isPipetteFile])
 
+  // Counts what was opened or closed, so a connect that was left applies
+  // no preferences.
+  const sessionRef = useRef(0)
+
   const handleDisconnect = useCallback(async (opts?: { keepLastDevice?: boolean }) => {
+    sessionRef.current++
     try {
       await window.vialAPI.lock().catch(() => {})
       await disconnectDevice()
@@ -135,6 +142,7 @@ export function useDeviceLifecycle(options: Options) {
 
   const handleConnect = useCallback(
     async (dev: DeviceInfo) => {
+      const session = ++sessionRef.current
       setFileLoadError(null)
       setDeviceLoadError(null)
       const success = await connectDevice(dev)
@@ -184,7 +192,11 @@ export function useDeviceLifecycle(options: Options) {
               }
             }
           }
-          await applyDevicePrefs(uid)
+          // Another keyboard, a dummy, a file or nothing may be open by
+          // now: these preferences are not for it, but what was changed on
+          // this one is still saved.
+          if (session === sessionRef.current) await applyDevicePrefs(uid)
+          else await saveWaitingPrefs(uid)
         } else if (reloadResult.reason !== 'cancelled') {
           try { await handleDisconnect({ keepLastDevice: true }) } catch { /* cleanup best-effort */ }
           setDeviceLoadError(
@@ -193,7 +205,7 @@ export function useDeviceLifecycle(options: Options) {
         }
       }
     },
-    [connectDevice, keyboardReload, applyDevicePrefs, handleDisconnect, t,
+    [connectDevice, keyboardReload, applyDevicePrefs, saveWaitingPrefs, handleDisconnect, t,
      autoSync, authenticated, hasPassword, syncNow, saveLastDevice,
      packsPulledOnce, markPacksPulledOnce],
   )
@@ -283,6 +295,7 @@ export function useDeviceLifecycle(options: Options) {
         setFileLoadError(t('error.sideloadInvalidDefinition'))
         return
       }
+      sessionRef.current++
       connectDummy()
       keyboardLoadDummy(result.data)
     } catch {
@@ -292,6 +305,7 @@ export function useDeviceLifecycle(options: Options) {
 
   const openPipetteVil = useCallback(async (vil: VilFile, fallbackName: string, loadedLabel?: string) => {
     const name = vil.definition?.name ?? fallbackName
+    sessionRef.current++
     connectPipetteFile(name)
     keyboardLoadPipetteFile(vil)
     pipetteFileSavedActivityRef.current = activityCount
