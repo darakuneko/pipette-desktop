@@ -11,9 +11,10 @@
 // once the saves settle, so a reload never puts back a value the user just
 // changed.
 //
-// A connect whose read failed leaves the defaults shown. The file is then
-// read again when something is to be saved (`savePrefs`), and by this
-// reload: the stored values show with the changes made meanwhile on top.
+// Until the settings of a keyboard are read, the defaults are shown and the
+// changes wait. The connect-time read, or after a failed one a read made for
+// the next save (`savePrefs`) or by this reload, shows the stored values with
+// those changes on top and saves them.
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useSyncUnitApplied } from './use-sync-unit-applied'
@@ -84,7 +85,10 @@ interface ReloadState {
  *  stored settings, on top of them: a list or a map adds to the stored one,
  *  any other value replaces it. Without stored settings, the changes as they
  *  are. */
-function onStored(stored: ValidatedPrefs | null, { changes, matrixReset }: UnreadSettings): PipetteSettingsPatch {
+function onStored(
+  stored: ValidatedPrefs | null,
+  { changes, editedLayers, matrixReset }: UnreadSettings,
+): PipetteSettingsPatch {
   if (!stored) return changes
   const { typingTestResults: results, typingTestComparisonBaselines: baselines, layerNames: names, viewMatrix } = changes
   const patch = { ...changes }
@@ -95,7 +99,7 @@ function onStored(stored: ValidatedPrefs | null, { changes, matrixReset }: Unrea
   if (baselines) patch.typingTestComparisonBaselines = { ...stored.typingTestComparisonBaselines, ...baselines }
   if (names) {
     const length = Math.max(names.length, stored.layerNames.length)
-    patch.layerNames = Array.from({ length }, (_, i) => names[i] || (stored.layerNames[i] ?? ''))
+    patch.layerNames = Array.from({ length }, (_, i) => (editedLayers.has(i) ? names[i] : stored.layerNames[i]) ?? '')
   }
   // Reset replaces the stored entries. Without it, no entry left means that
   // the ones made were taken back.

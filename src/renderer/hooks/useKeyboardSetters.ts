@@ -7,8 +7,8 @@ import type {
   KeyOverrideEntry,
   AltRepeatKeyEntry,
 } from '../../shared/types/protocol'
-import { storableMacro, type MacroAction } from '../../shared/macro'
-import type { BootGuardRef, BulkKeyEntry, SetState, KeyboardState } from './keyboard-types'
+import { heldMacros, type MacroAction } from '../../shared/macro'
+import type { BootGuardRef, BulkKeyEntry, SetState, KeyboardState, SaveLayerNames } from './keyboard-types'
 import { BulkKeyWriteError } from './keyboard-types'
 import { isResetKeycode } from '../../shared/keycodes/keycodes'
 import { padMacroBuffer } from './pad-macro-buffer'
@@ -17,7 +17,7 @@ export function useKeyboardSetters(
   setState: SetState,
   stateRef: React.MutableRefObject<KeyboardState>,
   bumpActivity: () => void,
-  saveLayerNamesRef: React.MutableRefObject<((names: string[]) => void) | null>,
+  saveLayerNamesRef: React.MutableRefObject<SaveLayerNames | null>,
   bootGuardRef: React.MutableRefObject<BootGuardRef>,
   waitForUnlock: () => Promise<void>,
 ) {
@@ -206,7 +206,7 @@ export function useKeyboardSetters(
     setState((s) => ({
       ...s,
       macroBuffer: buffer,
-      parsedMacros: parsedMacros?.map((macro) => storableMacro(macro, s.vialProtocol)) ?? null,
+      parsedMacros: parsedMacros ? heldMacros(buffer, parsedMacros, s.vialProtocol) : null,
     }))
     bumpActivity()
   }, [setState, stateRef, bumpActivity, writeMacroBufferToDevice])
@@ -278,7 +278,7 @@ export function useKeyboardSetters(
     [setState, stateRef, bumpActivity],
   )
 
-  const setSaveLayerNamesCallback = useCallback((cb: (names: string[]) => void) => {
+  const setSaveLayerNamesCallback = useCallback((cb: SaveLayerNames) => {
     saveLayerNamesRef.current = cb
   }, [saveLayerNamesRef])
 
@@ -292,7 +292,7 @@ export function useKeyboardSetters(
     const names = [...stateRef.current.layerNames]
     while (names.length <= layer) names.push('')
     names[layer] = name
-    saveLayerNamesRef.current?.(names)
+    saveLayerNamesRef.current?.(names, [layer])
     setState((s) => ({ ...s, layerNames: names }))
     bumpActivity()
   }, [setState, stateRef, bumpActivity, saveLayerNamesRef])

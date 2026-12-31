@@ -28,10 +28,9 @@ export type WordPosition = 'initiation' | 'inWord' | 'excluded'
  * Unwraps a recorded keycode to the basic key its TAP action produces.
  *
  * PROTOCOL-SENSITIVE. The three range predicates below resolve their
- * base constants through the *current global* protocol, and two of the
- * three move between versions — `QK_MOD_TAP` is 0x6000 under v5 but
- * 0x2000 under v6, and `SH_T(kc)` is 0x999d0 under v5 but 0x5600 under
- * v6. A code recorded under one protocol and tested under the other
+ * base constants through the *current global* protocol, and one of the
+ * three moves between versions — `QK_MOD_TAP` is 0x6000 under v5 but
+ * 0x2000 under v6. A code recorded under one protocol and tested under the other
  * silently fails to unwrap. Callers must therefore run this inside
  * `withDeserializeProtocol(snapshot.vialProtocol, ...)`; when the
  * recording protocol is unknown, don't call it at all — see

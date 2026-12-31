@@ -38,6 +38,7 @@ function useTestHarness(initial: MacroAction[][], autoAdvance = false) {
     setDirty: vi.fn(),
     clearPending: vi.fn(),
     autoAdvance,
+    vialProtocol: 6,
   })
   return { macros, setMacros, selection }
 }
