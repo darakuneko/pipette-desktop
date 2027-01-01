@@ -159,10 +159,7 @@ impl EntryGrid {
             .tab_index(0)
             .cursor_pointer()
             .relative()
-            // The row shares its width, so that rounding never pushes the last
-            // tile out.
-            .flex_1()
-            .min_w_0()
+            .w_full()
             .flex()
             .flex_col()
             .items_start()
@@ -254,9 +251,18 @@ pub(super) fn entry_grid(grid: EntryGrid, window: &mut Window, cx: &App) -> impl
         .chunks(TILE_COLUMNS)
         .map(|row| {
             let tiles: Vec<_> = row.iter().map(|index| grid.tile(*index, window, cx)).collect();
-            // Empty places keep a short last row's tiles as wide as the rest.
-            let empty = (row.len()..TILE_COLUMNS).map(|_| div().flex_1().min_w_0());
-            div().flex().w_full().gap(space(1.)).children(tiles).children(empty)
+            // Twelve places share the width of every row, so that rounding never
+            // pushes the last tile out and a short row's tiles are as wide as the
+            // rest. The tiles are inside them: a place of its own padding and
+            // border would be wider than an empty one.
+            let place = || div().flex_1().min_w_0();
+            let empty = (row.len()..TILE_COLUMNS).map(|_| place());
+            div()
+                .flex()
+                .w_full()
+                .gap(space(1.))
+                .children(tiles.into_iter().map(|tile| place().child(tile)))
+                .children(empty)
         })
         .collect();
     let muted = cx.palette().content_muted;
