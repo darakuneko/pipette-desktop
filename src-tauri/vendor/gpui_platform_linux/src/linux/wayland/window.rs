@@ -141,6 +141,10 @@ pub struct WaylandWindowState {
     /// Maximized, and full screen, as it was unmapped.
     mapped_as: (bool, bool),
     min_size: Option<Size<Pixels>>,
+    /// The size the toplevel is mapped with, until its first configure. Like
+    /// its minimum size it is without the shadow the app draws around it, which
+    /// is known only once the app has drawn.
+    opening_size: Option<Size<Pixels>>,
     tiling: Tiling,
     window_bounds: Bounds<Pixels>,
     client: WaylandClientStatePtr,
@@ -662,6 +666,8 @@ impl WaylandWindowState {
                 .set_max_size(max_texture_size, max_texture_size);
         }
 
+        let opening_size = surface_state.toplevel().map(|_| bounds.size);
+
         Ok(Self {
             surface_state,
             parent,
@@ -672,6 +678,7 @@ impl WaylandWindowState {
             title,
             mapped_as: (false, false),
             min_size: options.window_min_size,
+            opening_size,
             kde_blur: None,
             background_effects: None,
             viewport,
@@ -1149,6 +1156,11 @@ impl WaylandWindowStatePtr {
         state.in_progress_configure = None;
         if unmapped {
             state.mapped_as = (state.maximized, state.fullscreen);
+            if state.mapped_as == (false, false) && state.opening_size.is_none() {
+                // It may have been tiled, which the next mapping is not.
+                let visible = inset_by_tiling(state.bounds, state.inset(), state.tiling);
+                state.opening_size = Some(visible.size);
+            }
             state.surface.attach(None, 0, 0);
             state.visibility = WindowVisibility::Hidden;
         } else {
@@ -1279,6 +1291,16 @@ impl WaylandWindowStatePtr {
                     } else {
                         if configure.resizing {
                             state.resize_throttle = true;
+                        }
+                        // No size leaves it to the app.
+                        let opening_size = state.opening_size.take();
+                        if !configure.fullscreen && !configure.maximized {
+                            configure.size = configure.size.or(opening_size);
+                        } else if let Some(size) =
+                            compute_outer_size(state.inset(), opening_size, Tiling::default())
+                        {
+                            // What it is restored to.
+                            state.window_bounds.size = size;
                         }
                         if !configure.fullscreen && !configure.maximized {
                             configure.size = if got_unmaximized {
@@ -2010,7 +2032,7 @@ impl PlatformWindow for WaylandWindow {
         Some(Rc::new(WaylandDisplay {
             id,
             name: display.name.clone(),
-            bounds: display.bounds.to_pixels(state.scale),
+            bounds: display.bounds_in_pixels(state.scale),
             refresh_interval: display.refresh_interval,
         }))
     }

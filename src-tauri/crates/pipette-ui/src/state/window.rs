@@ -7,14 +7,16 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, Entity, Global, Task, TaskExt as _, Window,
-    WindowBounds, point, px, size,
+    AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, Decorations, Entity, Global, Task, TaskExt as _,
+    Window, WindowBounds, point, px, size,
 };
 
 use super::app_state;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 use super::frame::Frames;
-use super::window_state::{self, Display, Rect, Size, WindowReadout, load_window_state, place};
+use super::window_state::{
+    self, Display, Rect, Size, WindowReadout, load_window_state, place, place_by_system,
+};
 use crate::app;
 use crate::screens::RootView;
 
@@ -243,11 +245,15 @@ pub fn open_first_window(cx: &mut App) {
 pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle, Entity<RootView>)>> {
     let stored = app_state(cx).config.read(cx).value("windowState").cloned();
     let (displays, primary) = displays(cx);
-    let areas: Vec<_> = displays.iter().map(|display| display.bounds).collect();
-    let placement = place(load_window_state(stored.as_ref(), &areas), &displays, primary);
+    let placement = if position_known(cx) {
+        let areas: Vec<_> = displays.iter().map(|display| display.bounds).collect();
+        place(load_window_state(stored.as_ref(), &areas), &displays, primary)
+    } else {
+        place_by_system(stored.as_ref(), &displays)
+    };
     let Size { width, height } = placement.bounds.size();
     let window_size = size(px(width as f32), px(height as f32));
-    let bounds = if placement.positioned && position_known(cx) {
+    let bounds = if placement.positioned {
         let origin = point(px(placement.bounds.x as f32), px(placement.bounds.y as f32));
         Bounds::new(origin, window_size)
     } else {
@@ -294,6 +300,22 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
     })
 }
 
+/// The shadow drawn around `window`, as the width and height it adds to the
+/// window's. A window on Wayland opens at a size without it. An edge the window
+/// is tiled to has none.
+fn shadow(window: &Window) -> Size {
+    let (Decorations::Client { tiling }, Some(inset)) = (window.window_decorations(), window.client_inset())
+    else {
+        return Size { width: 0., height: 0. };
+    };
+    let edges = |tiled: [bool; 2]| tiled.into_iter().filter(|tiled| !tiled).count() as f64;
+    let inset = f64::from(inset.as_f32());
+    Size {
+        width: inset * edges([tiling.left, tiling.right]),
+        height: inset * edges([tiling.top, tiling.bottom]),
+    }
+}
+
 /// Keeps the window's bounds, to be saved when it is gone: the position of
 /// its frame, and the size of its content.
 pub(crate) fn remember(window: &Window, cx: &mut App) {
@@ -302,6 +324,11 @@ pub(crate) fn remember(window: &Window, cx: &mut App) {
     if let Some(size) = super::window_controls::normal_size(cx) {
         bounds.width = size.width;
         bounds.height = size.height;
+    }
+    if !position_known(cx) {
+        let shadow = shadow(window);
+        bounds.width -= shadow.width;
+        bounds.height -= shadow.height;
     }
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     if position_known(cx)

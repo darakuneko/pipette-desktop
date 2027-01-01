@@ -170,6 +170,8 @@ jobs:
           cargo nextest run --workspace --features pipette-app/dev-tools,pipette-ui/dev-tools
           # cargo-nextest runs no doc tests.
           cargo test --workspace --features pipette-app/dev-tools,pipette-ui/dev-tools --doc
+          # A dependency, not a member of the workspace.
+          cargo test -p gpui_platform_linux --lib
 
       # The step above builds pipette-net with the endpoint variables of the
       # development tools; without them, as in a release build, the
