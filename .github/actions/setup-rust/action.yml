@@ -15,7 +15,10 @@ inputs:
       share it with save-cache false.
     required: true
   save-cache:
-    description: Whether to save the cache at the end of the job ("true" or "false").
+    description: >-
+      Whether to save the cache at the end of the job ("true" or "false"). Only
+      a run of main saves: all caches together may take 10 GB, and those of
+      pull requests would push out the ones every branch reads.
     required: false
     default: "true"
   cache:
@@ -48,4 +51,4 @@ runs:
       with:
         key: ${{ inputs.cache-key }}
         add-job-id-key: false
-        save-if: ${{ inputs.save-cache == 'true' }}
+        save-if: ${{ inputs.save-cache == 'true' && github.ref == 'refs/heads/main' }}

@@ -46,6 +46,12 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 unwrap_used = "warn"
 
+# Laying out and painting a window takes most of the time of the tests that open
+# one. Dependencies are built once and cached, so optimizing them costs little
+# after the first build.
+[profile.dev.package."*"]
+opt-level = 1
+
 # Rating a sync password looks up every part of it in long word lists.
 [profile.dev.package.pipette-password-strength]
 opt-level = 3

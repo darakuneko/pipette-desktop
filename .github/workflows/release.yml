@@ -33,6 +33,9 @@ permissions:
 env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
   CARGO_TERM_COLOR: always
+  # In the key of the caches as well, which the build profiles of Cargo.toml are
+  # not: raise it when they change, or the old builds are read and never replaced.
+  CARGO_CACHE_VERSION: "2"
 
 jobs:
   test:
