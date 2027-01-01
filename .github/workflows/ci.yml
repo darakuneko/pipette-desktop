@@ -342,7 +342,8 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
       - name: Test
-        run: cargo test -p pipette-native
+        # One at a time: the accent a dead key leaves is shared by the threads.
+        run: cargo test -p pipette-native -- --test-threads=1
 
   # The status check the main branch requires. It runs whatever the jobs it
   # waits for ended with, and passes only when every one succeeded (a

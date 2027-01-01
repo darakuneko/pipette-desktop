@@ -6,11 +6,11 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used)]
 
-use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::x_server::Server;
 use pipette_ui::state::window_geometry::Hints;
 use pipette_ui::state::window_x11::{Place, X11Window};
 use x11rb::connection::Connection as _;
@@ -25,52 +25,6 @@ use x11rb::wrapper::ConnectionExt as _;
 
 /// The height of the frames' title bar.
 const TITLE: i32 = 30;
-
-struct Server {
-    child: Child,
-    display: String,
-}
-
-impl Server {
-    /// A server on the first free display from :90.
-    fn start() -> Option<Self> {
-        // Held until the server has its lock file, so that the tests do not
-        // pick one number.
-        static PICKING: Mutex<()> = Mutex::new(());
-        let _picking = PICKING.lock().unwrap_or_else(PoisonError::into_inner);
-        let number = (90..200).find(|n| {
-            !std::path::Path::new(&format!("/tmp/.X11-unix/X{n}")).exists()
-                && !std::path::Path::new(&format!("/tmp/.X{n}-lock")).exists()
-        })?;
-        let display = format!(":{number}");
-        // Without -noreset the server starts over when its last connection
-        // closes, as the one below does that looks whether it is up, and
-        // refuses a connection made meanwhile.
-        let child = Command::new("Xvfb")
-            .args([&display, "-screen", "0", "1280x800x24", "-nolisten", "tcp", "-noreset"])
-            .env_remove("WAYLAND_DISPLAY")
-            .env_remove("DISPLAY")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .ok()?;
-        let server = Self { child, display };
-        let until = Instant::now() + Duration::from_secs(20);
-        while x11rb::connect(Some(&server.display)).is_err() {
-            assert!(Instant::now() < until, "Xvfb did not answer");
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        Some(server)
-    }
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        // SIGTERM, so that the server removes its socket and lock.
-        let _ = Command::new("kill").arg(self.child.id().to_string()).status();
-        let _ = self.child.wait();
-    }
-}
 
 fn atom(connection: &RustConnection, name: &str) -> Atom {
     connection.intern_atom(false, name.as_bytes()).unwrap().reply().unwrap().atom
@@ -183,7 +137,7 @@ fn wait<T: PartialEq + std::fmt::Debug>(what: &str, expected: T, mut read: impl 
 
 #[test]
 fn a_framed_window_is_placed_hinted_and_kept_above() {
-    let Some(server) = Server::start() else {
+    let Some(server) = Server::start("1280x800x24") else {
         eprintln!("skipped: no Xvfb");
         return;
     };
@@ -258,7 +212,7 @@ fn a_framed_window_is_placed_hinted_and_kept_above() {
 
 #[test]
 fn a_window_taken_off_the_screen_comes_back_where_and_as_it_was() {
-    let Some(server) = Server::start() else {
+    let Some(server) = Server::start("1280x800x24") else {
         eprintln!("skipped: no Xvfb");
         return;
     };
@@ -330,7 +284,7 @@ fn a_window_taken_off_the_screen_comes_back_where_and_as_it_was() {
 /// each request has to be through when its call returns.
 #[test]
 fn a_request_reaches_the_server_although_its_connection_closes_at_once() {
-    let Some(server) = Server::start() else {
+    let Some(server) = Server::start("1280x800x24") else {
         eprintln!("skipped: no Xvfb");
         return;
     };

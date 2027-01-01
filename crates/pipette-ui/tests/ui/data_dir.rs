@@ -15,7 +15,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
-use x11rb::rust_connection::RustConnection;
+
+use crate::x_server::Server;
 
 /// The program with `home` for all the directories it could take a default
 /// from, and nothing of this desktop.
@@ -55,50 +56,6 @@ impl Drop for Running {
     }
 }
 
-/// Whether the X server of `display` is `server`: the lock file holds the
-/// process id of the server that has the display, which another test may have
-/// taken between the look and the start.
-fn has(display: u32, server: &Running) -> bool {
-    std::fs::read_to_string(format!("/tmp/.X{display}-lock"))
-        .is_ok_and(|lock| lock.trim() == server.0.id().to_string())
-}
-
-/// An X server on the first free display from :90.
-fn x_server() -> Option<(Running, String)> {
-    for number in 90..200 {
-        if Path::new(&format!("/tmp/.X11-unix/X{number}")).exists()
-            || Path::new(&format!("/tmp/.X{number}-lock")).exists()
-        {
-            continue;
-        }
-        let display = format!(":{number}");
-        // Without -noreset the server starts over when its last connection
-        // closes, as the one below does that looks whether it is up, and
-        // refuses a connection made meanwhile.
-        let child = Command::new("Xvfb")
-            .args([&display, "-screen", "0", "1440x1024x24", "-nolisten", "tcp", "-noreset"])
-            .env_remove("WAYLAND_DISPLAY")
-            .env_remove("DISPLAY")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .ok()?;
-        let mut server = Running(child);
-        let until = Instant::now() + Duration::from_secs(20);
-        while !(has(number, &server) && RustConnection::connect(Some(&display)).is_ok()) {
-            if server.0.try_wait().unwrap().is_some() {
-                break;
-            }
-            assert!(Instant::now() < until, "Xvfb did not answer");
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        if server.0.try_wait().unwrap().is_none() {
-            return Some((server, display));
-        }
-    }
-    None
-}
-
 /// Starts the program and waits until it has taken `dir` as its data
 /// directory.
 fn runs_on(command: &mut Command, dir: &Path) -> Running {
@@ -118,7 +75,7 @@ fn runs_on(command: &mut Command, dir: &Path) -> Running {
 
 #[test]
 fn a_program_of_ones_own_never_opens_the_shipped_apps_data() {
-    let Some((_server, display)) = x_server() else {
+    let Some(server) = Server::start("1440x1024x24") else {
         assert!(std::env::var_os("PIPETTE_REQUIRE_XVFB").is_none(), "Xvfb is not installed");
         return;
     };
@@ -128,13 +85,16 @@ fn a_program_of_ones_own_never_opens_the_shipped_apps_data() {
     std::fs::write(shipped.join("config.json"), r#"{"language":"builtin:en"}"#).unwrap();
 
     let own = home.path().join("config/app.pipette.desktop");
-    runs_on(program(home.path()).env("DISPLAY", &display), &own);
+    runs_on(program(home.path()).env("DISPLAY", &server.display), &own);
     let entries: Vec<_> =
         std::fs::read_dir(&shipped).unwrap().map(|entry| entry.unwrap().file_name()).collect();
     assert_eq!(entries, ["config.json"], "the shipped app's directory was written to");
 
     let named = home.path().join("named");
-    runs_on(program(home.path()).env("DISPLAY", &display).env("PIPETTE_USER_DATA_DIR", &named), &named);
+    runs_on(
+        program(home.path()).env("DISPLAY", &server.display).env("PIPETTE_USER_DATA_DIR", &named),
+        &named,
+    );
 }
 
 #[test]
@@ -164,7 +124,7 @@ fn environment(program: &Running, name: &str) -> Option<String> {
 
 #[test]
 fn an_appimage_started_by_an_older_one_drops_what_points_into_it() {
-    let Some((_server, display)) = x_server() else {
+    let Some(server) = Server::start("1440x1024x24") else {
         assert!(std::env::var_os("PIPETTE_REQUIRE_XVFB").is_none(), "Xvfb is not installed");
         return;
     };
@@ -174,7 +134,7 @@ fn an_appimage_started_by_an_older_one_drops_what_points_into_it() {
     let data = home.path().join("data-dir");
     let program = runs_on(
         program(home.path())
-            .env("DISPLAY", &display)
+            .env("DISPLAY", &server.display)
             .env("PIPETTE_USER_DATA_DIR", &data)
             .env("APPIMAGE", home.path().join("Pipette.AppImage"))
             .env("APPDIR", mount)

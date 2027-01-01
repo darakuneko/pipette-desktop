@@ -51,3 +51,4 @@ mod typing_test_panel;
 mod typing_test_screen;
 mod window_controls;
 mod window_x11;
+mod x_server;
