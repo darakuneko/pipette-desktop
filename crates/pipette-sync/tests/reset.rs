@@ -40,7 +40,7 @@ fn seed_local(root: &Path) {
     write(root, "sync/themes/index.json", "{}");
     write(root, META, &meta(r#"{"uid":"uid1","deviceName":"One","updatedAt":"2026-10-01T00:00:00.000Z"}"#));
     write(root, "local/auth/oauth-tokens.enc", "0.4");
-    write(root, "local/auth/tauri-sync-password.bin", "tauri");
+    write(root, "local/auth/sync-password.bin", "tauri");
     write(root, "local/downloads/languages/tatoeba/en.json", "[]");
     write(root, "local/logs/main.log", "log");
     write(

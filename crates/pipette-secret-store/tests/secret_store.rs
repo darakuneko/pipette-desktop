@@ -184,7 +184,7 @@ async fn writes_a_sealed_file_with_a_new_nonce_each_time() {
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert_eq!(names, ["key-account", "tauri-sync-password.bin"]);
+    assert_eq!(names, ["key-account", "sync-password.bin"]);
 }
 
 #[tokio::test]
@@ -398,4 +398,66 @@ async fn a_sign_in_after_a_reset_in_a_moved_directory_opens_in_the_next_process(
     moved.store(SecretKind::OauthTokens, b"new").await.unwrap();
     assert_eq!(recorded(&after), Some(account));
     opens(&fresh_store_on(&after, &keystore), SecretKind::OauthTokens, "new").await;
+}
+
+/// The file `kind` has in versions 0.5.0 to 0.7.0.
+fn former(store: &SecretStore, kind: SecretKind) -> std::path::PathBuf {
+    store.auth_dir().join(format!("tauri-{}.bin", kind.name()))
+}
+
+/// A directory as 0.7.0 left it: every secret under its former name.
+async fn left_by_0_7(dir: &Path, keystore: &Arc<MemoryKeystore>) -> SecretStore {
+    let store = store_on(dir, keystore);
+    for kind in SecretKind::ALL {
+        store.store(kind, kind.name().as_bytes()).await.unwrap();
+        std::fs::rename(store.path(kind), former(&store, kind)).unwrap();
+    }
+    store
+}
+
+#[tokio::test]
+async fn the_files_of_0_7_get_their_names_of_now_and_still_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let keystore = Arc::new(MemoryKeystore::default());
+    left_by_0_7(dir.path(), &keystore).await;
+    let store = fresh_store_on(dir.path(), &keystore);
+    for kind in SecretKind::ALL {
+        assert!(store.path(kind).exists() && !former(&store, kind).exists(), "{kind:?}");
+        assert_eq!(store.retrieve(kind).await.unwrap().as_slice(), kind.name().as_bytes());
+    }
+}
+
+#[tokio::test]
+async fn the_files_of_0_7_without_a_record_get_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let keystore = Arc::new(MemoryKeystore::default());
+    left_by_0_7(dir.path(), &keystore).await;
+    std::fs::remove_file(dir.path().join("local/auth/key-account")).unwrap();
+    fresh_store_on(dir.path(), &keystore);
+    assert_eq!(recorded(dir.path()), Some(key_account(dir.path())));
+}
+
+#[tokio::test]
+async fn a_secret_of_now_wins_over_one_under_the_former_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let keystore = Arc::new(MemoryKeystore::default());
+    let store = left_by_0_7(dir.path(), &keystore).await;
+    store.store(SecretKind::SyncPassword, b"new").await.unwrap();
+    let store = fresh_store_on(dir.path(), &keystore);
+    assert_eq!(store.retrieve(SecretKind::SyncPassword).await.unwrap().as_slice(), b"new");
+    assert!(!former(&store, SecretKind::SyncPassword).exists());
+}
+
+#[tokio::test]
+async fn a_file_that_kept_its_former_name_is_read_and_cleared() {
+    let dir = tempfile::tempdir().unwrap();
+    let keystore = Arc::new(MemoryKeystore::default());
+    // Made before the files were there: as if they could not be renamed.
+    let store = left_by_0_7(dir.path(), &keystore).await;
+    let kind = SecretKind::OauthTokens;
+    assert_eq!(store.retrieve(kind).await.unwrap().as_slice(), kind.name().as_bytes());
+    assert!(store.read_if_present(kind).await.unwrap().is_some());
+    store.clear(kind).await.unwrap();
+    let store = fresh_store_on(dir.path(), &keystore);
+    assert_eq!(store.read_if_present(kind).await.unwrap(), None);
 }

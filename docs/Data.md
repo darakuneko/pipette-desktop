@@ -227,7 +227,7 @@ OAuth tokens and the sync password are stored encrypted (AES-256-GCM) in `local/
 
 Changes not yet sent to Cloud Sync are listed by sync unit name in `local/sync-pending.json`, together with the opaque ID of the Google account they were made under (the `sub` claim of Google's sign-in token — not your email address), so they are never sent to a different account. Only this list of unsent changes is kept per account: your local data itself is shared, so a manual sync or background sync sends it to whichever account is signed in. This file is not synced.
 
-While a sync password change is in progress, the old and new sync passwords are also kept on this machine (encrypted the same way, in `local/auth/tauri-sync-password-change-keys.bin`) together with a non-secret progress file (`local/auth/sync-password-change.json`: direction, step, and the identity of its Google Drive lock). Both are deleted when the change finishes, is reverted, or is abandoned. They are never synced.
+While a sync password change is in progress, the old and new sync passwords are also kept on this machine (encrypted the same way, in `local/auth/sync-password-change-keys.bin`) together with a non-secret progress file (`local/auth/sync-password-change.json`: direction, step, and the identity of its Google Drive lock). Both are deleted when the change finishes, is reverted, or is abandoned. They are never synced.
 
 ---
 
