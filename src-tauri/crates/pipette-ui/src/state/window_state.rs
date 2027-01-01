@@ -107,6 +107,10 @@ fn stored_rect(stored: Option<&Value>) -> Option<Rect> {
     Some(Rect { x: number("x")?, y: number("y")?, width: number("width")?, height: number("height")? })
 }
 
+fn grown_to(min: Size, state: Rect) -> Rect {
+    Rect { width: js_max(state.width, min.width), height: js_max(state.height, min.height), ..state }
+}
+
 /// The stored state grown to the minimum size, or
 /// [`DEFAULT_STATE`] when there is none, it is malformed, or its center is on
 /// none of `displays` (the displays' full bounds).
@@ -114,11 +118,7 @@ pub fn load_window_state(stored: Option<&Value>, displays: &[Rect]) -> Rect {
     let Some(state) = stored_rect(stored) else {
         return DEFAULT_STATE;
     };
-    let state = Rect {
-        width: js_max(state.width, MIN_SIZE.width),
-        height: js_max(state.height, MIN_SIZE.height),
-        ..state
-    };
+    let state = grown_to(MIN_SIZE, state);
     let (center_x, center_y) = (state.x + state.width / 2.0, state.y + state.height / 2.0);
     let visible = displays.iter().any(|display| {
         center_x >= display.x
@@ -161,6 +161,29 @@ pub fn place(saved: Rect, displays: &[Display], primary: Option<usize>) -> Place
         bounds: clamp_bounds_to_work_area(to_clamp, work_area),
         positioned,
         min_size: effective_min_size(work_area.size(), MIN_SIZE.width, MIN_SIZE.height),
+    }
+}
+
+/// The placement where the window system places the windows (Wayland). The
+/// stored position then says nothing: it is from another session, and may be
+/// on a display that is gone. The window gets the stored size, or as much of it
+/// as the display with the most room for it has, and a minimum size that fits
+/// into all displays, as it may open on any.
+pub fn place_by_system(stored: Option<&Value>, displays: &[Display]) -> Placement {
+    let min_size = displays
+        .iter()
+        .fold(MIN_SIZE, |min, display| effective_min_size(display.work_area.size(), min.width, min.height));
+    let saved = grown_to(min_size, stored_rect(stored).unwrap_or(DEFAULT_STATE));
+    let area = |size: &Size| size.width * size.height;
+    let size = displays
+        .iter()
+        .map(|display| effective_min_size(display.work_area.size(), saved.width, saved.height))
+        .max_by(|a, b| area(a).total_cmp(&area(b)))
+        .unwrap_or(saved.size());
+    Placement {
+        bounds: Rect { width: size.width, height: size.height, ..DEFAULT_STATE },
+        positioned: false,
+        min_size,
     }
 }
 

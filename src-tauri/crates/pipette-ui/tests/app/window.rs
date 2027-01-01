@@ -4,7 +4,8 @@
 
 use pipette_js_json::Value;
 use pipette_ui::state::window_state::{
-    MIN_SIZE, Rect, clamp_bounds_to_work_area, effective_min_size, load_window_state,
+    Display, MIN_SIZE, Rect, clamp_bounds_to_work_area, effective_min_size, load_window_state,
+    place_by_system, to_value,
 };
 
 #[path = "../../src/state/release_gate.rs"]
@@ -85,6 +86,50 @@ fn the_window_geometry_matches_the_recorded_table() {
         let got = load_window_state(stored.as_ref(), &displays);
         assert!(same_rect(got, rect(field(case, "result"))), "{case:?}");
     }
+}
+
+/// A display whose work area is all of it.
+fn display(x: f64, width: f64, height: f64) -> Display {
+    let bounds = Rect { x, y: 0., width, height };
+    Display { bounds, work_area: bounds }
+}
+
+/// The stored window of `width` and `height` at `x`, opened by a window system
+/// that places the windows itself: its size, and its minimum size.
+fn opened_by_system(x: f64, width: f64, height: f64, displays: &[Display]) -> ((f64, f64), (f64, f64)) {
+    let stored = to_value(Rect { x, y: 19., width, height });
+    let placement = place_by_system(Some(&stored), displays);
+    assert!(!placement.positioned);
+    let (size, min) = (placement.bounds.size(), placement.min_size);
+    ((size.width, size.height), (min.width, min.height))
+}
+
+#[test]
+fn a_window_the_system_places_keeps_its_size_wherever_it_was() {
+    let wide = [display(0., 2752., 1152.)];
+    // The second position is on a display that is gone.
+    for x in [22., 5000.] {
+        assert_eq!(opened_by_system(x, 1946., 1109., &wide), ((1946., 1109.), (1280., 1024.)));
+    }
+}
+
+#[test]
+fn a_window_the_system_places_fits_a_display_and_can_be_made_to_fit_all() {
+    let both = [display(0., 1440., 900.), display(1440., 2752., 1152.)];
+    assert_eq!(opened_by_system(22., 1946., 1109., &both), ((1946., 1109.), (1280., 900.)));
+    // A height between the two minimums is the user's.
+    assert_eq!(opened_by_system(22., 1500., 950., &both), ((1500., 950.), (1280., 900.)));
+    // The wide display has the larger area, the other one the room.
+    let wide = [display(0., 3840., 1080.), display(3840., 2560., 1440.)];
+    assert_eq!(opened_by_system(22., 1946., 1300., &wide), ((1946., 1300.), (1280., 1024.)));
+    assert_eq!(opened_by_system(22., 1946., 1109., &both[..1]), ((1440., 900.), (1280., 900.)));
+    assert_eq!(opened_by_system(22., 1946., 1109., &[]), ((1946., 1109.), (1280., 1024.)));
+}
+
+#[test]
+fn a_window_the_system_places_has_the_default_size_the_first_time() {
+    let placement = place_by_system(None, &[display(0., 2752., 1152.)]);
+    assert_eq!((placement.bounds.width, placement.bounds.height), (1440., 1024.));
 }
 
 #[test]

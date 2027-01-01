@@ -187,11 +187,15 @@ lzma-rs = "=0.3.0"
 # release that accepts the rustix pinned by crates/pipette-fs.
 tempfile = "=3.23.0"
 
-# The published crate with two changes. A function, `last_key_code`: GPUI's
+# The published crate with changes of our own. A function, `last_key_code`: GPUI's
 # key events carry characters only, and the kana typing test judges by key
 # position. And X11 asks for XKB detectable auto repeat, so that a held key
 # sends no releases: telling them from real ones by their timing lets some
 # through. The timing rule stays for servers that refuse it.
+# On Wayland a window can be hidden and shown again, and displays have the
+# compositor's logical size: the whole-number scale of an output makes one at
+# 125% look far smaller than it is. A window opens there at the size asked for
+# without the shadow around it.
 [patch.crates-io]
 gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
 
