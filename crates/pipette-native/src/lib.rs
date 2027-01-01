@@ -137,6 +137,16 @@ pub fn show_about_panel() -> Result<(), Error> {
     Err(Error::Unsupported)
 }
 
+/// Whether the system is set to less motion. Must run on the main thread.
+pub fn reduced_motion() -> Result<bool, Error> {
+    #[cfg(windows)]
+    return windows::reduced_motion();
+    #[cfg(target_os = "macos")]
+    return Ok(macos::reduced_motion());
+    #[cfg(not(any(windows, target_os = "macos")))]
+    Err(Error::Unsupported)
+}
+
 /// Sets the opacity of `window` to `opacity`, clamped to 0..=1 (anything
 /// but a number is 1). Must run on the window's thread.
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]

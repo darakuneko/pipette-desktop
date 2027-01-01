@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the app asks of the system beyond its windows and files: the tray
-//! icon, starting at sign-in and hiding the window. [`OsHooks::system`] asks the system; tests
-//! give their own.
+//! icon, starting at sign-in, hiding the window and the setting for less motion.
+//! [`OsHooks::system`] asks the system; tests give their own.
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -9,6 +9,7 @@ use std::rc::Rc;
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::backend::{Backend, Inbound};
+use super::motion::ReducedMotion;
 use super::tray::status::TrayStatus;
 use super::window_visibility::{self, Hider};
 
@@ -21,6 +22,7 @@ pub struct OsHooks {
     /// A window in full screen is taken out of it before it is hidden, and
     /// put back when shown: macOS leaves an empty space behind otherwise.
     pub leaves_full_screen_to_hide: bool,
+    pub reduced_motion: ReducedMotion,
 }
 
 /// The tray icon. What becomes of it arrives as [`TrayEvent`]s on the inbound
@@ -54,6 +56,7 @@ impl OsHooks {
             autostart: Box::new(move |enabled| super::autostart::apply(enabled, &user_data)),
             visibility: Rc::new(window_visibility::of),
             leaves_full_screen_to_hide: cfg!(target_os = "macos"),
+            reduced_motion: super::motion::system(backend.runtime()),
         }
     }
 }

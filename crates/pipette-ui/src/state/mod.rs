@@ -23,6 +23,7 @@ mod lifecycle;
 pub mod lighting_writer;
 pub mod mcp;
 pub mod missing_label;
+pub(crate) mod motion;
 pub mod os;
 pub mod packs;
 mod pending_writes;
@@ -95,6 +96,7 @@ pub struct AppState {
     autostart: Rc<dyn Fn(bool)>,
     visibility: window_visibility::Hider,
     leaves_full_screen_to_hide: bool,
+    reduced_motion: motion::ReducedMotion,
     _inbound: Task<()>,
 }
 
@@ -127,6 +129,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
     let tray = tray::TrayModel::new(os.tray, session.clone(), config.clone(), cx);
     let autostart: Rc<dyn Fn(bool)> = os.autostart.into();
     let (visibility, leaves_full_screen_to_hide) = (os.visibility, os.leaves_full_screen_to_hide);
+    let reduced_motion = os.reduced_motion;
     match backend.config.get("autoLaunch") {
         Ok(stored) => autostart(stored.is_some_and(|value| value.is_truthy())),
         // Not taken as off: that would remove the entry over a read error.
@@ -149,6 +152,7 @@ pub fn init(backend: Backend, mut inbound: UnboundedReceiver<Inbound>, os: os::O
         autostart,
         visibility,
         leaves_full_screen_to_hide,
+        reduced_motion,
         _inbound: inbound,
     });
     lifecycle::init(cx);

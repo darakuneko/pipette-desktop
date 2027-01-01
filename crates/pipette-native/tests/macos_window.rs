@@ -121,6 +121,7 @@ mod appkit {
         let content = window.contentView().expect("the window has a content view");
         let view = View(NonNull::from(&*content).as_ptr() as usize);
 
+        pipette_native::reduced_motion().expect("read the setting for less motion");
         set_opacity(&view, 0.6).expect("set the opacity");
         assert!(close(window.alphaValue(), 0.6), "alphaValue {}", window.alphaValue());
         set_opacity(&view, 7.0).expect("set the opacity");

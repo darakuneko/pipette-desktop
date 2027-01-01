@@ -30,7 +30,7 @@ use crate::app::APP_TITLE;
 use crate::components::{cached_view, modal_open};
 use crate::metrics::space;
 use crate::shell::WindowShell;
-use crate::state::{Quitting, TypingView, app_state, bounds_changed, is_quitting, typing_model};
+use crate::state::{Quitting, TypingView, app_state, bounds_changed, is_quitting, motion, typing_model};
 use crate::typing_test::TypingScreen;
 
 /// What the window shows.
@@ -83,6 +83,7 @@ impl RootView {
         let analyze = cx.new(|cx| AnalyzePane::new(window, cx));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        motion::ask(cx);
         let subscriptions = vec![
             cx.observe(&analyze, |_, _, cx| cx.notify()),
             cx.observe(&session, |_, _, cx| cx.notify()),
@@ -97,6 +98,7 @@ impl RootView {
             cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
             cx.observe_global::<Quitting>(|_, cx| cx.notify()),
             cx.observe_window_bounds(window, |_, window, cx| bounds_changed(window, cx)),
+            cx.observe_window_activation(window, |_, window, cx| motion::follow(window, cx)),
             // A focused field that goes away would leave the keys nowhere.
             cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)),
         ];
