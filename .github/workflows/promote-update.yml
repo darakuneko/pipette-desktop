@@ -2,7 +2,7 @@ name: Promote update
 
 # Makes a published release's latest.json the manifest of an update channel,
 # `<channel>.json` of the fixed pre-release `updater-manifest`, which the
-# app reads (src-tauri/crates/pipette-update): beta for the pre-releases (the
+# app reads (crates/pipette-update): beta for the pre-releases (the
 # releases go there too, so the betas get them), stable for the releases,
 # staging for trying an update before anyone gets it.
 #
@@ -19,7 +19,7 @@ name: Promote update
 # version and names every platform, each at its asset of this release and
 # with that asset's .sig, and the release has no other update signature;
 # every update file verifies with minisign and the Node check against the
-# public key of src-tauri/crates/pipette-ui/tauri.conf.json, bound to the version; a
+# public key of crates/pipette-ui/tauri.conf.json, bound to the version; a
 # pre-release goes to beta or staging only; the version is newer than the
 # channel's manifest now.
 #
@@ -125,7 +125,7 @@ jobs:
             *) echo "::error::$CHANNEL.json answered $status"; exit 1 ;;
           esac
 
-      # The key line comes from src-tauri/crates/pipette-ui/tauri.conf.json, the key the app has.
+      # The key line comes from crates/pipette-ui/tauri.conf.json, the key the app has.
       - name: Verify the signatures with minisign
         run: |
           sudo apt-get update

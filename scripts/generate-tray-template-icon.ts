@@ -3,7 +3,7 @@
 // and tints it to match the menu bar).
 // Usage: pnpm run generate:tray-template-icon
 //
-// The tray (src-tauri/crates/pipette-ui/src/state/tray/native.rs) draws any
+// The tray (crates/pipette-ui/src/state/tray/native.rs) draws any
 // icon 18pt high, so the canvas is 18pt at 2x: 36x36 pixels, with 1pt left
 // clear on each side.
 
@@ -19,7 +19,7 @@ const SUPERSAMPLE = 16
 
 const OUTPUT = join(
   dirname(fileURLToPath(import.meta.url)),
-  '../src-tauri/crates/pipette-ui/assets/tray-template.png',
+  '../crates/pipette-ui/assets/tray-template.png',
 )
 
 /**

@@ -35,11 +35,11 @@ export interface Finding {
 const ANALYTICS_DB = 'local/typing-analytics.db'
 const SQLITE_SIDE_FILES = [`${ANALYTICS_DB}-wal`, `${ANALYTICS_DB}-shm`]
 /** The quit sequence's marker (`PENDING_MARKER_FILE` of
- *  src-tauri/crates/pipette-services/src/shutdown.rs), written at quit and
+ *  crates/pipette-services/src/shutdown.rs), written at quit and
  *  removed when it ends. */
 const QUIT_MARKER = 'quit-pending.json'
 /** The empty file the app locks to have the userData directory to itself
- *  (`OWNER_LOCK_FILE` of src-tauri/crates/pipette-services/src/owner.rs). */
+ *  (`OWNER_LOCK_FILE` of crates/pipette-services/src/owner.rs). */
 const OWNER_LOCK = 'owner.lock'
 /** Chromium's lock file, which the app keeps open on Windows. */
 const WINDOWS_LOCKFILE = 'lockfile'

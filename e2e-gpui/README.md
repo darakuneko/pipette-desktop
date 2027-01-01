@@ -12,8 +12,8 @@ Needs Xvfb, `dbus-daemon`, ImageMagick's `import`, `xwininfo`, and Python 3 with
 Ubuntu).
 
 ```sh
-(cd src-tauri && cargo build -p pipette-mcp)
-(cd src-tauri && cargo build -p pipette-ui --features driver,dev-tools)
+cargo build -p pipette-mcp
+cargo build -p pipette-ui --features driver,dev-tools
 pnpm test:e2e-gpui
 ```
 

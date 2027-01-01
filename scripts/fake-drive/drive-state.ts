@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The files of the Node fake Drive (server.ts) and the failures injected
 // into its answers. It behaves as the in-memory Drive of
-// src-tauri/crates/pipette-drive (src/fake.rs) does; both pass the cases of
+// crates/pipette-drive (src/fake.rs) does; both pass the cases of
 // conformance-cases.json:
 //   - files are listed in the order they were created; `name contains`
 //     matches names that start with the text. Real Drive matches a prefix

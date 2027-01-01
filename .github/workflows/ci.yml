@@ -19,7 +19,7 @@ permissions:
 
 # Line tables are enough for the backtraces of a failed test, and the test
 # binaries and their caches get much smaller; Cargo colours its output in the
-# logs. Set the same in every workflow that builds src-tauri: rust-cache puts
+# logs. Set the same in every workflow that builds the app: rust-cache puts
 # the CARGO_* variables in its key, and the workflows share keys.
 env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -56,7 +56,6 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: src-tauri
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -135,7 +134,6 @@ jobs:
       # tests against the Node fake update server (pipette-update and
       # pipette-ui).
       - name: Test
-        working-directory: src-tauri
         env:
           PIPETTE_REQUIRE_FAKE_OAUTH: "1"
           PIPETTE_REQUIRE_XVFB: "1"
@@ -153,7 +151,6 @@ jobs:
       # url-override feature, so a build that turns the feature on runs
       # nothing here: require that it ran.
       - name: Test the Google endpoints without the development tools
-        working-directory: src-tauri
         run: |
           output=$(cargo test -p pipette-net --test endpoints -- --exact a_release_build_ignores_the_variables)
           echo "$output"
@@ -180,7 +177,7 @@ jobs:
       - name: Third-party licence list
         run: |
           pnpm run test:third-party-licenses
-          (cd src-tauri && cargo fetch --locked)
+          cargo fetch --locked
           pnpm run licenses:third-party
 
   # The end-to-end tests of the app (e2e-gpui), which drive the debug build
@@ -208,7 +205,6 @@ jobs:
         run: sudo apt-get install -y xvfb dbus python3-dbus python3-gi mesa-vulkan-drivers x11-utils imagemagick
 
       - name: Build the app and the MCP sidecar
-        working-directory: src-tauri
         run: |
           cargo build -p pipette-mcp
           cargo build -p pipette-ui --features driver,dev-tools
@@ -259,7 +255,6 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         with:
-          workspaces: src-tauri -> target
           key: gpui
           add-job-id-key: false
 
@@ -272,15 +267,12 @@ jobs:
           fallback: none
 
       - name: Clippy (debug, with the development tools)
-        working-directory: src-tauri
         run: cargo clippy --workspace --all-targets --features pipette-ui/dev-tools -- -D warnings
 
       - name: Clippy (release)
-        working-directory: src-tauri
         run: cargo clippy --workspace --all-targets --release -- -D warnings
 
       - name: Test
-        working-directory: src-tauri
         env:
           PIPETTE_REQUIRE_FAKE_UPDATE: "1"
         run: |
@@ -291,7 +283,6 @@ jobs:
           exit "$status"
 
       - name: Release build
-        working-directory: src-tauri
         env:
           # As the released programs are built (release.yml).
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
@@ -300,8 +291,8 @@ jobs:
       - name: Check what the programs need to start
         if: runner.os == 'Windows'
         run: >-
-          pnpm exec tsx scripts/pe-imports/cli.ts src-tauri/target/release/pipette.exe
-          src-tauri/target/release/pipette-mcp.exe
+          pnpm exec tsx scripts/pe-imports/cli.ts target/release/pipette.exe
+          target/release/pipette-mcp.exe
 
   # The status check the main branch requires. It runs whatever the jobs it
   # waits for ended with, and passes only when every one succeeded (a
@@ -355,7 +346,6 @@ jobs:
           sudo locale-gen en_US.UTF-8
 
       - name: Build the app and the MCP sidecar
-        working-directory: src-tauri
         run: |
           cargo build -p pipette-mcp
           cargo build -p pipette-ui --features driver,dev-tools
@@ -418,13 +408,10 @@ jobs:
       # This workflow runs on no tag; the guard keeps it so if that changes.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        with:
-          workspaces: src-tauri -> target
 
       - run: pnpm run generate:node-identity
 
       - name: Compare with Node
-        working-directory: src-tauri
         env:
           PIPETTE_REQUIRE_NODE_IDENTITY: "1"
         run: cargo test -p pipette-typing-analytics --test node_identity
@@ -455,8 +442,6 @@ jobs:
       # This workflow runs on no tag; the guard keeps it so if that changes.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        with:
-          workspaces: src-tauri -> target
 
       - name: Key store (Linux, without and with a Secret Service)
         if: runner.os == 'Linux'
@@ -466,7 +451,6 @@ jobs:
 
       - name: Key store (macOS, Windows)
         if: runner.os != 'Linux'
-        working-directory: src-tauri
         env:
           PIPETTE_KEYSTORE_IT: available
         run: cargo test -p pipette-secret-store --test os_keystore -- --test-threads=1

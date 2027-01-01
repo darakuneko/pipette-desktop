@@ -4,7 +4,7 @@
 // private key is in this public repository on purpose: it signs nothing but
 // test payloads, and only a build with the development tools accepts its
 // public key (PIPETTE_DEV_UPDATER_PUBKEY). It is not, and must never
-// become, the release key of src-tauri/crates/pipette-ui/tauri.conf.json.
+// become, the release key of crates/pipette-ui/tauri.conf.json.
 
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto'
 import { keyIdHex, signedBytes } from '../update-manifest/minisign'

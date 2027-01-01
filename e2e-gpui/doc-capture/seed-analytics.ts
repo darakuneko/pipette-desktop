@@ -254,7 +254,7 @@ function recentTailOffsetsMinutes(): number[] {
 }
 
 // Bucket centers mirror BUCKET_CENTERS_MS in
-// src-tauri/crates/pipette-typing-analytics/src/bigram_aggregate.rs —
+// crates/pipette-typing-analytics/src/bigram_aggregate.rs —
 // treating every sample as sitting at its bucket center is the same
 // estimate the histogram-only avgIki approximation already uses, so
 // `s` / `sq` (see `sumsFromHist`) read as a natural companion to Avg
@@ -282,7 +282,7 @@ function sumsFromHist(hist: readonly number[], centers: readonly number[]): { s:
 // --- Keypress-duration (v8 `dh`/`ds`/`dq`) and rollover (v8 `oc`/`on`) ---
 //
 // Mirrors DURATION_BUCKET_CENTERS_MS in
-// src-tauri/crates/pipette-analyze/src/duration.rs.
+// crates/pipette-analyze/src/duration.rs.
 const DURATION_BUCKET_CENTERS_MS = [25, 65, 95, 125, 160, 215, 325, 600] as const
 
 // Fixed-shape duration histogram template (8 buckets), peak at index 3
@@ -503,7 +503,7 @@ function sessionWpm(dayIndex: number, hourIndex: number): number {
 
 /** Classic WPM formula, inverted: keystrokes needed in one active minute
  * to read back as `wpm` (`wpm = (keystrokes / 5) * 60_000 / activeMs`,
- * src-tauri/crates/pipette-analyze/src/wpm.rs). */
+ * crates/pipette-analyze/src/wpm.rs). */
 function keystrokesPerMinuteForWpm(wpm: number): number {
   return Math.max(1, Math.round(wpm * 5))
 }

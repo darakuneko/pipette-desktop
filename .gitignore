@@ -15,9 +15,9 @@ CLAUDE.md
 .env.*
 
 # Rust
-src-tauri/target/
+target/
 # The MCP sidecar, built by scripts/build-sidecar.mjs.
-src-tauri/crates/pipette-ui/binaries/
+crates/pipette-ui/binaries/
 
 # What a failed end-to-end test of the GPUI app leaves.
 e2e-gpui/results/

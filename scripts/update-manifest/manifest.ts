@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The update manifests of the in-app update (src-tauri/crates/pipette-update):
+// The update manifests of the in-app update (crates/pipette-update):
 // building a release's `latest.json` from its signed update files, and the
 // checks a release must pass before its `latest.json` becomes a channel's
 // manifest (`<channel>.json` of the `updater-manifest` pre-release).
@@ -49,8 +49,8 @@ export function releaseDownloadUrl(tag: string, file: string): string {
   return `${DOWNLOAD_BASE}${tag}/${file}`
 }
 
-/** src-tauri/crates/pipette-ui/tauri.conf.json, where the updater's public key is. */
-export const TAURI_CONF = resolve(dirname(fileURLToPath(import.meta.url)), '../../src-tauri/crates/pipette-ui/tauri.conf.json')
+/** crates/pipette-ui/tauri.conf.json, where the updater's public key is. */
+export const TAURI_CONF = resolve(dirname(fileURLToPath(import.meta.url)), '../../crates/pipette-ui/tauri.conf.json')
 
 /** The updater's public key in `confPath`; throws while it is the
  *  placeholder. */

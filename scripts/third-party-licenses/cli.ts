@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Writes THIRD-PARTY-LICENSES.txt, the list the released packages carry. It
 // reads the crates' sources from Cargo's registry and reaches no network:
-// run `cargo fetch --locked` in src-tauri first.
+// run `cargo fetch --locked` first.
 //
 // Run: pnpm run licenses:third-party
 
@@ -13,8 +13,7 @@ import { REPO_ROOT } from '../script-vitest-config'
 import { type Crate, crateKey, type Files, generate, parseTree } from './generate'
 import { COMPONENTS, OUTPUT, RELEASE, TABLES } from './tables'
 
-const SRC_TAURI = join(REPO_ROOT, 'src-tauri')
-const VENDOR = join(SRC_TAURI, 'vendor') + sep
+const VENDOR = join(REPO_ROOT, 'vendor') + sep
 
 interface MetadataPackage {
   name: string
@@ -29,7 +28,7 @@ interface MetadataPackage {
 
 function cargo(args: string[]): string {
   return execFileSync('cargo', [...args, '--locked', '--offline'], {
-    cwd: SRC_TAURI,
+    cwd: REPO_ROOT,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
   })
