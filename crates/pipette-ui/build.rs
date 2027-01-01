@@ -9,8 +9,6 @@ include!("src/state/release_gate.rs");
 include!("src/windows_resource.rs");
 
 const PACKAGE_JSON: &str = "../../package.json";
-/// The bundle's publisher and copyright line.
-const TAURI_CONF: &str = "tauri.conf.json";
 const ICON: &str = "../../build/icon.ico";
 /// Shown as the time of the built-in English pack.
 const ENGLISH_JSON: &str = "locales/english.json";
@@ -50,20 +48,14 @@ fn main() {
 /// compiler.
 fn windows_resource(version: &str) {
     println!("cargo:rerun-if-changed=src/windows_resource.rs");
-    println!("cargo:rerun-if-changed={TAURI_CONF}");
     println!("cargo:rerun-if-changed={ICON}");
     let stop = |message: String| -> ! {
         eprintln!("{message}");
         std::process::exit(1);
     };
-    let config = std::fs::read_to_string(TAURI_CONF).unwrap_or_default();
-    let (Some(company), Some(copyright)) = (string_of(&config, "publisher"), string_of(&config, "copyright"))
-    else {
-        stop(format!("no publisher and copyright in {TAURI_CONF}"));
-    };
     let icon = std::path::absolute(ICON).unwrap_or_else(|err| stop(format!("{ICON}: {err}")));
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("pipette.rc");
-    let script = resource_script(version, &icon.to_string_lossy(), company, copyright);
+    let script = resource_script(version, &icon.to_string_lossy(), COMPANY, COPYRIGHT);
     std::fs::write(&out, script).unwrap_or_else(|err| stop(format!("{}: {err}", out.display())));
     let compiled = embed_resource::compile_for(&out, ["pipette"], embed_resource::NONE);
     let on_windows = std::env::var("HOST").is_ok_and(|host| host.contains("windows"));
@@ -71,13 +63,6 @@ fn windows_resource(version: &str) {
     if let Err(err) = result {
         stop(format!("the Windows resource did not compile: {err}"));
     }
-}
-
-/// The value of the first `"<key>": "<value>"` line of a JSON file written
-/// one member to a line.
-fn string_of<'a>(json: &'a str, key: &str) -> Option<&'a str> {
-    let start = format!("\"{key}\": \"");
-    json.lines().find_map(|line| line.trim_start().strip_prefix(&start)?.split('"').next())
 }
 
 /// The value of the top-level `"version"` line of package.json.

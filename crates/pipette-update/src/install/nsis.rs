@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Starting the NSIS installer that `tauri bundle` builds: passive (a
-//! progress window only), as an update (no new shortcuts), starting the
-//! program again with the same arguments when done.
+//! Starting the NSIS installer (pipette-ui/packaging/windows/installer.nsi):
+//! passive (a progress window only), as an update (no new shortcuts), starting
+//! the program again with the same arguments when done.
 
 use std::ffi::OsString;
 use std::io::{self, Write as _};

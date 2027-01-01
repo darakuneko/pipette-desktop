@@ -57,9 +57,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # A release must carry the updater's real public key: with the
-      # placeholder of crates/pipette-ui/tauri.conf.json the app
-      # accepts no update.
+      # A release must carry the updater's public key
+      # (crates/pipette-update/release-key.pub): without one the app accepts
+      # no update.
       - name: Require the updater's public key
         if: startsWith(github.ref, 'refs/tags/')
         run: npx tsx scripts/update-manifest/cli.ts pubkey
@@ -148,8 +148,8 @@ jobs:
           # cargo-nextest runs no doc tests.
           cargo test --workspace --features pipette-ui/dev-tools --doc
 
-  # The app, built by cargo and packed by `tauri bundle` (Windows, macOS) and
-  # scripts/package-appimage.sh (Linux).
+  # The app, built by cargo and packed by scripts/package-windows/,
+  # scripts/package-macos.sh and scripts/package-appimage.sh (Linux).
   build:
     # Signing and notarizing start only after every check passed.
     needs: [test, rust-lint, rust-test]
@@ -225,7 +225,7 @@ jobs:
       - uses: ./.github/actions/metal-toolchain
         if: runner.os == 'macOS'
 
-      # For `tauri bundle` and `tauri signer`.
+      # For the scripts.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Set the version
@@ -241,10 +241,9 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then export CARGO_BUILD_JOBS=2; fi
           cargo build --release -p pipette-ui
 
-      # Where the bundle's externalBin looks for it; the Linux package takes
-      # it from the target directory.
+      # The program the app puts beside itself for MCP clients.
       - name: Build the MCP sidecar
-        run: node scripts/build-sidecar.mjs
+        run: cargo build --release -p pipette-mcp
 
       - name: Check what the programs need to start
         if: runner.os == 'Windows'
@@ -276,16 +275,6 @@ jobs:
           done
           exit "$missing"
 
-      # `tauri bundle` runs in the directory of its configuration
-      # (crates/pipette-ui), which the paths given to --config are
-      # relative to. The update files are made with the key
-      # (tauri.updater.conf.json there turns them on); each is signed with
-      # --app-version, binding the version, which the app requires
-      # (requireSignedVersion).
-      - name: Turn on the update files
-        if: env.UPDATER_SIGN == 'true'
-        run: echo "UPDATER_CONFIG=--config tauri.updater.conf.json" >> "$GITHUB_ENV"
-
       - name: Require the signing secrets
         if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/')
         env:
@@ -305,45 +294,10 @@ jobs:
           done
           exit "$missing"
 
-      # The certificate Tauri imports must hold the identity it is told to
-      # sign with, a Developer ID Application one (the only kind Gatekeeper
-      # accepts outside the App Store). Checked in a keychain of its own,
-      # deleted afterwards; nothing of the certificate is printed.
-      - name: Check the signing certificate
-        if: runner.os == 'macOS' && env.MAC_SIGN == 'true'
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-        run: |
-          keychain="$RUNNER_TEMP/check-signing.keychain-db"
-          p12="$RUNNER_TEMP/check-signing.p12"
-          trap 'rm -f "$p12"; security delete-keychain "$keychain" 2>/dev/null || true' EXIT
-          if ! printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$p12"; then
-            echo "::error::CSC_LINK is not a base64-encoded .p12 certificate"
-            exit 1
-          fi
-          security create-keychain -p "" "$keychain"
-          if ! security import "$p12" -k "$keychain" -f pkcs12 -P "$APPLE_CERTIFICATE_PASSWORD" >/dev/null; then
-            echo "::error::CSC_LINK cannot be imported with CSC_KEY_PASSWORD"
-            exit 1
-          fi
-          if [[ "$APPLE_SIGNING_IDENTITY" != "Developer ID Application: "* ]]; then
-            echo "::error::APPLE_SIGNING_IDENTITY is not a Developer ID Application identity"
-            exit 1
-          fi
-          if ! security find-identity -v -p codesigning "$keychain" | grep -qF "\"$APPLE_SIGNING_IDENTITY\""; then
-            echo "::error::The certificate of CSC_LINK has no valid identity named APPLE_SIGNING_IDENTITY"
-            exit 1
-          fi
-
-      # Tauri's names for the secrets: the certificate (base64 of the .p12)
-      # and its password, and the Apple ID, app-specific password and team
-      # the app is notarized with. Tauri signs, notarizes and staples the app
-      # before it builds the dmg.
-      - name: Package (macOS, signed)
-        if: runner.os == 'macOS' && env.MAC_SIGN == 'true'
-        working-directory: crates/pipette-ui
+      # The script signs the app, has Apple notarize it and staples it. A tag
+      # has the secrets (the step above).
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
         env:
           APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -351,34 +305,19 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        # UPDATER_CONFIG is two words (--config and the path) or nothing.
         run: |
-          # shellcheck disable=SC2086
-          pnpm exec tauri bundle --ci --bundles app,dmg $UPDATER_CONFIG
+          if [ "$MAC_SIGN" != true ]; then
+            echo "::warning::No signing secrets: the macOS app is not signed or notarized"
+            unset APPLE_SIGNING_IDENTITY
+          fi
+          bash scripts/package-macos.sh
 
-      - name: Package (macOS, unsigned)
-        if: runner.os == 'macOS' && env.MAC_SIGN != 'true'
-        working-directory: crates/pipette-ui
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          echo "::warning::No signing secrets: the macOS app is not signed or notarized"
-          # shellcheck disable=SC2086
-          pnpm exec tauri bundle --ci --no-sign --bundles app,dmg $UPDATER_CONFIG
-
-      # Windows is not code-signed.
+      # Windows is not code-signed. The installer is compiled by the makensis
+      # the runner's image has (scripts/package-windows/installer.ts says
+      # which versions do).
       - name: Package (Windows)
         if: runner.os == 'Windows'
-        working-directory: crates/pipette-ui
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          # shellcheck disable=SC2086
-          pnpm exec tauri bundle --ci --bundles nsis $UPDATER_CONFIG
+        run: pnpm exec tsx scripts/package-windows/cli.ts
 
       # The AppImage, with patchelf of setup-rust's packages.
       - name: Package (Linux)
@@ -388,47 +327,28 @@ jobs:
       # The release file names, which the README links to and the AppImage
       # update information names. The update files take the name of what
       # they update, their signatures that name plus .sig: the Windows update
-      # is the installer itself. The AppImage is signed here (bound to the
-      # version as `tauri bundle` binds the others).
-      - name: Collect the files
+      # is the installer itself. Each signature binds the version, which the
+      # app requires, and is checked with the key the app has.
+      - name: Collect and sign the files
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          UPDATE_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATE_SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          bundle=target/release/bundle
-          one() {
-            local matches=("$@")
-            if [ "${#matches[@]}" -ne 1 ] || [ ! -f "${matches[0]}" ]; then
-              echo "::error::Expected one file, found: ${matches[*]}"
-              exit 1
-            fi
-            echo "${matches[0]}"
-          }
-          mkdir -p dist
           version=$(node -p "require('./package.json').version")
           case "${{ matrix.platform }}" in
             linux)
-              if [ "$UPDATER_SIGN" = true ]; then
-                pnpm exec tauri signer sign --app-version "$version" dist/Pipette-linux-x86_64.AppImage
-              fi
+              update=dist/Pipette-linux-x86_64.AppImage
               ;;
             win)
-              src=$(one "$bundle"/nsis/*-setup.exe)
-              cp "$src" dist/Pipette-win-x64.exe
-              if [ "$UPDATER_SIGN" = true ]; then
-                cp "$(one "$src.sig")" dist/Pipette-win-x64.exe.sig
-              fi
+              update=dist/Pipette-win-x64.exe
               ;;
             mac)
-              src=$(one "$bundle"/dmg/*.dmg)
-              cp "$src" dist/Pipette-mac-arm64.dmg
-              if [ "$UPDATER_SIGN" = true ]; then
-                src=$(one "$bundle"/macos/*.app.tar.gz)
-                cp "$src" dist/Pipette-mac-arm64.app.tar.gz
-                cp "$(one "$src.sig")" dist/Pipette-mac-arm64.app.tar.gz.sig
-              fi
+              update=dist/Pipette-mac-arm64.app.tar.gz
               ;;
           esac
+          if [ "$UPDATER_SIGN" = true ]; then
+            pnpm exec tsx scripts/update-manifest/cli.ts sign --version "$version" "$update"
+          fi
           ls -l dist
 
       # The app in the dmg is the one users get: signed with the hardened
@@ -475,13 +395,38 @@ jobs:
             dist/*.sig
           if-no-files-found: error
 
+  # Installs, updates and uninstalls with the built installer and with the
+  # published 0.7.0's, on a runner of its own: what each leaves behind must
+  # agree (scripts/test-windows-installer.ps1). A failure keeps a tag from
+  # being released.
+  test-installer:
+    needs: [build]
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: artifact-win
+          path: dist
+
+      - name: Test the installer
+        shell: pwsh
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          $version = $env:VERSION_INPUT
+          if (-not $version) { $version = (Get-Content -Raw package.json | ConvertFrom-Json).version }
+          ./scripts/test-windows-installer.ps1 -Installer dist/Pipette-win-x64.exe -Version $version
+
   release:
     # A pushed tag only: a run by hand publishes nothing.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    needs: [build]
+    needs: [build, test-installer]
     runs-on: ubuntu-latest
     steps:
-      # The public key (crates/pipette-ui/tauri.conf.json) and the
+      # The public key (crates/pipette-update/release-key.pub) and the
       # manifest scripts.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -495,7 +440,7 @@ jobs:
           merge-multiple: true
 
       # Every update file must verify, with minisign itself, against the
-      # public key the app has; the key line is read from tauri.conf.json.
+      # public key the app has; the key line is read from release-key.pub.
       - name: Verify the update signatures
         working-directory: release-files
         run: |

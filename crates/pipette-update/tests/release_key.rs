@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The key built into the program is the one the releases are signed with,
-//! as the configuration of `tauri bundle` names it, and that configuration
-//! still asks for the signed version.
+//! The key built into the program can check a signature: a minisign public
+//! key in base64.
 
 #![allow(clippy::unwrap_used)]
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use minisign_verify::PublicKey;
 use pipette_update::RELEASE_PUBKEY;
 
 #[test]
-fn the_key_is_the_bundle_configuration_s() {
-    let config: serde_json::Value =
-        serde_json::from_str(include_str!("../../pipette-ui/tauri.conf.json")).unwrap();
-    let updater = &config["plugins"]["updater"];
-    assert_eq!(updater["pubkey"], RELEASE_PUBKEY);
-    assert_eq!(updater["requireSignedVersion"], true);
+fn the_built_in_key_is_a_minisign_public_key() {
+    let file = String::from_utf8(STANDARD.decode(RELEASE_PUBKEY).unwrap()).unwrap();
+    PublicKey::decode(&file).unwrap();
 }

@@ -40,15 +40,15 @@ function signedFiles(version: string, sign = (data: Buffer, file: string) => tes
 }
 
 describe('the release key', () => {
-  it('is read from tauri.conf.json, and the placeholder is refused', () => {
+  it('is read from release-key.pub, and a file without one is refused', () => {
     expect(readPubkey()).toMatch(/^[A-Za-z0-9+/]+=*$/)
     const dir = mkdtempSync(join(tmpdir(), 'pipette-pubkey-'))
     try {
-      const conf = join(dir, 'tauri.conf.json')
-      writeFileSync(conf, JSON.stringify({ plugins: { updater: { pubkey: 'UPDATER-PUBLIC-KEY-PLACEHOLDER' } } }))
-      expect(() => readPubkey(conf)).toThrow('no updater public key')
-      writeFileSync(conf, JSON.stringify({ plugins: {} }))
-      expect(() => readPubkey(conf)).toThrow('no updater public key')
+      const keyFile = join(dir, 'release-key.pub')
+      writeFileSync(keyFile, 'not a key\n')
+      expect(() => readPubkey(keyFile)).toThrow('no updater public key')
+      writeFileSync(keyFile, '\n')
+      expect(() => readPubkey(keyFile)).toThrow('no updater public key')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

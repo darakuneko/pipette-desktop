@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The resource script of the Windows program: its icon, which GPUI loads as
 // resource 1 for the window and which shortcuts show, and its version
-// information. Shared by build.rs, which compiles it, and its test. GPUI's
-// build embeds the application manifest, so none is here.
+// information. Shared by build.rs, which compiles it, and the crate's
+// tests. GPUI's build embeds the application manifest, so none is here.
 
-/// The script for `version` (package.json's), the icon at `icon` and the
-/// copyright line `copyright`, with the company and product names of the
-/// bundle (tauri.conf.json).
+/// The publisher and the copyright line of the program. The Windows installer
+/// names the same ones (packaging/windows/installer.nsi, which
+/// tests/packaging.rs compares).
+pub const COMPANY: &str = "darakuneko";
+pub const COPYRIGHT: &str = "Copyright © darakuneko";
+
+/// The script for `version` (package.json's), the icon at `icon`, the
+/// publisher `company` and the copyright line `copyright`.
 pub fn resource_script(version: &str, icon: &str, company: &str, copyright: &str) -> String {
     // The numeric version has no pre-release part.
     let release = version.split(['-', '+']).next().unwrap_or(version);

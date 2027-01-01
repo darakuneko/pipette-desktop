@@ -13,6 +13,7 @@ export default defineConfig({
       'e2e-gpui/doc-capture/__tests__/**/*.test.ts',
       'scripts/takeover-rehearsal/__tests__/**/*.test.ts',
       'scripts/pe-imports/**/*.test.ts',
+      'scripts/package-windows/**/*.test.ts',
     ],
     // The rehearsal's tests start processes, which can be slow on a loaded
     // machine.

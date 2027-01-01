@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Sets `PIPETTE_APP_VERSION` to the app's version (package.json's, which
-//! tauri.conf.json takes too), so the sidecar reports the version of the
-//! app it ships with rather than the workspace's.
+//! the app and its packages take too), so the sidecar reports the version of
+//! the app it ships with rather than the workspace's.
 
 fn main() {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../package.json");

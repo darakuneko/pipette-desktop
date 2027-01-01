@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The minisign signature of an update, as `tauri signer sign` writes it: the
+//! The minisign signature of an update, as scripts/update-manifest/sign.ts writes it: the
 //! public key and the signature are the text of a minisign file, encoded in
 //! base64 once more. The signature's trusted comment, which the signature
 //! covers, names the version the file was signed for.

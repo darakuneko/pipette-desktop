@@ -13,7 +13,7 @@ pipette-fs = { path = "../pipette-fs" }
 pipette-net = { path = "../pipette-net" }
 base64 = { version = "=0.22.1", default-features = false, features = ["alloc"] }
 log = "=0.4.34"
-# The signatures `tauri signer sign` writes.
+# The signatures of the update files (scripts/update-manifest/sign.ts).
 minisign-verify = "=0.3.0"
 semver = "=1.0.28"
 serde = { workspace = true }

@@ -6,11 +6,11 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { readPubkey } from './manifest'
 import { decodePublicKey, signedVersion, verifySignature } from './minisign'
 import { TEST_ONLY_PUBKEY, testOnlySign } from '../fake-update/test-only-signer'
 
 const FIXTURES = join(__dirname, 'fixtures')
-const TAURI_CONF = join(__dirname, '../../crates/pipette-ui/tauri.conf.json')
 const cliPayload = readFileSync(join(FIXTURES, 'cli-payload.bin'))
 const cliSignature = readFileSync(join(FIXTURES, 'cli-payload.bin.sig'), 'utf8')
 const cliPubkey = readFileSync(join(FIXTURES, 'cli-test-key.pub'), 'utf8')
@@ -36,9 +36,8 @@ describe('minisign', () => {
     expect(() => verifySignature(data, testOnlySign(data), TEST_ONLY_PUBKEY, '0.5.0-beta.3')).toThrow('binds no version')
   })
 
-  it('reads the release key of tauri.conf.json, which is not the test key', () => {
-    const conf = JSON.parse(readFileSync(TAURI_CONF, 'utf8')) as { plugins: { updater: { pubkey: string } } }
-    const release = decodePublicKey(conf.plugins.updater.pubkey)
+  it('reads the release key of release-key.pub, which is not the test key', () => {
+    const release = decodePublicKey(readPubkey())
     expect(release.keyId).toBe('EF45D93F7FED6391')
     expect(release.keyId).not.toBe(decodePublicKey(TEST_ONLY_PUBKEY).keyId)
   })

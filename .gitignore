@@ -16,8 +16,6 @@ CLAUDE.md
 
 # Rust
 target/
-# The MCP sidecar, built by scripts/build-sidecar.mjs.
-crates/pipette-ui/binaries/
 
 # What a failed end-to-end test of the GPUI app leaves.
 e2e-gpui/results/

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// minisign as `tauri signer` writes it and the app's updater reads it: the
-// public key and each signature are the text of a minisign file, base64-encoded once more (the `pubkey` of
-// crates/pipette-ui/tauri.conf.json, the `.sig` files `tauri signer sign` writes and
+// minisign as sign.ts writes it and the app's updater reads it: the
+// public key and each signature are the text of a minisign file, base64-encoded once more (the key of
+// crates/pipette-update/release-key.pub, the `.sig` files of a release and
 // the `signature` of the update manifest). The app verifies with the
 // minisign-verify crate; this is the same check in Node, for the release
 // scripts and the fake update server of the tests.
@@ -10,9 +10,8 @@
 // algorithm (`ED`: Ed25519 over the BLAKE2b-512 hash of the file; `Ed`: over
 // the file itself), the 8-byte key id and the 64-byte signature, then
 // `trusted comment: <text>`, then base64 of the global signature: Ed25519
-// over the signature and the trusted comment's text. The trusted comment
-// `tauri signer` writes is `timestamp:<s>\tfile:<name>\tversion:<v>`, the version being
-// the one `--app-version` binds.
+// over the signature and the trusted comment's text. The trusted comment is
+// `timestamp:<s>\tfile:<name>\tversion:<v>`, which binds the version.
 
 import { createHash, createPublicKey, verify as verifyEd25519, type KeyObject } from 'node:crypto'
 

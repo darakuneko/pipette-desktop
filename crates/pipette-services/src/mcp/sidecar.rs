@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Where the MCP sidecar (`pipette-mcp`, the bundle's externalBin) is, for
-//! the client configuration Settings shows. It sits next to the app's
-//! executable. An AppImage mounts that directory at a new path each run,
+//! Where the MCP sidecar (`pipette-mcp`, which every package puts beside the
+//! app) is, for the client configuration Settings shows. It sits next to the
+//! app's executable. An AppImage mounts that directory at a new path each run,
 //! so there the sidecar is first copied to `~/.local/bin/pipette-mcp`
 //! ([`install_from_app_image`]) and the configuration names the copy.
 
