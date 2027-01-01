@@ -5,6 +5,10 @@ name: CI
 # succeeded: it is the status check the main branch requires. node-identity
 # and keystore report on their own and are not part of it.
 #
+# The jobs run on Avrea's machines (https://docs.avrea.com/runners), which have
+# the software of GitHub's own, but for windows-desktop. Nothing here is given a
+# secret. What is released is built on GitHub's machines, by release.yml.
+#
 # A run by hand checks any branch: GitHub knows this workflow from the
 # default branch, and dispatches the file as it is on the branch chosen.
 on:
@@ -35,7 +39,7 @@ jobs:
   # The scripts: lint, types and unit tests, and the operation guide's
   # generated HTML.
   pnpm:
-    runs-on: ubuntu-latest
+    runs-on: avrea-ubuntu-24.04-2-vcpu
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -52,7 +56,7 @@ jobs:
 
   # Kept off the jobs below so the release build does not lengthen them.
   rust-lint:
-    runs-on: ubuntu-latest
+    runs-on: avrea-ubuntu-24.04-4-vcpu
     defaults:
       run:
         shell: bash
@@ -97,7 +101,7 @@ jobs:
   # The workspace's tests, and the checks of the scripts the tests and the
   # release rest on.
   rust-test:
-    runs-on: ubuntu-latest
+    runs-on: avrea-ubuntu-24.04-4-vcpu
     defaults:
       run:
         shell: bash
@@ -184,7 +188,7 @@ jobs:
   # with the development tools and the UI driver. They start Xvfb servers and
   # session buses of their own.
   e2e-gpui:
-    runs-on: ubuntu-latest
+    runs-on: avrea-ubuntu-24.04-4-vcpu
     timeout-minutes: 60
     defaults:
       run:
@@ -226,12 +230,14 @@ jobs:
   # the debug and release builds, the tests, and the release build of what
   # ships.
   gpui:
-    name: gpui (${{ matrix.os }})
+    name: gpui (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - { name: windows, runner: avrea-windows-2025-8-vcpu }
+          - { name: macos, runner: avrea-macos-26-8-vcpu }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     defaults:
       run:
@@ -277,7 +283,10 @@ jobs:
           PIPETTE_REQUIRE_FAKE_UPDATE: "1"
         run: |
           status=0
-          cargo nextest run --workspace --features pipette-ui/dev-tools --no-fail-fast || status=$?
+          # Avrea's Windows has no desktop: windows-desktop tests this one.
+          exclude=()
+          if [ "$RUNNER_OS" = Windows ]; then exclude=(--exclude pipette-native); fi
+          cargo nextest run --workspace ${exclude[@]+"${exclude[@]}"} --features pipette-ui/dev-tools --no-fail-fast || status=$?
           # cargo-nextest runs no doc tests; they run even after a failure.
           cargo test --workspace --features pipette-ui/dev-tools --doc --no-fail-fast || status=$?
           exit "$status"
@@ -294,13 +303,37 @@ jobs:
           pnpm exec tsx scripts/pe-imports/cli.ts target/release/pipette.exe
           target/release/pipette-mcp.exe
 
+  # The system calls of Windows that need a desktop to work: a service, as the
+  # jobs of Avrea's Windows machines are, gets no keyboard layouts and no
+  # transparent windows. GitHub's machines run their jobs on a desktop.
+  windows-desktop:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep the line ends
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/install-rust-toolchain
+
+      # This workflow runs on no tag; the guard keeps it so if that changes.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+      - name: Test
+        run: cargo test -p pipette-native
+
   # The status check the main branch requires. It runs whatever the jobs it
   # waits for ended with, and passes only when every one succeeded (a
   # failed, cancelled or skipped job fails it).
   check:
     if: always()
-    needs: [pnpm, rust-lint, rust-test, gpui, e2e-gpui]
-    runs-on: ubuntu-latest
+    needs: [pnpm, rust-lint, rust-test, gpui, windows-desktop, e2e-gpui]
+    runs-on: avrea-ubuntu-24.04-1-vcpu
     steps:
       - name: Every check passed
         env:
@@ -318,7 +351,7 @@ jobs:
   # screenshots rather than the app, so a failing capture does not hold a
   # change back.
   doc-capture:
-    runs-on: ubuntu-latest
+    runs-on: avrea-ubuntu-24.04-4-vcpu
     timeout-minutes: 60
     defaults:
       run:
@@ -389,8 +422,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - { name: linux, runner: avrea-ubuntu-24.04-2-vcpu }
+          - { name: windows, runner: avrea-windows-2025-2-vcpu }
+          - { name: macos, runner: avrea-macos-26-8-vcpu }
+    name: node-identity (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: bash
@@ -425,8 +462,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - { name: linux, runner: avrea-ubuntu-24.04-2-vcpu }
+          - { name: windows, runner: avrea-windows-2025-2-vcpu }
+          - { name: macos, runner: avrea-macos-26-8-vcpu }
+    name: keystore (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: bash
@@ -448,6 +489,17 @@ jobs:
         run: |
           scripts/keystore-it-linux.sh unavailable
           scripts/keystore-it-linux.sh available
+
+      # The login keychain is locked on a machine nobody has signed in to.
+      - name: Give the job a keychain of its own (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          keychain="$RUNNER_TEMP/ci.keychain-db"
+          security create-keychain -p ci "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p ci "$keychain"
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
 
       - name: Key store (macOS, Windows)
         if: runner.os != 'Linux'
