@@ -10,7 +10,7 @@
 #
 # Usage: bash scripts/package-appimage.sh [<release directory>]
 #   <release directory>  where `cargo build --release` put the programs;
-#                        by default src-tauri/target/release.
+#                        by default target/release.
 # Requires: curl, sha256sum, node, patchelf, ldd, readelf. x86_64 only.
 set -euo pipefail
 
@@ -25,7 +25,7 @@ SYSTEM=(libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0 librt.so.1 libgcc_s.so.1 
   libdbus-1.so.3 libudev.so.1 libxcb.so.1 libfontconfig.so.1 libfreetype.so.6)
 
 [[ "$(uname -m)" == "x86_64" ]] || die "only x86_64 hosts are supported"
-RELEASE="${1-$ROOT/src-tauri/target/release}"
+RELEASE="${1-$ROOT/target/release}"
 for program in pipette pipette-mcp; do
   [[ -f "$RELEASE/$program" ]] || die "$RELEASE/$program not found; build it first"
 done
@@ -61,7 +61,7 @@ install -Dm644 "$ROOT/scripts/59-vial.rules" "$APPDIR/usr/lib/Pipette/udev/59-vi
 install -Dm644 "$ROOT/LICENSE" "$APPDIR/usr/share/doc/pipette/LICENSE"
 install -Dm644 "$NOTICES" "$APPDIR/usr/share/doc/pipette/THIRD-PARTY-LICENSES.txt"
 
-install -m644 "$ROOT/src-tauri/crates/pipette-ui/packaging/linux/pipette-desktop.desktop" \
+install -m644 "$ROOT/crates/pipette-ui/packaging/linux/pipette-desktop.desktop" \
   "$APPDIR/pipette-desktop.desktop"
 mkdir -p "$APPDIR/usr/share/applications"
 ln -s ../../../pipette-desktop.desktop "$APPDIR/usr/share/applications/pipette-desktop.desktop"

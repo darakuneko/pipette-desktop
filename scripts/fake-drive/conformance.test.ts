@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The Node fake Drive against the conformance cases it shares with the
-// in-memory Drive of src-tauri/crates/pipette-drive (conformance-cases.json),
-// each operation sent as src-tauri/crates/pipette-drive sends it; then the
+// in-memory Drive of crates/pipette-drive (conformance-cases.json),
+// each operation sent as crates/pipette-drive sends it; then the
 // OAuth endpoints and the checks the Drive routes make.
 //
 // Run: pnpm run test:fake-drive

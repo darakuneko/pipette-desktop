@@ -9,7 +9,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 /** The directory name of the 0.4 build's userData, the one a
  *  distributed release takes over (`V04_USER_DATA_NAME` of
- *  src-tauri/crates/pipette-fs/src/user_data.rs). */
+ *  crates/pipette-fs/src/user_data.rs). */
 export const USER_DATA_NAME = 'pipette-desktop'
 
 /** The paths of a rehearsal rooted at `root` (the directory the copy was

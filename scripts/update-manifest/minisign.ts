@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // minisign as the Tauri updater uses it: the public key and each signature
 // are the text of a minisign file, base64-encoded once more (the `pubkey` of
-// src-tauri/crates/pipette-ui/tauri.conf.json, the `.sig` files `tauri signer sign` writes and
+// crates/pipette-ui/tauri.conf.json, the `.sig` files `tauri signer sign` writes and
 // the `signature` of the update manifest). The app verifies with the
 // minisign-verify crate; this is the same check in Node, for the release
 // scripts and the fake update server of the tests.

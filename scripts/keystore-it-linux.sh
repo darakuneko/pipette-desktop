@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Runs the OS key store test of pipette-secret-store
-# (src-tauri/crates/pipette-secret-store/tests/os_keystore.rs) on Linux in a
+# (crates/pipette-secret-store/tests/os_keystore.rs) on Linux in a
 # session of its own, never against the desktop session's key store:
 #   - a dbus-run-session bus with no service files, so nothing is started
 #     on demand (in particular not the user's gnome-keyring);
@@ -33,7 +33,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 # field of cargo's JSON messages on stdout: it is absolute and holds whatever
 # CARGO_TARGET_DIR or CARGO_TERM_COLOR say, unlike the human-readable
 # "Executable" line on stderr. Build progress and errors still go to stderr.
-messages="$(cd "$root/src-tauri" && cargo test -p pipette-secret-store --test os_keystore --no-run --message-format=json)"
+messages="$(cd "$root" && cargo test -p pipette-secret-store --test os_keystore --no-run --message-format=json)"
 binary="$(sed -n 's/.*"executable":"\([^"]*\)".*/\1/p' <<< "$messages" | tail -n 1)"
 if [ -z "$binary" ] || [ ! -x "$binary" ]; then
   echo "could not find the os_keystore test binary" >&2

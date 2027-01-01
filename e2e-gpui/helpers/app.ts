@@ -15,7 +15,7 @@ const ROOT = join(import.meta.dirname, '..', '..')
 
 /** The program: `PIPETTE_GPUI_BIN`, else the workspace's debug build. */
 export function programPath(): string {
-  const path = process.env.PIPETTE_GPUI_BIN ?? join(ROOT, 'src-tauri', 'target', 'debug', 'pipette')
+  const path = process.env.PIPETTE_GPUI_BIN ?? join(ROOT, 'target', 'debug', 'pipette')
   if (!existsSync(path)) throw new Error(`no program at ${path}: build pipette-ui with --features driver,dev-tools`)
   return path
 }

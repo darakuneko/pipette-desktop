@@ -1,6 +1,6 @@
 // Fetches the monkeytype language list from GitHub and pins the monkeytype
 // provider of
-// src-tauri/crates/pipette-typing-datasets/data/provider-defaults.json to a
+// crates/pipette-typing-datasets/data/provider-defaults.json to a
 // commit: its `version`, `downloadUrlBase` and `languages`.
 // Usage: pnpm run generate:language-manifest <commit-hash>
 
@@ -37,7 +37,7 @@ const CONCURRENCY = 8
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const OUTPUT = join(
   scriptDir,
-  '../src-tauri/crates/pipette-typing-datasets/data/provider-defaults.json',
+  '../crates/pipette-typing-datasets/data/provider-defaults.json',
 )
 
 async function fetchLanguageNames(): Promise<string[]> {

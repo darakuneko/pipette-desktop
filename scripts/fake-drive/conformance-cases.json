@@ -1,5 +1,5 @@
 {
-  "about": "The cases both fake Drives pass: the in-memory one of src-tauri/crates/pipette-drive (tests/conformance.rs) and the Node server of server.ts (conformance.test.ts). Each case starts on an empty Drive. An id argument names a file saved by an earlier step ('missing' is an id no file has); a step without an expected status must succeed.",
+  "about": "The cases both fake Drives pass: the in-memory one of crates/pipette-drive (tests/conformance.rs) and the Node server of server.ts (conformance.test.ts). Each case starts on an empty Drive. An id argument names a file saved by an earlier step ('missing' is an id no file has); a step without an expected status must succeed.",
   "cases": [
     {
       "name": "list pages and nameContains",

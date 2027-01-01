@@ -277,7 +277,7 @@ See [Data Guide](https://darakuneko.github.io/pipette-desktop/guide.html#data) f
 ### Prerequisites
 
 - Node.js 24 and pnpm (the version in `package.json`'s `packageManager`)
-- Rust (the toolchain in `src-tauri/rust-toolchain.toml`, installed by rustup)
+- Rust (the toolchain in `rust-toolchain.toml`, installed by rustup)
 - On Linux, the libraries the app and hidapi build against, e.g. on Ubuntu:
 
   ```bash
@@ -286,10 +286,9 @@ See [Data Guide](https://darakuneko.github.io/pipette-desktop/guide.html#data) f
 
 ### Commands
 
-The app is a Cargo workspace in `src-tauri/`:
+The app is a Cargo workspace:
 
 ```bash
-cd src-tauri
 cargo build -p pipette-mcp                              # the MCP server the app starts beside it
 cargo run -p pipette-ui --features dev-tools            # Run the app with the development tools
 cargo build --release -p pipette-ui -p pipette-mcp      # Release programs
@@ -298,14 +297,14 @@ cargo clippy --workspace --all-targets --features pipette-ui/dev-tools -- -D war
 cargo fmt --all
 ```
 
-On Linux, `bash scripts/package-appimage.sh` packs the AppImage from the release build in `src-tauri/target/release` (it needs `patchelf`), after `(cd src-tauri && cargo fetch --locked) && pnpm run licenses:third-party` has written the list of third-party licences. The installers for Windows and macOS are made by the release workflow in `.github/workflows/`.
+On Linux, `bash scripts/package-appimage.sh` packs the AppImage from the release build in `target/release` (it needs `patchelf`), after `cargo fetch --locked && pnpm run licenses:third-party` has written the list of third-party licences. The installers for Windows and macOS are made by the release workflow in `.github/workflows/`.
 
 The end-to-end tests (`e2e-gpui/`, Linux only) drive the built app on private X servers and session buses with a virtual keyboard and a temporary data folder, never your own. See [e2e-gpui/README.md](e2e-gpui/README.md) for what they need.
 
 ```bash
 pnpm install
-(cd src-tauri && cargo build -p pipette-mcp)
-(cd src-tauri && cargo build -p pipette-ui --features driver,dev-tools)
+cargo build -p pipette-mcp
+cargo build -p pipette-ui --features driver,dev-tools
 pnpm test:e2e-gpui
 ```
 
@@ -323,12 +322,12 @@ pnpm doc:guide      # Rebuild docs/guide.html from the Markdown docs
 Pipette is a Rust app whose UI is drawn with [GPUI](https://gpui.rs/).
 
 ```
-src-tauri/crates/pipette-ui/        The app: windows, views, tray, single instance, updates
-src-tauri/crates/pipette-session/   The keyboard connection, edits and undo, unlock, recording
-src-tauri/crates/                   The library crates: HID, Vial protocol, virtual keyboard,
+crates/pipette-ui/        The app: windows, views, tray, single instance, updates
+crates/pipette-session/   The keyboard connection, edits and undo, unlock, recording
+crates/                   The library crates: HID, Vial protocol, virtual keyboard,
                                     stores, cloud sync, Google auth, Drive, Hub, typing
                                     analytics, OS key store, autostart, ...
-src-tauri/vendor/                   A patched copy of GPUI's Linux platform crate
+vendor/                   A patched copy of GPUI's Linux platform crate
 ```
 
 Up to 0.6, Pipette was a Tauri app. Its source is at the tag `v0.6.4`.
@@ -377,7 +376,7 @@ is derived from the official index of [Aozora Bunko](https://www.aozora.gr.jp/) 
 are downloaded directly from Aozora Bunko, with Aozora's ruby and editorial annotation markup cleaned during import.
 Thank you to the Aozora Bunko volunteers for decades of careful digitization.
 
-The user interface is built with [GPUI](https://gpui.rs/) from the [Zed](https://github.com/zed-industries/zed) project and [gpui-kit](https://gpui-kit.com) (both Apache-2.0). The patched copy of GPUI's Linux platform crate in `src-tauri/vendor/` keeps its [Apache-2.0 license](src-tauri/vendor/gpui_platform_linux/LICENSE-APACHE). The icons are from [Lucide](https://lucide.dev/) (see [LICENSES/lucide.txt](LICENSES/lucide.txt)).
+The user interface is built with [GPUI](https://gpui.rs/) from the [Zed](https://github.com/zed-industries/zed) project and [gpui-kit](https://gpui-kit.com) (both Apache-2.0). The patched copy of GPUI's Linux platform crate in `vendor/` keeps its [Apache-2.0 license](vendor/gpui_platform_linux/LICENSE-APACHE). The icons are from [Lucide](https://lucide.dev/) (see [LICENSES/lucide.txt](LICENSES/lucide.txt)).
 
 The preview images of the layouts posted to Pipette Hub are drawn with [Liberation Sans](https://github.com/liberationfonts/liberation-fonts),
 licensed under the [SIL Open Font License 1.1](LICENSES/liberation-fonts.txt).

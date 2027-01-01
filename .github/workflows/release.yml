@@ -28,7 +28,7 @@ permissions:
 
 # Line tables are enough for the backtraces of a failed test, and the test
 # binaries and their caches get much smaller; Cargo colours its output in the
-# logs. Set the same in every workflow that builds src-tauri: rust-cache puts
+# logs. Set the same in every workflow that builds the app: rust-cache puts
 # the CARGO_* variables in its key, and the workflows share keys.
 env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -55,7 +55,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # A release must carry the updater's real public key: with the
-      # placeholder of src-tauri/crates/pipette-ui/tauri.conf.json the app
+      # placeholder of crates/pipette-ui/tauri.conf.json the app
       # accepts no update.
       - name: Require the updater's public key
         if: startsWith(github.ref, 'refs/tags/')
@@ -77,7 +77,6 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: src-tauri
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -137,7 +136,6 @@ jobs:
           fallback: none
 
       - name: Test
-        working-directory: src-tauri
         env:
           PIPETTE_REQUIRE_FAKE_OAUTH: "1"
           PIPETTE_REQUIRE_XVFB: "1"
@@ -217,7 +215,6 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: runner.os != 'Linux' && !startsWith(github.ref, 'refs/tags/') && !(runner.os == 'macOS' && env.MAC_SIGN == 'true')
         with:
-          workspaces: src-tauri -> target
           key: gpui
           add-job-id-key: false
           save-if: false
@@ -235,7 +232,6 @@ jobs:
         run: npm pkg set version="$VERSION"
 
       - name: Build the app
-        working-directory: src-tauri
         # With LTO and one codegen unit, four jobs at once need more than 7 GB,
         # which is all a macOS runner has.
         run: |
@@ -250,8 +246,8 @@ jobs:
       - name: Check what the programs need to start
         if: runner.os == 'Windows'
         run: >-
-          pnpm exec tsx scripts/pe-imports/cli.ts src-tauri/target/release/pipette.exe
-          src-tauri/target/release/pipette-mcp.exe
+          pnpm exec tsx scripts/pe-imports/cli.ts target/release/pipette.exe
+          target/release/pipette-mcp.exe
 
       # The list of the third-party software in the packages, which each
       # packaging step puts beside LICENSE (scripts/third-party-licenses/).
@@ -259,7 +255,7 @@ jobs:
       # this runner built.
       - name: List the third-party licences
         run: |
-          (cd src-tauri && cargo fetch --locked)
+          cargo fetch --locked
           pnpm exec tsx scripts/third-party-licenses/cli.ts
 
       - name: Require the updater key
@@ -278,7 +274,7 @@ jobs:
           exit "$missing"
 
       # `tauri bundle` runs in the directory of its configuration
-      # (src-tauri/crates/pipette-ui), which the paths given to --config are
+      # (crates/pipette-ui), which the paths given to --config are
       # relative to. The update files are made with the key
       # (tauri.updater.conf.json there turns them on); each is signed with
       # --app-version, binding the version, which the app requires
@@ -344,7 +340,7 @@ jobs:
       # before it builds the dmg.
       - name: Package (macOS, signed)
         if: runner.os == 'macOS' && env.MAC_SIGN == 'true'
-        working-directory: src-tauri/crates/pipette-ui
+        working-directory: crates/pipette-ui
         env:
           APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -361,7 +357,7 @@ jobs:
 
       - name: Package (macOS, unsigned)
         if: runner.os == 'macOS' && env.MAC_SIGN != 'true'
-        working-directory: src-tauri/crates/pipette-ui
+        working-directory: crates/pipette-ui
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -373,7 +369,7 @@ jobs:
       # Windows is not code-signed.
       - name: Package (Windows)
         if: runner.os == 'Windows'
-        working-directory: src-tauri/crates/pipette-ui
+        working-directory: crates/pipette-ui
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -396,7 +392,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          bundle=src-tauri/target/release/bundle
+          bundle=target/release/bundle
           one() {
             local matches=("$@")
             if [ "${#matches[@]}" -ne 1 ] || [ ! -f "${matches[0]}" ]; then
@@ -482,7 +478,7 @@ jobs:
     needs: [build]
     runs-on: ubuntu-latest
     steps:
-      # The public key (src-tauri/crates/pipette-ui/tauri.conf.json) and the
+      # The public key (crates/pipette-ui/tauri.conf.json) and the
       # manifest scripts.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

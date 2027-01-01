@@ -8,9 +8,9 @@
   "homepage": "https://github.com/darakuneko/pipette-desktop",
   "packageManager": "pnpm@12.8.2+sha512.a5941679663d952c5f0ecc38ba98af98b4dc01b95780354f6894f2f873973cef2f7e2989d7db3ee5393938ae21f62fe06bcdf685d475ddad829a62095d2b8b11",
   "scripts": {
-    "dev": "cd src-tauri && cargo build -p pipette-mcp && cargo run -p pipette-ui --features dev-tools",
+    "dev": "cargo build -p pipette-mcp && cargo run -p pipette-ui --features dev-tools",
     "typecheck": "tsc -p tsconfig.scripts.json && tsc -p e2e-gpui/tsconfig.json",
-    "build": "cd src-tauri && cargo build --release -p pipette-ui -p pipette-mcp",
+    "build": "cargo build --release -p pipette-ui -p pipette-mcp",
     "lint": "eslint scripts/ e2e-gpui/",
     "build:sidecar": "node scripts/build-sidecar.mjs",
     "test": "vitest run",
