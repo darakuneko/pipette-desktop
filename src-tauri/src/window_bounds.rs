@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Geometry of the main window, in device-independent pixels (DIP, Tauri's
 //! logical pixels): the nominal minimum size, and fitting a window into a
-//! display's work area. Pure functions; tests/fixtures/window-bounds.json
+//! display's work area. Pure functions; crates/pipette-ui/tests/fixtures/window/bounds.json
 //! records the golden results they must match.
 
 /// The minimum size of the window wherever the work area is large enough.
@@ -82,9 +82,10 @@ pub(crate) mod tests {
         Rect { x, y, width, height }
     }
 
-    /// tests/fixtures/window-bounds.json, the recorded golden.
+    /// crates/pipette-ui/tests/fixtures/window/bounds.json, the recorded golden.
     pub(crate) fn fixture() -> serde_json::Value {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/window-bounds.json");
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/pipette-ui/tests/fixtures/window/bounds.json");
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 

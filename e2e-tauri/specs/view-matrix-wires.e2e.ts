@@ -4,7 +4,7 @@
 // (the device list's "Load from JSON file", answered through the file
 // dialog of the development tools; no keyboard is opened). The row-number
 // gutter reads in ascending index order for any two labels close enough
-// to collide: in fixtures/e2e_test_split_thumb.json the rotated label
+// to collide: in e2e_test_split_thumb.json the rotated label
 // anchors of rows 3 and 7 differ by a fraction of a pixel, and 3 must
 // still be drawn left of 7. Each column's number is drawn above the
 // top-row key of that column on both halves, centred over it. The tests
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { $, browser, expect } from '@wdio/globals'
 import { clickIntoFileDialog, EDITOR_SELECTOR, setViewMatrixWires, tid } from '../helpers/app'
 
-const FIXTURE_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures/e2e_test_split_thumb.json')
+const FIXTURE_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../src-tauri/crates/pipette-ui/tests/fixtures/definitions/e2e_test_split_thumb.json')
 const LOAD_TIMEOUT_MS = 20_000
 
 interface Box {

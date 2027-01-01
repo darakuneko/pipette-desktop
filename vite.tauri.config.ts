@@ -21,7 +21,7 @@ const TARGET = 'esnext'
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
-    __BUILD_TIME__: JSON.stringify(statSync('src/renderer/i18n/locales/english.json').mtime.toISOString()),
+    __BUILD_TIME__: JSON.stringify(statSync('src-tauri/crates/pipette-ui/locales/english.json').mtime.toISOString()),
   },
   plugins: [react(), tailwindcss()],
   esbuild: {

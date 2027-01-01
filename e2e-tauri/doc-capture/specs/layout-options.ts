@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Layout Options screenshots: a dummy JSON definition with layout
-// options (fixtures/e2e_test_001.json) loaded through the device selector's
+// options (e2e_test_001.json) loaded through the device selector's
 // dummy button, and the Layout tab of the keycodes overlay before and after
 // an option is changed.
 //
@@ -13,7 +13,7 @@ import { clickIntoFileDialog } from '../../helpers/app'
 import { captureNamed, dismissNotificationModal, openOverlayTab, outputDirectory, prepareCapture } from '../common'
 import { Page } from '../page'
 
-const FIXTURE_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../fixtures/e2e_test_001.json')
+const FIXTURE_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../../src-tauri/crates/pipette-ui/tests/fixtures/definitions/e2e_test_001.json')
 
 describe('layout options screenshots', () => {
   it('captures the Layout tab of a definition with layout options', async () => {

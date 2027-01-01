@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The keyboard the file recordings are made with: the virtual one, its
-// definition from e2e-tauri/fixtures/gpk60-63r-definition.json and its
+// definition from src-tauri/crates/pipette-ui/tests/fixtures/definitions/gpk60-63r-definition.json and its
 // contents from
 // src-tauri/crates/pipette-virtual-device/data/default_dataset.rs, at the
 // Vial protocol the process was started with, and the states made of it.
@@ -18,7 +18,7 @@ import { ROOT } from './pipette-keyboard-data-common'
 export const PROTOCOL = Number(process.argv[3])
 
 const DEFINITION = JSON.parse(
-  readFileSync(join(ROOT, 'e2e-tauri/fixtures/gpk60-63r-definition.json'), 'utf8'),
+  readFileSync(join(ROOT, 'src-tauri/crates/pipette-ui/tests/fixtures/definitions/gpk60-63r-definition.json'), 'utf8'),
 ) as KeyboardDefinition
 
 export const ENCODER_DEFINITION: KeyboardDefinition = {

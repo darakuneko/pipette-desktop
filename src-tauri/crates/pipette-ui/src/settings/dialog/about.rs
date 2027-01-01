@@ -21,7 +21,7 @@ use crate::theme::ActivePalette as _;
 type Cx<'a> = Context<'a, SettingsDialog>;
 
 static APP_ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
-    let bytes = include_bytes!("../../../../../../src/renderer/assets/app-icon.png");
+    let bytes = include_bytes!("../../../assets/app-icon.png");
     Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))
 });
 

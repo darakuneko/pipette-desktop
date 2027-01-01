@@ -41,7 +41,7 @@ pub use coverage::{
 pub use rich::Span;
 pub use translate::{Catalog, MAX_MESSAGE_BYTES};
 
-const ENGLISH_JSON: &str = include_str!("../../../../src/renderer/i18n/locales/english.json");
+const ENGLISH_JSON: &str = include_str!("../../pipette-ui/locales/english.json");
 
 /// english.json as it is, with its `name` and `version`.
 static ENGLISH_BODY: LazyLock<Value> = LazyLock::new(|| {

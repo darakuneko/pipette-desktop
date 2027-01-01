@@ -4,7 +4,7 @@
 //! minimum size, and what a move or a change of the displays does), as
 //! decisions over a [`WindowPort`]. The caller reads the window (its bounds,
 //! the display they are on) and runs the animation's ticks;
-//! tests/fixtures/resident/window_ops.json records the golden window calls,
+//! crates/pipette-ui/tests/fixtures/window/ops.json records the golden window calls,
 //! which the tests below replay.
 //!
 //! Bounds are the window's outer bounds in DIP; `frame` is the outer minus
@@ -289,7 +289,8 @@ pub(crate) mod tests {
     use crate::window_state::display_matching;
 
     pub(crate) fn fixture() -> Value {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/resident/window_ops.json");
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/pipette-ui/tests/fixtures/window/ops.json");
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 

@@ -58,7 +58,7 @@ function definitionSources(): { name: string; json: string }[] {
     '--format=lzma',
     join(ROOT, 'src-tauri/crates/pipette-virtual-device/data/definition.lzma'),
   ]).toString('utf-8')
-  const dir = join(ROOT, 'e2e-tauri/fixtures')
+  const dir = join(ROOT, 'src-tauri/crates/pipette-ui/tests/fixtures/definitions')
   const fixtures = readdirSync(dir)
     .filter((f) => f.endsWith('.json'))
     .sort()

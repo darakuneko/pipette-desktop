@@ -29,7 +29,7 @@ import {
 import { deserialize } from '../../../../shared/keycodes/keycodes'
 import type { FingerType } from '../../../../shared/kle/kle-ergonomics'
 import type { TypingBigramTopEntry } from '../../../../shared/types/typing-analytics'
-import english from '../../../i18n/locales/english.json'
+import english from '../../../../../src-tauri/crates/pipette-ui/locales/english.json'
 
 function featuresFromCentroid(c: TypistClusterCentroid): TypistFeatures {
   return {

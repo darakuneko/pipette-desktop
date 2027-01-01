@@ -71,7 +71,7 @@ export interface I18nPackIndex {
  * and Name sort like any imported pack. Its on-disk pack body is a
  * trivial placeholder (`{ name, version }`, no translation keys) —
  * unlike an imported pack, the renderer always renders English from the
- * bundled `src/renderer/i18n/locales/english.json`, never from this
+ * bundled `src-tauri/crates/pipette-ui/locales/english.json`, never from this
  * entry's body, so the placeholder is never actually read.
  */
 export const BUILTIN_ENGLISH_PACK_ID = 'builtin-english' as const

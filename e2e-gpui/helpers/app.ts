@@ -34,6 +34,8 @@ export interface Element {
   selected?: boolean
   focused: boolean
   bounds: { x: number; y: number; width: number; height: number }
+  /** The ids from the window down to the element. */
+  path?: string[]
 }
 
 let launches = 0
@@ -121,8 +123,14 @@ export class App {
   }
 
   async find(id: string): Promise<Element | null> {
-    const reply = (await this.send(`find id:${id}`)) as { elements?: Element[] }
-    return reply.elements?.[0] ?? null
+    return (await this.findAll(`id:${id}`))[0] ?? null
+  }
+
+  /** The elements the driver's selector names (`id:…`, `label:…`, `role:…`,
+   *  `within=…`), in the order it lists them. */
+  async findAll(selector: string): Promise<Element[]> {
+    const reply = (await this.send(`find ${selector}`)) as { elements?: Element[] }
+    return reply.elements ?? []
   }
 
   /** The element with the id, once it is shown. */
@@ -174,6 +182,16 @@ export class App {
 
   async clickAt(x: number, y: number, count = 1): Promise<void> {
     await this.command(`click ${x} ${y}${count > 1 ? ` count=${count}` : ''}`)
+  }
+
+  /** Moves the pointer, or presses or releases the left button there. */
+  async pointer(action: 'move' | 'down' | 'up', x: number, y: number): Promise<void> {
+    await this.command(`${action} ${x} ${y}`)
+  }
+
+  /** The driver's windows: their size in logical pixels. */
+  async windows(): Promise<Array<{ width: number; height: number }>> {
+    return ((await this.send('windows')) as { windows: Array<{ width: number; height: number }> }).windows
   }
 
   async resize(width: number, height: number): Promise<void> {

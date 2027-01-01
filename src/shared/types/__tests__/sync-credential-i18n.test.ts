@@ -6,7 +6,7 @@
 // string — a missing one shows the raw key on screen.
 
 import { describe, it, expect } from 'vitest'
-import english from '../../../renderer/i18n/locales/english.json'
+import english from '../../../../src-tauri/crates/pipette-ui/locales/english.json'
 import {
   syncCredentialI18nKey,
   type SyncCredentialFailureReason,

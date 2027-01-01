@@ -9,7 +9,7 @@
 
 import { useCallback, useMemo } from 'react'
 import type { TFunction } from 'i18next'
-import english from '../../i18n/locales/english.json'
+import english from '../../../../src-tauri/crates/pipette-ui/locales/english.json'
 import i18n from '../../i18n'
 import { BASE_REVISION } from '../../i18n/coverage-cache'
 import type { useAppConfig } from '../../hooks/useAppConfig'

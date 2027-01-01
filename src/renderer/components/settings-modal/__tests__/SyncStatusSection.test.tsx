@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { vi } from 'vitest'
 import { SyncStatusSection } from '../SyncStatusSection'
-import english from '../../../i18n/locales/english.json'
+import english from '../../../../../src-tauri/crates/pipette-ui/locales/english.json'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

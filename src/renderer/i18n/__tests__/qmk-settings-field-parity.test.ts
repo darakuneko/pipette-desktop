@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { describe, it, expect } from 'vitest'
-import english from '../locales/english.json'
+import english from '../../../../src-tauri/crates/pipette-ui/locales/english.json'
 import settingsDefs from '../../../shared/qmk-settings-defs.json'
 import type { QmkSettingsTab } from '../../../shared/types/protocol'
 import { QMK_SETTINGS_FIELD_NS, qmkSettingsFieldKey } from '../../../shared/qmk-settings-field-key'

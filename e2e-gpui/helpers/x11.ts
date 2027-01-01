@@ -39,6 +39,14 @@ async function withWindows<T>(desktop: Desktop, pid: number, act: (found: Found)
   }
 }
 
+/** The X id of the process's one window. */
+export function windowOf(desktop: Desktop, pid: number): Promise<number> {
+  return withWindows(desktop, pid, async ({ windows }) => {
+    if (windows.length !== 1) throw new Error(`expected one window of process ${pid}, found ${windows.length}`)
+    return windows[0]
+  })
+}
+
 /** How many windows of the process are on screen. */
 export function windowCount(desktop: Desktop, pid: number): Promise<number> {
   return withWindows(desktop, pid, async ({ windows }) => windows.length)

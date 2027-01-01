@@ -13,7 +13,7 @@ use crate::rig::{Rig, start};
 use crate::wire::Fault;
 
 /// A keyboard definition with layout options.
-const WITH_OPTIONS: &str = include_str!("../../../../../e2e-tauri/fixtures/e2e_test_001.json");
+const WITH_OPTIONS: &str = include_str!("../fixtures/definitions/e2e_test_001.json");
 
 #[gpui_kit::test]
 fn a_slow_keyboard_shows_the_connecting_view(cx: &mut TestAppContext) {

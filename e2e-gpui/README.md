@@ -46,6 +46,22 @@ found.
 - `tools/tray-menu.py "$state" [LABEL]`: prints the tray item's tooltip and menu,
   and clicks the row labelled `LABEL`.
 
+## The operation guide's screenshots
+
+`doc-capture/` takes them from the program built as above. It also needs the
+`en_US.UTF-8` locale, a Japanese font, and `libXtst` (`libxtst6`).
+
+```sh
+PIPETTE_DOC_SCREENSHOT_DIR="$(mktemp -d)" pnpm doc:screenshots
+```
+
+Without the variable the pictures go to `docs/screenshots`. The variable takes
+only a directory inside the temporary directory. Each `*.capture.ts` has a
+desktop and an app of its own, and writes names no other file writes. The
+pictures are the window as the test's X server shows it, since gpui-kit's
+driver cannot render one on Linux; `tools/x-input.py` moves the server's
+pointer and types by keycode for the captures.
+
 ## The Tauri data folder
 
 `fixtures/tauri-data` is a data folder written by the Tauri app of version
