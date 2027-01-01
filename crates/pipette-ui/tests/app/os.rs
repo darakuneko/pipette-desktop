@@ -34,6 +34,8 @@ pub struct Asked {
     /// What the system is to refuse of the window: showing it (`true`) or
     /// hiding it.
     pub refused: Cell<Option<bool>>,
+    /// The system's setting for less motion.
+    pub less_motion: Cell<Option<bool>>,
 }
 
 impl Asked {
@@ -75,6 +77,7 @@ impl TrayPort for FakeTray {
 pub fn hooks(asked: &Rc<Asked>, inbound: UnboundedSender<Inbound>) -> OsHooks {
     let autostart = Rc::clone(asked);
     let visibility = Rc::clone(asked);
+    let motion = Rc::clone(asked);
     OsHooks {
         tray: Box::new(FakeTray { asked: Rc::clone(asked), inbound }),
         autostart: Box::new(move |enabled| autostart.autostart.borrow_mut().push(enabled)),
@@ -87,5 +90,6 @@ pub fn hooks(asked: &Rc<Asked>, inbound: UnboundedSender<Inbound>) -> OsHooks {
         }),
         // As on macOS, so that the tests go through it.
         leaves_full_screen_to_hide: true,
+        reduced_motion: Rc::new(move || Box::pin(std::future::ready(motion.less_motion.get()))),
     }
 }

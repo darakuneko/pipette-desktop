@@ -22,6 +22,7 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::{
     NSApplication, NSEventType, NSFloatingWindowLevel, NSNormalWindowLevel, NSScreen, NSView, NSWindow,
+    NSWorkspace,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -81,6 +82,10 @@ pub(crate) fn last_key_code() -> Option<u32> {
 pub(crate) fn show_about_panel() -> Result<(), Error> {
     NSApplication::sharedApplication(main_thread()?).orderFrontStandardAboutPanel(None);
     Ok(())
+}
+
+pub(crate) fn reduced_motion() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
 }
 
 pub(crate) fn set_opacity(window: &impl HasWindowHandle, opacity: f64) -> Result<(), Error> {

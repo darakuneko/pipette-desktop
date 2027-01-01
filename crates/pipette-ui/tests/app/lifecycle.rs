@@ -475,3 +475,17 @@ fn a_window_in_full_screen_leaves_it_before_it_is_hidden(cx: &mut TestAppContext
     idle(cx, |cx| full_screen(cx));
     assert_eq!(*rig.os.visible.borrow(), [false, true]);
 }
+
+/// The setting is changed in another program, so it is asked for again when
+/// the window comes back to the front.
+#[gpui_kit::test]
+fn the_setting_for_less_motion_is_obeyed(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    assert!(!cx.update(|cx| cx.reduce_motion()), "the system says nothing");
+
+    for less in [true, false] {
+        rig.os.less_motion.set(Some(less));
+        rig.leave_and_come_back(cx);
+        assert_eq!(cx.update(|cx| cx.reduce_motion()), less);
+    }
+}

@@ -135,8 +135,7 @@ fn the_opacity_makes_the_window_layered_and_it_stays_layered() {
     assert_ne!(window.ex_style() & WS_EX_LAYERED, 0);
     assert_eq!(window.alpha(), 127);
 
-    // A new extended style without the bit, as tao writes one when a flag
-    // of the window changes, keeps it.
+    // A new extended style without the bit, keeps it.
     // SAFETY: the window is alive and belongs to this thread.
     unsafe { SetWindowLongW(window.0, GWL_EXSTYLE, (window.ex_style() & !WS_EX_LAYERED) as i32) };
     assert_ne!(window.ex_style() & WS_EX_LAYERED, 0);
@@ -208,6 +207,11 @@ fn the_minimum_size_can_be_changed_and_the_aspect_ratio_keeps_to_it() {
     let (frame_width, _) = window.frame();
     let narrow = window.sizing(WMSZ_RIGHT, rect(50, 400));
     assert!(narrow.right - narrow.left >= 300 + frame_width);
+}
+
+#[test]
+fn the_setting_for_less_motion_is_read() {
+    assert!(pipette_native::reduced_motion().is_ok());
 }
 
 #[test]

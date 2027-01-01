@@ -42,7 +42,7 @@ tokio = { version = "=1.53.3", features = ["net"] }
 
 # AppKit: NSWindow's alphaValue, contentAspectRatio, contentMinSize, level, frame (the
 # screens for its coordinates) and contentLayoutRect; NSApplication's About
-# panel; NSWorkspace's frontmost application; the key event being handled.
+# panel; NSWorkspace's frontmost application and setting for less motion; the key event being handled.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
@@ -54,6 +54,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
 ] }
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
+    "NSAccessibility",
     "NSApplication",
     "NSEvent",
     "NSResponder",

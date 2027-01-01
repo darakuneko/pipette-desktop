@@ -324,6 +324,14 @@ impl Rig {
         self.frame(cx);
     }
 
+    /// Takes the window out of the front and brings it back.
+    pub fn leave_and_come_back(&self, cx: &mut TestAppContext) {
+        let (window, _) = self.window.as_ref().expect("a window");
+        gpui_kit::VisualTestContext::from_window(*window, cx).deactivate_window();
+        cx.update_window(*window, |_, window, _| window.activate_window()).expect("the window is open");
+        self.frame(cx);
+    }
+
     /// Moves the focus with Tab until the focus ring is around `id`.
     pub fn tab_to(&self, cx: &mut TestAppContext, id: impl Into<ElementId>) {
         let id = id.into();

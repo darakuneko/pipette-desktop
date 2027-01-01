@@ -7,9 +7,8 @@
 //! and removed when the window goes (`WM_NCDESTROY`):
 //!
 //! - the layered one adds `WS_EX_LAYERED` back to every new extended style:
-//!   tao rewrites the extended style from its own flags whenever one of them
-//!   changes (always on top, minimized, visible ...), which would drop the
-//!   bit and with it the alpha;
+//!   whatever rewrites the style from flags of its own would drop the bit
+//!   and with it the alpha;
 //! - the aspect one carries the ratio in its reference data (the bits of an
 //!   `f32`, the precision Chromium keeps the ratio in), so it needs no
 //!   allocation; it reads the frame and the minimum and maximum sizes of
@@ -28,10 +27,10 @@ use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, HWND_NOTOPMOST,
-    HWND_TOPMOST, IsIconic, IsWindow, LWA_ALPHA, MINMAXINFO, STYLESTRUCT, SW_HIDE, SW_RESTORE, SW_SHOW,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageW, SetLayeredWindowAttributes, SetWindowLongW,
-    SetWindowPos, ShowWindow, USER_DEFAULT_SCREEN_DPI, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING,
-    WM_STYLECHANGING, WS_EX_LAYERED,
+    HWND_TOPMOST, IsIconic, IsWindow, LWA_ALPHA, MINMAXINFO, SPI_GETCLIENTAREAANIMATION, STYLESTRUCT,
+    SW_HIDE, SW_RESTORE, SW_SHOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageW,
+    SetLayeredWindowAttributes, SetWindowLongW, SetWindowPos, ShowWindow, SystemParametersInfoW,
+    USER_DEFAULT_SCREEN_DPI, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING, WM_STYLECHANGING, WS_EX_LAYERED,
 };
 
 use crate::Error;
@@ -71,6 +70,19 @@ fn ex_style(hwnd: HWND) -> u32 {
     // SAFETY: reading a window long of a window this thread owns has no
     // other precondition; a failure reads 0.
     unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 }
+}
+
+/// Windows calls it "Animation effects".
+pub(crate) fn reduced_motion() -> Result<bool, Error> {
+    let mut animations: windows_sys::core::BOOL = 1;
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes a BOOL to the pointer, which
+    // is to a local, during the call only.
+    let read =
+        unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut animations).cast(), 0) };
+    if read == 0 {
+        return Err(last_error("SystemParametersInfoW"));
+    }
+    Ok(animations == 0)
 }
 
 pub(crate) fn set_always_on_top(window: &impl HasWindowHandle, on: bool) -> Result<(), Error> {
