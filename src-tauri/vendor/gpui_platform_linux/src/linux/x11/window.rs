@@ -306,8 +306,8 @@ impl X11WindowState {
     }
 
     fn is_maximized(&self) -> bool {
-        // A maximized window that gets minimized will still retain its maximized state.
-        !self.hidden && self.maximized_vertical && self.maximized_horizontal
+        // Also while it is minimized: it keeps the size and is maximized again after.
+        self.maximized_vertical && self.maximized_horizontal
     }
 }
 
