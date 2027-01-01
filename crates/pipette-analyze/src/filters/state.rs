@@ -141,7 +141,7 @@ fn layers(value: &Value) -> Option<Vec<u32>> {
     }
 }
 
-/// A stored device scope (`parseDeviceScope`).
+/// A stored device scope.
 pub fn device_scope_from_value(value: &Value) -> Option<DeviceScope> {
     match value {
         Value::String(_) => match value.as_str()? {

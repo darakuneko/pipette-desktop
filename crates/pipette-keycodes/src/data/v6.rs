@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Generated from the TypeScript keycode modules; do not edit. Regenerate with
-// `npx tsx scripts/port-goldens/pipette-keycodes.ts`.
 
 /// The names and numbers of Vial protocol 6. Their order decides which
 /// name a number shared by two keys gets.

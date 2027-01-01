@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A keyboard file for a keyboard of another Vial protocol
-//! (`src/shared/vil-protocol.ts`). The file holds keycodes as numbers, which
-//! are not the same in every protocol.
+//! A keyboard file for a keyboard of another Vial protocol. The file holds
+//! keycodes as numbers, which are not the same in every protocol.
 
 use std::collections::HashSet;
 

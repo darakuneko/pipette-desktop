@@ -108,7 +108,7 @@ fn normalize_response(buf: &[u8]) -> Report {
 }
 
 /// Logs why a device could not be opened, so the cause is not lost behind
-/// the message the renderer shows.
+/// the message the user is shown.
 fn log_open_failure(vendor_id: u16, product_id: u16, err: &HidError) {
     log::error!("Failed to open HID device 0x{vendor_id:04x}:0x{product_id:04x}: {err}");
 }
@@ -488,9 +488,8 @@ impl HidService {
     /// closing a probe on the interface it opens, the probe and the main
     /// connection never hold the same interface.
     ///
-    /// A [`HidService::close_probe`] while this runs (the page that asked
-    /// for the probe is going away) wins: the new handle is closed at once
-    /// and the open fails with [`HidError::ProbeNotOpen`].
+    /// A [`HidService::close_probe`] while this runs wins: the new handle is
+    /// closed at once and the open fails with [`HidError::ProbeNotOpen`].
     pub fn probe_open(
         &self,
         vendor_id: u16,
@@ -557,7 +556,7 @@ impl HidService {
     }
 
     /// Closes the probe handle, whichever is open, and makes every probe
-    /// being opened now fail (when the page loads again, and at quit).
+    /// being opened now fail.
     pub fn close_probe(&self) {
         self.probe.supersede();
     }

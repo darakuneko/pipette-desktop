@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The account on the Pipette Hub (useHubState.ts): whether the Hub is on,
-//! signed in and answering, the name posts are shown under, and what keeps
-//! it from being used. The requests are those of `pipette-hub`, on the Hub
-//! the services hold; they run off the main thread.
+//! The account on the Pipette Hub: whether the Hub is on, signed in and
+//! answering, the name posts are shown under, and what keeps it from being
+//! used. The requests are those of `pipette-hub`, on the Hub the services
+//! hold; they run off the main thread.
 
 pub mod analyze;
 pub mod confirm;
@@ -84,8 +84,7 @@ fn posts_of(answer: &Object) -> Vec<MyPost> {
     listed.iter().filter_map(post).collect()
 }
 
-/// How many posts a page holds once one was renamed or deleted
-/// (`DEFAULT_PER_PAGE`).
+/// How many posts a page holds once one was renamed or deleted.
 const PER_PAGE: f64 = 10.;
 
 /// The address of the Hub's page `route/post` under `origin`.
@@ -467,8 +466,8 @@ impl HubModel {
         self.checked.get(&kind)?.times.get(post).map(Option::as_deref)
     }
 
-    /// What a failed action on a post is told as (hub-result-error.ts): the
-    /// Hub's own words, or `fallback`. A deactivated account is taken note of.
+    /// What a failed action on a post is told as: the Hub's own words, or
+    /// `fallback`. A deactivated account is taken note of.
     pub(super) fn result_message(&mut self, error: &str, fallback: &str, cx: &mut Context<Self>) -> Message {
         match error {
             HUB_ERROR_ACCOUNT_DEACTIVATED => {

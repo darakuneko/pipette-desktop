@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What a failed Hub request is told as (hub-error-i18n.ts).
+//! What a failed Hub request is told as.
 
 use pipette_hub::token::{
     HUB_ERROR_ACCOUNT_DEACTIVATED, HUB_ERROR_DISPLAY_NAME_CONFLICT, HUB_ERROR_NOT_AUTHENTICATED,

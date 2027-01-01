@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The posts of saved favorites (use-hub-favorite-handlers.ts): upload,
-//! update, remove and the rename of a post with its favorite. One at a time,
-//! for the favorites column and the Data window alike. The requests and the
-//! store's files are off the main thread.
+//! The posts of saved favorites: upload, update, remove and the rename of a
+//! post with its favorite. One at a time, for the favorites column and the
+//! Data window alike. The requests and the store's files are off the main
+//! thread.
 
 use std::sync::Arc;
 
@@ -166,8 +166,7 @@ struct Post {
 }
 
 impl Post {
-    /// The handler's parameters and the export JSON of the favorite, checked
-    /// in the order the shipped app checks them.
+    /// The post's parameters and the export JSON of the favorite, checked.
     fn prepare(&self, post: Option<&str>, days: Option<u32>) -> Result<(Value, String), String> {
         let ty = self.store.ty;
         let title = if self.label.is_empty() { ty.name() } else { &self.label };

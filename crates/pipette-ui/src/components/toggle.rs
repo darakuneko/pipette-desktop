@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The toggle switch of src/renderer/components/editors/modal-controls.tsx.
+//! The toggle switch.
 
 use std::rc::Rc;
 use std::time::Duration;

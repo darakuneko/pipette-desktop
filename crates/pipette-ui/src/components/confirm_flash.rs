@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The frame that lights once around a box whose name was changed
-//! (`.confirm-flash`).
+//! The frame that lights once around a box whose name was changed.
 
 use std::time::{Duration, Instant};
 

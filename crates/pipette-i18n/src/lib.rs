@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The UI texts of the app, resolved as the renderer's i18next instance
-//! (src/renderer/i18n) resolves them.
+//! The UI texts of the app, resolved by i18next's rules, so a language pack
+//! made for 0.4 to 0.6 reads the same.
 //!
 //! A [`Catalog`] is the built-in English (english.json, embedded) with at
 //! most one language pack laid over it. A key is looked up in the pack first
@@ -58,8 +58,7 @@ static ENGLISH: LazyLock<Object> = LazyLock::new(|| {
         .collect()
 });
 
-/// The built-in English pack, the baseline of every coverage
-/// (`ENGLISH_PACK_BODY`).
+/// The built-in English pack, the baseline of every coverage.
 pub fn english_pack_body() -> &'static Value {
     &ENGLISH_BODY
 }

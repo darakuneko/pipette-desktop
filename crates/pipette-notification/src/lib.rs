@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The startup notices: where they come from (destination.rs), the request
-//! (request.rs), and the response read into the renderer's result
+//! (request.rs), and the response read into the result
 //! (normalize.rs, with the publication dates of date_parse.rs).
 //!
 //! - a string date is kept only in the forms date_parse.rs reads, a subset
 //!   of what `Date.parse` reads;
-//! - the renderer reads only `success` of a failed request or of a body
-//!   that is not JSON, not its error text;
+//! - the error text of a failed request or of a body that is not JSON is
+//!   not the recorded one; the app does not read it;
 //! - the proxy comes from the environment (reqwest);
 //! - a body over 1 MiB fails the fetch ([`NOTICE_LIMITS`]). Ten notices
 //!   are a few kilobytes.

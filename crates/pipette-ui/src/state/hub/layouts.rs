@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The posts of saved layouts (useHubState.ts): upload, update, remove, the
-//! post of a title without a layout here, and what overwriting, renaming and
-//! deleting a layout does to its post. One action at a time. The files of a
-//! post are made and the requests sent off the main thread.
+//! The posts of saved layouts: upload, update, remove, the post of a title
+//! without a layout here, and what overwriting, renaming and deleting a layout
+//! does to its post. One action at a time. The files of a post are made and
+//! the requests sent off the main thread.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -40,8 +40,8 @@ pub struct LayoutPost {
 
 impl LayoutPost {
     /// The post of the saved layout `file` of the keyboard `device`, labelled
-    /// `label`, with its `.vil` and `keymap.c` texts and what its PDF is
-    /// drawn from (buildHubPostPayload).
+    /// `label`, with its `.vil` and `keymap.c` texts and what its PDF is drawn
+    /// from.
     pub fn new(
         file: &VilFile,
         vil_json: String,

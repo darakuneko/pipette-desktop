@@ -52,7 +52,7 @@ fn object(entries: &[(&str, Value)]) -> Value {
     Value::Object(entries.iter().map(|(key, value)| (*key, value.clone())).collect())
 }
 
-/// Why a key label request failed (`translateError`).
+/// Why a key label request failed.
 fn label_error(code: &str, error: &str) -> Message {
     match code {
         "DUPLICATE_NAME" => Message::Key("keyLabels.errorDuplicate".to_owned()),

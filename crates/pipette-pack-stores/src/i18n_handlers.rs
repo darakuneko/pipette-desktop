@@ -13,31 +13,31 @@ use crate::i18n::{self, Cached, CoverageValues, SavePackInput};
 use crate::pack_store::Field;
 use crate::result::{ErrorCode, PackError};
 
-/// The `i18n_pack_store_list` command: the live metas.
+/// The live metas.
 pub fn list(ctx: &StoreContext) -> Answer {
     Ok(Some(entries(i18n::list_metas(ctx).map_err(caught)?)))
 }
 
-/// The `i18n_pack_store_has_name` command.
+/// Whether a live pack other than `exclude_id` has the name `name`.
 pub fn has_name(ctx: &StoreContext, name: Arg<'_>, exclude_id: Arg<'_>) -> Answer {
     let name = name_arg(name)?;
     let exists = i18n::has_active_name(ctx, name, string(exclude_id)).map_err(caught)?;
     Ok(Some(exists.into()))
 }
 
-/// The `i18n_pack_store_get` command: `{meta, pack}`.
+/// The live pack `id`: `{meta, pack}`.
 pub fn get(ctx: &StoreContext, id: Arg<'_>) -> Answer {
     Ok(Some(i18n::get_pack(ctx, id_arg(id)?)?.into()))
 }
 
-/// The `i18n_pack_store_rename` command.
+/// Renames the pack `id`.
 pub fn rename(ctx: &StoreContext, id: Arg<'_>, new_name: Arg<'_>) -> Answer {
     let id = id_arg(id)?;
     let new_name = name_arg(new_name)?;
     Ok(Some(i18n::rename_pack(ctx, id, new_name)?.into()))
 }
 
-/// The `i18n_pack_store_set_enabled` command.
+/// Enables or disables the pack `id`.
 pub fn set_enabled(ctx: &StoreContext, id: Arg<'_>, enabled: Arg<'_>) -> Answer {
     let id = id_arg(id)?;
     let Some(&Value::Bool(enabled)) = enabled else {
@@ -53,7 +53,7 @@ fn object(arg: Arg<'_>) -> Option<&Object> {
     }
 }
 
-/// The `i18n_pack_store_refresh_coverage` command.
+/// Stores a coverage measured again on the pack `id`.
 pub fn refresh_coverage(ctx: &StoreContext, id: Arg<'_>, values: Arg<'_>) -> Answer {
     let id = id_arg(id)?;
     let field = |object: Option<&Object>, key: &str| object.and_then(|object| object.get(key)).cloned();
@@ -82,20 +82,20 @@ pub fn refresh_coverage(ctx: &StoreContext, id: Arg<'_>, values: Arg<'_>) -> Ans
     Ok(Some(i18n::refresh_coverage(ctx, id, checked)?.into()))
 }
 
-/// The `i18n_pack_store_reorder` command.
+/// Reorders the packs.
 pub fn reorder(ctx: &StoreContext, ordered_ids: Arg<'_>) -> Answer {
     i18n::reorder_active(ctx, &ordered_ids_arg(ordered_ids)?)?;
     Ok(None)
 }
 
-/// The `i18n_pack_store_delete` command.
+/// Deletes the pack `id`.
 pub fn delete(ctx: &StoreContext, id: Arg<'_>) -> Answer {
     i18n::delete_pack(ctx, id_arg(id)?)?;
     Ok(None)
 }
 
-/// The `i18n_pack_store_set_hub_post_id` command: a post id that is not a string
-/// unlinks; an uploader name or Hub time that is not a string is left alone.
+/// Links the pack `id` to a Hub post: a post id that is not a string unlinks;
+/// an uploader name or Hub time that is not a string is left alone.
 pub fn set_hub_post_id(
     ctx: &StoreContext,
     id: Arg<'_>,
@@ -110,7 +110,7 @@ pub fn set_hub_post_id(
     Ok(Some(meta.into()))
 }
 
-/// The options of the `i18n_pack_import_apply` command as the handler reads them.
+/// The pack an import saves, from its `raw` body and `options`.
 fn save_input(raw: Arg<'_>, options: Arg<'_>) -> SavePackInput {
     let opts = options_arg(options);
     let text = |key: &str| string(opts.get(key)).cloned();
@@ -153,15 +153,14 @@ fn save_input(raw: Arg<'_>, options: Arg<'_>) -> SavePackInput {
     }
 }
 
-/// The `i18n_pack_import_apply` command: saves the pack `raw` the page checked.
+/// Saves the pack `raw`, which the caller has checked.
 pub fn import_apply(ctx: &StoreContext, raw: Arg<'_>, options: Arg<'_>) -> Answer {
     Ok(Some(i18n::save_pack(ctx, save_input(raw, options))?.into()))
 }
 
-/// The `i18n_pack_export` command: writes the live pack `id` where `choose` answers,
-/// given the default file name (`i18n-packs-{safe name}.json`); `None`
-/// cancels. `Err` is the error the handler throws (see
-/// [`crate::handlers`]).
+/// Writes the live pack `id` where `choose` answers, given the default file
+/// name (`i18n-packs-{safe name}.json`); `None` cancels. `Err` is the error
+/// the handler throws (see [`crate::handlers`]).
 pub fn export(
     ctx: &StoreContext,
     id: Arg<'_>,

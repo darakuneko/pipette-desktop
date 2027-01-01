@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Where the sync passes report their progress, and the report (`SyncProgress`
-//! of src/shared/types/sync.ts).
+//! Where the sync passes report their progress, and the report
+//! ([`SyncProgress`]).
 
 use std::sync::{Arc, Mutex};
 
@@ -21,7 +21,7 @@ pub enum SyncStatus {
     Partial,
 }
 
-/// A credential failure the renderer localizes (`SyncCredentialFailureReason`).
+/// A credential failure the user interface localizes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SyncCredentialFailureReason {
     Unauthenticated,
@@ -32,7 +32,7 @@ pub enum SyncCredentialFailureReason {
 }
 
 impl SyncCredentialFailureReason {
-    /// The reason as the renderer names it.
+    /// The reason's name.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Unauthenticated => "unauthenticated",

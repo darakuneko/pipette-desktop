@@ -6,7 +6,7 @@
 //! The JWT is kept for its own 24 hours (`HUB_JWT_TTL_MS`), never by the
 //! JWT's `exp`; a 401 within that time takes a new one. It is never written
 //! to disk or to the key store, and neither it nor the Google id_token is
-//! logged or handed to the page.
+//! logged or handed to the user interface.
 //!
 //! The cache:
 //! - a token request is cached only when the generation has not changed
@@ -34,7 +34,7 @@ use crate::validate::InvalidInput;
 /// `HUB_JWT_TTL_MS`: how long a Hub JWT is used before a new one is taken.
 pub const HUB_JWT_TTL_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 
-/// `HUB_ERROR_DISPLAY_NAME_CONFLICT` of src/shared/types/hub.ts.
+/// The sentinel of a display name that is taken.
 pub const HUB_ERROR_DISPLAY_NAME_CONFLICT: &str = "DISPLAY_NAME_CONFLICT";
 /// `HUB_ERROR_ACCOUNT_DEACTIVATED`.
 pub const HUB_ERROR_ACCOUNT_DEACTIVATED: &str = "ACCOUNT_DEACTIVATED";
@@ -44,7 +44,7 @@ pub const HUB_ERROR_RATE_LIMITED: &str = "RATE_LIMITED";
 pub const HUB_ERROR_NOT_AUTHENTICATED: &str = "Not authenticated with Google. Please sign in again.";
 
 /// What a Hub handler failed with: the error's message, and
-/// the class of the Hub error it is (`instanceof Hub409Error` …), `None` for
+/// the class of the Hub error it is (`Hub409Error` …), `None` for
 /// a plain `Error` (the sentinels, the input checks, the failures without
 /// a status).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

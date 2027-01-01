@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keyboard widget's colours, fills and legend placement against what the
-//! renderer's modules and components give (tests/fixtures, recorded by
-//! scripts/port-goldens/pipette-ui-keyboard.ts).
+//! The keyboard widget's colours, fills and legend placement against those of
+//! 0.6.x, recorded once (tests/fixtures/keyboard-colors.json and
+//! keyboard-widgets.json).
 
 use std::collections::HashMap;
 
@@ -50,7 +50,7 @@ fn close(a: f64, b: f64, what: &str) {
     assert!((a - b).abs() < 1e-6, "{what}: {a} != {b}");
 }
 
-// The renderer names colours by CSS strings; the widget by type. The two are
+// The recording names colours by CSS strings; the widget by type. The two are
 // matched here only.
 
 fn hsl_css(color: Hsl) -> String {
@@ -84,7 +84,7 @@ fn parse_hsl(value: &str) -> Option<Hsl> {
     Some(Hsl { hue: number(hue)?, saturation: percent(saturation)?, lightness: percent(lightness)? })
 }
 
-/// The fill a CSS value of the renderer is, if the widget has one for it.
+/// The fill a recorded CSS value is, if the widget has one for it.
 fn fill_of(value: &str) -> Option<Fill> {
     let named = NAMED_FILLS.iter().find(|(_, name)| *name == value).map(|(fill, _)| *fill);
     named.or_else(|| parse_hsl(value).map(Fill::Hsl)).or_else(|| parse_css_color(value).map(Fill::Color))
@@ -103,7 +103,7 @@ fn palette_and_inversion_match() {
     }
     let mut inverting = 0;
     for case in list(&golden["invert"]) {
-        // A string that is no fill is never inverted by the renderer either,
+        // A string that is no fill is never inverted in the recording either,
         // but for `hsl()` text the test's parser does not read.
         let fill = fill_of(text(&case["fill"]));
         let got = fill.is_some_and(|fill| fill.inverts_label(scheme(&case["theme"])));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The export dialog's upload mode (AnalyzeExportModal.tsx): the layouts the
-//! Layout Comparison is made for, the apps with a breakdown of their own, and
-//! how the upload stands. The dialog closes once the post is on the Hub.
+//! The export dialog's upload mode: the layouts the Layout Comparison is made
+//! for, the apps with a breakdown of their own, and how the upload stands. The
+//! dialog closes once the post is on the Hub.
 
 use gpui_kit::base::ElementExt as _;
 use gpui_kit::{

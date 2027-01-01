@@ -4,7 +4,7 @@
 //! A window's bounds are those of its content, but a window manager puts the
 //! frame at the position a new window asks for. Saving the content's position
 //! would move the window down by its title bar at every start, so the frame's
-//! is saved, as the Tauri app saves its outer position.
+//! is saved, which is also the position versions 0.5 and 0.6 saved.
 
 use gpui_kit::{Global, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};

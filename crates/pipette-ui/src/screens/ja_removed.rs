@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The notice, shown until it is dismissed, that the built-in Japanese is now
-//! a language pack (JaRemovedBanner.tsx).
+//! a language pack.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, FontWeight, IntoElement, Rems, div};
@@ -12,7 +12,7 @@ use crate::metrics::{LINE_LG, LINE_SM, TEXT_LG, TEXT_SM, rem, space};
 use crate::state::app_state;
 use crate::theme::ActivePalette as _;
 
-/// `max-w-md`.
+/// The width of the dialog.
 const WIDTH: Rems = rem(448.);
 
 /// The dialog while the app config still holds the notice.

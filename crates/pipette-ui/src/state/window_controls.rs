@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The window as the typing test's view-only mode changes it
-//! (`src/window_commands.rs`): compact mode and its animation, the
-//! aspect ratio and minimum size, keeping the window on top and its opacity.
-//! What is decided is in `window_geometry.rs`; this puts it on the window.
+//! The window as the typing test's view-only mode changes it: compact mode and
+//! its animation, the aspect ratio and minimum size, keeping the window on top
+//! and its opacity. What is decided is in `window_geometry.rs`; this puts it
+//! on the window.
 //!
-//! On X11 all of it works but the opacity, which the Tauri app does not set
-//! on Linux either. On Wayland the window can only be resized: a client
-//! cannot place itself, keep an aspect ratio or stay on top there, and GPUI
-//! sets the minimum size only as it opens a window. On Windows and macOS see
-//! `window_native.rs`.
+//! On X11 all of it works but the opacity, which is not set on Linux. On
+//! Wayland the window can only be resized: a client cannot place itself, keep
+//! an aspect ratio or stay on top there, and GPUI sets the minimum size only
+//! as it opens a window. On Windows and macOS see `window_native.rs`.
 
 use std::cell::RefCell;
 use std::time::Duration;
@@ -23,8 +22,7 @@ use super::window_geometry::{
 use super::window_state::{Display, Rect, Size, display_matching};
 
 /// Whether a window can be kept on top: not in a Wayland session, decided
-/// from the environment as the Tauri app does, so an X11 window under
-/// XWayland counts as unable too.
+/// from the environment, so an X11 window under XWayland counts as unable too.
 pub fn always_on_top_supported() -> bool {
     cfg!(any(windows, target_os = "macos")) || on_top_in(|name| std::env::var(name).ok())
 }

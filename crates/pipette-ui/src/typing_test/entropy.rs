@@ -28,7 +28,7 @@ impl Entropy for SystemEntropy {
         let bytes = self.bytes();
         let mut low = [0; 8];
         low.copy_from_slice(&bytes[..8]);
-        // 53 bits, as `Math.random` has.
+        // 53 bits, the precision of an `f64`.
         (u64::from_le_bytes(low) >> 11) as f64 / (1_u64 << 53) as f64
     }
 

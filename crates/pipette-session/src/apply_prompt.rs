@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Whether a Key Label layout's "apply to keymap" may be confirmed, and what
-//! happens to the layout selection afterwards (`useKeymapApplyPrompt.ts`).
+//! happens to the layout selection afterwards.
 
 use pipette_keycodes::KeymapRewriteTable;
 

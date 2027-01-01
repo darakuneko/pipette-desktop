@@ -8,14 +8,13 @@ pub fn hex(value: u32) -> Rgba {
     gpui_kit::rgb(value)
 }
 
-/// `color` with its alpha multiplied by `factor`: what Tailwind's `/N`
-/// opacity modifier and a `color-mix(..., transparent)` give.
+/// `color` at the share `factor` of its alpha, such as `accent/90`.
 pub fn with_alpha(color: Rgba, factor: f32) -> Rgba {
     Rgba { a: color.a * factor, ..color }
 }
 
 /// `color-mix(in srgb, a <pa>, b <pb>)`, with the two weights summing to one.
-/// The channels are mixed premultiplied by alpha, as CSS does.
+/// The channels are mixed premultiplied by alpha.
 pub fn mix_srgb(a: Rgba, pa: f32, b: Rgba, pb: f32) -> Rgba {
     let alpha = a.a * pa + b.a * pb;
     if alpha <= 0. {

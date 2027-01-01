@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The saved result figures against the recorded results of the TypeScript
-//! modules.
+//! The saved result figures against results recorded once from the earlier
+//! app.
 
 #![allow(clippy::unwrap_used)]
 

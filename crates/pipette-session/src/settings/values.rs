@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The settings of the connected keyboard as the session holds them
-//! (`useDevicePrefs.ts` and `use-device-prefs-reload.ts`).
+//! The settings of the connected keyboard as the session holds them.
 
 use std::fmt;
 use std::sync::Arc;
 
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keyboard_data::pipette_settings::{PipetteSettings, is_acceptable_change, merge_defined};
-use pipette_keyboard_data::{DevicePrefsDefaults, ValidatedPrefs, validate_ipc_prefs};
+use pipette_keyboard_data::{DevicePrefsDefaults, ValidatedPrefs, validate_device_prefs};
 
 use super::store::NewFileDefaults;
 use crate::ports::AppSettings;
@@ -248,7 +247,7 @@ impl KeyboardSettings {
             base.set("autoAdvance", Some(Value::Bool(defaults.auto_advance)));
             base
         });
-        let prefs = validate_ipc_prefs(Some(&values.to_value()), defaults)?;
+        let prefs = validate_device_prefs(Some(&values.to_value()), defaults)?;
         Some(Self { uid: uid.to_owned(), values, prefs, unread: false })
     }
 
@@ -259,7 +258,7 @@ impl KeyboardSettings {
         if !is_acceptable_change(&self.values, &merged) {
             return None;
         }
-        self.prefs = validate_ipc_prefs(Some(&merged.to_value()), defaults)?;
+        self.prefs = validate_device_prefs(Some(&merged.to_value()), defaults)?;
         self.values = merged;
         Some(())
     }
@@ -284,7 +283,7 @@ impl KeyboardSettings {
         for key in NEVER_RELOADED {
             values.set(key, self.values.get(key).cloned());
         }
-        if let Some(prefs) = validate_ipc_prefs(Some(&values.to_value()), defaults) {
+        if let Some(prefs) = validate_device_prefs(Some(&values.to_value()), defaults) {
             self.prefs = prefs;
             self.values = values;
         }

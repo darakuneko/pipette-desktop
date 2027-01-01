@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The timing of the changed-key flash: the `key-flash` keyframes of
-//! src/renderer/style.css.
+//! The timing of the changed-key flash: opaque at first, then fading out.
 
 use std::time::Duration;
 
@@ -9,7 +8,7 @@ pub const FLASH_DURATION: Duration = Duration::from_millis(700);
 /// How long it stays opaque before fading.
 pub const FLASH_HOLD: Duration = Duration::from_millis(500);
 
-/// CSS `ease-out`, `cubic-bezier(0, 0, 0.58, 1)`, at `x` from 0 to 1.
+/// The ease-out curve `cubic-bezier(0, 0, 0.58, 1)` at `x` from 0 to 1.
 fn ease_out(x: f32) -> f32 {
     let bezier = |p1: f32, p2: f32, t: f32| {
         let u = 1. - t;

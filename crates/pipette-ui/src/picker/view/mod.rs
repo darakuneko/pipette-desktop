@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The tabbed keycode picker (TabbedKeycodes.tsx).
+//! The tabbed keycode picker.
 //!
 //! The owner keeps an `Entity<Picker>`, gives it [`PickerProps`] and
 //! subscribes to [`PickerEvent`]s. The picker holds only what the user does in

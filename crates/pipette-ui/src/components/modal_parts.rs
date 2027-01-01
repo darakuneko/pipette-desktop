@@ -92,8 +92,8 @@ impl RenderOnce for ModalBody {
     }
 }
 
-/// The content of the active tab (`ModalTabPanel`): a scrolling body that is
-/// a tab panel, keeping a scroll position for each tab.
+/// The content of the active tab: a scrolling body that is a tab panel,
+/// keeping a scroll position for each tab.
 #[derive(IntoElement)]
 pub struct TabPanel {
     id: ElementId,

@@ -10,8 +10,8 @@ rust-version.workspace = true
 
 [dependencies]
 log = "=0.4.34"
-# The HTTP client. The version Tauri already pulls in, without its default
-# features (HTTP/2, charset decoding): HTTP/1.1 requests of plain bytes only.
+# The HTTP client, without its default features (HTTP/2, charset decoding):
+# HTTP/1.1 requests of plain bytes only.
 # "rustls-no-provider": TLS with rustls and the OS's certificate
 # verification (rustls-platform-verifier); the crypto provider is ring,
 # installed by src/client.rs, rather than reqwest's default aws-lc-rs, which

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the tray shows of the connected keyboard and the recording: the
-//! tooltip, the menu rows and the number format (`src/tray/status.rs` of the
-//! Tauri app).
+//! tooltip, the menu rows and the number format.
 
 /// The menu item ids of the rows that change with the status, and of the
 /// two items that act.
@@ -100,7 +99,8 @@ impl MenuRow {
     }
 }
 
-/// `n.toLocaleString('en-US')`: the shortest decimal that reads back as `n`
+/// `n` as JavaScript's `toLocaleString('en-US')` writes it, as the recorded
+/// tray texts have it: the shortest decimal that reads back as `n`
 /// (JavaScript's `String(n)` digits, never in exponent form) rounded to three
 /// fractional digits, half away from zero, without trailing zeros, the
 /// integer part grouped by threes with commas. A negative number keeps its

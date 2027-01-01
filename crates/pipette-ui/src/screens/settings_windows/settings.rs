@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Settings window's owner: gives it the app's config, the sync state and
-//! the notices, and passes on what it asks (the work of SettingsModal.tsx's
-//! caller).
+//! the notices, and passes on what it asks.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscription, Task, Window};

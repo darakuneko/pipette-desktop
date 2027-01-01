@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The figures of the run below the reading window
-//! (TypingTestStatsRow.tsx), with their change against the baseline.
+//! The figures of the run below the reading window, with their change against
+//! the baseline.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Settings window: the steps recorded from the React window, replayed on
-//! it, with a stand-in for the owner.
+//! The Settings window: the steps recorded once from the window of 0.6.x,
+//! replayed on it, with a stand-in for the owner.
 
 #![allow(clippy::unwrap_used)] // a recording that does not read fails the test
 
@@ -72,7 +72,7 @@ fn answer(ui: &Ui, cx: &mut TestAppContext, answer: SyncAnswer) {
     ui.change(cx, |view, window, cx| view.answer(answer, window, cx));
 }
 
-/// The element a test id of the React window stands for.
+/// The element a recorded test id stands for.
 fn element_id(test_id: &str) -> ElementId {
     let part = |row: &str, name: &str| child_id(&ElementId::Name(row.to_owned().into()), name.to_owned());
     match test_id {
@@ -232,7 +232,7 @@ fn sync_data(case: &Value) -> SyncData {
     }
 }
 
-/// The calls the React window made for `request`.
+/// `request` as the recorded calls write it.
 fn calls_of(request: &SyncRequest) -> Vec<Value> {
     match request {
         SyncRequest::SignIn => vec![json!(["signIn"])],
@@ -338,7 +338,7 @@ fn compared(test_id: &str) -> bool {
     test_id.starts_with("sync-") && test_id != "sync-auto-row" && test_id != "sync-manual-row"
 }
 
-/// Compares the window with what the React window showed after one step;
+/// Compares the window with what the recording shows after one step;
 /// `all` are the test ids the case's recordings and the others ever showed.
 fn same_as_recorded(ui: &Ui, cx: &mut TestAppContext, shown: &Value, all: &[String], at: &str) {
     for id in all {

@@ -107,7 +107,7 @@ fn a_popover_closes_on_outside_press_and_escape(cx: &mut TestAppContext) {
     assert_eq!(popover.bounds().origin, point(px(300.), px(124.)));
     ui.click(cx, "inside");
     assert!(ui.exists(cx, "popover"));
-    // As in the React popover, the press goes on to what is under it.
+    // The press goes on to what is under the popover.
     ui.click(cx, "behind");
     assert!(!ui.exists(cx, "popover"));
     assert_eq!(ui.read(cx, |s| s.behind), 1);

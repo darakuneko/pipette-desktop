@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The pickers' logic against what the renderer's components show and report
-//! for several keyboards on both protocols (tests/fixtures/picker-*.json,
-//! recorded by scripts/port-goldens/pipette-ui-picker.ts).
+//! The pickers' logic against what the pickers of 0.6.x showed and reported
+//! for several keyboards on both protocols, recorded once
+//! (tests/fixtures/picker-*.json).
 
 mod common;
 

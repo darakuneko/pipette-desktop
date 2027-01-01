@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The sync unit names of the typing-analytics files (sync.ts).
+//! The sync unit names of the typing-analytics files.
 
 /// The unit of one day file of one (keyboard uid, machine hash):
 /// `keyboards/{uid}/devices/{machineHash}/days/{utcDay}`, so the days of a

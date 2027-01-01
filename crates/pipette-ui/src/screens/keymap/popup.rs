@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The key popover over the keymap (`keymap-editor-popover.tsx`): one for each
-//! opening, given the key's keycode as it is written, and its events passed to
-//! the editor.
+//! The key popover over the keymap: one for each opening, given the key's
+//! keycode as it is written, and its events passed to the editor.
 
 use std::sync::Arc;
 

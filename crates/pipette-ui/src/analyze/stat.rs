@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The stat cards (stat-card.tsx): four to a row, each with its label, value
-//! and a line of context, and a description on hover.
+//! The stat cards: four to a row, each with its label, value and a line of
+//! context, and a description on hover.
 
 use gpui_kit::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Role,

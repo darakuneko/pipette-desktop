@@ -138,7 +138,7 @@ fn strings(list: &[String]) -> Value {
 }
 
 impl SyncDataScanResult {
-    /// The answer as the renderer gets it, in a fixed key order.
+    /// The answer as a JSON value, in a fixed key order.
     pub fn to_json(&self) -> String {
         let mut names = Object::new();
         for (uid, name) in &self.keyboard_names {
@@ -245,7 +245,7 @@ pub async fn scan_remote_data(
     Ok(result)
 }
 
-/// The plaintext of the chosen Drive copy of `unit`, JSON the renderer parses;
+/// The plaintext of the chosen Drive copy of `unit`, which is JSON text;
 /// `None` without credentials, without a copy, or when it cannot be downloaded,
 /// opened or parsed.
 pub async fn fetch_remote_bundle(
@@ -260,7 +260,7 @@ pub async fn fetch_remote_bundle(
     let Some(file) = listing.pick_canonical(&drive_file_name(unit)) else { return Ok(None) };
     let Ok(content) = preflight.drive().download(&file.id).await else { return Ok(None) };
     let Ok(plaintext) = codec.open(content, password).await else { return Ok(None) };
-    // Too deep for this parser is still JSON the renderer's parser reads.
+    // Nesting too deep for this parser does not make the text any less JSON.
     match pipette_js_json::parse(&plaintext) {
         Ok(_) => Ok(Some(plaintext)),
         Err(err) if err.is_nesting_too_deep() => Ok(Some(plaintext)),
@@ -314,7 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn answers_in_the_renderer_shape() {
+    fn answers_in_its_serialized_shape() {
         let result = SyncDataScanResult {
             keyboards: vec!["a".into()],
             typing_keyboards: vec!["a".into()],

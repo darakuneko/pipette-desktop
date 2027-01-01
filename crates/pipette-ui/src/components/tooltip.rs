@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The tooltip of src/renderer/components/ui/Tooltip.tsx: it opens on hover
-//! and on focus after a delay, closes at once, and its bubble stays 8px inside
-//! the window on every side.
+//! The tooltip: it opens on hover and on focus after a delay, closes at once,
+//! and its bubble stays 8px inside the window on every side.
 
 use std::time::Duration;
 
@@ -42,8 +41,8 @@ pub enum TooltipAlign {
 }
 
 /// Where a bubble goes: beside `trigger` at `offset`, then kept inside
-/// `viewport` with `margin` to spare (`computeBubblePosition`). A bubble
-/// larger than the room is pinned to the near edge.
+/// `viewport` with `margin` to spare. A bubble larger than the room is pinned
+/// to the near edge.
 #[derive(Clone, Copy, Debug)]
 pub struct Placed {
     pub side: Side,
@@ -93,7 +92,7 @@ pub fn bubble_position(
     )
 }
 
-/// The bubble of a tooltip (`BUBBLE_BASE`), without its width limit.
+/// The bubble of a tooltip, without its width limit.
 pub(crate) fn bubble(
     id: ElementId,
     content: SharedString,
@@ -323,7 +322,7 @@ mod tests {
     use gpui_kit::size;
 
     #[test]
-    fn matches_the_renderer() {
+    fn matches_the_recorded_positions() {
         for (trigger, bubble, side, align, offset, viewport, expected) in CASES {
             let got = bubble_position(
                 Bounds::new(point(px(trigger.0), px(trigger.1)), size(px(trigger.2), px(trigger.3))),
@@ -336,7 +335,7 @@ mod tests {
         }
     }
 
-    // Recorded from `computeBubblePosition`: trigger (x, y, width, height),
+    // Values recorded once from the earlier app: trigger (x, y, width, height),
     // bubble (width, height), side, align, offset, viewport, (left, top).
     include!("tooltip_cases.rs");
 }

@@ -51,7 +51,7 @@ async fn forwarded_ids(forwarded: &Mutex<Vec<Forwarded>>, count: usize) -> Vec<u
 }
 
 #[tokio::test]
-async fn a_wrong_token_is_refused_without_reaching_the_page() {
+async fn a_wrong_token_is_refused_without_reaching_the_interface() {
     let (hub, forwarded) = hub();
     for token in ["", "secreT", "secret2"] {
         let reply = parse(&hub.handle_line(&line(json!(1), token, "ping"), TOKEN, GENERATION).await);
@@ -72,7 +72,7 @@ async fn an_unknown_tool_and_a_bad_line_are_refused() {
 }
 
 #[tokio::test]
-async fn before_the_page_is_ready_requests_are_answered_not_ready() {
+async fn before_the_interface_is_ready_requests_are_answered_not_ready() {
     let (hub, forwarded) = hub();
     hub.set_ready(false);
     let reply = parse(&hub.handle_line(&line(json!(7), TOKEN, "ping"), TOKEN, GENERATION).await);
@@ -106,7 +106,7 @@ async fn colliding_client_ids_get_their_own_answers() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_read_the_page_never_answers_times_out() {
+async fn a_read_the_interface_never_answers_times_out() {
     let (hub, forwarded) = hub();
     let request = tokio::spawn({
         let hub = Arc::clone(&hub);
@@ -121,7 +121,7 @@ async fn a_read_the_page_never_answers_times_out() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_write_that_times_out_or_is_closed_is_cancelled_on_the_page_and_an_answer_is_not() {
+async fn a_write_that_times_out_or_is_closed_is_cancelled_on_the_interface_and_an_answer_is_not() {
     let forwarded = Arc::new(Mutex::new(Vec::new()));
     let cancelled = Arc::new(Mutex::new(Vec::new()));
     let (record, record_cancel) = (Arc::clone(&forwarded), Arc::clone(&cancelled));
@@ -160,7 +160,7 @@ async fn a_write_that_times_out_or_is_closed_is_cancelled_on_the_page_and_an_ans
 }
 
 #[tokio::test]
-async fn a_page_reload_ends_the_waiting_requests() {
+async fn an_interface_that_stops_taking_requests_ends_the_waiting_ones() {
     let (hub, forwarded) = hub();
     let request = tokio::spawn({
         let hub = Arc::clone(&hub);
@@ -233,7 +233,8 @@ async fn a_write_times_out_from_when_it_holds_the_lock_and_checks_readiness_ther
     assert!(hub.respond(ids[1], Ok(json!("two"))));
     assert_eq!(parse(&second.await.unwrap())["ok"], json!(true));
 
-    // A write that gets the lock after the page reloaded is not handed on.
+    // A write that gets the lock after the interface stopped taking requests is
+    // not handed on.
     let third = spawn_write(3);
     forwarded_ids(&forwarded, 3).await;
     let fourth = spawn_write(4);
@@ -269,7 +270,7 @@ async fn a_dropped_connection_ends_its_requests_and_closes_the_stream() {
 }
 
 #[tokio::test]
-async fn a_client_that_hangs_up_has_its_waiting_write_cancelled_on_the_page() {
+async fn a_client_that_hangs_up_has_its_waiting_write_cancelled_on_the_interface() {
     let forwarded = Arc::new(Mutex::new(Vec::new()));
     let cancelled = Arc::new(Mutex::new(Vec::new()));
     let (record, record_cancel) = (Arc::clone(&forwarded), Arc::clone(&cancelled));
@@ -296,7 +297,7 @@ async fn a_client_that_hangs_up_has_its_waiting_write_cancelled_on_the_page() {
 }
 
 #[tokio::test]
-async fn a_cancel_line_cancels_its_waiting_write_on_the_page_and_the_connection_goes_on() {
+async fn a_cancel_line_cancels_its_waiting_write_on_the_interface_and_the_connection_goes_on() {
     let forwarded = Arc::new(Mutex::new(Vec::new()));
     let cancelled = Arc::new(Mutex::new(Vec::new()));
     let (record, record_cancel) = (Arc::clone(&forwarded), Arc::clone(&cancelled));
@@ -541,7 +542,7 @@ async fn a_connection_of_an_earlier_opening_gets_no_request_in() {
 /// work ([`McpUi::forward`](super::McpUi)); this one hands the request to
 /// another thread the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_forward_that_queues_its_work_lets_the_page_reload_meanwhile() {
+async fn a_forward_that_queues_its_work_lets_set_ready_run_meanwhile() {
     let (queue, queued) = std::sync::mpsc::channel::<Forwarded>();
     let hub = Arc::new(Hub::new(move |request| queue.send(request.clone()).unwrap()));
     hub.open();
@@ -553,12 +554,12 @@ async fn a_forward_that_queues_its_work_lets_the_page_reload_meanwhile() {
     let request = tokio::task::spawn_blocking(move || queued.recv_timeout(Duration::from_secs(5)).unwrap())
         .await
         .unwrap();
-    // What the main thread does on a page load, from another thread, bounded.
-    let reload = tokio::task::spawn_blocking({
+    // `set_ready(false)` from another thread, bounded.
+    let unready = tokio::task::spawn_blocking({
         let hub = Arc::clone(&hub);
         move || hub.set_ready(false)
     });
-    tokio::time::timeout(Duration::from_secs(5), reload).await.unwrap().unwrap();
+    tokio::time::timeout(Duration::from_secs(5), unready).await.unwrap().unwrap();
     assert_eq!(error_code(&parse(&waiting.await.unwrap())), json!(ErrorCode::NotReady));
     // The queued work sees the request ended and drops it.
     assert!(!hub.is_waiting(request.id));
@@ -574,11 +575,11 @@ fn only_a_stored_true_is_auto_approve() {
     for (value, expected) in
         [("true", true), ("false", false), (r#""true""#, false), ("1", false), ("null", false)]
     {
-        store.set_from_renderer("mcpAutoApprove", Some(value)).unwrap();
+        store.set_settable_json("mcpAutoApprove", Some(value)).unwrap();
         assert_eq!(super::auto_approves(&store), expected, "{value}");
     }
     // A config that cannot be read shows the window.
-    store.set_from_renderer("mcpAutoApprove", Some("true")).unwrap();
+    store.set_settable_json("mcpAutoApprove", Some("true")).unwrap();
     std::fs::write(store.path(), "not json").unwrap();
     assert!(!super::auto_approves(&store));
 }
@@ -651,6 +652,6 @@ fn only_a_write_without_auto_approve_shows_the_window() {
     let request = |kind| Forwarded { id: 1, tool: "tool".into(), args: Value::Null, kind };
     assert!(super::shows_window(&request(ToolKind::Write), &config));
     assert!(!super::shows_window(&request(ToolKind::Read), &config));
-    config.set_from_renderer("mcpAutoApprove", Some("true")).unwrap();
+    config.set_settable_json("mcpAutoApprove", Some("true")).unwrap();
     assert!(!super::shows_window(&request(ToolKind::Write), &config));
 }

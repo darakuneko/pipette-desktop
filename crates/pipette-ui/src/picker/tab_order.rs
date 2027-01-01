@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The saved order of the picker's tabs
-//! (src/renderer/components/keycodes/keycode-tab-order.ts). The saved value
-//! holds every tab the saving client knew, including hidden ones and those of
-//! a newer version; the bar shows the ones offered now.
+//! The saved order of the picker's tabs. The saved value holds every tab the
+//! saving client knew, including hidden ones and those of a newer version; the
+//! bar shows the ones offered now.
 
 use std::collections::HashSet;
 

@@ -315,8 +315,8 @@ async fn auto_sync_follows_the_config() {
     let Built { services, config, .. } =
         build(user_data.path(), Arc::new(Recorded::default()), false, TestHub::refusing());
 
-    // As a WebView's settings screen sets it, and as a native one does.
-    config.set_from_renderer("autoSync", Some("true")).unwrap();
+    // Set from a JSON text, and set from a value.
+    config.set_settable_json("autoSync", Some("true")).unwrap();
     assert!(services.triggers.poller().is_polling());
     config.set("autoSync", Value::Bool(false)).unwrap();
     assert!(!services.triggers.poller().is_polling());
@@ -347,7 +347,7 @@ async fn dropping_the_services_stops_the_triggers() {
     assert_eq!(triggers.flusher().due_in(), None);
     triggers.poller().start_polling_if_auto_sync();
     assert!(!triggers.poller().is_polling());
-    config.set_from_renderer("autoSync", Some("true")).unwrap();
+    config.set_settable_json("autoSync", Some("true")).unwrap();
     assert!(!triggers.poller().is_polling());
 }
 

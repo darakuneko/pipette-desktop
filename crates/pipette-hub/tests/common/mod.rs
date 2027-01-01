@@ -53,7 +53,7 @@ pub fn text(value: &Value) -> &str {
 pub enum Input {
     Text(String),
     /// A string with a lone surrogate, which a Rust string cannot hold (the
-    /// IPC arguments are Rust strings).
+    /// arguments are Rust strings).
     LoneSurrogate,
     /// `undefined`, `null`, a number, a boolean, an array or an object.
     NotAString,

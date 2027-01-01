@@ -139,8 +139,7 @@ impl Drop for Backend {
 }
 
 impl Backend {
-    /// Builds and starts the services, then the session, in the order of the
-    /// Tauri app.
+    /// Builds and starts the services, then the session.
     pub fn start(deps: BackendDeps) -> Result<(Self, UnboundedReceiver<Inbound>), BackendError> {
         Self::start_with(deps, Services::new)
     }

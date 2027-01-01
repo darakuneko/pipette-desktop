@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The posts of saved Analyze conditions (useAnalyzeFilterStore.ts): upload,
-//! update, remove, and what deleting a condition does to its post. The post
-//! is made by `pipette_hub::analytics` from the typing records; its
-//! thumbnail and layout inputs are made here. One action at a time, off the
-//! main thread; its outcome is shown for a moment.
+//! The posts of saved Analyze conditions: upload, update, remove, and what
+//! deleting a condition does to its post. The post is made by
+//! `pipette_hub::analytics` from the typing records; its thumbnail and layout
+//! inputs are made here. One action at a time, off the main thread; its
+//! outcome is shown for a moment.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -153,9 +153,8 @@ impl Conditions {
     }
 }
 
-/// The layouts and key geometry of a post's Layout Comparison
-/// (`resolveLayoutComparisonInputs`): `None` without a keymap snapshot of the
-/// period, the source layout or a second one.
+/// The layouts and key geometry of a post's Layout Comparison: `None` without
+/// a keymap snapshot of the period, the source layout or a second one.
 fn comparison_inputs(
     stores: &StoreContext,
     analytics_data: &std::path::Path,

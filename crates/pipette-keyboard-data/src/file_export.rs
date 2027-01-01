@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `keymap.c` and the `.vil` file made of a saved snapshot, without loading
-//! it (`handleExportEntryKeymapC` and `handleExportEntryVil` of the layout
-//! store).
+//! it.
 
 use pipette_js_json::Value;
 use pipette_keycodes::KeycodeTable;

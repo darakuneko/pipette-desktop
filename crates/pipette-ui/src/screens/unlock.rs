@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The unlock prompt (UnlockDialog.tsx): the keys to hold on a drawing of
+//! The unlock prompt: the keys to hold on a drawing of
 //! the keyboard and how far the unlock is. It ends by unlocking or by the
 //! keyboard going away, never by Escape or a click outside.
 

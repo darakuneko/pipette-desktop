@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The macOS application menu, as the Tauri app's (src/app_menu.rs):
-//! the app menu (About, Hide, Hide Others, Show All, Quit) and an Edit menu
-//! (Undo, Redo, Cut, Copy, Paste, Select All), with their usual shortcuts.
-//! Quit runs the quit sequence, as every way out does. Only macOS shows the
-//! menu; the labels are English, as the Tauri app's.
+//! The macOS application menu: the app menu (About, Hide, Hide Others, Show
+//! All, Quit) and an Edit menu (Undo, Redo, Cut, Copy, Paste, Select All),
+//! with their usual shortcuts. Quit runs the quit sequence, as every way out
+//! does. Only macOS shows the menu; the labels are English.
 //!
 //! The Edit items are the text fields' actions, so they act on the focused
 //! field. A ⌘ shortcut reaches the window before the menu: the keymap editor

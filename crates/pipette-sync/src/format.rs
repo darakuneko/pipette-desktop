@@ -24,9 +24,8 @@ use serde::Serialize;
 
 use crate::preflight::{CREATED_MEMORY_MS, Preflight, PreflightError};
 
-/// The sync format this app reads and writes (`SYNC_FORMAT_VERSION` of
-/// src/shared/constants/sync-format.ts; the two must stay equal, which a
-/// golden test checks).
+/// The sync format this app reads and writes; a golden test checks it
+/// against the recorded value.
 pub const SYNC_FORMAT_VERSION: u64 = 2;
 
 /// The content of our marker, as `JSON.stringify` writes it.
@@ -34,8 +33,7 @@ pub fn marker_content() -> String {
     format!(r#"{{"type":"sync-format","version":{SYNC_FORMAT_VERSION}}}"#)
 }
 
-/// `SyncFormatStatus` of src/shared/types/sync.ts: Drive's markers
-/// compared with this app's format.
+/// Drive's markers compared with this app's format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncFormatStatus {

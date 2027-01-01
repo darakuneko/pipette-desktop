@@ -103,7 +103,7 @@ impl TextLibrary {
         self.language(name).unwrap_or_else(english)
     }
 
-    /// Keeps the language data of a `lang_get` answer. Returns whether it is
+    /// Keeps the language data of a word list read. Returns whether it is
     /// language data; other answers are not kept.
     pub fn insert_language(&mut self, name: &str, data: &Value) -> bool {
         let Some(words) = language_words(data) else { return false };

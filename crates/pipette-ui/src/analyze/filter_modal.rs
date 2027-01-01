@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The dialog that edits every filter at once (AnalyzeFilterModal): the
-//! keyboard, its device, the apps or typing tests and runs, the keymap and
-//! the period. Nothing changes until Save.
+//! The dialog that edits every filter at once: the keyboard, its device, the
+//! apps or typing tests and runs, the keymap and the period. Nothing changes
+//! until Save.
 
 use std::sync::Arc;
 

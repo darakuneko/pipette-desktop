@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::signature::SignatureError;
 
-/// Why an update step failed. The names are the Tauri app's, which the
-/// failure file holds.
+/// Why an update step failed. The failure file holds these names, and 0.5.x
+/// and 0.6.x read and write it too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum UpdateErrorCode {

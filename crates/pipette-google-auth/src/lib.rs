@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Google sign-in of the sync: the loopback OAuth flow with PKCE
 //! ([`pkce`], [`loopback`]), the tokens and their refresh ([`GoogleAuth`]).
-//! The tokens are kept by the secret store (pipette-secret-store), never in
-//! the WebView.
+//! The tokens are kept by the secret store (pipette-secret-store) and never
+//! reach the user interface.
 //!
 //! A sign-out does not revoke the tokens, and the granted scopes are not
 //! checked.
@@ -128,7 +128,7 @@ mod tests {
 }
 
 /// The requests and the stored token JSON against the recorded golden
-/// (tests/fixtures/ts_auth.json).
+/// (tests/fixtures/recorded_auth.json).
 #[cfg(test)]
 mod golden {
     use serde_json::Value;
@@ -138,7 +138,7 @@ mod golden {
     use crate::tokens::StoredTokens;
 
     fn fixture() -> Value {
-        serde_json::from_str(include_str!("../tests/fixtures/ts_auth.json")).unwrap()
+        serde_json::from_str(include_str!("../tests/fixtures/recorded_auth.json")).unwrap()
     }
 
     fn text(value: &Value) -> &str {

@@ -46,7 +46,7 @@ pub enum HttpError {
 
 pub type HttpFuture<'a> = Pin<Box<dyn Future<Output = Result<HttpResponse, HttpError>> + Send + 'a>>;
 
-/// GETs a URL. Run on the Tokio runtime (Tauri's async runtime).
+/// GETs a URL. Run on the Tokio runtime.
 pub trait HttpClient: Send + Sync {
     fn get_bytes<'a>(&'a self, url: &'a str) -> HttpFuture<'a>;
 }

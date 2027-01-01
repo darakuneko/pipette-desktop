@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The notices of this start, over whatever the window shows
-//! (NotificationModal.tsx).
+//! The notices of this start, over whatever the window shows.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, IntoElement, Render, Subscription, Window, div};

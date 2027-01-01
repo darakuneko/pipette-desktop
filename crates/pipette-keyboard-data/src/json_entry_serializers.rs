@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The JSON text of the entry editors
-//! (`src/renderer/components/editors/json-entry-serializers.ts`).
+//! The JSON text of the entry editors.
 
 use pipette_js_json::{Object, Value};
 use pipette_keycodes::{KeycodeTable, is_keycode_number};

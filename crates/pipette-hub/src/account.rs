@@ -11,18 +11,18 @@ use crate::http::{HubHttp, RequestBody, StatusKind};
 use crate::token::{HUB_ERROR_DISPLAY_NAME_CONFLICT, HubFailure, HubToken};
 use crate::validate::validate_display_name;
 
-/// The `hub_get_origin` command: the Hub base the requests go to.
+/// The Hub base the requests go to.
 pub fn origin(http: &HubHttp) -> String {
     http.base().to_owned()
 }
 
-/// The `hub_set_auth_display_name` command: `None` stands for any value that is not a
-/// string.
+/// Sets the display name of the next token. `None` stands for any value that is
+/// not a string.
 pub fn set_auth_display_name(token: &HubToken, display_name: Option<&str>) {
     token.set_pending_display_name(display_name.map(str::to_owned));
 }
 
-/// The `hub_fetch_auth_me` command.
+/// Fetches the account's own record.
 pub async fn fetch_auth_me(token: &HubToken) -> Value {
     let user = token
         .with_token_retry(|jwt| async move {
@@ -32,7 +32,7 @@ pub async fn fetch_auth_me(token: &HubToken) -> Value {
     user_answer(user)
 }
 
-/// The `hub_patch_auth_me` command: the trimmed display name; a 409 is
+/// Changes the account's display name to the trimmed `display_name`; a 409 is
 /// `DISPLAY_NAME_CONFLICT`. `None` stands for any value that is not a
 /// string.
 pub async fn patch_auth_me(token: &HubToken, display_name: Option<&str>) -> Value {

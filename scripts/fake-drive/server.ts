@@ -6,8 +6,8 @@
 // failures, switch the account and show the state. It keeps its state in
 // memory and listens on 127.0.0.1 only. The files follow drive-state.ts.
 //
-// The Tauri build reaches it through the endpoint variables of a
-// development build (`fakeDriveEnv`). Run on its own:
+// A development build reaches it through the endpoint variables of
+// `fakeDriveEnv`. Run on its own:
 //   npx tsx scripts/fake-drive/server.ts [port]
 // prints the variables as JSON and serves until it is stopped.
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The values that sit exactly on a threshold, against the web app; and the
-//! learning curve's first day, where the crate differs from it on purpose.
+//! The values that sit exactly on a threshold, against results recorded once
+//! from the earlier app; and the learning curve's first day, where the crate
+//! differs from it on purpose.
 
 #![allow(clippy::unwrap_used)]
 
@@ -77,10 +78,10 @@ fn values_on_a_threshold_match() {
     });
 }
 
-/// The web app leaves out the day a range starts in unless it starts at
+/// The earlier app leaves out the day a range starts in unless it starts at
 /// midnight, although that day's rows hold only keystrokes of the range. Here
-/// the day counts: a range that starts at nine gives what the web app gives
-/// for the same rows from midnight.
+/// the day counts: a range that starts at nine gives what the earlier app
+/// gives for the same rows from midnight.
 #[test]
 fn the_learning_curve_counts_the_day_a_range_starts_in() {
     let keys = seeded_layout();

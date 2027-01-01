@@ -60,7 +60,7 @@ impl DeviceScope {
 }
 
 /// The inputs of an analytics export. A keyboard field is `None` where
-/// the renderer sent none, which leaves its key out of the export.
+/// none was given, which leaves its key out of the export.
 #[derive(Debug, Clone)]
 pub struct ExportInput {
     pub uid: String,
@@ -76,7 +76,7 @@ pub struct ExportInput {
     /// The filters for the Hub, already projected.
     pub filters: Value,
     pub layout_comparison: Option<LayoutComparisonInputs>,
-    /// The renderer's finger assignments, sanitized
+    /// The given finger assignments, sanitized
     /// (`layout::sanitize_finger_overrides`).
     pub finger_overrides: Option<HashMap<String, String>>,
     /// The categories picked in the upload dialog; `None` or none at all

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The macro dialog (MacroModal.tsx, MacroEditor.tsx): the actions of one
-//! macro, the memory all macros take, adding, recording and the text form, the
-//! picker of a keycode, Clear, Revert and Save, and beside them the column of
-//! the macro favorites.
+//! The macro dialog: the actions of one macro, the memory all macros take,
+//! adding, recording and the text form, the picker of a keycode, Clear, Revert
+//! and Save, and beside them the column of the macro favorites.
 //!
 //! The owner keeps an `Entity<MacroDialog>` while the dialog is open, draws
 //! it, gives it [`MacroDialogProps`] again whenever one of them changes, and
@@ -48,7 +47,7 @@ use record::Recording;
 use rows::Row;
 use text_editor::TextEditor;
 
-/// The width of the favorites column (`w-macro-editor`).
+/// The width of the favorites column.
 const FAVORITES_WIDTH: f32 = 456.;
 
 pub struct MacroDialog {

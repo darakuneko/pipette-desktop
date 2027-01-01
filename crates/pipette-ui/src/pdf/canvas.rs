@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The drawing commands of a document, kept as the calls of the shipped app's
-//! PDF library (jsPDF) make them: millimetres from the page's top left in,
+//! The drawing commands of a document, in the terms of jsPDF, which versions
+//! 0.4 to 0.6 wrote the exports with: millimetres from the page's top left in,
 //! PDF points and operators out. [`Document::to_bytes`] writes them as a PDF
 //! and the thumbnail draws the same ones.
 
@@ -12,7 +12,7 @@ pub(super) const POINTS: f64 = 72. / 25.4;
 const LINE_HEIGHT: f64 = 1.15;
 /// The line width a document starts with, in millimetres.
 const FIRST_LINE_WIDTH: f64 = 0.200025;
-/// A4 landscape as the library names it, in points.
+/// A4 landscape as jsPDF names it, in points.
 const A4: (f64, f64) = (841.89, 595.28);
 /// The share of a quarter circle's radius its Bézier handles take.
 pub(super) const ARC: f64 = 4. / 3. * (std::f64::consts::SQRT_2 - 1.);
@@ -257,8 +257,7 @@ impl Canvas {
         self.size = size;
     }
 
-    /// The width of `text` in millimetres, with the kerning jsPDF measures
-    /// with (`getTextWidth`).
+    /// The width of `text` in millimetres, with the kerning jsPDF measures with.
     pub(super) fn text_width(&self, text: &str) -> f64 {
         let bytes = latin1(text);
         let kerning = self.font.metrics().kerning;

@@ -34,8 +34,7 @@ use pipette_ui::theme::{self, ActivePalette as _, ColorScheme, ThemeSelection};
 use pipette_ui::zoom;
 use pipette_vial::{AltRepeatKeyEntry, ComboEntry, KeyOverrideEntry, TapDanceEntry};
 
-/// The window of the React app's screenshots, and the virtual screen of the
-/// screenshot script.
+/// The window, and the virtual screen of the screenshot script.
 const SIZE: (f32, f32) = (1440., 1024.);
 
 enum Dialog {
@@ -74,7 +73,7 @@ fn table() -> Arc<KeycodeTable> {
     Arc::new(KeycodeTable::for_keyboard(&keyboard).expect("the keycodes are known"))
 }
 
-/// The entry of each scene, as the React app's screenshots have them.
+/// The entry of each scene.
 fn entry(scene: &str, table: &KeycodeTable) -> Entry {
     let code = |name: &str| u16::try_from(table.deserialize(name)).unwrap_or(0);
     match scene.split('-').next() {

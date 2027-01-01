@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The errors of the session on the device list, and the boxes over the tabs
-//! that close by themselves (DismissibleError.tsx).
+//! that close by themselves.
 
 use gpui_kit::{
     AnyElement, Context, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Role,

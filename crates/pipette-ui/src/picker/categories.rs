@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The picker's tabs, their groups and the order of both
-//! (src/renderer/components/keycodes/categories.ts).
+//! The picker's tabs, their groups and the order of both.
 
 use std::sync::Arc;
 

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Tabs with an indicator under the active one: a modal's tabs
-//! (modal-tabs.tsx), the keycode picker's (KeycodeTabBar.tsx), the pack
-//! modals' (PackTabButton.tsx) and the Menu panel's
-//! (KeycodesOverlayPanel.tsx). Each tab is a tab stop of its own.
+//! Tabs with an indicator under the active one: a modal's tabs, the keycode
+//! picker's, the pack modals' and the Menu panel's. Each tab is a tab stop of
+//! its own.
 
 use std::rc::Rc;
 

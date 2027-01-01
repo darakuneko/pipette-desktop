@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The copies on Drive that sync stopped reading (TrashContent.tsx).
+//! The copies on Drive that sync stopped reading.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, IntoElement, SharedString, TestSupportExt as _, div};

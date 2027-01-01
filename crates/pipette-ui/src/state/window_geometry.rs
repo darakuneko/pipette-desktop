@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What compact mode, the aspect ratio and the minimum size do to the window
-//! (`src/window_ops/compact.rs` and `geometry.rs`), as decisions
-//! over a [`WindowPort`]. The caller reads the window (its bounds and the
-//! display they are on) and runs the animation's ticks. The tests replay the
-//! window calls recorded for the Tauri app
+//! What compact mode, the aspect ratio and the minimum size do to the window,
+//! as decisions over a [`WindowPort`]. The caller reads the window (its bounds
+//! and the display they are on) and runs the animation's ticks. The tests
+//! replay the window calls recorded from version 0.4
 //! (`crates/pipette-ui/tests/fixtures/window/ops.json`).
 //!
 //! Bounds are the window's outer bounds in logical pixels; `frame` is the
@@ -17,18 +16,17 @@ fn js_max(a: f64, b: f64) -> f64 {
 }
 
 /// The range of the view-only window's opacity, and what a value that is not
-/// a number stands for (`pipette-settings.ts`).
+/// a number stands for.
 pub const OPACITY_MIN: f64 = 0.5;
 pub const OPACITY_MAX: f64 = 1.0;
 
-/// `clampViewOnlyOpacity`.
+/// `opacity` kept within the range; no number gives the maximum.
 pub fn clamp_view_only_opacity(opacity: f64) -> f64 {
     if opacity.is_nan() { OPACITY_MAX } else { opacity.clamp(OPACITY_MIN, OPACITY_MAX) }
 }
 
-/// The constraints as last applied. `min_size` is None until one is known:
-/// the window's opening one is read from main_window.rs when the state is
-/// first needed.
+/// The constraints as last applied. `min_size` is None until one is known: the
+/// one given to [`Controller::new`], or the first one applied.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Geometry {
     pub min_size: Option<Size>,
@@ -46,8 +44,8 @@ pub struct Hints {
 }
 
 impl Hints {
-    /// The GDK flags of the set, by name: `MIN_SIZE`, then `BASE_SIZE` and
-    /// `ASPECT` together.
+    /// The names of the set's flags as the recorded calls have them: `MIN_SIZE`,
+    /// then `BASE_SIZE` and `ASPECT` together.
     #[cfg(test)]
     pub fn mask(&self) -> Vec<&'static str> {
         let mut mask = Vec::new();
@@ -102,8 +100,7 @@ impl Geometry {
     }
 
     /// Sets the aspect ratio to `ratio` with `frame` left out, or releases
-    /// it when `ratio <= 0`, as the WINDOW_SET_ASPECT_RATIO handler does.
-    /// Applied every time, even when it does not change.
+    /// it when `ratio <= 0`. Applied every time, even when it does not change.
     pub fn set_aspect_ratio(&mut self, target: &dyn ApplyHints, ratio: f64, frame: Size) {
         let aspect = (ratio > 0.0).then_some((ratio, frame));
         let next = Geometry { aspect_ratio: aspect.map(|(ratio, _)| ratio), ..*self };
@@ -168,13 +165,13 @@ pub enum Tick {
 /// What leaving compact mode answers and whether it animates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Leave {
-    /// The size before leaving, the handler's answer.
+    /// The size before leaving, which leaving answers.
     pub size: Size,
     /// The animation to run to the end before answering.
     pub animation: Option<Animation>,
 }
 
-/// The state the handlers share for the one window.
+/// The state of compact mode and the geometry of the one window.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Controller {
     pub geometry: Geometry,
@@ -228,11 +225,8 @@ impl Controller {
 
     /// The geometry hints the window gets now: those of `geometry`, without
     /// the aspect ratio while an animation runs or since compact mode was
-    /// left. GTK constrains the app's own resizes to the aspect ratio
-    /// (Chromium leaves it to the window manager, which applies it to the
-    /// user's resizes only), so with it the animation and the size it ends
-    /// at would be bent to the ratio; the renderer releases the ratio only
-    /// once leaving has answered.
+    /// left. A ratio still set would bend the animation and the size it ends
+    /// at to it.
     pub fn window_hints(&self) -> Hints {
         let hints = hints(&self.geometry);
         if self.animating || self.aspect_held { Hints { aspect: None, ..hints } } else { hints }
@@ -347,16 +341,16 @@ impl Controller {
         }
     }
 
-    /// The minimum size the WINDOW_SET_MIN_SIZE handler applies: each side
-    /// at least 1 (`Math.max`), fractions kept.
+    /// Applies a minimum size with each side at least 1 (`Math.max`), fractions
+    /// kept.
     pub fn set_min_size(&mut self, port: &dyn WindowPort, width: f64, height: f64) {
         self.apply_min_size(port, Size { width: js_max(width, 1.0), height: js_max(height, 1.0) });
     }
 
-    /// The `display-metrics-changed` listener: unless compact mode is on or
-    /// the window is maximized or full screen, the minimum size of the
-    /// work area of `display` (the display of `bounds`), then the bounds
-    /// fitted into it when they are not.
+    /// For a change of the displays: unless compact mode is on or the window is
+    /// maximized or full screen, the minimum size of the work area of `display`
+    /// (the display of `bounds`), then the bounds fitted into it when they are
+    /// not.
     pub fn work_area_changed(
         &mut self,
         port: &dyn WindowPort,

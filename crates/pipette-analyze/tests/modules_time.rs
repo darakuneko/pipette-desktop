@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The trend, activity, session, streak and summary calculations against the
-//! recorded calls of the TypeScript modules.
+//! calls recorded once from the earlier app.
 
 #![allow(clippy::unwrap_used)]
 

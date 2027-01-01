@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Recorded values of src/shared/constants/protocol.ts. Included by
-// src/constants.rs.
+// Protocol constants. Included by src/constants.rs.
 
 pub const ECHO_RETRY_COUNT: u32 = 3;
 pub const ECHO_RETRY_DELAY_MS: u64 = 500;

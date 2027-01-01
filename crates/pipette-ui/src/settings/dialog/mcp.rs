@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The rows of the MCP integration (McpSettings.tsx) and the configuration a
-//! client is given (McpClientConfig.tsx).
+//! The rows of the MCP integration and the configuration a client is given.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::*;

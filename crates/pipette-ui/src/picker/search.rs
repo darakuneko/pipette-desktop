@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The key popover's search (src/renderer/components/keycodes/PopoverTabKey.tsx):
-//! every keycode that can be picked there, the words it is found by and the
-//! order of the results.
+//! The key popover's search: every keycode that can be picked there, the words
+//! it is found by and the order of the results.
 
 use std::sync::Arc;
 

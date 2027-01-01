@@ -5,10 +5,10 @@
 //! and the session's "update available" answers. Machine-local: nothing
 //! here is a sync unit.
 //!
-//! A provider from a `lang_*` call is a path segment, so only a registered
-//! one is used (anything else is the default provider). The dataset check
-//! and update take any non-empty provider: an unregistered one works only
-//! with an override of its own in the file, which the store never drops.
+//! A provider given to a word list call is a path segment, so only a
+//! registered one is used (anything else is the default provider). The dataset
+//! check and update take any non-empty provider: an unregistered one works
+//! only with an override of its own in the file, which the store never drops.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -92,7 +92,7 @@ struct Inner {
     write: Mutex<()>,
     /// The session's check answers by provider.
     update_checks: Mutex<HashMap<String, bool>>,
-    /// The one-time move of the legacy downloads, which the `lang_*` calls
+    /// The one-time move of the legacy downloads, which the word list calls
     /// wait for.
     migration: tokio::sync::OnceCell<()>,
 }
@@ -119,7 +119,7 @@ pub(crate) fn is_one_segment(segment: &str) -> bool {
         && matches!(Path::new(segment).components().collect::<Vec<_>>().as_slice(), [Component::Normal(_)])
 }
 
-/// A word list name the handlers accept ([`is_safe_name`]) whose file name
+/// A word list name that is accepted ([`is_safe_name`]) and whose file name
 /// is also one path segment ([`is_one_segment`]).
 fn is_valid_name(name: &str) -> bool {
     is_safe_name(name) && is_one_segment(&language_file_name(name))
@@ -358,7 +358,7 @@ impl LanguageStore {
             .await;
     }
 
-    /// The `lang_list` command: the manifest entries of the provider's dataset, each
+    /// The manifest entries of the provider's dataset, each
     /// with its `status`.
     pub async fn list(&self, provider: Option<&str>) -> Result<Vec<Value>, DatasetError> {
         self.migrated().await;
@@ -384,7 +384,7 @@ impl LanguageStore {
         .await
     }
 
-    /// The `lang_get` command: the downloaded word list as JSON text (the file's text),
+    /// The downloaded word list as JSON text (the file's text),
     /// or `None` for a bundled language, a catalog dataset, or a missing or
     /// invalid file.
     pub async fn get(&self, name: &str, provider: Option<&str>) -> Result<Option<String>, DatasetError> {
@@ -410,8 +410,8 @@ impl LanguageStore {
         .await
     }
 
-    /// The `lang_download` command: fetches `{downloadUrlBase}/{name}.json`, checks its
-    /// size and content, and writes the text. `Err` is the handler's error.
+    /// Fetches `{downloadUrlBase}/{name}.json`, checks its size and content,
+    /// and writes the text. `Err` is the error text.
     pub async fn download(&self, name: &str, provider: Option<&str>) -> Result<(), String> {
         if !is_valid_name(name) {
             return Err("Invalid language name".to_owned());
@@ -457,8 +457,7 @@ impl LanguageStore {
             .map_err(|err| format!("Error: {err}"))?
     }
 
-    /// The `lang_delete` command: removes the downloaded word list. `Err` is the
-    /// handler's error.
+    /// Removes the downloaded word list. `Err` is the error text.
     pub async fn delete(&self, name: &str, provider: Option<&str>) -> Result<(), String> {
         if !is_valid_name(name) {
             return Err("Invalid language name".to_owned());
@@ -488,8 +487,8 @@ impl LanguageStore {
         .map_err(|err| format!("Error: {err}"))?
     }
 
-    /// The `typing_dataset_check` command: whether the Hub has another version of the
-    /// provider's dataset. The first answer of each provider is kept for
+    /// Whether the Hub has another version of the provider's dataset. The first
+    /// answer of each provider is kept for
     /// the session; a Hub that cannot be asked answers `false` without it.
     pub async fn check(&self, provider: Option<&str>) -> Result<UpdateCheck, DatasetError> {
         let provider = dataset_provider(provider);
@@ -506,7 +505,7 @@ impl LanguageStore {
         Ok(UpdateCheck { provider, update_available })
     }
 
-    /// The `typing_dataset_update` command: when the Hub has another version, fetches
+    /// When the Hub has another version, fetches
     /// the dataset, stores it as the provider's override and removes the
     /// provider's downloads (fetched from the old version's URLs).
     pub async fn update(&self, provider: Option<&str>) -> Result<DatasetUpdate, DatasetError> {

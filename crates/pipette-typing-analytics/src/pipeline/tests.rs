@@ -302,7 +302,7 @@ async fn a_debounced_flush_tries_a_failed_initialization_again_only_after_a_whil
     f.timer.fire();
     f.settle().await;
     assert_eq!(rebuilds(), 2);
-    // A final flush (the renderer's, the quit's) always tries.
+    // A final flush (an explicit one, the quit's) always tries.
     f.recorder.flush_now(true).await;
     assert_eq!(rebuilds(), 3);
     assert!(f.recorder.has_pending_work());

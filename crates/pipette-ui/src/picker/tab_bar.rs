@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The picker's tab bar (KeycodeTabBar.tsx) and its reorder mode
-//! (use-keycode-tab-reorder.ts): a long press on a tab, Shift+F10 or the menu
-//! key opens it; tabs are dragged or moved with the arrows; Enter, Escape,
-//! Done or a press outside the bar close it.
+//! The picker's tab bar and its reorder mode: a long press on a tab, Shift+F10
+//! or the menu key opens it; tabs are dragged or moved with the arrows; Enter,
+//! Escape, Done or a press outside the bar close it.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -385,7 +384,7 @@ impl Picker {
             let this = cx.entity().downgrade();
             let done = this.clone();
             let can_reset = self.props.tab_order.is_some();
-            // `IMPORT_BTN` at the width both labels fit.
+            // A small action button, at the width both labels fit.
             let mode_button = move |id: &'static str, label: SharedString, disabled: bool| {
                 let (hover_text, hover_border) = (palette.content, palette.content_muted);
                 div()

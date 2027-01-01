@@ -6,7 +6,7 @@
 //! tells the sync layer which day units changed.
 //!
 //! Flushes run one at a time on the flush chain, behind every task queued
-//! before them, so the debounce, the renderer's explicit flush and the quit
+//! before them, so the debounce, an explicit flush and the quit
 //! never write at once. A task queued on the chain runs to its end even
 //! when its caller stops waiting (the quit's deadline does not cut a flush
 //! in half). An event schedules a flush [`FLUSH_DEBOUNCE`] later; a task
@@ -162,8 +162,8 @@ impl Recorder {
         (self.deps.notify)(unit);
     }
 
-    /// The `typingAnalyticsEvent` handler: takes `payload` if it is a valid
-    /// event (anything else is ignored) and schedules a flush. Fails only
+    /// Takes `payload` if it is a valid event (anything else is ignored) and
+    /// schedules a flush. Fails only
     /// when the machine hash of a keyboard's first event cannot be read.
     pub async fn ingest(&self, payload: &Value) -> Result<(), Error> {
         let Some(event) = TypingEvent::parse(payload) else { return Ok(()) };
@@ -214,8 +214,7 @@ impl Recorder {
         }
     }
 
-    /// The `typingAnalyticsFlush` handler: closes the sessions of `uid` and
-    /// writes everything buffered.
+    /// Closes the sessions of `uid` and writes everything buffered.
     pub fn flush_for_uid(&self, uid: &str) -> impl Future<Output = ()> + Send + 'static {
         self.close_sessions_for_uid(uid, |_| true);
         self.flush_now(true)

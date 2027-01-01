@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The saved layouts of the format before, brought to this one once their
-//! keyboard has connected (`useSnapshotMigration.ts`), and their Hub posts
-//! written again.
+//! keyboard has connected, and their Hub posts written again.
 
 use crate::state::pending_writes;
 use std::sync::Arc;

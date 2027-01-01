@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Which intensity a key's heatmap fill shows (src/renderer/components/
-//! keyboard/heatmap-fill.ts).
+//! Which intensity a key's heatmap fill shows.
 
 use std::collections::HashMap;
 

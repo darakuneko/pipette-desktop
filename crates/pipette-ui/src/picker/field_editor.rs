@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The keycode fields of an entry editor with their picker and popover, as
-//! the Tap Dance, Combo, Key Override and Alt Repeat Key dialogs share them
-//! (KeycodeEntryModalShell.tsx, useKeycodeEntryModal.ts).
+//! the Tap Dance, Combo, Key Override and Alt Repeat Key dialogs share them.
 //!
 //! The dialog keeps the entry, gives the editor the values and writes what
 //! [`FieldEditorEvent::Changed`] says. While a field is selected, only that

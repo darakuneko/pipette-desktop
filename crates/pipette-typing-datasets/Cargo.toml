@@ -25,8 +25,8 @@ pipette-keyboard-stores = { path = "../pipette-keyboard-stores" }
 pipette-typing-text = { path = "../pipette-typing-text" }
 thiserror = "=2.0.21"
 # The file work of each call runs on the blocking pool of the runtime the
-# app (Tauri) already runs; "sync" for the one-time legacy download move
-# the calls wait for.
+# app already runs; "sync" for the one-time legacy download move the calls
+# wait for.
 tokio = { version = "=1.53.3", features = ["rt", "sync"] }
 
 [dev-dependencies]

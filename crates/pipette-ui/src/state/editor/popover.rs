@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The key popover's place in the editor: the key it edits and the writes it
-//! asks for (`useKeymapSelectionHandlers.ts`,
-//! `use-keymap-history-actions.ts`). Any other change of the selection closes
-//! it, and a write that lands after that leaves the selection alone.
+//! asks for. Any other change of the selection closes it, and a write that
+//! lands after that leaves the selection alone.
 
 use gpui_kit::Context;
 use pipette_keycodes::{build_mod_mask_keycode, extract_basic_key};

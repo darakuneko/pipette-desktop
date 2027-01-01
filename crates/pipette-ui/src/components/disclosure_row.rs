@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The button heading a collapsible group of a tree (DisclosureRow.tsx).
+//! The button heading a collapsible group of a tree.
 
 use std::rc::Rc;
 

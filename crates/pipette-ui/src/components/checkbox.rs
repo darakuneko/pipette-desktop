@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A checkbox with its label (`<label><input type="checkbox">name</label>`):
-//! a press on either toggles it, and so does Space. Its box is the app's own,
-//! or the small one of an unstyled `<input type="checkbox">`.
+//! A checkbox with its label: a press on either toggles it, and so does Space.
+//! Its box is the app's own, or a small plain one.
 
 use std::rc::Rc;
 
@@ -50,7 +49,7 @@ impl Checkbox {
         self
     }
 
-    /// The box as the web view draws an unstyled checkbox.
+    /// The small plain box: 12px with a 2px border.
     pub fn native(mut self) -> Self {
         self.native = true;
         self
@@ -77,7 +76,7 @@ impl RenderOnce for Checkbox {
         let palette = cx.palette();
         let focus = keyed_focus(&self.id, window, cx);
         let checked = self.checked;
-        // `h-4 w-4`, or the web view's own 12px box with a 2px border.
+        // `h-4 w-4`, or the plain 12px box with a 2px border.
         let (side, radius, border, check) = if self.native { (3., 2., 2., 8.) } else { (4., 3., 1., 12.) };
         let mark = div()
             .relative()

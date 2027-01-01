@@ -7,8 +7,8 @@
 //! `pipette-0.log` was deleted, renamed or replaced, the next line goes to a
 //! new `pipette-0.log`. Only one process writes a userData
 //! directory's logs: the app's single-instance check stops a second app
-//! process, and src/main.rs refuses to start while the 0.4 build holds
-//! the directory. Rotation still never loses a line to another writer: a
+//! process, and the app refuses to start while the 0.4 build holds the
+//! directory. Rotation still never loses a line to another writer: a
 //! rename that fails is skipped and the line goes to whatever
 //! `pipette-0.log` is then.
 

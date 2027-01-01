@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! How strong a password is, rated as the app's checker rates it: a port of
-//! zxcvbn-ts 4 with its common and English word lists and keyboard graphs
-//! (data/NOTICE). The same password gets the same guesses, score and feedback
-//! in the same year.
+//! How strong a password is: a port of zxcvbn-ts 4 with its common and
+//! English word lists and keyboard graphs (data/NOTICE). In the same year a
+//! password gets the guesses, score and feedback zxcvbn-ts gives it.
 //!
 //! The word lists are read at the first rating, which takes a while: rate off
 //! the main thread. A password is read as the checker reads it, as UTF-16, so
@@ -20,7 +19,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Only this much of a password is rated, in UTF-16 units.
 pub const RATED_UNITS: usize = 256;
 
-/// `PasswordStrength` of src/shared/types/sync.ts.
+/// How strong a password is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PasswordStrength {
     /// From 0 to 4.

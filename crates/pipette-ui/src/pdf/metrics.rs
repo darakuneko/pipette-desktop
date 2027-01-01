@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The widths and kerning of Helvetica in hundredths of the font size, for
-//! U+0020 to U+00FF, as jsPDF measures text with them. Written by
-//! scripts/port-goldens/pipette-ui-pdf.ts; not edited by hand.
+//! U+0020 to U+00FF, recorded once as jsPDF measures text with them. Not
+//! edited by hand.
 
 /// The metrics of one face.
 pub(super) struct Metrics {

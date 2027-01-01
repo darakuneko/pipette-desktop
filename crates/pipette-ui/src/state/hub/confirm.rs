@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The question asked before a post is uploaded (useUploadConfirm.tsx):
-//! whether it is public or private and, for a private one, how long its link
-//! lasts. The window draws it over whatever asked.
+//! The question asked before a post is uploaded: whether it is public or
+//! private and, for a private one, how long its link lasts. The window draws
+//! it over whatever asked.
 
 use gpui_kit::{App, AppContext as _, Context, Entity, Global};
 

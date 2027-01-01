@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The values the commands read and write. They serialize with the field
-//! names of `src/shared/types/protocol.ts`.
+//! The values the commands read and write. They serialize with camelCase
+//! field names.
 
 use serde::{Deserialize, Serialize};
 

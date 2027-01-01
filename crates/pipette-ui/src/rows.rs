@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The rows the Settings and Data windows share: lines of text and the
-//! two-step row of ConfirmResetRow.tsx.
+//! The rows the Settings and Data windows share: lines of text and the row
+//! that asks twice before it acts.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{

@@ -1,25 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The check of a theme pack (`validateThemePack` of
-//! src/shared/theme/validate.ts), with the same errors, warnings and
-//! header. The page runs that check before it calls the backend; the store
-//! runs this one too, so a pack that reaches the backend some other way is
-//! refused. The color values end up in
-//! CSS custom properties, so only hex colors and `rgb()` / `hsl()` forms
-//! pass.
+//! The check of a theme pack: errors, warnings and header.
+//! [`crate::theme::save_pack`] runs it on every save, so a pack that fails it
+//! is refused whoever calls. Packs sync to computers on 0.4 to 0.6, which put
+//! the color values into CSS custom properties, so only hex colors and `rgb()`
+//! / `hsl()` forms pass.
 //!
-//! The patterns of validate.ts are matched by hand on UTF-16 code units
-//! with JavaScript's meaning (`\d` and `\w` are ASCII, `/i` folds ASCII
-//! only, `$` is the end of the text).
+//! The patterns are matched by hand on UTF-16 code units with JavaScript's
+//! meaning (`\d` and `\w` are ASCII, `/i` folds ASCII only, `$` is the end of
+//! the text).
 
 use pipette_entry_store::{js_trim, utf16_len};
 use pipette_js_json::{JsString, Object, Value};
 
-/// `THEME_PACK_LIMITS.MAX_NAME_LENGTH` (src/shared/types/theme-store.ts):
-/// the longest pack name (UTF-16 units). The validator's fixture records the
+/// The longest pack name (UTF-16 units). The validator's fixture records the
 /// value and its test checks this one against it.
 pub const MAX_NAME_LENGTH: usize = 64;
 
-/// `THEME_COLOR_KEYS`: the colors every pack has.
+/// The colors every pack has.
 pub const THEME_COLOR_KEYS: [&str; 35] = [
     "surface",
     "surface-alt",
@@ -58,7 +55,7 @@ pub const THEME_COLOR_KEYS: [&str; 35] = [
     "picker-item-border",
 ];
 
-/// `OPTIONAL_THEME_COLOR_KEYS`: the colors a pack may leave out.
+/// The colors a pack may leave out.
 pub const OPTIONAL_THEME_COLOR_KEYS: [&str; 3] = ["key-label-simulated", "wire-row", "wire-col"];
 
 const DANGEROUS_KEYS: [&str; 3] = ["__proto__", "constructor", "prototype"];
@@ -108,7 +105,6 @@ pub(crate) fn message(parts: &[Part<'_>]) -> JsString {
     JsString::from_utf16(units)
 }
 
-/// `validateName`.
 fn name_error(value: Option<&Value>) -> Option<String> {
     let Some(Value::String(name)) = value else { return Some("name must be a string".into()) };
     let trimmed = js_trim(name);
@@ -155,7 +151,6 @@ pub(crate) fn is_semver(units: &[u16]) -> bool {
     }
 }
 
-/// `validateVersion`.
 fn version_error(value: Option<&Value>) -> Option<&'static str> {
     let Some(Value::String(version)) = value else { return Some("version must be a string") };
     (!is_semver(&js_trim(version).utf16_units())).then_some("version must be a valid semver (e.g. 1.0.0)")
@@ -199,8 +194,7 @@ fn known(key: &JsString) -> bool {
     THEME_COLOR_KEYS.iter().chain(&OPTIONAL_THEME_COLOR_KEYS).any(|&known| key.as_str() == Some(known))
 }
 
-/// Checks the pack `raw` (`None` is `undefined`) as `validateThemePack`
-/// does.
+/// Checks the pack `raw` (`None` is `undefined`).
 pub fn validate_theme_pack(raw: Option<&Value>) -> ThemeCheck {
     let mut check = ThemeCheck { errors: Vec::new(), warnings: Vec::new(), header: None };
     let Some(Value::Object(pack)) = raw else {

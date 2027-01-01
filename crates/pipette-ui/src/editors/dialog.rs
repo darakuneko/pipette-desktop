@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The dialog of one dynamic entry (KeycodeEntryModalShell.tsx): its keycode
-//! fields with the picker, the settings of its kind, Clear, Revert and Save,
-//! and beside them the column of the entry's favorites.
+//! The dialog of one dynamic entry: its keycode fields with the picker, the
+//! settings of its kind, Clear, Revert and Save, and beside them the column of
+//! the entry's favorites.
 //!
 //! The owner keeps an `Entity<EntryDialog>` while the dialog is open, draws
 //! it, gives it [`EntryDialogProps`] again whenever one of them changes, and
@@ -45,7 +45,7 @@ mod settings;
 pub use props::{EntryDialogEvent, EntryDialogProps};
 use props::{dialog_picker, prefix, title_key};
 
-/// The width of the favorites column (`w-macro-editor`).
+/// The width of the favorites column.
 const FAVORITES_WIDTH: f32 = 456.;
 /// The height of the dialog around the picker: the padding and the field.
 const AROUND_PICKER: f32 = 112.;

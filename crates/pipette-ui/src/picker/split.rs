@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Split tiles, a key with its shifted keycode on top
-//! (src/renderer/components/keycodes/SplitKey.tsx), and the order the tiles
-//! of a tab are counted in for multi-selection (tabbed-keycodes-model.ts).
+//! Split tiles, a key with its shifted keycode on top, and the order the tiles
+//! of a tab are counted in for multi-selection.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -78,7 +77,7 @@ impl Order {
     }
 
     /// Adds a group with its split keys expanded: the shifted keycodes first,
-    /// then the keys (`expandGrouped`).
+    /// then the keys.
     pub fn push_group(&mut self, table: &KeycodeTable, keycodes: &[&Arc<Keycode>]) {
         let mut shifted_at = HashMap::new();
         for keycode in keycodes {
@@ -96,7 +95,7 @@ impl Order {
     }
 
     /// Adds the keys of a keyboard layout row by row: each row's shifted
-    /// keycodes from left to right, then its keys (`expandPerRow`).
+    /// keycodes from left to right, then its keys.
     pub fn push_rows(&mut self, table: &KeycodeTable, keycodes: &[&Arc<Keycode>], layout: &DisplayLayout) {
         let by_id: HashMap<&str, &Arc<Keycode>> =
             keycodes.iter().rev().map(|kc| (kc.qmk_id.as_ref(), *kc)).collect();

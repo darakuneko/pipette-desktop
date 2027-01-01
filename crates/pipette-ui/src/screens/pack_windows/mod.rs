@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The windows of the language packs, theme packs and key labels
-//! (LanguagePacksModal.tsx, ThemePacksModal.tsx and KeyLabelsModal.tsx,
-//! without the Hub). Anything on screen opens one with the functions here;
-//! the root view draws it over the window.
+//! The windows of the language packs, theme packs and key labels. Anything on
+//! screen opens one with the functions here; the root view draws it over the
+//! window.
 
 mod hub_actions;
 mod hub_tab;

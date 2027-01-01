@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Replays the scenarios recorded from the real conf
-//! (tests/fixtures/scenarios.json) on the Rust store: after every step
+//! (tests/fixtures/scenarios.json) on the store: after every step
 //! config.json must hold the same bytes, and the step must return, fail and
 //! notify as it did there. The one intended difference: where conf throws
-//! on a config.json that is not JSON at start, the Rust store moves the
+//! on a config.json that is not JSON at start, the store moves the
 //! file aside and starts from the defaults.
 
 // Test helpers outside #[test] functions panic on a broken fixture.
@@ -106,7 +106,7 @@ impl Replay {
                 self.notified.lock().unwrap().clear();
                 let key = step.key.as_deref().unwrap();
                 self.store()
-                    .set_from_renderer(key, step.value.as_deref())
+                    .set_settable_json(key, step.value.as_deref())
                     .map(|()| None)
                     .map_err(|e| e.to_string())
             }
@@ -140,7 +140,7 @@ impl Replay {
         self.store()
             .subscribe(move |key, value| notified.lock().unwrap().push((key.to_owned(), stringify(value))));
         if let Some(error) = &step.error {
-            // conf throws here; the Rust store sets the file aside.
+            // conf throws here; the store sets the file aside.
             assert_eq!(error.name, "SyntaxError");
             let aside: Vec<_> = std::fs::read_dir(&self.dir)
                 .unwrap()

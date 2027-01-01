@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Recorded data: identity and default dataset of the virtual keyboard,
-// resolved by the TypeScript keycode tables at Vial protocol 6. Included by
+// with keycodes resolved at Vial protocol 6. Included by
 // src/dataset.rs.
 
 pub const VIRTUAL_DEVICE_VID: u16 = 0x7a79;

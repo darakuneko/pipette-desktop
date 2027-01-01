@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The rows the reads answer, with the keys and key order of the recorded
-//! goldens (the `Typing*` row types of src/shared/types/typing-analytics.ts
-//! and the cache's own row types).
+//! goldens.
 //! Every number is an f64, as JavaScript
 //! holds it, so a REAL in an INTEGER column reads the same. A value its row
 //! type gives as a number but a statement can leave NULL is an `Option`.
@@ -14,7 +13,7 @@ use crate::query::column;
 use crate::row_codec::{decode_hist, local_date_string_to_ms};
 
 sql_row! {
-    /// `TypingKeyboardSummary`: a keyboard with live minute stats.
+    /// A keyboard with live minute stats.
     pub struct KeyboardSummary {
         uid: String => "uid",
         product_name: String => "productName",
@@ -24,7 +23,7 @@ sql_row! {
 }
 
 sql_row! {
-    /// `TypingDailySummary`: one local calendar day. `date` is null only for
+    /// One local calendar day. `date` is null only for
     /// a minute SQLite's date functions cannot hold.
     pub struct DailySummary {
         date: Option<String> => "date",
@@ -34,7 +33,6 @@ sql_row! {
 }
 
 sql_row! {
-    /// `TypingIntervalDailySummary`.
     pub struct IntervalDailySummary {
         date: Option<String> => "date",
         interval_min_ms: Option<f64> => "intervalMinMs",
@@ -46,7 +44,7 @@ sql_row! {
 }
 
 sql_row! {
-    /// `TypingActivityCell`: local day of the week (0 = Sunday) and hour.
+    /// Local day of the week (0 = Sunday) and hour.
     pub struct ActivityCell {
         dow: Option<f64> => "dow",
         hour: Option<f64> => "hour",
@@ -55,7 +53,6 @@ sql_row! {
 }
 
 sql_row! {
-    /// `TypingLayerUsageRow`.
     pub struct LayerUsageRow {
         layer: f64 => "layer",
         keystrokes: f64 => "keystrokes",
@@ -63,7 +60,6 @@ sql_row! {
 }
 
 sql_row! {
-    /// `TypingMatrixCellRow`.
     pub struct MatrixCellRow {
         layer: f64 => "layer",
         row: f64 => "row",
@@ -75,7 +71,7 @@ sql_row! {
 }
 
 sql_row! {
-    /// One cell of a heatmap aggregate (`aggregateMatrixCountsForUid*`),
+    /// One cell of a heatmap aggregate,
     /// keyed as `${row},${col}` in the recorded goldens.
     pub struct MatrixCounts {
         row: f64 => "row",
@@ -87,7 +83,7 @@ sql_row! {
 }
 
 js_object! {
-    /// `TypingMatrixCellDailyRow`: `day_ms` is the local midnight of the
+    /// `day_ms` is the local midnight of the
     /// day, NaN when the day cannot be read (as JavaScript's Date gives).
     pub struct MatrixCellDailyRow {
         day_ms: f64 => "dayMs",
@@ -144,7 +140,7 @@ impl MatrixDurationCellRow {
 }
 
 sql_row! {
-    /// `TypingMinuteStatsRow`: one minute, the scopes sharing it merged.
+    /// One minute, the scopes sharing it merged.
     pub struct MinuteStatsRow {
         minute_ms: f64 => "minuteMs",
         keystrokes: f64 => "keystrokes",
@@ -160,7 +156,6 @@ sql_row! {
 }
 
 sql_row! {
-    /// `TypingRolloverMinuteRow`.
     pub struct RolloverMinuteRow {
         minute_ts: f64 => "minuteTs",
         oc: f64 => "oc",
@@ -188,7 +183,6 @@ sql_row! {
 }
 
 sql_row! {
-    /// `TypingSessionRow`.
     pub struct SessionRow {
         id: String => "id",
         start_ms: f64 => "startMs",
@@ -197,7 +191,6 @@ sql_row! {
 }
 
 sql_row! {
-    /// `TypingBksMinuteRow`.
     pub struct BksMinuteRow {
         minute_ms: f64 => "minuteMs",
         backspace_count: f64 => "backspaceCount",

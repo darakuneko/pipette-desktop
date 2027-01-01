@@ -36,7 +36,7 @@ fn is_input_layout(value: &Value) -> bool {
     id_ok && matches!(object.get("map"), Some(Value::Object(_) | Value::Array(_)))
 }
 
-/// `/^\d+,\d+$/` (`POS_KEY_RE`, kle-ergonomics.ts): ASCII digits only.
+/// `/^\d+,\d+$/`: ASCII digits only.
 pub fn is_pos_key(key: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     key.split_once(',').is_some_and(|(row, col)| digits(row) && digits(col))

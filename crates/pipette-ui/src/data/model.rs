@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The pages of the Data window and what its tree lists (DataNavTree.tsx,
-//! data-modal-types.ts, sync-keyboard-name.ts).
+//! The pages of the Data window and what its tree lists.
 
 use std::sync::LazyLock;
 
@@ -246,7 +245,7 @@ pub fn sync_typing_keyboards(scan: Option<&Scan>, stored: &[Keyboard], typing: &
     keyboards
 }
 
-/// A day's active time (`formatActiveMs`).
+/// A day's active time.
 pub fn format_active_ms(ms: f64) -> String {
     if ms < 1000. {
         return format!("{ms} ms");
@@ -264,8 +263,8 @@ pub fn format_active_ms(ms: f64) -> String {
 
 const UTC_ZONES: [&str; 6] = ["UTC", "Etc/UTC", "Etc/Universal", "Etc/Zulu", "Universal", "Zulu"];
 
-/// The time zone the days are of (`localTimeZoneLabel`): its name and offset
-/// from UTC, `UTC` alone for UTC.
+/// The time zone the days are of: its name and offset from UTC, `UTC` alone
+/// for UTC.
 pub fn zone_label(name: Option<&str>, offset_minutes: i32) -> String {
     if name.is_some_and(|name| UTC_ZONES.contains(&name)) {
         return "UTC".to_owned();

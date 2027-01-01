@@ -5,10 +5,10 @@
 //!
 //! The messages are `<label>: <status> <body>` for a failed status and
 //! `<label>: <error>` for an envelope with `ok: false`, which
-//! src/renderer/utils/hub-error-i18n.ts maps to its messages. The body of a
+//! pipette-ui's `src/state/hub/errors.rs` maps to its messages. The body of a
 //! failed status is cut at 64 KiB (`ERROR_BODY_LIMIT` of pipette-net). A
 //! request that gets no response and a body that is not JSON fail with
-//! messages of their own, which the renderer shows as its generic failure.
+//! messages of their own, which are shown as the generic failure.
 
 use std::future::Future;
 use std::pin::Pin;

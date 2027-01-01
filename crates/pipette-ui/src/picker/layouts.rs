@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keyboards the Basic tab draws
-//! (src/renderer/components/keycodes/display-keyboard-defs.ts). The layout
-//! data, ported there from vial-gui's `display_keyboard_defs.py`, is in
-//! display-keyboards.json, written by scripts/port-goldens/pipette-ui-picker.ts.
+//! The keyboards the Basic tab draws. The layout data, ported from vial-gui's
+//! `display_keyboard_defs.py`, is in display-keyboards.json.
 
 use std::sync::LazyLock;
 
@@ -80,7 +78,7 @@ fn stepped(key: &KleKey) -> Option<((f64, f64, f64, f64), Outline)> {
 }
 
 fn cells(units: f64) -> u32 {
-    // `Math.round` of a value that is never negative here.
+    // Rounds halves up; the value is never negative here.
     (units * GRID_SCALE + 0.5).floor().max(0.) as u32
 }
 

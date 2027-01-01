@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The single-line text input (`INPUT` in the design rules): GPUI Kit's
-//! input in the app's sizes. Focus shows as an accent border.
+//! The single-line text input: GPUI Kit's input in the app's sizes. Focus
+//! shows as an accent border.
 
 use gpui_kit::base::input::{InputBaseState, InputModeKind};
 use gpui_kit::component::input::{Input, InputState};

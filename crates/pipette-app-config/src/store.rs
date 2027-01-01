@@ -105,7 +105,7 @@ impl AppConfigStore {
         self.lock.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The whole config (the `appConfigGetAll` answer).
+    /// The whole config.
     /// Empty when the file is gone; the defaults are not merged in again.
     pub fn get_all(&self) -> Result<Object, AppConfigError> {
         let _guard = self.lock();
@@ -136,11 +136,11 @@ impl AppConfigStore {
         write_store(&self.path, store)
     }
 
-    /// The `appConfigSet` IPC handler: a key outside
-    /// `SETTABLE_APP_CONFIG_KEYS` is ignored; otherwise the value (the
-    /// renderer's `JSON.stringify` of it, `None` for `undefined`) is
+    /// Sets a value given as JSON text: a key outside
+    /// [`Defaults::settable_keys`](crate::Defaults::settable_keys) is ignored;
+    /// otherwise the value (`None` for `undefined`) is parsed and
     /// [`set`](Self::set).
-    pub fn set_from_renderer(&self, key: &str, value_json: Option<&str>) -> Result<(), AppConfigError> {
+    pub fn set_settable_json(&self, key: &str, value_json: Option<&str>) -> Result<(), AppConfigError> {
         if !DEFAULTS.is_settable(key) {
             return Ok(());
         }
@@ -194,7 +194,7 @@ impl AppConfigStore {
     }
 
     /// `listener` gets each key and value [`set`](Self::set) (and so
-    /// [`set_from_renderer`](Self::set_from_renderer)) stores and
+    /// [`set_settable_json`](Self::set_settable_json)) stores and
     /// [`clear_and_notify`](Self::clear_and_notify) writes; [`clear`](Self::clear),
     /// [`replace`](Self::replace) and [`open`](Self::open) tell it nothing. It
     /// runs under the store lock, so it hears concurrent sets in the order
@@ -237,7 +237,7 @@ mod tests {
         assert!(matches!(store.set("__internal__.x", Value::Null), Err(AppConfigError::ReservedKey)));
     }
 
-    /// Every set is told, a key the renderer may not set only when it is set
+    /// Every set is told, a key that is not settable only when it is set
     /// directly; `clear` tells nothing.
     #[test]
     fn every_set_reaches_the_listeners() {
@@ -250,9 +250,9 @@ mod tests {
         store.set("zoomFactor", 120.0.into()).unwrap();
         store.set("packsPulledOnce", true.into()).unwrap();
         store.clear().unwrap();
-        store.set_from_renderer("windowState", Some("{}")).unwrap();
-        store.set_from_renderer("zoomFactor", Some("150")).unwrap();
-        store.set_from_renderer("zoomFactor", Some("150")).unwrap();
+        store.set_settable_json("windowState", Some("{}")).unwrap();
+        store.set_settable_json("zoomFactor", Some("150")).unwrap();
+        store.set_settable_json("zoomFactor", Some("150")).unwrap();
         let seen = seen.lock().unwrap().clone();
         let zoom = |percent: f64| ("zoomFactor".to_owned(), Value::from(percent));
         assert_eq!(
@@ -318,7 +318,7 @@ mod tests {
                 let store = Arc::clone(&store);
                 std::thread::spawn(move || {
                     for i in 0..20 {
-                        store.set_from_renderer("zoomFactor", Some(&(t * 1000 + i).to_string())).unwrap();
+                        store.set_settable_json("zoomFactor", Some(&(t * 1000 + i).to_string())).unwrap();
                     }
                 })
             })

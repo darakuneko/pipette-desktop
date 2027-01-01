@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The key popover's state (KeyPopover.tsx, PopoverTabKey.tsx): the tab, the
-//! wrapper mode and the search box. The view draws it and hands the effects to
-//! its owner, which writes the keycode and gives the new one back.
+//! The key popover's state: the tab, the wrapper mode and the search box. The
+//! view draws it and hands the effects to its owner, which writes the keycode
+//! and gives the new one back.
 
 use std::sync::Arc;
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The colour picker (`HSVColorPicker.tsx`): a palette of a hundred colours,
-//! or a saturation and value area over a hue bar, and the colour itself.
+//! The colour picker: a palette of a hundred colours, or a saturation and
+//! value area over a hue bar, and the colour itself.
 
 use std::cell::Cell;
 use std::rc::Rc;

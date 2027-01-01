@@ -30,14 +30,13 @@ pub const MINUTE_MS: f64 = 60_000.0;
 /// pauses out of the n-gram statistics.
 pub const NGRAM_MAX_IKI_MS: f64 = 5000.0;
 
-/// `MAX_TAP_HOLD_DEFER_MS` (src/shared/qmk-settings-tapping-term.ts): the
-/// longest the renderer holds back a tap-hold press.
+/// The longest the typing test holds back a tap-hold press
+/// (`matrix/queue.rs` of `pipette-typing-test`).
 const MAX_TAP_HOLD_DEFER_MS: f64 = 1000.0;
 
 /// `DRAIN_CLOSE_GRACE_MS`: how long past its end a minute waits before its
-/// first drain, so a deferred tap-hold press and the IPC trip after it
-/// usually land before the minute is sent. A later straggler only costs one
-/// more send of the whole minute.
+/// first drain, so a deferred tap-hold press usually lands before the minute
+/// is sent. A later straggler only costs one more send of the whole minute.
 pub const DRAIN_CLOSE_GRACE_MS: f64 = MAX_TAP_HOLD_DEFER_MS + 1000.0;
 
 /// `RETENTION_MS`: how long past its end a minute stays in the buffer. An

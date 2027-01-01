@@ -8,8 +8,8 @@
 //! per-day JSONL masters ([`jsonl`]), the deleted ranges of a device's data
 //! ([`deleted_ranges`]), the record-start keymap snapshots
 //! ([`keymap_snapshots`]), the replay of a device's day file with its
-//! deleted ranges hidden ([`deleted_ranges_cache`]), the query layer the
-//! commands read through ([`queries`]) with the aggregates it builds
+//! deleted ranges hidden ([`deleted_ranges_cache`]), the query layer over
+//! the cache ([`queries`]) with the aggregates it builds
 //! ([`bigram_aggregate`], [`layout_resolver`], [`layout_comparison`]), and
 //! the recording: the events ([`event`]), their per-minute aggregation
 //! ([`minute_buffer`], [`bigram_bucket`]), the sessions
@@ -88,7 +88,7 @@ pub enum Error {
     #[error(transparent)]
     InvalidLocalDay(#[from] deleted_ranges::InvalidLocalDay),
     /// The Sync tab's delete of this device's own data, which the Local
-    /// tab deletes (an i18n key the renderer shows).
+    /// tab deletes (the message is an i18n key).
     #[error("sync.ownDeviceDeleteFromLocal")]
     OwnDeviceDelete,
     #[error("the flush chain task stopped before it finished")]

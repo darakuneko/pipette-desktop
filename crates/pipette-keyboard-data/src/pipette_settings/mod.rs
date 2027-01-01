@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The content rules of a keyboard's settings file,
-//! `sync/keyboards/{uid}/pipette_settings.json`
-//! (`src/shared/pipette-settings-normalize.ts`). The store reads and writes
+//! `sync/keyboards/{uid}/pipette_settings.json`. The store reads and writes
 //! the file as text.
 //!
 //! Any JSON object is a settings file, also one a newer app wrote. A value
@@ -161,8 +160,8 @@ const ANALYZE: &[(&str, Rule)] = &[
     ("showBenchmark", Field(boolean)),
 ];
 
-/// The rule of each field. A `null` is accepted where the TypeScript accepts
-/// one.
+/// The rule of each field. A `null` is accepted where 0.6 and earlier, which
+/// read the same file, accept one.
 const RULES: &[(&str, Rule)] = &[
     ("_rev", Field(|v| js::number(Some(v)) == Some(1.0))),
     ("keyboardLayout", Field(is_text)),

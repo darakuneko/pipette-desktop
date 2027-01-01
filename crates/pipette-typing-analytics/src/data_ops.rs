@@ -6,7 +6,7 @@
 //! device's own deleted ranges (deleted_ranges/apply.rs), the export and
 //! the import (import_export.rs), and the cache rebuild.
 //!
-//! None of them takes the sync lock: the commands hold it. What writes this
+//! None of them takes the sync lock: the callers hold it. What writes this
 //! device's own day files runs on the recorder's flush chain, the one writer of
 //! those files.
 

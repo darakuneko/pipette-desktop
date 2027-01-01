@@ -11,7 +11,7 @@ use pipette_js_json::{JsString, Object, Value};
 
 use crate::result::{ErrorCode, PackError, PackResult};
 
-/// An IPC argument; `None` is `undefined`.
+/// A handler argument; `None` is `undefined`.
 pub type Arg<'a> = Option<&'a Value>;
 
 /// What a handler answers besides `success`: its `data`, if any.

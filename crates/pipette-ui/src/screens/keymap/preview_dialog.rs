@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The settings of the layer hover preview (LayerPreviewSettingsModal.tsx),
-//! per keyboard: on or off, the dwell before a preview shows, and switching to
-//! the previewed layer once it has stayed. A number is saved when Enter is
-//! pressed or the field is left.
+//! The settings of the layer hover preview, per keyboard: on or off, the dwell
+//! before a preview shows, and switching to the previewed layer once it has
+//! stayed. A number is saved when Enter is pressed or the field is left.
 
 use std::ops::RangeInclusive;
 
@@ -23,9 +22,10 @@ use crate::theme::{ActivePalette as _, color::with_alpha};
 
 const DELAY_KEY: &str = "layerHoverPreviewDelayMs";
 const SWITCH_AFTER_KEY: &str = "layerHoverAutoSwitchMs";
-/// `LAYER_HOVER_PREVIEW_DELAY_MS`.
+/// The dwells that can be set before a preview shows, in milliseconds.
 const DELAY_RANGE: RangeInclusive<i64> = 0..=2000;
-/// `LAYER_HOVER_AUTO_SWITCH_MS`.
+/// The times that can be set before a preview switches to its layer, in
+/// milliseconds.
 const SWITCH_AFTER_RANGE: RangeInclusive<i64> = 300..=5000;
 
 /// The dialog asks to be closed.
@@ -155,7 +155,6 @@ impl Render for PreviewDialog {
             close.update(cx, |_, cx| cx.emit(Closed)).ok();
         })
         .style(ModalHeaderStyle::Tabbed);
-        // `px-5 pt-4 pb-3 border-b`.
         let header = div().pb(space(3.)).border_bottom_rem(1.).border_color(cx.palette().edge).child(header);
         let enabled = ToggleRow::new(
             "layer-preview-enabled",

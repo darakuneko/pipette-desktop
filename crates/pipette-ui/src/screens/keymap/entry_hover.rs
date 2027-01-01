@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The bubble of a macro or tap dance key on the keymap
-//! (`use-keymap-entry-hover.ts`): the pointer staying on such a key shows the
-//! whole entry. It reads the key's own keycode, never a previewed or relabeled
-//! legend.
+//! The bubble of a macro or tap dance key on the keymap: the pointer staying
+//! on such a key shows the whole entry. It reads the key's own keycode, never
+//! a previewed or relabeled legend.
 
 use std::sync::Arc;
 

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The complement colour a theme pack gets for `key-label-simulated` and
 //! `wire-col` when it names none: the source hue turned by 180 degrees, with
-//! the lightness clamped for the pack's scheme
-//! (src/renderer/utils/simulated-color.ts).
+//! the lightness clamped for the pack's scheme.
 
 use gpui_kit::Rgba;
 
@@ -54,8 +53,8 @@ fn parse(value: &str) -> Option<Hsl> {
         let l = parts.next()?.trim_end_matches('%').parse().ok()?;
         return Some(Hsl { h: h.rem_euclid(360.), s, l });
     }
-    // In f64, as the renderer computes it: a byte of a hex colour is exact,
-    // and a percentage is not rounded to a byte.
+    // In f64: a byte of a hex colour is exact, and a percentage is not rounded
+    // to a byte.
     let color = parse_css_color(value)?;
     let channels = match lower.strip_prefix("rgb(").or_else(|| lower.strip_prefix("rgba(")) {
         Some(inner) => {
@@ -127,13 +126,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn matches_the_renderer() {
+    fn matches_the_recorded_complements() {
         for (source, scheme, expected) in CASES {
             let got = derive_complement(source, *scheme, hex(0x010203));
             assert_eq!(got, hex(*expected), "{source} {scheme:?}");
         }
     }
 
-    // Recorded from `deriveSimulatedColor` with the fallback `#010203`.
+    // Recorded once from the earlier app, with the fallback `#010203`.
     include!("simulated_cases.rs");
 }

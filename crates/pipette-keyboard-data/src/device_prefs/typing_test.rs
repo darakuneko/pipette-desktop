@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The typing test values of a settings file: its config, a paused run and
-//! saved results (`device-prefs-validate.ts`,
-//! `typing-test-result-sanitize.ts`, `weak-spot-settings.ts`). A malformed
-//! field is dropped by itself where the rest can be trusted without it.
+//! saved results. A malformed field is dropped by itself where the rest can
+//! be trusted without it.
 
 use pipette_js_json::{Object, Value};
 

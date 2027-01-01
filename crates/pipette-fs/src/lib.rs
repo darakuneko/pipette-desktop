@@ -15,7 +15,7 @@ mod v04_leftovers;
 mod v04_lock;
 
 pub use atomic::{write_file_atomic, write_file_atomic_keeping_owner, write_file_atomic_private};
-// The temp file naming, for tests/ts_temp_names.rs.
+// The temp file naming, for tests/recorded_temp_names.rs.
 #[doc(hidden)]
 pub use atomic::{MAX_NAME_BYTES, temp_file_name};
 pub use distribution::{Platform, is_appimage_run, is_distributed_build};

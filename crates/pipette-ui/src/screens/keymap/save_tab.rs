@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Menu's Save tab (LayoutStoreContent.tsx, LayoutStoreEntry.tsx): save
-//! the keymap under a label, export it, and the saved layouts with rename,
-//! load and delete, each confirmed. While the Hub is ready each saved layout
-//! shows its post.
+//! The Menu's Save tab: save the keymap under a label, export it, and the
+//! saved layouts with rename, load and delete, each confirmed. While the Hub
+//! is ready each saved layout shows its post.
 
 use std::time::Duration;
 
@@ -61,7 +60,7 @@ pub(super) struct SaveTab {
     _subscriptions: [Subscription; 4],
 }
 
-/// `savedAt` as `formatDate` writes it, in the local time zone.
+/// `savedAt` as `YYYY-MM-DD HH:MM:SS` in the local time zone.
 pub(super) fn date(text: &str) -> String {
     let zone = LocalZone::system();
     zone.parts(zone.date_parse(text)).map_or_else(

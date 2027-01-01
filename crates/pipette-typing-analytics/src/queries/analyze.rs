@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Analyze and Data modal handlers: the reads
+//! The Analyze and Data modal queries: the reads
 //! of the [`Family`] in their three device forms, the typing-view heatmap,
 //! the device list and the local day files.
 
@@ -13,7 +13,7 @@ use super::{Args, Context, Devices, Family, empty_list, floor_minute, js};
 use crate::bigram_aggregate::js_number;
 use crate::jsonl::paths::list_device_days;
 
-/// The answer to arguments a handler of `family` rejects.
+/// The answer to arguments a query of `family` rejects.
 fn rejected(family: Family) -> Value {
     match family {
         Family::PeakRecords => PeakRecords {
@@ -29,7 +29,7 @@ fn rejected(family: Family) -> Value {
 }
 
 /// The uid of a [`Family`] read, the device hash a `…ForHash` read names
-/// and where the window and filters start; the handler's answer when it
+/// and where the window and filters start; the query's answer when it
 /// rejects the uid or the hash.
 pub(super) fn family_target(
     family: Family,
@@ -102,7 +102,7 @@ pub(super) fn matrix_heatmap(args: Args<'_>, cx: &Context<'_>) -> Result<Value, 
 }
 
 /// The `(uid, layer, sinceMs)` of `GetMatrixHeatmap`; an empty heatmap
-/// when the handler rejects one.
+/// when the query rejects one.
 pub(super) fn heatmap_args(args: Args<'_>) -> Result<(&str, f64, f64), Value> {
     let checked = (|| Some((args.text(0)?, args.finite(1).filter(|&l| l >= 0.0)?, args.finite(2)?)))();
     checked.ok_or_else(|| Value::Object(Object::new()))
@@ -117,7 +117,7 @@ pub(super) fn heatmap_cells(
     })
 }
 
-/// `TypingHeatmapByCell`: `{ total, tap, hold }` per `"row,col"`.
+/// `{ total, tap, hold }` per `"row,col"`.
 pub(super) fn heatmap(cells: impl IntoIterator<Item = (String, [f64; 3])>) -> Value {
     let mut out = Object::new();
     for (key, [total, tap, hold]) in cells {
@@ -145,9 +145,9 @@ pub(super) fn device_infos(args: Args<'_>, cx: &Context<'_>) -> Result<Value, cr
     Ok([("own", own.into()), ("remotes", remotes.to_js())].into_iter().collect::<Object>().into())
 }
 
-/// `ListLocalDeviceDays(uid, machineHash)`: the UTC days of the day files
-/// in userData for one device; none for a rejected argument. Reads only
-/// the files, not the cache.
+/// The UTC days of the day files in userData for one device of one
+/// keyboard; none for a rejected argument. Reads only the files, not the
+/// cache.
 pub fn local_device_days(user_data: &Path, uid: &Value, machine_hash: &Value) -> Value {
     let args = [uid.clone(), machine_hash.clone()];
     let args = Args(&args);

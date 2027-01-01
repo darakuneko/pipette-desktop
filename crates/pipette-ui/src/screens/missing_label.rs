@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The notice that the connected keyboard's Key Label is not installed
-//! (MissingKeyLabelDialog.tsx).
+//! The notice that the connected keyboard's Key Label is not installed.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, FontWeight, IntoElement, div};

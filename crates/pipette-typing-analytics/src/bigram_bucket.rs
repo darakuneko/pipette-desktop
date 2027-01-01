@@ -11,8 +11,8 @@ use crate::jsonl::row::HIST_BUCKETS;
 pub const BIGRAM_BUCKET_UPPER_BOUNDS_MS: [f64; HIST_BUCKETS] =
     [60.0, 100.0, 150.0, 200.0, 300.0, 500.0, 1000.0, f64::INFINITY];
 
-/// `DURATION_BUCKET_UPPER_BOUNDS_MS` (src/shared/duration-buckets.ts): the
-/// tighter grid of the keypress durations.
+/// The tighter grid of the keypress durations (`duration_buckets.rs` of
+/// `pipette-stats` holds the same bounds).
 pub const DURATION_BUCKET_UPPER_BOUNDS_MS: [f64; HIST_BUCKETS] =
     [50.0, 80.0, 110.0, 140.0, 180.0, 250.0, 400.0, f64::INFINITY];
 

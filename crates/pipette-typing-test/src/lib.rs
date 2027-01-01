@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Typing Test without its screens (`src/renderer/typing-test` and the
-//! non-visual parts of the editor around it): the run and its input methods,
+//! The Typing Test without its screens: the run and its input methods,
 //! word supply, results and history, weak spot training, the run keystroke
 //! log and the timelines.
 //!

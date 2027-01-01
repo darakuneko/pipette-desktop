@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The overlay while a keyboard is being opened (ConnectingOverlay.tsx).
+//! The overlay while a keyboard is being opened.
 
 use std::time::Duration;
 
@@ -28,8 +28,7 @@ pub(super) struct Connecting {
     _subscriptions: [Subscription; 3],
 }
 
-/// What the running sync has to say (`ConnectingOverlay`'s `syncProgress`
-/// lines).
+/// What the running sync has to say.
 #[derive(Debug, Default, PartialEq)]
 struct SyncLines {
     /// What is being synced.
@@ -166,7 +165,7 @@ impl Render for Connecting {
                     .text_size(TEXT_XS)
                     .line_height(LINE_XS)
                     .text_color(palette.content_muted)
-                    // `tracking-wide`: 0.025em of the text's 12px.
+                    // Letter spacing of 0.025em of the text's 12px.
                     .child(tracked(&id, rem(0.3)))
             }))
             .child(fixed().text_color(palette.content_muted).children(sync.count))

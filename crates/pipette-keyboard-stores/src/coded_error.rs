@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The failures of the stores whose handlers answer an `errorCode` (the key
+//! The failures of the stores whose answers carry an `errorCode` (the key
 //! labels and the typing test texts): the store's own refusals with their
-//! code, and the errors their handlers throw, answered as `IO_ERROR` with
-//! `String(err)`.
+//! code, and any other error, answered as `IO_ERROR` with the text
+//! JavaScript's `String(err)` writes.
 
 use std::fmt::Debug;
 use std::io;
@@ -13,7 +13,7 @@ use pipette_js_json::Value;
 
 use crate::entry_files::{BodyPathError, entry_error_text};
 
-/// The error codes of one store, as the renderer branches on them.
+/// The error codes of one store.
 pub trait ErrorCode: Copy + Debug {
     /// The code of a thrown error.
     const IO_ERROR: Self;
@@ -25,10 +25,10 @@ pub trait ErrorCode: Copy + Debug {
     fn as_str(self) -> &'static str;
 }
 
-/// Why an operation of a store with error codes failed. The text is what
-/// the handler answers as `error`: its own messages as they are, a thrown
-/// error as `String(err)`. The texts of a file-system error and of a JSON
-/// syntax error are this build's, not Node's and V8's.
+/// Why an operation of a store with error codes failed. The text is the
+/// `error` of the response: the store's own messages as they are, any other
+/// error as JavaScript's `String(err)` writes it. The texts of a file-system
+/// error and of a JSON syntax error are this build's, not Node's and V8's.
 #[derive(Debug, thiserror::Error)]
 pub enum CodedStoreError<C: ErrorCode> {
     /// A failure the store answers with its own code and message.
@@ -67,7 +67,7 @@ impl<C: ErrorCode> CodedStoreError<C> {
         Self::refused(C::INVALID_FILE, message)
     }
 
-    /// The answer of a handler whose argument has the wrong type.
+    /// A refusal of an argument of the wrong type.
     pub fn invalid_argument(code: C, message: &str) -> Self {
         Self::refused(code, message)
     }
@@ -77,7 +77,7 @@ impl<C: ErrorCode> CodedStoreError<C> {
         Self::refused(C::IO_ERROR, "cancelled")
     }
 
-    /// The handler's `errorCode`: a thrown error is `IO_ERROR`.
+    /// The `errorCode` of the response: any error but a refusal is `IO_ERROR`.
     pub fn code(&self) -> &'static str {
         match self {
             CodedStoreError::Refused(code, _) => code.as_str(),
@@ -95,7 +95,7 @@ impl<C: ErrorCode> From<BodyPathError> for CodedStoreError<C> {
     }
 }
 
-/// The handler's answer as JSON text ([`crate::coded_response`]).
+/// The response as JSON text ([`crate::coded_response`]).
 pub fn coded_store_response<C: ErrorCode>(result: Result<Option<Value>, CodedStoreError<C>>) -> String {
     crate::coded_response_json(result.map_err(|err| (err.code(), err.to_string())))
 }

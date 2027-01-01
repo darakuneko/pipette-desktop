@@ -4,15 +4,15 @@
 //! name.
 //!
 //! The index is the snapshots' (`{uid, entries}`, see keyboard_index.rs);
-//! each body (`{ts}_{id}.json`) is the renderer's filter text as it is.
+//! each body (`{ts}_{id}.json`) is the filter text as it was given.
 //! The writes run under the uid's write lock, the lock the keyboard's other
 //! stores share, and move legacy body names to id-carrying ones on their
 //! read of the index. The list and the load read the index as it is. The
 //! Hub links are only recorded here; the Hub requests are not this store's.
 //!
-//! Every operation answers like its handler: failures are values
-//! ([`AnalyzeFilterError`], whose text is the handler's `String(err)`),
-//! turned into the `{success, …}` response by [`crate::response_json`].
+//! Failures are values ([`AnalyzeFilterError`], whose text is the `error` of
+//! the response), turned into the `{success, …}` response by
+//! [`crate::response_json`].
 
 use std::fs;
 use std::io;
@@ -41,9 +41,10 @@ pub fn analyze_filters_sync_unit(uid: &str) -> String {
     format!("keyboards/{uid}/analyze_filters")
 }
 
-/// Why an Analyze filter operation failed. The text is what the handler
-/// answers as `error`: its own messages as they are, a thrown `Error` as
-/// `Error: …`. The text of a file-system error is this OS's, not Node's.
+/// Why an Analyze filter operation failed. The text is the `error` of the
+/// response: the store's own messages as they are, any other failure as
+/// JavaScript's `String(err)` writes a thrown `Error` (`Error: …`). The text
+/// of a file-system error is this OS's, not Node's.
 #[derive(Debug, thiserror::Error)]
 pub enum AnalyzeFilterError {
     #[error("Error: Invalid uid")]
@@ -107,17 +108,16 @@ fn find_entry(entries: &[Entry], id: &str) -> Option<usize> {
     keyboard_index::find_entry(entries, &JsString::from(id))
 }
 
-/// The live filters of `uid` (the `analyze_filter_store_list` command), newest first.
+/// The live filters of `uid`, newest first.
 pub fn list_analyze_filters(ctx: &StoreContext, uid: &str) -> Result<Vec<Entry>, AnalyzeFilterError> {
     validate_uid(uid)?;
     let index = read_index(&filter_dir(ctx, uid), uid)?;
     Ok(index.entries.into_iter().filter(|entry| !entry.is_deleted()).collect())
 }
 
-/// Saves `json` as a new filter of `uid` (the `analyze_filter_store_save` command),
-/// first in the index; an empty `summary` is not stored. Refused when the
-/// keyboard has [`MAX_ANALYZE_FILTERS_PER_KEYBOARD`] live filters. Returns
-/// the new entry.
+/// Saves `json` as a new filter of `uid`, first in the index; an empty
+/// `summary` is not stored. Refused when the keyboard has
+/// [`MAX_ANALYZE_FILTERS_PER_KEYBOARD`] live filters. Returns the new entry.
 pub fn save_analyze_filter(
     ctx: &StoreContext,
     uid: &str,
@@ -143,12 +143,11 @@ pub fn save_analyze_filter(
     })
 }
 
-/// Saves `json` as a new filter of `uid` that takes the place of `old`, in
-/// one write of the index (the `analyze_filter_store_replace` command): the
-/// new entry comes first with the Hub link of `old`, and `old` is
-/// tombstoned, with the limit counted on what that leaves. A failure before
-/// that write leaves `old` as it was. An `old` that is gone is not an error:
-/// the save is then a new one.
+/// Saves `json` as a new filter of `uid` that takes the place of `old`, in one
+/// write of the index: the new entry comes first with the Hub link of `old`,
+/// and `old` is tombstoned, with the limit counted on what that leaves. A
+/// failure before that write leaves `old` as it was. An `old` that is gone is
+/// not an error: the save is then a new one.
 pub fn replace_analyze_filter(
     ctx: &StoreContext,
     uid: &str,
@@ -210,7 +209,7 @@ fn write_new_filter(
     Ok((create_entry(STORE, fields, now), path))
 }
 
-/// The body of `uid`'s filter `id` (the `analyze_filter_store_load` command).
+/// The body of `uid`'s filter `id`.
 pub fn load_analyze_filter(ctx: &StoreContext, uid: &str, id: &str) -> Result<String, AnalyzeFilterError> {
     validate_uid(uid)?;
     let dir = filter_dir(ctx, uid);
@@ -223,9 +222,8 @@ pub fn load_analyze_filter(ctx: &StoreContext, uid: &str, id: &str) -> Result<St
     Ok(read_text(&body_path(&dir, entry)?)?)
 }
 
-/// Writes `json` over the body of `uid`'s filter `id`
-/// (the `analyze_filter_store_update` command): a user save, which brings a deleted
-/// entry back.
+/// Writes `json` over the body of `uid`'s filter `id`: a user save, which
+/// brings a deleted entry back.
 pub fn update_analyze_filter(
     ctx: &StoreContext,
     uid: &str,
@@ -257,8 +255,7 @@ fn change_entry(
     mutation: EntryMutation,
     mutate: impl FnOnce(&mut Entry),
 ) -> Result<(), AnalyzeFilterError> {
-    // The handler checks the uid inside the lock; the answer is the same,
-    // and an invalid uid then never takes a lock.
+    // Checked before the lock, so an invalid uid never takes one.
     validate_uid(uid)?;
     ctx.locks().with_write_lock(uid, || {
         let dir = filter_dir(ctx, uid);
@@ -273,8 +270,7 @@ fn change_entry(
     })
 }
 
-/// Gives `uid`'s filter `id` the label `label`
-/// (the `analyze_filter_store_rename` command).
+/// Gives `uid`'s filter `id` the label `label`.
 pub fn rename_analyze_filter(
     ctx: &StoreContext,
     uid: &str,
@@ -284,16 +280,14 @@ pub fn rename_analyze_filter(
     change_entry(ctx, uid, id, EntryMutation::Meta(MetaGroup::Name), |entry| entry.set("label", label))
 }
 
-/// Tombstones `uid`'s filter `id` (the `analyze_filter_store_delete` command); its
-/// body stays for sync.
+/// Tombstones `uid`'s filter `id`; its body stays for sync.
 pub fn delete_analyze_filter(ctx: &StoreContext, uid: &str, id: &str) -> Result<(), AnalyzeFilterError> {
     change_entry(ctx, uid, id, EntryMutation::Delete, |_| {})
 }
 
-/// Links `uid`'s filter `id` to a public Hub post
-/// (the `analyze_filter_store_set_hub_post_id` command), dropping any private link: the
-/// two are exclusive. A post id that is `None` or blank once trimmed clears
-/// the link instead.
+/// Links `uid`'s filter `id` to a public Hub post, dropping any private link:
+/// the two are exclusive. A post id that is `None` or blank once trimmed
+/// clears the link instead.
 pub fn set_analyze_filter_hub_post_id(
     ctx: &StoreContext,
     uid: &str,
@@ -316,9 +310,8 @@ pub fn set_analyze_filter_hub_post_id(
     })
 }
 
-/// Links `uid`'s filter `id` to a private Hub post
-/// (the `analyze_filter_store_set_hub_private` command), dropping any public post id,
-/// or clears the private link when `link` is `None`.
+/// Links `uid`'s filter `id` to a private Hub post, dropping any public post
+/// id, or clears the private link when `link` is `None`.
 pub fn set_analyze_filter_hub_private(
     ctx: &StoreContext,
     uid: &str,

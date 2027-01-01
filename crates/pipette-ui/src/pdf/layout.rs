@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The exports of the layout options (pdf-layout-export.ts): the outlines of
-//! the keys, for the options as they are or for each choice of each option.
+//! The exports of the layout options: the outlines of the keys, for the
+//! options as they are or for each choice of each option.
 
 use pipette_layout::{KleKey, LayoutOption, LayoutOptionValues, visible_keys};
 

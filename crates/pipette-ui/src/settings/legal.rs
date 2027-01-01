@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The legal text of the About tab (legal-content.ts), in English as there.
+//! The legal text of the About tab, in English whatever the language.
 
 /// The sections, each a title and its paragraphs.
 pub const LEGAL_SECTIONS: [(&str, &[&str]); 5] = [

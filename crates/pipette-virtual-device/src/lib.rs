@@ -8,9 +8,9 @@
 //! deterministic under test.
 //!
 //! Keycode values are not computed here: the default keymap, sample entries
-//! and named keycodes are generated from the TypeScript keycode tables
-//! (`data/default_dataset.rs`), and the keyboard definition is embedded
-//! already LZMA-compressed (`data/definition.lzma`).
+//! and named keycodes are recorded values (`data/default_dataset.rs`), and
+//! the keyboard definition is embedded already LZMA-compressed
+//! (`data/definition.lzma`).
 
 pub mod byte_utils;
 pub mod controller;

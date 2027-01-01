@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The names of the lighting effects, by effect number
-//! (`src/shared/constants/lighting.ts`, `rgb_configurator.py`). They are not
-//! translated.
+//! The names of the lighting effects, by effect number (`rgb_configurator.py`
+//! of vial-gui). They are not translated.
 
 /// The underglow effects, each with whether it takes a colour.
 pub const RGBLIGHT: [(&str, bool); 37] = [

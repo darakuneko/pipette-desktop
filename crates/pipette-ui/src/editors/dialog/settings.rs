@@ -15,7 +15,7 @@ use crate::picker::entries::{ALT_REPEAT_KEY_OPTIONS, KEY_OVERRIDE_OPTIONS};
 use crate::picker::{LayerPicker, ModifierPicker};
 use crate::theme::ActivePalette as _;
 
-/// The label column (`min-w-modifier`).
+/// The label column.
 const LABEL_WIDTH: f32 = 140.;
 
 fn label(text: SharedString) -> gpui_kit::Div {

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The connected keyboard's Key Label when it is not installed
-//! (useMissingKeyLabelNotice.ts): looked for once as the keyboard's settings
-//! arrive, told once per run, and replaced by QWERTY once the user has read
-//! it.
+//! The connected keyboard's Key Label when it is not installed: looked for
+//! once as the keyboard's settings arrive, told once per run, and replaced by
+//! QWERTY once the user has read it.
 
 use std::collections::HashSet;
 use std::sync::Arc;

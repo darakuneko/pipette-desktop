@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Reading a file to apply to a keyboard (the parsing part of
-//! `useFileIO.ts`), with what of it cannot be taken over.
+//! Reading a file to apply to a keyboard, with what of it cannot be taken
+//! over.
 
 use pipette_js_json::{Object, ParseError, Value};
 use pipette_keycodes::{KeycodeTable, is_known_vial_protocol, is_macro_keycode_number};

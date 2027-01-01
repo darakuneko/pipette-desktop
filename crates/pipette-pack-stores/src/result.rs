@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The result envelope of the pack stores' handlers
-//! (`I18nPackStoreResult` of src/shared/types/i18n-store.ts and its theme
-//! twin): `{success: true, data?}` or `{success: false, errorCode, error}`.
+//! The result envelope of the pack stores' handlers: `{success: true, data?}`
+//! or `{success: false, errorCode, error}`.
 
 use std::fmt::Display;
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Starting the NSIS installer as the Tauri app's updater does: passive (a
+//! Starting the NSIS installer that `tauri bundle` builds: passive (a
 //! progress window only), as an update (no new shortcuts), starting the
 //! program again with the same arguments when done.
 

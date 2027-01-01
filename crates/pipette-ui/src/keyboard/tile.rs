@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keycode tile of the pickers (KeycodeButton and SplitKey). Hundreds are
-//! shown at once, so a tile is one element with its legend painted from a
-//! shared cache of shaped lines, and all tiles of a grid share one handler.
+//! The keycode tile of the pickers. Hundreds are shown at once, so a tile is
+//! one element with its legend painted from a shared cache of shaped lines,
+//! and all tiles of a grid share one handler.
 
 use std::cell::Cell;
 use std::collections::HashMap;

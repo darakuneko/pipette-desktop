@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Edits, undo and redo and the Key Label rewrite
-// (useKeyboardSetters.*.test.ts, useKeyboardLighting.test.ts,
-// use-keymap-history-actions.test.ts, use-keymap-key-swap.test.ts).
+// Edits, undo and redo and the Key Label rewrite.
 
 #![allow(clippy::unwrap_used)]
 

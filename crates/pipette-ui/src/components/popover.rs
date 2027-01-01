@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A surface anchored to any bounds in the window (`AnchoredPopover`), such
-//! as a key of the keyboard: it closes on a press outside it and its anchor,
-//! and on Escape.
+//! A surface anchored to any bounds in the window, such as a key of the
+//! keyboard: it closes on a press outside it and its anchor, and on Escape.
 //!
 //! The caller draws it while it is open. A press outside goes on to what is
-//! under it, as in the React popover; a modal's backdrop under it sees for
-//! itself that the same press does not close the modal too.
+//! under it; a modal's backdrop under it sees for itself that the same press
+//! does not close the modal too.
 
 use std::rc::Rc;
 
@@ -24,7 +23,7 @@ use super::surface::surface_text;
 use crate::metrics::{Elevation, RADIUS_LG, TEXT_BASE, VIEWPORT_MARGIN_PX, to_pixels};
 use crate::theme::ActivePalette as _;
 
-/// The gap to the anchor (`DEFAULT_OFFSET_PX`).
+/// The gap to the anchor.
 const OFFSET_PX: f32 = 4.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

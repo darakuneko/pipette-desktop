@@ -13,7 +13,7 @@ use crate::metrics::{ICON_XS, LINE_XS, RADIUS, RADIUS_LG, TEXT_HEADING_MD, TEXT_
 pub(super) use crate::rows::{Click, ConfirmRow, row_label, text_sm, text_xs, with_text};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
-/// A setting's row (`ROW_CLASS`).
+/// A setting's row.
 pub(super) fn row(id: &'static str, cx: &App) -> impl IntoElement + ParentElement + Styled + use<> {
     let palette = cx.palette();
     div()
@@ -36,7 +36,7 @@ pub(super) fn label(text: SharedString, color: Rgba) -> Div {
     text_sm().font_weight(FontWeight::MEDIUM).text_color(color).child(text)
 }
 
-/// A part's heading (`text-heading-md font-bold`).
+/// A part's heading.
 pub(super) fn heading(id: &'static str, text: SharedString, cx: &App) -> AnyElement {
     div()
         .id(id)
@@ -49,7 +49,7 @@ pub(super) fn heading(id: &'static str, text: SharedString, cx: &App) -> AnyElem
         .into_any_element()
 }
 
-/// A line between two parts (`hr.my-4.border-edge`).
+/// A line between two parts.
 pub(super) fn rule(cx: &App) -> Div {
     div().flex_shrink_0().my(space(4.)).h_px().bg(cx.palette().edge)
 }

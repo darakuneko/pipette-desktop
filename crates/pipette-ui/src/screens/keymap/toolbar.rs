@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The buttons beside the keymap (keymap-editor-toolbar.tsx).
+//! The buttons beside the keymap.
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{App, ClickEvent, ElementId, IntoElement, SharedString, Styled as _, Window};
@@ -10,7 +10,7 @@ use crate::metrics::{ICON_MD, rem};
 
 /// The size of a square toolbar button and of the scale display.
 pub(super) const BUTTON_SIZE: f32 = 34.;
-/// The width of the columns beside the keymap (`PANEL_COLLAPSED_WIDTH`).
+/// The width of the columns beside the keymap.
 pub(super) const COLUMN_WIDTH: f32 = 50.;
 
 /// One square button with its tooltip.

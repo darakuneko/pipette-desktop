@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The export dialog (AnalyzeExportModal.tsx): the conditions, the
-//! categories, all of them picked at first, and the write of their files into
-//! a chosen directory, or their upload to the Hub.
+//! The export dialog: the conditions, the categories, all of them picked at
+//! first, and the write of their files into a chosen directory, or their
+//! upload to the Hub.
 
 use crate::state::pending_writes;
 use std::collections::HashSet;
@@ -214,7 +214,7 @@ impl ExportModal {
         let available = self.available(category);
         let active = available && !self.off.contains(&category);
         let name = cx.t(&format!("analyze.export.category.{}", category.as_str()));
-        // As the web app, only the built-in layout is named here.
+        // Only the built-in layout is named here.
         let layout =
             |id: &str| (id == BUILTIN_QWERTY_LAYOUT_ID).then(|| BUILTIN_QWERTY_LAYOUT_NAME.to_owned());
         // The layouts of an upload are picked under the category.
@@ -275,7 +275,7 @@ impl ExportModal {
     }
 }
 
-/// The look of a category's card (`categoryRowClass`).
+/// The look of a category's card.
 fn card<S: Styled>(element: S, active: bool, palette: &Palette) -> S {
     let element = element.rounded(RADIUS_MD).border_rem(1.).px(space(3.)).py(space(2.));
     if active {

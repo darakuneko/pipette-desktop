@@ -13,7 +13,7 @@ use gpui_kit::{
 use crate::theme::{self, ColorScheme};
 
 /// The window's title and the application id the system groups it by: the
-/// Tauri app's identifier, which the Windows shortcuts carry, and the
+/// bundle's identifier, which the Windows shortcuts carry, and the
 /// `StartupWMClass` of the desktop entry (packaging/linux).
 pub const APP_TITLE: &str = "Pipette";
 pub const APP_ID: &str = "app.pipette.desktop";

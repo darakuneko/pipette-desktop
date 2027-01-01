@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The account and the sync as the Settings and Data windows show them
-//! (useSync.ts, use-password-change-status.ts).
+//! The account and the sync as the Settings and Data windows show them.
 //!
 //! It belongs to no window: what was asked of the services goes on when the
 //! window closes, and how it ended is in the state the next window reads.

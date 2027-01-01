@@ -99,8 +99,8 @@ impl PackStore {
         id: Option<&JsString>,
         header_name: &JsString,
     ) -> PackResult<(JsString, Value)> {
-        // `if (!resolvedId)`: an empty id also looks the name up, and stays
-        // when no pack has the name.
+        // An empty id also looks the name up, and stays when no pack has the
+        // name.
         let mut resolved = id.cloned();
         if resolved.as_ref().is_none_or(JsString::is_empty) {
             let by_name = find_active_by_name(&index.metas, &Value::String(header_name.clone()), None)?;

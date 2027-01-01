@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A line of text turned a quarter clockwise (`writing-mode: vertical-rl`
-//! with `text-orientation: sideways`), which glyph painting cannot do: it is
-//! drawn as SVG text, in the colour of the text around it.
+//! A line of text turned a quarter clockwise, which glyph painting cannot do:
+//! it is drawn as SVG text, in the colour of the text around it.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Bounds, Pixels, SharedString, TextRun, TransformationMatrix, Window, black, canvas};

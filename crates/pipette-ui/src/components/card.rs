@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The card a keyboard sits in (KeyboardPane.tsx): the drawing, the layer's
-//! name under it and, on the right, what is selected.
+//! The card a keyboard sits in: the drawing, the layer's name under it and, on
+//! the right, what is selected.
 
 use std::time::Duration;
 
@@ -17,7 +17,7 @@ use crate::metrics::{RADIUS_XL, TEXT_XS, rem, space};
 use crate::theme::ActivePalette as _;
 use crate::theme::color::mix_srgb;
 
-/// The narrowest card (`min-w-keyboard-pane`).
+/// The narrowest card.
 const MIN_WIDTH: f32 = 280.;
 
 pub(crate) struct Card {
@@ -34,7 +34,7 @@ impl Card {
     /// The card around `board`. Clicks on it stay in it; `on_background` is
     /// called for a click on the card beside the keyboard. With `flash`, the
     /// frame and the layer's name light up in the accent once for each new
-    /// value of it (`layer-switch-flash`).
+    /// value of it.
     pub(crate) fn render(
         self,
         board: &Entity<KeyboardView>,

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What files and saved layouts show outside the Menu: the errors under the
-//! editor (AppErrorBanner.tsx), each closed on its own, and the questions
-//! before a file is applied. A stored list of packs or labels that cannot be
-//! used is told with them.
+//! editor, each closed on its own, and the questions before a file is applied.
+//! A stored list of packs or labels that cannot be used is told with them.
 
 use gpui_kit::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _, div,

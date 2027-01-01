@@ -54,7 +54,7 @@ impl Slot {
     }
 }
 
-/// What a mode and a keyboard offer (`useEditorUIState.ts`).
+/// What a mode and a keyboard offer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
     /// Keycodes, layers, layout options and layer names.

@@ -9,8 +9,8 @@
 //! app comes through the traits of [`sources`]. With the `test-util`
 //! feature, [`fake::FakeHub`] answers as the Hub does, in memory.
 //!
-//! The Hub's JWT and the Google id_token never leave the backend, and no
-//! request's headers, body or query is logged.
+//! The Hub's JWT and the Google id_token are never handed to the user
+//! interface, and no request's headers, body or query is logged.
 
 pub mod account;
 pub mod analytics;

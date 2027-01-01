@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What an input method does, as the events of the test: the text it composes
-//! and commits, as the shipped app's hidden text field reports them.
+//! and commits.
 
 use pipette_js_json::JsString;
 use pipette_typing_test::host::Event;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The dialog editing everything of one kind as JSON (JsonEditorModal.tsx).
+//! The dialog editing everything of one kind as JSON.
 //!
 //! The owner keeps an `Entity<JsonDialog>` while it is open, draws it, gives
 //! it [`JsonDialogProps`] again whenever one of them changes, and acts on

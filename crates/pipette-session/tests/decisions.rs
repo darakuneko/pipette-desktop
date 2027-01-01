@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The choices after a pick, which the renderer keeps inside its selection
-// hook so that nothing of them is recorded, and the tickets. The other
-// decisions are compared with the renderer in recorded.rs.
+// The choices after a pick, of which nothing is recorded, and the tickets.
+// The other decisions are compared with recorded values in recorded.rs.
 
 #![allow(clippy::unwrap_used)]
 

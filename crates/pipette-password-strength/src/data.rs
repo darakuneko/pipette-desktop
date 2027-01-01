@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The word lists, the keyboard graphs and the character substitutions, read
-//! once. scripts/port-goldens/pipette-password-strength.ts writes data/ from
-//! the packages the app's checker uses.
+//! once. data/ is taken from the packages data/NOTICE names.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;

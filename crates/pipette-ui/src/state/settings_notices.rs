@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The notices of the Pipette team (useStartupNotification.ts and the
-//! Notification tab): fetched off the main thread, so that a start without
-//! network goes on as any other, and shown until the user closes them.
+//! The notices of the Pipette team, for the start and the Notification tab:
+//! fetched off the main thread, so that a start without network goes on as any
+//! other, and shown until the user closes them.
 
 use std::sync::Arc;
 

@@ -79,7 +79,7 @@ fn names(w: &World) -> Vec<String> {
     names
 }
 
-// ---- SYNC_DELETE_FILES ----
+// ---- delete_files ----
 
 #[tokio::test]
 async fn delete_files_deletes_every_id_in_one_batch_and_reports_failed_deletes() {
@@ -111,7 +111,7 @@ async fn delete_files_is_refused_while_a_sync_holds_the_lock_and_by_the_guards()
     assert!(!w.runtime.is_syncing());
 }
 
-// ---- SYNC_RESET_TARGETS ----
+// ---- reset_sync_targets ----
 
 #[tokio::test]
 async fn reset_targets_delete_every_copy_of_the_exact_name_and_its_trash_and_nothing_else() {
@@ -227,7 +227,7 @@ async fn resets_of_a_keyboard_are_refused_while_its_analytics_sync_or_day_fetch_
     drop(fetch);
 }
 
-// ---- RESET_KEYBOARD_DATA ----
+// ---- reset_keyboard_data ----
 
 #[tokio::test]
 async fn reset_keyboard_cancels_cleans_the_analytics_cancels_again_then_removes() {
@@ -317,7 +317,7 @@ async fn resets_delete_nothing_and_release_the_lock_when_the_pending_state_canno
     assert!(!w.runtime.is_syncing());
 }
 
-// ---- RESET_LOCAL_TARGETS ----
+// ---- reset_local_targets ----
 
 #[tokio::test]
 async fn reset_local_clears_the_analytics_of_every_local_and_cached_keyboard_then_removes_them() {

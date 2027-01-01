@@ -66,8 +66,8 @@ mod appkit {
     }
 
     /// A window whose content view extends under its title bar still has
-    /// the title bar as its frame: its content view's frame (and a webview
-    /// filling it) is the whole window, which would leave no frame.
+    /// the title bar as its frame: its content view's frame is the whole
+    /// window, which would leave no frame.
     fn assert_title_bar_of_full_size_content(main_thread: MainThreadMarker, title_bar: f64) {
         let style = NSWindowStyleMask::Titled
             | NSWindowStyleMask::Closable

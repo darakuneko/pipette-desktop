@@ -3,24 +3,25 @@
 // included: what is read, what is written to the keyboard and what the state
 // is after, and the refusal of broken files.
 //
-// The recordings are what the TypeScript does. Where this build differs on
-// purpose, the difference is stated here:
+// The recordings are what the earlier app did, recorded once. Where this build
+// differs on purpose, the difference is stated here:
 //
-// - A place listed in `stated_skips` is left out and reported. The TypeScript
+// - A place listed in `stated_skips` is left out and reported. The earlier app
 //   writes KC_NO or the number as it is there, or writes nothing and says
 //   nothing.
 // - Layout options of -1, and a vial-gui file without `layout_options`, mean
-//   the file does not say; the TypeScript writes 0xffff or 0.
+//   the file does not say; the earlier app writes 0xffff or 0.
 // - A macro buffer that is full without its final 0 leaves the macros out; the
-//   TypeScript refuses the file.
-// - A QMK setting that is no list of bytes is left out; the TypeScript gives up
-//   on the file.
+//   earlier app refuses the file.
+// - A QMK setting that is no list of bytes is left out; the earlier app gives
+//   up on the file.
 // - A rollback writes back only the places written (tested against the virtual
-//   keyboard in device.rs); the TypeScript writes its whole state.
+//   keyboard in device.rs); the earlier app writes its whole state.
 // - `guiWideMacro` and `guiPlain`, each with a macro that cannot be read in
-//   full, are read with that macro left out; the TypeScript refuses them.
+//   full, are read with that macro left out; the earlier app refuses them.
 // - The macros of a `.pipette` file written without the text they cannot type
-//   are named for a confirmation; the TypeScript asks for a vial-gui file only.
+//   are named for a confirmation; the earlier app asks for a vial-gui file
+//   only.
 
 #![allow(clippy::unwrap_used)]
 
@@ -91,7 +92,7 @@ fn macro_bytes(writes: &[DeviceWrite]) -> Option<&Vec<u8>> {
     })
 }
 
-/// The whole buffer for the numbers the TypeScript writes: its macros, the
+/// The whole buffer for the numbers the recording writes: its macros, the
 /// keyboard's own where one is left out, then zeros.
 fn whole_buffer(recorded: &[f64], current: &KeyboardData, left_out: &[Place]) -> Vec<u8> {
     let own = split_macro_buffer(&current.macro_buffer, current.macro_count);
@@ -115,7 +116,7 @@ fn whole_buffer(recorded: &[f64], current: &KeyboardData, left_out: &[Place]) ->
     buffer
 }
 
-/// The state of the TypeScript taken over `current`, without what is left out.
+/// The recorded state taken over `current`, without what is left out.
 fn merged(current: &KeyboardData, theirs: &Value, left_out: &[Place], plan: &ApplyPlan) -> Value {
     let mut state = state_value(current).as_object().unwrap().clone();
     let dummy = current.is_dummy;
@@ -182,7 +183,7 @@ fn merged(current: &KeyboardData, theirs: &Value, left_out: &[Place], plan: &App
     Value::Object(state)
 }
 
-/// Whether the TypeScript refused the file for the size of its macros.
+/// Whether the recording refused the file for the size of its macros.
 fn too_large(result: &Value) -> bool {
     has(result, "ok").and_then(|ok| has(ok, "reason")).is_some_and(|r| *r == js_text("macrosTooLarge"))
 }
@@ -212,7 +213,7 @@ fn check_apply(
         }
     };
     if has(result, "error").is_some() {
-        // The TypeScript gives up on a QMK setting that is no list of bytes;
+        // The earlier app gives up on a QMK setting that is no list of bytes;
         // here only that setting stays as it is.
         assert!(context.starts_with("qmkNotArray "), "{context}");
         let skipped = plan.skipped.into_iter().map(|s| (s.place, s.reason)).collect();
@@ -232,13 +233,13 @@ fn check_apply(
     assert_eq!(plan.writes.len(), plan.rollback.len(), "{context}");
 
     if too_large(result) {
-        // The TypeScript refuses a buffer that is full without a final 0;
+        // The earlier app refuses a buffer that is full without a final 0;
         // here only the macros stay as they are.
         assert!(calls.is_empty(), "{context}");
         let unterminated = Skipped::new(Place::MacroBuffer, SkipReason::Unterminated);
         assert!(plan.skipped.contains(&unterminated), "{context}: {:?}", plan.skipped);
     } else if !flag(at(ok, "ok")) {
-        // The TypeScript stopped at the failed call.
+        // The recording stops at the failed call.
         let failed = calls.iter().position(|c| has(c, "failed").is_some()).unwrap();
         let sent = recorded_packets(&calls[..failed], &left_out);
         assert_eq!(packets(&plan.writes)[..sent.len()], sent, "{context}: writes");

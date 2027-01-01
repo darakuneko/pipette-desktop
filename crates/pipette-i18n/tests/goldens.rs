@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The catalog against the app's i18next instance, as recorded from the
-//! copies of english.json and of the sample language packs in
-//! tests/fixtures. The live files can change without touching these.
+//! The catalog against the texts recorded once from the earlier app's
+//! i18next instance, from the copies of english.json and of the sample
+//! language packs in tests/fixtures. The live files can change without touching these.
 
 use std::path::PathBuf;
 

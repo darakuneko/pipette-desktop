@@ -52,10 +52,9 @@ pub enum ModalHeight {
     /// As high as its content.
     #[default]
     Content,
-    /// This fraction of the window's height (`h-modal-80vh`).
+    /// This fraction of the window's height.
     Fraction(f32),
-    /// This height, or the fraction of the window when that is less
-    /// (`h-modal-settings`).
+    /// This height, or the fraction of the window when that is less.
     AtMost(Rems, f32),
 }
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The ratings beside what the app's checker (zxcvbn-ts) answered for the same
-//! made-up passwords (tests/fixtures, written by
-//! scripts/port-goldens/pipette-password-strength.ts).
+//! The ratings beside what zxcvbn-ts answered for the same made-up passwords,
+//! recorded once in tests/fixtures.
 
 #![allow(clippy::unwrap_used)] // a recording that does not read fails the test
 

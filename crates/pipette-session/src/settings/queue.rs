@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! One queue per keyboard uid for everything that writes its files: settings
 //! patches and snapshot writes share it, so they run one at a time and in the
-//! order they were submitted (`src/tauri-shim/key-queue.ts`).
+//! order they were submitted.
 
 use std::collections::{HashMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};

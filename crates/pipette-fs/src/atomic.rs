@@ -5,7 +5,7 @@
 //! The temp file is `<path>.<pid>.<12 hex digits>.tmp` in the target's
 //! directory, the name the 0.4 build's writer used, so the orphan sweep of
 //! the pack stores recognises temp files left by either build;
-//! tests/ts_temp_names.rs checks them against recorded names that writer
+//! tests/recorded_temp_names.rs checks them against recorded names that writer
 //! built. A target name long enough to push the temp name past 255 bytes is
 //! cut short in the temp name, as there.
 //!

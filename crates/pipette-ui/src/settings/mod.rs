@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Settings window (SettingsModal.tsx), and the notice and update windows
-//! ([`notices`]).
+//! The Settings window, and the notice and update windows ([`notices`]).
 //!
 //! [`SettingsDialog`] shows what it is given ([`SettingsProps`]) and sends
 //! [`SettingsEvent`]s; it reads and writes nothing itself. The owner:

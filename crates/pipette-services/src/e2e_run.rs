@@ -46,8 +46,7 @@ fn e2e_mark_in(env: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> bool {
 
 /// Whether the startup notices may be fetched from `url`: always outside
 /// an e2e run (`e2e_run`, from [`e2e_mark_present`]), and in one only from
-/// 127.0.0.1 or ::1. The error is the `error` of the notice command's
-/// failed result; nothing is sent then.
+/// 127.0.0.1 or ::1. The error says why; nothing is sent then.
 pub fn notification_destination_allowed(url: &str, e2e_run: bool) -> Result<(), String> {
     if e2e_run && !is_loopback_url(url) {
         return Err(

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Generated from src/renderer/typing-test/romaji-tables.ts by
-//! scripts/port-goldens/pipette-typing-test-data.ts. The kana spellings
-//! follow the romaji table of mozc.
+//! The romaji spelling tables. The kana spellings follow the romaji table of
+//! mozc.
 
 use crate::config::RomajiStyle;
 

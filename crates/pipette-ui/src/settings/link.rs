@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A link as these windows write one (`text-accent underline`): a button that
-//! reads as a link.
+//! A link as these windows write one, underlined in the accent colour: a
+//! button that reads as a link.
 
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::prelude::*;

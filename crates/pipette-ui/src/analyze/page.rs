@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Analyze page (TypingAnalyticsView.tsx): one pane, or two side by side,
-//! over a footer with the warning of a layout comparison, the split view's
-//! switch and Back.
+//! The Analyze page: one pane, or two side by side, over a footer with the
+//! warning of a layout comparison, the split view's switch and Back.
 
 use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _,

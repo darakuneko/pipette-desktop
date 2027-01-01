@@ -20,8 +20,8 @@ pub const RELEASE_DOWNLOAD_PREFIX: &str = "https://github.com/darakuneko/pipette
 /// The tag of the pre-release that holds the channel manifests.
 pub const MANIFEST_TAG: &str = "updater-manifest";
 
-/// The key the releases are signed with: the updater's `pubkey` in the Tauri
-/// app's tauri.conf.json, which tests/release_key.rs compares.
+/// The key the releases are signed with: `plugins.updater.pubkey` of
+/// pipette-ui's tauri.conf.json, which tests/release_key.rs compares.
 pub const RELEASE_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVGNDVEOTNGN0ZFRDYzOTEKUldTUlkrMS9QOWxGNzM4WElhcmRjRFByUXFHdzJhTjlpdHNXQ0FFdDVtN3V4YlFPUWliUzdpSjEK";
 
 /// A staging manifest.

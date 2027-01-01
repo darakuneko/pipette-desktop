@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The app's own data: import, export and resetting its settings
-//! (LocalApplicationContent in DataModal.tsx).
+//! The app's own data: import, export and resetting its settings.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, IntoElement, SharedString, TestSupportExt as _, div};

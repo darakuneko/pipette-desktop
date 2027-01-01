@@ -66,8 +66,8 @@ mod tests {
     /// fixture of pipette-logger).
     #[test]
     fn the_packet_lines_are_the_recorded_ones() {
-        let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../pipette-logger/tests/fixtures/ts_log_lines.json");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../pipette-logger/tests/fixtures/recorded_log_lines.json");
         let fixture: Fixture = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         assert!(!fixture.packets.is_empty());
         for packet in &fixture.packets {

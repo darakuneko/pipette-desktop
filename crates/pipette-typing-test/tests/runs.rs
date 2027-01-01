@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Replays the whole runs recorded from the TypeScript hooks
-//! (scripts/port-goldens/pipette-typing-test-runs.ts) and compares after
-//! every event: the state, the guides, the figures, the analytics events and
-//! the saved results and run logs.
+//! Replays the whole runs recorded once from the earlier app and compares
+//! after every event: the state, the guides, the figures, the analytics events
+//! and the saved results and run logs.
 
 mod common;
 
@@ -45,7 +44,7 @@ impl Entropy for Draws {
     }
 }
 
-/// What the hooks showed, as the recorder flattens it.
+/// What the recorded app showed, flattened as the fixtures hold it.
 type Flat = BTreeMap<String, Value>;
 
 fn put(flat: &mut Flat, prefix: &str, value: Option<Value>) {
@@ -98,8 +97,8 @@ fn kana_value(guide: KanaGuide) -> Value {
     ])
 }
 
-/// The metrics as React memoizes them: each keeps its value until what it
-/// is computed from changes.
+/// The metrics memoized as in the recordings: each keeps its value until what
+/// it is computed from changes.
 #[derive(Default)]
 struct Memo {
     values: HashMap<&'static str, (String, Value)>,
@@ -372,8 +371,8 @@ impl Run<'_> {
 /// Where the runs here differ from the recorded ones on purpose.
 #[derive(Debug, Default)]
 struct Differences {
-    /// The finished run shows and renames its own result. The TypeScript
-    /// takes the newest of the history, which is another run's until the
+    /// The finished run shows and renames its own result. The recorded runs
+    /// take the newest of the history, which is another run's until the
     /// history is read again.
     own_result: usize,
     /// An IME commit is ignored in kana input, as in romaji input, so it
@@ -567,7 +566,7 @@ fn replay(data: &Value, scenario: &Value, coverage: &mut Coverage) {
 }
 
 #[test]
-fn whole_runs_match_the_typescript_hooks() {
+fn whole_runs_match_the_recorded_runs() {
     let data = fixture(include_bytes!("fixtures/runs.json.gz"));
     // The zone the runs were recorded in, for the dates of saved results.
     assert!(LocalZone::named(text(get(&data, "tz"))).is_some());
@@ -594,7 +593,7 @@ fn whole_runs_match_the_typescript_hooks() {
     assert_eq!(coverage.statuses.len(), 5, "every status is reached");
 }
 
-/// The intervals the TypeScript takes from the run's log are taken here. Each
+/// The intervals the recorded app takes from the run's log are taken here. Each
 /// submitted word of direct input ends in the key that submitted it, and the
 /// press that ends the run is seen after it.
 #[test]

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Connecting the last used keyboard once at launch
-//! (`useSessionRestore.ts`).
+//! Connecting the last used keyboard once at launch.
 
 use pipette_js_json::{Object, Value};
 

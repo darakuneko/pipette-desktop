@@ -51,9 +51,8 @@ fn show(value: &Value) -> String {
 }
 
 /// How far a value that went through a sine or cosine may be from the recorded
-/// one. They differ in the last bit between math libraries (and between the
-/// browsers the TypeScript runs in); every other number is compared bit for
-/// bit.
+/// one. They differ in the last bit between math libraries; every other number
+/// is compared bit for bit.
 pub const ROTATION_TOLERANCE: f64 = 1e-9;
 
 /// Asserts that `actual` is the recorded `expected`.
@@ -232,7 +231,7 @@ pub fn keys_value(keys: &[KleKey]) -> Value {
     array(keys, key_value)
 }
 
-/// A recorded key with its flags as booleans: the TypeScript keeps whatever
+/// A recorded key with its flags as booleans: the recording keeps whatever
 /// value the KLE data gave them.
 pub fn normalized(recorded: &Value) -> Value {
     key_value(&key(recorded))

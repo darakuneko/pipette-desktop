@@ -310,8 +310,8 @@ fn a_close_while_the_probe_is_opening_closes_the_new_handle() {
         VirtualDeviceMode::Off,
         Timing::new(|| 0, |_| {}),
     ));
-    // The page load lands after the interface is chosen, before the handle
-    // is registered.
+    // The close lands after the interface is chosen, before the handle is
+    // registered.
     let weak = Arc::downgrade(&service);
     *backend.on_open.lock().unwrap() = Some(Box::new(move || {
         if let Some(service) = weak.upgrade() {

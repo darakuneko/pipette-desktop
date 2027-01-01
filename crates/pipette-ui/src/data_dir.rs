@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Where the program keeps its data, by the rule of `pipette_fs`, which the
-//! Tauri app follows too: the directory `PIPETTE_USER_DATA_DIR` names; else,
-//! for a distributed build, the shipped app's; else a directory of its own, so
-//! that a build of one's own never opens the shipped app's data.
+//! Where the program keeps its data, by the rule of `pipette_fs`: the
+//! directory `PIPETTE_USER_DATA_DIR` names; else, for a distributed build,
+//! the one version 0.4 kept its data in; else a directory of its own, so that
+//! a build of one's own never opens the installed app's data.
 
 use std::ffi::OsString;
 use std::path::PathBuf;

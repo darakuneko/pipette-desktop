@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Path-safety and file-name helpers of the stores, as in
-//! src/shared/utils/safe-filename.ts.
+//! Path-safety and file-name helpers of the stores.
 //!
 //! A JavaScript string with a lone surrogate is passed in its lossy form
 //! (`JsString::to_string_lossy`): U+FFFD and a lone surrogate both fail

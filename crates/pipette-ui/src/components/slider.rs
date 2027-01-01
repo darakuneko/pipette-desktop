@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A range slider (`<input type="range">`), as the lighting editor uses it:
-//! the owner keeps the state and takes [`SliderEvent::Change`] while the
-//! thumb moves.
+//! A range slider, as the lighting editor uses it: the owner keeps the state
+//! and takes [`SliderEvent::Change`] while the thumb moves.
 
 pub use gpui_kit::component::slider::{SliderEvent, SliderState, SliderValue};
 

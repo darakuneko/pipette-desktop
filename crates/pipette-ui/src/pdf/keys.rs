@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What the exports share (pdf-key-draw.ts): the page's measures, the shape
-//! of a key and of an encoder, and the texts the standard fonts can write.
+//! What the exports share: the page's measures, the shape of a key and of an
+//! encoder, and the texts the standard fonts can write.
 
 use pipette_layout::rect_union::{Point, Rect, compute_union_polygon, inset_axis_aligned_polygon};
 use pipette_layout::{KleKey, has_secondary_rect, rotate_point};
@@ -26,7 +26,7 @@ pub(super) fn sanitize(text: &str) -> String {
     text.chars().filter(|&c| (' '..='\u{ff}').contains(&c)).collect()
 }
 
-/// `text.trim()` of a sanitized text.
+/// A sanitized text without the spaces at its ends, no-break ones too.
 pub(super) fn trim(text: &str) -> &str {
     text.trim_matches([' ', '\u{a0}'])
 }

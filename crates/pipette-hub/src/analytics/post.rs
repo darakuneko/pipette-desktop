@@ -10,7 +10,7 @@
 //! upload and the update send the export without validating it; only the
 //! preview reports the validation.
 //!
-//! The parameters are the JavaScript value the renderer sent; the answers
+//! The parameters are one unchecked JSON value; the answers
 //! are the handlers' `{ success, … }` objects, without the properties that
 //! are `undefined`.
 
@@ -153,8 +153,8 @@ fn post_id(params: &Value) -> Result<String, HubFailure> {
 }
 
 /// `params.expiresInDays` of a private upload: a number is written as the
-/// last field, `null` / `undefined` send no expiry. The renderer sends
-/// nothing else (`HubExpiresInDays`); any other value sends no expiry.
+/// last field; any other value, `null` and `undefined` included, sends no
+/// expiry.
 fn expires_in_days(params: &Value) -> Option<f64> {
     match prop(params, "expiresInDays") {
         Some(Value::Number(days)) => Some(*days),
@@ -266,13 +266,12 @@ impl AnalyticsPosts<'_> {
         }
     }
 
-    /// The `hub_upload_analytics_post` command.
+    /// Uploads a public post.
     pub async fn upload(&self, params: &Value) -> Value {
         self.publish(params, None).await
     }
 
-    /// The `hub_update_analytics_post` command: the post id is checked before anything
-    /// else.
+    /// Updates a public post: the post id is checked before anything else.
     pub async fn update(&self, params: &Value) -> Value {
         match post_id(params) {
             Ok(post_id) => self.publish(params, Some(&post_id)).await,
@@ -280,9 +279,8 @@ impl AnalyticsPosts<'_> {
         }
     }
 
-    /// The `hub_upload_private_analytics_post` command: `{ success: true, id, url,
-    /// expiresAt }`; nothing is linked to the saved filter (the renderer
-    /// stores the private link).
+    /// Uploads a private post: `{ success: true, id, url, expiresAt }`; nothing is
+    /// linked to the saved filter (the caller stores the private link).
     pub async fn upload_private(&self, params: &Value) -> Value {
         let posted = async {
             let (title, files) = self.post_input(params).await?;
@@ -303,7 +301,7 @@ impl AnalyticsPosts<'_> {
         }
     }
 
-    /// The `hub_preview_analytics_post` command: `{ success: true, preview }`, a
+    /// The preview of a post: `{ success: true, preview }`, a
     /// preparation that fails being a failed validation; only a thrown
     /// error fails the call.
     pub async fn preview(&self, params: &Value) -> Value {

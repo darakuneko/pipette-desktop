@@ -2,8 +2,7 @@
 //! Vial wire and transport constants plus the 32-byte report type, shared by
 //! the HID transport and the virtual keyboard.
 //!
-//! The constant values are the recorded values of
-//! `src/shared/constants/protocol.ts` (`data/constants.rs`).
+//! The constants are in `data/constants.rs`.
 
 include!("../data/constants.rs");
 

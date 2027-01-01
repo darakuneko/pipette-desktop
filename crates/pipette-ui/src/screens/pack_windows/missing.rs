@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keys a language pack does not translate, grouped by their first part
-//! (MissingKeysModal.tsx), over the language packs.
+//! The keys a language pack does not translate, grouped by their first part,
+//! over the language packs.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::*;
@@ -16,7 +16,7 @@ use crate::i18n::Translate as _;
 use crate::metrics::{LINE_SM, LINE_XS, MODAL_MD, TEXT_SM, TEXT_XS, space};
 use crate::theme::ActivePalette as _;
 
-/// The share of the window's height the frame takes (`h-modal-70vh`).
+/// The share of the window's height the frame takes.
 const HEIGHT: f32 = 0.7;
 
 /// The keys under their first parts, in the order the parts first come.

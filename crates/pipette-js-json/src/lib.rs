@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `JSON.parse` and `JSON.stringify` with the semantics of JavaScript, for
-//! files the 0.4 build wrote and the renderer's JavaScript reads and writes,
+//! the files that 0.4.x to 0.6.x write and read with JavaScript,
 //! which this build must read and write byte for byte the same:
 //!
 //! - numbers are f64: a literal is rounded to the nearest one (integers past

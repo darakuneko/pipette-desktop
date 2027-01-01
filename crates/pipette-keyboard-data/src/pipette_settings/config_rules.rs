@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The rules of the stored typing test configs, `typingTestConfig` and
-//! `typingTestMonkeytypeConfig` (`src/shared/typing-test-config-rules.ts`).
+//! `typingTestMonkeytypeConfig`.
 //! The app rebuilds a config from the keys it knows and leaves a key out to
 //! clear it, so these rules tell a cleared key from one it could not read.
 

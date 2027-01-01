@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The View Matrix editor (ViewMatrixModal.tsx, ViewMatrixPanel.tsx): the
-//! keymap with each key's row and column in the View Matrix, keys selected by
-//! clicks, and below it View Wires, the Row and Col lists and Reset. Every
-//! change is saved as it is made.
+//! The View Matrix editor: the keymap with each key's row and column in the
+//! View Matrix, keys selected by clicks, and below it View Wires, the Row and
+//! Col lists and Reset. Every change is saved as it is made.
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -33,7 +32,7 @@ use crate::theme::ActivePalette as _;
 /// Wider than any window, so the dialog takes the most it may.
 const WIDTH: f32 = 4000.;
 const HEIGHT: f32 = 0.9;
-/// `max-w-prose` of the notice.
+/// The widest the notice's text runs.
 const NOTICE_WIDTH: f32 = 460.;
 
 /// The dialog asks to be closed.
@@ -365,7 +364,6 @@ impl Render for ViewMatrixDialog {
             this.update(cx, |_, cx| cx.emit(Closed)).ok();
         })
         .close_focus(&self.close_focus);
-        // `px-5 pt-4 pb-3 border-b`.
         let header = div()
             .flex_shrink_0()
             .pb(space(3.))

@@ -9,11 +9,10 @@
 //! (update, rename, delete), the title, then the files ([`build_files`]: the
 //! names from the keyboard name with each unsafe UTF-16 unit as `_`, the size
 //! limits thumbnail → vil → pipette → keymap C → PDF). The keyboard name
-//! itself goes into the `keyboard_name` field as the page sent it, untrimmed
+//! itself goes into the `keyboard_name` field as given, untrimmed
 //! and unchecked.
 //!
-//! The page always sends strings and numbers. Where it does not, a text
-//! input that is not a string fails with the handler's own message
+//! A text input that is not a string fails with the handler's own message
 //! (`Upload failed` …) once the checks before it pass, and a post id that
 //! is not a string is an invalid post id.
 
@@ -28,7 +27,7 @@ use crate::validate::{
     validate_title,
 };
 
-/// `HubUploadPostParams` as the page sent them; `None` stands for a value
+/// The inputs of a keymap post, unchecked; `None` stands for a value
 /// that is not a string.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct KeymapPostParams<'a> {
@@ -42,7 +41,7 @@ pub struct KeymapPostParams<'a> {
 }
 
 /// The checked title and files of a keymap post ([`validate_title`], then
-/// [`build_files`]), with the keyboard name as the page sent it. Building the
+/// [`build_files`]), with the keyboard name as given. Building the
 /// files decodes the PDF and the thumbnail and copies every file, so the
 /// app prepares it off the async runtime ([`prepare_upload`],
 /// [`prepare_update`]) and hands it to the request.
@@ -137,8 +136,7 @@ pub(crate) fn answer(result: Result<Vec<(&str, Option<Value>)>, HubFailure>) -> 
             }
         }
         Err(err) => {
-            // `extractError(err, fallback)`: every failure here is an Error,
-            // so its message, never the fallback.
+            // Every failure here has a message of its own.
             answer.insert("success", Value::Bool(false));
             answer.insert("error", Value::from(err.message));
         }
@@ -146,17 +144,17 @@ pub(crate) fn answer(result: Result<Vec<(&str, Option<Value>)>, HubFailure>) -> 
     Value::Object(answer)
 }
 
-/// The fallbacks of `extractError` in the upload and update handlers,
-/// which are also the messages of a file input that is not a string.
+/// The messages of a file input that is not a string, in an upload and in an
+/// update.
 const UPLOAD_FAILED: &str = "Upload failed";
 const UPDATE_FAILED: &str = "Update failed";
 
-/// The checks of the `hub_upload_post` command and its files.
+/// The checks of an upload and its files.
 pub fn prepare_upload(params: KeymapPostParams<'_>) -> Result<CheckedKeymapPost, HubFailure> {
     params.check(UPLOAD_FAILED)
 }
 
-/// The checks of the `hub_update_post` command and its files: the post id first. `None`
+/// The checks of an update and its files: the post id first. `None`
 /// stands for a post id that is not a string.
 pub fn prepare_update(
     post_id: Option<&str>,
@@ -167,23 +165,23 @@ pub fn prepare_update(
     Ok((post_id.to_owned(), params.check(UPDATE_FAILED)?))
 }
 
-/// The `hub_upload_post` command: `{ success, postId }`.
+/// Uploads a keymap post: `{ success, postId }`.
 pub async fn upload_post(token: &HubToken, params: KeymapPostParams<'_>) -> Value {
     upload_prepared(token, prepare_upload(params)).await
 }
 
-/// The `hub_upload_post` command of a post [`prepare_upload`] prepared.
+/// [`upload_post`] of a post [`prepare_upload`] prepared.
 pub async fn upload_prepared(token: &HubToken, post: Result<CheckedKeymapPost, HubFailure>) -> Value {
     let result = async { submit(token, &post?, &Endpoint::UploadPost).await }.await;
     answer(result)
 }
 
-/// The `hub_update_post` command. `None` stands for a post id that is not a string.
+/// Updates a keymap post. `None` stands for a post id that is not a string.
 pub async fn update_post(token: &HubToken, post_id: Option<&str>, params: KeymapPostParams<'_>) -> Value {
     update_prepared(token, prepare_update(post_id, params)).await
 }
 
-/// The `hub_update_post` command of a post [`prepare_update`] prepared.
+/// [`update_post`] of a post [`prepare_update`] prepared.
 pub async fn update_prepared(
     token: &HubToken,
     prepared: Result<(String, CheckedKeymapPost), HubFailure>,
@@ -212,7 +210,7 @@ async fn submit(
     Ok(vec![("postId", property(data.as_ref(), "id")?)])
 }
 
-/// The `hub_patch_post` command: renames a post (`{ title }`). `None` stands for a
+/// Renames a post (`{ title }`). `None` stands for a
 /// value that is not a string.
 pub async fn patch_post(token: &HubToken, post_id: Option<&str>, title: Option<&str>) -> Value {
     let result = async {
@@ -230,7 +228,7 @@ pub async fn patch_post(token: &HubToken, post_id: Option<&str>, title: Option<&
     answer(result)
 }
 
-/// The `hub_delete_post` command. `None` stands for a post id that is not a string.
+/// Deletes a post. `None` stands for a post id that is not a string.
 pub async fn delete_post(token: &HubToken, post_id: Option<&str>) -> Value {
     let result = async {
         let post_id = post_id.unwrap_or_default();
@@ -250,15 +248,15 @@ pub async fn delete_post(token: &HubToken, post_id: Option<&str>) -> Value {
     }
 }
 
-/// `HubFetchMyPostsParams`: `None` for an absent `page` / `per_page` (and
-/// for one that is not a number).
+/// The page of the own posts asked for: `None` for an absent `page` / `per_page`
+/// (and for one that is not a number).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MyPostsParams {
     pub page: Option<f64>,
     pub per_page: Option<f64>,
 }
 
-/// The `hub_fetch_my_posts` command: the page within `1..`, the page size within
+/// The account's own posts: the page within `1..`, the page size within
 /// `1..=100`, and `total_pages` counted from what the Hub answered.
 pub async fn fetch_my_posts(token: &HubToken, params: MyPostsParams) -> Value {
     let page = clamp_int(params.page, 1.0, MAX_SAFE_INTEGER);
@@ -296,7 +294,7 @@ fn number_or_nan(value: Option<&Value>) -> f64 {
     }
 }
 
-/// The `hub_fetch_my_keyboard_posts` command: the posts of the trimmed keyboard name.
+/// The account's own posts of one keyboard, by its trimmed name.
 /// `None` stands for a value that is not a string.
 pub async fn fetch_my_keyboard_posts(token: &HubToken, keyboard_name: Option<&str>) -> Value {
     let result = async {

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A run's keystroke timeline (KeystrokeTimelinePanel.tsx,
-//! LineTimelineRow.tsx and word-timeline-row.tsx): the figures, a zoomable
-//! row per line or word, and the missed characters. Shown over the history
-//! and on the finished screen.
+//! A run's keystroke timeline: the figures, a zoomable row per line or word,
+//! and the missed characters. Shown over the history and on the finished
+//! screen.
 
 mod rows;
 

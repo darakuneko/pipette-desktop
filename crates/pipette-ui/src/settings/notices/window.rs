@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The window of the notices not seen yet (NotificationModal.tsx).
+//! The window of the notices not seen yet.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, EventEmitter, IntoElement, Render, Window, div};

@@ -3,7 +3,7 @@
 //! the client configuration Settings shows. It sits next to the app's
 //! executable. An AppImage mounts that directory at a new path each run,
 //! so there the sidecar is first copied to `~/.local/bin/pipette-mcp`
-//! (`mcp_install_sidecar`) and the configuration names the copy.
+//! ([`install_from_app_image`]) and the configuration names the copy.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ fn bundled() -> Option<PathBuf> {
 
 /// Whether the app runs from an AppImage. `APPIMAGE` alone does not tell:
 /// a program started from an AppImage inherits it, and a build of one's own
-/// would then install its sidecar over the shipped app's copy.
+/// would then install its sidecar over the released app's copy.
 pub fn in_app_image() -> bool {
     pipette_fs::is_appimage_run()
 }
@@ -114,7 +114,7 @@ pub fn install(source: &Path, dir: &Path) -> io::Result<PathBuf> {
     Ok(target)
 }
 
-/// The answer of `mcp_install_sidecar`: the installed path, or why not.
+/// The answer of an install: the installed path, or why not.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpInstallResult {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The ports over the app's services: reads of the typing analytics database
-//! and of the keyboard's files, off the window's thread, with the narrowing
-//! and rounding the query handlers apply.
+//! and of the keyboard's files, off the window's thread, each narrowed and
+//! rounded as its query asks.
 
 use crate::state::PendingWrites;
 use std::sync::Arc;
@@ -48,7 +48,7 @@ use crate::state::hub::favorites::link_of;
 pub type Sync = Arc<dyn Fn(String) -> Answer<bool> + Send + std::marker::Sync>;
 
 const MINUTE_MS: f64 = 60_000.0;
-/// `Number.MAX_SAFE_INTEGER`, the open end of a window.
+/// 2^53 - 1, the open end of a window.
 const NO_END: f64 = 9_007_199_254_740_991.0;
 
 #[derive(Clone)]

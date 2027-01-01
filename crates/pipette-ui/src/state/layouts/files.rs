@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The files of the saved layouts (`useFileIO.ts`, `useEntryOperations.ts`,
-//! `useSideloadJson.ts`): import, export and a sideloaded definition, each
-//! through a dialog of the system.
+//! The files of the saved layouts: import, export and a sideloaded definition,
+//! each through a dialog of the system.
 
 use crate::state::pending_writes;
 use std::path::PathBuf;
@@ -25,7 +24,7 @@ use crate::state::hub::favorites::link_of;
 use crate::state::hub::layouts::{LayoutAction, LayoutPost, LayoutTarget, MakePost};
 use crate::state::hub::replace::HubLink;
 
-/// The suggested name of an exported file, as the Tauri app's dialog has it.
+/// The suggested name of an exported file.
 fn file_name(name: &str, export: ExportAs) -> String {
     format!("{}{}", sanitize_filename(name), export.suffix())
 }
@@ -35,8 +34,7 @@ fn start_dir() -> PathBuf {
     std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// The text of a file, each invalid sequence replaced, as the Tauri app reads
-/// it.
+/// The text of a file, each invalid sequence replaced.
 fn read_text(path: &std::path::Path) -> std::io::Result<String> {
     Ok(String::from_utf8_lossy(&std::fs::read(path)?).into_owned())
 }

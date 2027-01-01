@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The failure an install leaves for the next start, in `local/` of the
-//! userData directory. The Tauri app reads and writes the same file.
+//! userData directory. 0.5.x and 0.6.x read and write the same file.
 
 use std::path::{Path, PathBuf};
 
@@ -57,7 +57,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_failure_is_answered_once_in_the_form_the_tauri_app_reads() {
+    fn a_failure_is_answered_once_in_the_form_0_5_and_0_6_read() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(take_failure(dir.path()), None);
         let failure = UpdateFailure {

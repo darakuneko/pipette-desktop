@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The cloud downloads around a connection (`useDeviceAutoSync.ts` and the
-//! waits of `useDeviceLifecycle.ts`). A download runs elsewhere and reports
-//! back as a message, so the owner keeps working meanwhile.
+//! The cloud downloads around a connection and the waits for them. A download
+//! runs elsewhere and reports back as a message, so the owner keeps working
+//! meanwhile.
 
 use pipette_js_json::Value;
 

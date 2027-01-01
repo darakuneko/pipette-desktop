@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The bar under the connected view (AppStatusBar.tsx, StatusBar.tsx and
-//! QuickSettingsSelects.tsx): what is open and its state, the language,
-//! theme and keyboard layout, the typing view, the typing test and Record,
-//! and Disconnect. The sync's state is beside the lock's. Edit turns the three selects into the buttons of their
-//! pack windows.
+//! The bar under the connected view: what is open and its state, the
+//! language, theme and keyboard layout, the typing view, the typing test and
+//! Record, and Disconnect. The sync's state is beside the lock's. Edit turns
+//! the three selects into the buttons of their pack windows.
 
 use std::f32::consts::TAU;
 use std::sync::Arc;
@@ -41,8 +40,7 @@ pub(super) struct Footer {
     _subscriptions: [Subscription; 9],
 }
 
-/// The colour a sync state is told in, `None` where nothing is told
-/// (`SYNC_STATUS_CLASS`).
+/// The colour a sync state is told in, `None` where nothing is told.
 pub(super) fn sync_color(state: SyncState, palette: &Palette) -> Option<gpui_kit::Rgba> {
     match state {
         SyncState::None => None,
@@ -53,7 +51,7 @@ pub(super) fn sync_color(state: SyncState, palette: &Palette) -> Option<gpui_kit
     }
 }
 
-/// The sync's state, pulsing while it runs (`animate-pulse`).
+/// The sync's state, pulsing while it runs.
 fn sync_status(cx: &App) -> Option<AnyElement> {
     let model = settings_sync::existing(cx)?;
     let state = model.read(cx).data(cx).state;
@@ -316,8 +314,8 @@ impl Footer {
                 cx.notify();
             },
         ));
-        // The selects are what may be cut short: down to `min-w-16` each,
-        // with two gaps between them.
+        // The selects are what may be cut short: down to 64 pixels each, with
+        // two gaps between them.
         let mut group = div().flex().items_center().gap(space(2.)).children(choices);
         if !self.editing {
             group = group.min_w(space(52.));
@@ -393,7 +391,7 @@ impl Render for Footer {
             other => other.device().map(|d| d.info.product_name.clone()).unwrap_or_default(),
         };
         let name = if name.is_empty() { "Unknown".to_owned() } else { name };
-        // The name gives way first, from its own width down to `min-w-10`.
+        // The name gives way first, from its own width down to 40 pixels.
         let device_name = div()
             .id("status-device-name")
             .test_support()

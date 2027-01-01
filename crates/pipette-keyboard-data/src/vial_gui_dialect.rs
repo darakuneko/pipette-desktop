@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! How the keycodes and macros of a vial-gui `.vil` file differ from
-//! Pipette's (`src/shared/vial-gui-dialect.ts`): the names vial-gui does not
-//! know, keycodes written in hexadecimal, and macro text that Pipette's
-//! macros do not hold.
+//! Pipette's: the names vial-gui does not know, keycodes written in
+//! hexadecimal, and macro text that Pipette's macros do not hold.
 
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keycodes::{KeycodeTable, keycodes_differ};

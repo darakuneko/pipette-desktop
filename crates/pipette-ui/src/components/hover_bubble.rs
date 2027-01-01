@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! One tooltip shared by the hundreds of targets of a picker or a keyboard
-//! (`useSharedHoverBubble`): it opens 300ms after the pointer comes to a
-//! target, closes at once when it leaves, and lets the pointer through.
+//! One tooltip shared by the hundreds of targets of a picker or a keyboard: it
+//! opens 300ms after the pointer comes to a target, closes at once when it
+//! leaves, and lets the pointer through.
 //!
 //! The owner keeps an `Entity<HoverBubble>`, draws it once anywhere in its
 //! view (outside a cached pane, so that opening it renders no pane again), and

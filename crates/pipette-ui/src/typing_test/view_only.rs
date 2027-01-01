@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The view only mode (the view only parts of TypingTestPane.tsx and
-//! TypingTestPaneViewOnlyMenu.tsx): the keyboard alone, fitted to the room it
-//! has, with a menu a click opens. The window's size, opacity and place above
-//! other windows are the application's: the menu asks for them.
+//! The view only mode: the keyboard alone, fitted to the room it has, with a
+//! menu a click opens. The window's size, opacity and place above other
+//! windows are the application's: the menu asks for them.
 
 use std::rc::Rc;
 
@@ -25,7 +24,7 @@ use crate::metrics::{LINE_XS, RADIUS_LG, RADIUS_XL, REM_PX, TEXT_2XS, TEXT_XS, r
 use crate::state::window_controls::always_on_top_supported;
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
-/// The narrowest card of the keyboard (`min-w-keyboard-pane`).
+/// The narrowest card of the keyboard.
 const CARD_MIN_WIDTH: f32 = 280.;
 /// The space kept around the keyboard, in design pixels.
 const MARGIN: f32 = 20.;
@@ -115,8 +114,7 @@ impl TypingScreen {
                 false,
             )
         });
-        // Listed everywhere, as the shipped menu is, although it changes
-        // nothing on Linux.
+        // Listed on every system, although it changes nothing on Linux.
         let slider = self.opacity_slider(window, cx);
         let opacity = div()
             .flex()

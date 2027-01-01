@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! "Apply to keymap" of a Key Label: which keymap tab is shown, the dialog
-//! and the rewrite itself (`use-keymap-pack-tabs.ts`, `useKeymapApplyPrompt.ts`
-//! and `use-keymap-rewrite.ts`).
+//! and the rewrite itself.
 
 use gpui_kit::Context;
 use pipette_session::{Finished, KeymapApplyPrompt, PendingApply};

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The rules of favorite entries and export files
-//! (`src/shared/favorite-data.ts`).
+//! The rules of favorite entries and export files.
 
 use pipette_js_json::{Object, Value};
 use pipette_keycodes::is_keycode_value;
@@ -12,7 +11,8 @@ use crate::js;
 /// reads names with the protocol 6 numbers.
 pub const FALLBACK_VIAL_PROTOCOL: u32 = 6;
 
-/// Names that the TypeScript export key map finds without having them.
+/// Names that a lookup in a JavaScript object finds without the object having
+/// them: the export key map counts them as its keys.
 const INHERITED_KEYS: [&str; 12] = [
     "__defineGetter__",
     "__defineSetter__",

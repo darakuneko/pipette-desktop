@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The words and lines of an imported Typing Test text, as
-//! `parseFileImportText` and `normalizeFileImportText` in
-//! src/shared/types/typing-test-text-store.ts read them. The renderer plays
-//! the stored text back with the TypeScript parser, so both must split a
+//! The words and lines of an imported Typing Test text. A stored text is
+//! split again when it is played, so storing it and playing it must split a
 //! text the same way.
 
 use pipette_entry_store::is_js_whitespace;
 
 use crate::units::{CR, LF, SPACE};
 
-/// Max stored words per imported text (`TYPING_TEST_TEXT_MAX_WORDS`).
+/// Max stored words per imported text.
 pub const MAX_WORDS: usize = 5000;
 
 /// The words of a text with its line structure.
@@ -59,7 +57,7 @@ fn lines(text: &[u16]) -> Vec<&[u16]> {
     lines
 }
 
-/// `parseFileImportText`: whitespace runs (JavaScript's `\s`) separate the
+/// Whitespace runs (JavaScript's `\s`) separate the
 /// words of a line, lines without words are dropped, and the words stop at
 /// `max_words` (a line cut short gets no break).
 pub fn parse_file_import_text(text: &[u16], max_words: usize) -> ParsedFileImportText<'_> {
@@ -93,7 +91,7 @@ pub fn parse_file_import_text(text: &[u16], max_words: usize) -> ParsedFileImpor
     parsed
 }
 
-/// `normalizeFileImportText`: the words joined by one space within a line
+/// The words joined by one space within a line
 /// and a newline at each break, each line starting with its indentation, so
 /// the stored text parses back to the same words and breaks.
 pub fn normalize_file_import_text(raw: &[u16], max_words: usize) -> NormalizedFileImportText {

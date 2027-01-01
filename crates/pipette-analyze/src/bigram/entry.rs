@@ -12,7 +12,7 @@ pub const ALL_PAIRS_LIMIT: f64 = 5000.0;
 /// An interval histogram.
 pub type Hist = [f64; HIST_BUCKETS];
 
-/// `TypingBigramTopEntry`: one n-gram of the queried range.
+/// One n-gram of the queried range.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BigramEntry {

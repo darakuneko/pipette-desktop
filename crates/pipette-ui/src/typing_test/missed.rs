@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The missed characters as bars (MissedTable in mistake-summary.tsx), for a
-//! run's timeline and the history's ranking.
+//! The missed characters as bars, for a run's timeline and the history's
+//! ranking.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{

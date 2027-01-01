@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The probe sequence against the reports and results of probe-sequence.ts
-// (scripts/port-goldens/pipette-vial.ts).
+// The probe sequence against reports and results recorded once from the
+// earlier app.
 
 mod common;
 
@@ -27,7 +27,7 @@ struct RecordedGeometry {
 }
 
 #[test]
-fn probes_each_recorded_keyboard_like_the_typescript_sequence() {
+fn each_recorded_keyboard_probes_as_recorded() {
     let cases: Vec<Case> = serde_json::from_str(include_str!("fixtures/probe.json")).unwrap();
     for case in cases {
         let replay = Replay::new(case.exchanges);

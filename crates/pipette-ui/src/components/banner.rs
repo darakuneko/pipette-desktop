@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The notices across the window: the warnings of AppBanners.tsx and
-//! SyncUpdateBanner.tsx, and the errors of DismissibleError.tsx, which close
-//! by themselves.
+//! The notices across the window: the warnings, and the errors, which close by
+//! themselves.
 
 use std::rc::Rc;
 use std::time::Duration;

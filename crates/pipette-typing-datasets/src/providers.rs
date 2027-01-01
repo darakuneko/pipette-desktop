@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The bundled provider defaults, `TYPING_TEST_PROVIDER_DEFAULTS` of
-//! src/shared/data/typing-test-providers.ts, recorded in
-//! data/provider-defaults.json. src/shared/__tests__/rust-data-copies.test.ts
-//! fails when the two differ: a change to one has to be made to the other.
+//! The bundled provider defaults, kept in data/provider-defaults.json.
 
 use std::sync::OnceLock;
 
 use pipette_js_json::{Object, Value};
 
-/// `DEFAULT_TYPING_TEST_PROVIDER`: the provider of a call that names none.
+/// The provider of a call that names none.
 pub const DEFAULT_PROVIDER: &str = "monkeytype";
 
 const DEFAULTS_JSON: &str = include_str!("../data/provider-defaults.json");
@@ -17,8 +14,8 @@ const DEFAULTS_JSON: &str = include_str!("../data/provider-defaults.json");
 fn defaults() -> &'static [Object] {
     static DEFAULTS: OnceLock<Vec<Object>> = OnceLock::new();
     DEFAULTS.get_or_init(|| {
-        // The file is generated and checked by the tests, so a failure here
-        // is a build that cannot have passed them.
+        // The file is part of the build and the tests read it, so a failure
+        // here is a build that cannot have passed them.
         let Ok(Value::Array(items)) = pipette_js_json::parse(DEFAULTS_JSON) else {
             panic!("data/provider-defaults.json is not a list");
         };
@@ -32,7 +29,7 @@ fn defaults() -> &'static [Object] {
     })
 }
 
-/// `getProviderDefault`: the bundled default of a registered provider.
+/// The bundled default of a registered provider.
 pub fn provider_default(provider: &str) -> Option<&'static Object> {
     defaults().iter().find(|default| default.get("provider").is_some_and(|p| p.as_str() == Some(provider)))
 }

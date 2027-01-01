@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Where the entry hover bubble goes so that it does not cover the key or tile
-//! it describes (entry-bubble-placement.ts), and how many columns it takes
-//! (EntryHoverBubble.tsx). Lengths are design pixels of the window.
+//! it describes, and how many columns it takes. Lengths are design pixels of
+//! the window.
 
 /// A rectangle in the window.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The CSV files of an export (pickBuilders in analyze-export-helpers.ts):
-//! what each category reads, and the file built from it.
+//! The CSV files of an export: what each category reads, and the file built
+//! from it.
 
 use std::sync::Arc;
 

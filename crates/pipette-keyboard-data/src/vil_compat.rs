@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The `.vil` file of vial-gui (`src/shared/vil-compat.ts`): keycodes by
-//! name, the keymap as nested arrays and the `uid` as a whole number.
+//! The `.vil` file of vial-gui: keycodes by name, the keymap as nested arrays
+//! and the `uid` as a whole number.
 
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keycodes::KeycodeTable;

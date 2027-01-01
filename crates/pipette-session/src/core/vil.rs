@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Applying a keyboard file, with its rollback (`applyVilFile` of
-//! `useKeyboardPersistence.ts`).
+//! Applying a keyboard file, with its rollback.
 
 use pipette_keyboard_data::apply::{
     ApplyError as PlanError, ApplyPlan, DeviceWrite, LayoutFile, Skipped, needs_unlock, plan_apply_vil_file,

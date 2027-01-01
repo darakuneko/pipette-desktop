@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 [package]
 name = "pipette-services"
-description = "The application's services without a UI: the state the commands work on (stores, sync, typing analytics, datasets, Hub), how it is built, started and quit, the events it sends and the MCP bridge"
+description = "The application's services without a UI: the state the user interface works on (stores, sync, typing analytics, datasets, Hub), how it is built, started and quit, the events it sends and the MCP bridge"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

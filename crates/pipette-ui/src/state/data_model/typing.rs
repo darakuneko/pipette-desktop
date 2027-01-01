@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The typing records of the Data window: the keyboards typed on, the days of
-//! this computer and of the other devices, their deletion, export and import
-//! (TypingAnalyticsContent.tsx and the typing branches of useDataNavTree.ts).
+//! this computer and of the other devices, their deletion, export and import.
 
 use crate::state::pending_writes;
 use std::collections::{BTreeSet, HashSet};

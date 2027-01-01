@@ -5,8 +5,8 @@
 //!
 //! A pass takes the sync lock. When another pass holds it, the pass waits
 //! for a holder that ends on its own (the polling, a reset) and answers
-//! `busy` for any other (a flush, another of these passes), which is how the
-//! renderer's parallel connect-time downloads dedupe. It then runs the
+//! `busy` for any other (a flush, another of these passes), which is how
+//! parallel connect-time downloads dedupe. It then runs the
 //! preflight in the order of SYNC-PROCESS §3 on one unfiltered listing, and:
 //!
 //! - a download merges every Drive file the scope takes (one copy per
@@ -63,7 +63,7 @@ pub const SYNC_CONCURRENCY: usize = 10;
 /// send again.
 pub const POLL_INTERVAL: Duration = Duration::from_secs(3 * 60);
 
-/// Why a pass did not run (`SyncSkipReason`).
+/// Why a pass did not run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkipReason {
     /// Another pass that does not end on its own holds the sync lock.
@@ -481,9 +481,9 @@ mod tests {
 
     fn send<F: std::future::Future + Send>(_: F) {}
 
-    /// A command's future must be `Send` for every lifetime of its borrows;
+    /// The pass's future must be `Send` for every lifetime of its borrows;
     /// a closure held across an await (a stream's `map`) breaks that, and
-    /// only the app's build would tell.
+    /// only a caller that spawns it would tell.
     #[expect(dead_code, reason = "checked when it compiles")]
     fn a_pass_is_send(executor: &SyncExecutor, scope: &SyncScope) {
         send(executor.execute_sync(SyncDirection::Download, scope));

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The default values come from data/default_dataset.rs (generated from the
-// TypeScript keycode tables), so these tests compare against its named
-// keycodes rather than resolving names.
+// The default values come from data/default_dataset.rs (recorded values), so
+// these tests compare against its named keycodes rather than resolving names.
 
 use pipette_virtual_device::dataset::{
     COLS, COMPRESSED_DEFINITION, LAYERS, MACRO_BUFFER_SIZE, ROWS, VIALRGB_SUPPORTED_EFFECTS,

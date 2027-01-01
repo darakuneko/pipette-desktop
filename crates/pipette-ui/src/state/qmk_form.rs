@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The values of one QMK settings tab while they are edited (`QmkSettings.tsx`
-//! and `qmk_settings.py`): a setting is read as a little endian number of its
+//! The values of one QMK settings tab while they are edited (vial-gui's
+//! `qmk_settings.py`): a setting is read as a little endian number of its
 //! width, several booleans share one number, and only what differs from what
 //! was read is written back. A setting that could not be read is unknown: it
 //! takes no edit and is never written.

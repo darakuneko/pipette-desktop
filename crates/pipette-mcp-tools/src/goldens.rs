@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The reads and the plans of the writes against what the web app's tools
-//! answered, asked to approve and wrote on the same keyboard states
-//! (`tests/fixtures/keyboard.json`, recorded by
-//! `scripts/port-goldens/pipette-mcp-tools.ts`).
+//! The reads and the plans of the writes against what the tools of an earlier
+//! version answered, asked to approve and wrote on the same keyboard states
+//! (recorded once in `tests/fixtures/keyboard.json`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -132,7 +131,7 @@ fn keyboard(state: &Value) -> Keyboard {
     }
 }
 
-/// The calls of the web app's writers that the act stands for.
+/// The recorded writer calls that the act stands for.
 fn calls(act: &Act, uid: &str) -> Vec<Value> {
     match act {
         Act::Keys(writes) => {
@@ -170,7 +169,7 @@ fn calls(act: &Act, uid: &str) -> Vec<Value> {
                     LightingChange::VialRgb { mode, speed, hue, sat, val } => {
                         json!(["setVialRGB", mode, speed, hue, sat, val])
                     }
-                    other => panic!("a change the web app does not make: {other:?}"),
+                    other => panic!("a change with no recorded call: {other:?}"),
                 })
                 .collect();
             calls.push(json!(["saveLighting"]));
@@ -180,7 +179,8 @@ fn calls(act: &Act, uid: &str) -> Vec<Value> {
     }
 }
 
-/// The calls the web app made, without what only its page needs.
+/// The recorded calls, without the `updateQmkSettingsValue` ones, which have
+/// no counterpart here.
 fn recorded(writes: &Value) -> Vec<Value> {
     writes
         .as_array()
@@ -265,7 +265,7 @@ fn read(fixture: &Value, case: &Value, keyboard: Option<&Keyboard>, name: &str) 
     })())
 }
 
-/// What the case answered here, in the web app's shape.
+/// What the case answered here, in the recorded shape.
 fn answer(fixture: &Value, case: &Value) -> Value {
     let state = case["state"].as_str().map(|name| &fixture["states"][name]);
     let board = state.map(keyboard);
@@ -298,7 +298,7 @@ fn answer(fixture: &Value, case: &Value) -> Value {
 }
 
 #[test]
-fn the_keyboard_tools_answer_ask_and_write_as_the_web_app_does() {
+fn the_keyboard_tools_answer_ask_and_write_as_recorded() {
     let fixture = fixture();
     let cases = fixture["cases"].as_array().unwrap();
     assert!(cases.len() > 100);

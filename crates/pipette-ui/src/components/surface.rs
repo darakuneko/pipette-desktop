@@ -9,8 +9,8 @@ use gpui_kit::{App, DefiniteLength, FontWeight, Rems, Styled, TextOverflow, Wind
 const UNCLAMPED: usize = 1000;
 
 /// Sets every text property a surface could inherit from the element it is
-/// drawn in (`truncate`, `whitespace_nowrap`, a footer's small size), which a
-/// surface on the page's body would not have. The colour is the caller's.
+/// drawn in (`truncate`, `whitespace_nowrap`, a footer's small size), so that
+/// none of them reaches it. The colour is the caller's.
 pub(crate) fn surface_text<E: Styled>(
     element: E,
     size: Rems,

@@ -68,7 +68,7 @@ pub fn object(properties: Vec<(&str, Value)>) -> Value {
     Value::Object(properties.into_iter().collect::<Object>())
 }
 
-/// The keycodes of the recording script's keyboard.
+/// The keycodes of the keyboard the fixtures were recorded with.
 pub fn keyboard_table(protocol: i32, definition: &Value, layers: u32) -> KeycodeTable {
     let custom = list(at(definition, "customKeycodes"))
         .iter()
@@ -257,10 +257,9 @@ pub fn assert_text(actual: &str, expected: &str, context: &str) {
 
 // --- Stated differences from the recordings ---
 
-/// A `.vil` text of the TypeScript as this build writes it: a 4-byte setting
-/// with its top bit set is written unsigned, where the TypeScript writes the
-/// negative number, which vial-gui cannot send and the TypeScript reads as
-/// nothing.
+/// A recorded `.vil` text as this build writes it: a 4-byte setting with its
+/// top bit set is written unsigned, where the recording has the negative
+/// number, which vial-gui cannot send and the earlier app reads as nothing.
 pub fn with_unsigned_settings(recorded: &str) -> String {
     let Some(at) = recorded.find("\"settings\": {") else { return recorded.to_owned() };
     let (before, settings) = recorded.split_at(at);

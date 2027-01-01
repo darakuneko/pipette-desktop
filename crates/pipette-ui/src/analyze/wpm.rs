@@ -130,7 +130,7 @@ fn point_tooltip(
         let mut tooltip = wpm_point_tooltip(&catalog, header, point);
         let mut shown = shown.into_iter();
         tooltip.rows.retain(|_| shown.next().unwrap_or(true));
-        // By name, as the shipped chart's tooltip lists them.
+        // By name.
         tooltip.rows.sort_by(|a, b| a.label.cmp(&b.label));
         tooltip
     })

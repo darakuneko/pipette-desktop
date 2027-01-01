@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The month grid of the period picker (react-day-picker in range mode): the
-//! days from the range's start to its end are marked, and a day picked
-//! outside the start moves one end.
+//! The month grid of the period picker, which picks a range: the days from the
+//! range's start to its end are marked, and a day picked outside the start
+//! moves one end.
 
 use std::rc::Rc;
 

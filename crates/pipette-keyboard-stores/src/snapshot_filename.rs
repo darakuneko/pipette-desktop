@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Snapshot body filenames, as src/shared/snapshot-filename.ts builds them:
-//! `{device}_{timestamp}_{id}.pipette`. Every snapshot of a keyboard shares
-//! one folder that sync merges across PCs, so the name carries the entry id
-//! and two snapshots saved in the same millisecond never share a file. The
-//! device name comes first and the timestamp second, so
-//! [`crate::extract_device_name_from_filename`] reads it back.
+//! Snapshot body filenames: `{device}_{timestamp}_{id}.pipette`. Every
+//! snapshot of a keyboard shares one folder that sync merges across PCs, so
+//! the name carries the entry id and two snapshots saved in the same
+//! millisecond never share a file. The device name comes first and the
+//! timestamp second, so [`crate::extract_device_name_from_filename`] reads it
+//! back.
 
 use pipette_entry_store::truncate_utf8_name_part;
 

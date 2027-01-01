@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// (qsid, width in bytes) of src/shared/qmk-settings-defs.json. Included by
+// (qsid, width in bytes) of each QMK setting. Included by
 // src/qmk_settings.rs.
 
 const QMK_SETTING_WIDTHS: &[(u16, u8)] = &[

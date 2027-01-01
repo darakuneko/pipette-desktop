@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The modifier and layer bit masks of the Key Override and Alt Repeat Key
-//! editors (ModifierPicker.tsx, LayerPicker.tsx).
+//! editors.
 
 use std::rc::Rc;
 
@@ -17,7 +17,7 @@ use crate::theme::ActivePalette as _;
 
 type ChangeHandler = Rc<dyn Fn(u32, &mut Window, &mut App)>;
 
-/// The label column of the horizontal form (`min-w-modifier`).
+/// The label column of the horizontal form.
 const LABEL_WIDTH: f32 = 140.;
 
 /// `count` boxes of `value`'s bits in rows of `columns`.

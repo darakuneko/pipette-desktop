@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Japanese input settings (RomajiSettingsModal.tsx).
+//! The Japanese input settings.
 
 use gpui_kit::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, ScrollHandle,

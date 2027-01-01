@@ -83,8 +83,8 @@ impl SecretKind {
     }
 }
 
-/// Why a stored secret cannot be returned: the local reasons of
-/// `SyncCredentialFailureReason` (src/shared/types/sync.ts).
+/// Why a stored secret cannot be returned: the credential failures that come
+/// from this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SecretFailure {
     #[error("keystoreUnavailable")]
@@ -448,7 +448,7 @@ mod tests {
     }
 
     #[test]
-    fn the_kinds_are_tauri_files_not_the_0_4_ones() {
+    fn the_kinds_have_file_names_the_0_4_build_does_not_use() {
         for kind in SecretKind::ALL {
             assert!(kind.file_name().starts_with("tauri-"), "{kind:?}");
             assert!(kind.file_name().ends_with(".bin"), "{kind:?}");

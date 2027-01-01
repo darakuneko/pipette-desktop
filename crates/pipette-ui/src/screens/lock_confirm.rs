@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The confirmation of a lock while recording is on
-//! (LockRecOffConfirmModal.tsx): locking stops the recording first, as the
-//! gate would ask for the unlock again at once.
+//! The confirmation of a lock while recording is on: locking stops the
+//! recording first, as the gate would ask for the unlock again at once.
 
 use gpui_kit::{AnyElement, App, FontWeight, IntoElement, ParentElement as _, Styled as _, Window, div};
 

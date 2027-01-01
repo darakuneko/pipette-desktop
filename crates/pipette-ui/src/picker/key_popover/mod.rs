@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The popover that edits one key (KeyPopover.tsx): the Key tab searches the
-//! keycodes and wraps them (mod mask, mod-tap, LT, SH_T, LM), the Code tab
-//! takes a hex value. It opens beside its key, and closes on Escape, on a
-//! press outside it and when the window changes size.
+//! The popover that edits one key: the Key tab searches the keycodes and wraps
+//! them (mod mask, mod-tap, LT, SH_T, LM), the Code tab takes a hex value. It
+//! opens beside its key, and closes on Escape, on a press outside it and when
+//! the window changes size.
 //!
 //! The owner keeps the `Entity<KeyPopover>` while it is open, draws it, and
 //! writes what [`PopoverEvent`]s ask for. After a write it gives the new

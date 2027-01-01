@@ -61,7 +61,7 @@ pub fn css(color: Color) -> String {
     }
 }
 
-/// A tooltip as the text the web app renders.
+/// A tooltip as the text the recordings hold.
 pub fn tooltip(tip: &Tooltip) -> String {
     tip.header
         .iter()

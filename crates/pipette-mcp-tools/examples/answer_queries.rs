@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Answers the analytics reads of the golden recorder
-//! (`scripts/port-goldens/pipette-mcp-tools.ts`) from a database made of its
-//! rows, as the Tauri app's commands answer them. One JSON request per line of
-//! standard input: `["load", data]` or `[member, arguments]`.
+//! Answers analytics reads from a database made of the rows it is given. One
+//! JSON request per line of standard input: `["load", data]` or
+//! `[member, arguments]`.
 
 use std::io::{BufRead as _, Write as _};
 use std::path::Path;

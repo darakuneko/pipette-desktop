@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A select-only combobox: the form select (`SELECT` in the design rules),
-//! the footer's UpwardSelect.tsx and the taller one of the Menu panel's
-//! layout options.
+//! A select-only combobox: the form select, the footer's that opens upward and
+//! the taller one of the Menu panel's layout options.
 //!
 //! Focus stays on the trigger, which shows it by its accent border. Closed,
 //! Down / Up / Enter / Space open the list on the current value, Home / End
@@ -27,21 +26,19 @@ use crate::assets::IconName;
 use crate::metrics::{ICON_XS, LINE_SM, LINE_XS, RADIUS, TEXT_SM, TEXT_XS, rem, space, to_pixels};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
-/// The key context of the form select: like a native `<select>`, a focused
-/// one keeps Escape from closing the modal around it.
+/// The key context of the form select: a focused one keeps Escape from closing
+/// the modal around it.
 pub(crate) const FORM_SELECT_CONTEXT: &str = "FormSelect";
 
 /// Which of the app's two selects it is: the look and the keys.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SelectKind {
-    /// A native-like `<select>`: as wide as its widest option, the arrows and
-    /// Escape are its own.
+    /// As wide as its widest option; the arrows and Escape are its own.
     #[default]
     Form,
-    /// `UpwardSelect`: the small one of the footer.
+    /// The small one of the footer.
     Footer,
-    /// A form select as the web view draws it with the padding of
-    /// LayoutOptionsPanel.tsx.
+    /// A form select with the padding of the Menu panel's layout options.
     Panel,
 }
 
@@ -196,8 +193,7 @@ impl RenderOnce for Select {
         let text = if footer {
             div().flex_1().min_w_0().truncate().child(current.clone())
         } else {
-            // As wide as the longest option, as a native select is, and
-            // narrower where there is no room.
+            // As wide as the longest option, and narrower where there is no room.
             let size = to_pixels(14., window);
             let width = self.sizer.as_ref().unwrap_or(&self.options).widths(size, window, cx).name;
             div().w(width).min_w_0().truncate().child(current.clone())

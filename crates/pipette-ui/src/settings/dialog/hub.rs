@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Pipette Hub part of the Data tab (SettingsDataTab.tsx and
-//! HubDisplayNameField.tsx).
+//! The Pipette Hub part of the Data tab.
 
 use std::time::Duration;
 

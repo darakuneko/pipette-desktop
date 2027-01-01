@@ -31,7 +31,7 @@ const NAMED: [(&str, &str); 14] = [
 /// A keystroke without a character still names a character key: the one at
 /// that position on a US layout, also for keys that type nothing (the JIS
 /// 半角/全角 key reads as `` ` ``). It is only taken for a shortcut.
-fn dom_key(keystroke: &Keystroke) -> String {
+fn key_value(keystroke: &Keystroke) -> String {
     let key = keystroke.key.as_str();
     if let Some(&(_, name)) = NAMED.iter().find(|(gpui, _)| *gpui == key) {
         return name.to_owned();
@@ -98,7 +98,7 @@ pub fn key_event(
     repeat: bool,
 ) -> KeyEvent {
     KeyEvent {
-        key: dom_key(keystroke),
+        key: key_value(keystroke),
         code: physical(keycode),
         ctrl: keystroke.modifiers.control,
         alt: keystroke.modifiers.alt,
@@ -145,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn a_keystroke_is_named_as_the_dom_names_it() {
+    fn a_keystroke_is_named_as_keyboard_event_key_names_it() {
         for (key, typed, name) in [
             ("a", Some("a"), "a"),
             ("a", Some("A"), "A"),

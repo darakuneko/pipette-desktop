@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The autostart directory a development tools' build is given in
 //! `PIPETTE_DEV_AUTOSTART_DIR` in place of `$HOME/.config/autostart`, so the
-//! e2e runs can turn `autoLaunch` on and off in a directory of their own.
-//! The same rules as `assertAutostartDir` of e2e-tauri/helpers/driver.ts,
-//! which checks the value before it starts the app, with the app's userData
-//! directory as the session directory there (driver.ts makes the session's
-//! userData directory that session directory).
+//! e2e runs can turn `autoLaunch` on and off in a directory of their own,
+//! inside the app's userData directory. [`check`] holds the rules for it.
 
 use std::ffi::OsStr;
 use std::fs;

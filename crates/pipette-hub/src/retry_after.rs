@@ -12,7 +12,7 @@
 
 use pipette_entry_store::is_js_whitespace;
 
-/// `parseRetryAfter(header)` at `now_ms` (`Date.now()`): `None` for an
+/// The seconds `header` asks to wait at `now_ms` (`Date.now()`): `None` for an
 /// absent or empty header and for one that is neither a non-negative
 /// number nor a date.
 pub fn parse_retry_after(header: Option<&str>, now_ms: f64) -> Option<f64> {

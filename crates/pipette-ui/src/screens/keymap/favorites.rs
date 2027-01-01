@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The favorites column beside an entry dialog or the macro editor
-//! (`FavoriteStoreContent.tsx`), without its Hub rows: the edited entry is
-//! saved under a label, and the saved ones are loaded into the dialog,
-//! renamed, deleted after a confirmation, exported and imported.
+//! The favorites column beside an entry dialog or the macro editor: the edited
+//! entry is saved under a label, and the saved ones are loaded into the
+//! dialog, renamed, deleted after a confirmation, exported and imported.
 
 use std::time::Duration;
 

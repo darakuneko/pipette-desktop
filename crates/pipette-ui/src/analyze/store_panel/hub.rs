@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Hub row of a saved condition (AnalyzeFilterStoreHubRow.tsx).
+//! The Hub row of a saved condition.
 
 use gpui_kit::{AnyElement, App, Context, Window};
 

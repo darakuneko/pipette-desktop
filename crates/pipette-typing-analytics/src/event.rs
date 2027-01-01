@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The events the renderer sends while recording (`TypingAnalyticsEvent`)
-//! and the checks made before taking one.
+//! The events of a recording and the checks made before taking one.
 //!
 //! A core field that fails its check (the time, the keyboard, the matrix
 //! position, the key) drops the whole event. The optional classification
@@ -10,18 +9,17 @@
 //!
 //! `typingTest` and `runId` are taken only as strings (a missing or null
 //! `runId` is `''`, the untagged bucket, and an empty `typingTest` is no
-//! test); the renderer sends nothing else.
+//! test).
 
 use pipette_js_json::{Object, Value};
 
 use crate::fingerprint::KeyboardInfo;
 
-/// `OBSERVATION_HOLE_MS` (src/shared/typing-analytics-timing.ts): the
-/// largest polling gap a press can carry.
+/// The largest polling gap a press can carry (`OBSERVATION_HOLE_MS` of
+/// `pipette-stats` holds the same value).
 pub const OBSERVATION_HOLE_MS: f64 = 200.0;
 
-/// `MAX_MATRIX_RELEASE_DURATION_MS`: the longest keypress a release may
-/// report.
+/// The longest keypress a release may report.
 pub const MAX_MATRIX_RELEASE_DURATION_MS: f64 = 60_000.0;
 
 /// A tap-hold key's resolution.

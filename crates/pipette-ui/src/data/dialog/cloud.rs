@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What is on Drive for no one keyboard, and the files the password does not
-//! open (CloudDataContent.tsx).
+//! open.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, ElementId, IntoElement, SharedString, TestSupportExt as _, div};

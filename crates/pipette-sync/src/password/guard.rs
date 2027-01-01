@@ -24,7 +24,7 @@ use serde::Serialize;
 use crate::format::{is_sync_format_update_required, required_sync_format};
 use crate::preflight::{Preflight, PreflightError};
 
-/// `SyncBlockReason` of src/shared/types/sync.ts.
+/// Why syncing is blocked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SyncBlockReason {
@@ -46,8 +46,7 @@ impl SyncBlockReason {
         }
     }
 
-    /// The i18n key of the reason, as `syncBlockI18nKey` (src/shared/types/sync.ts)
-    /// gives it.
+    /// The i18n key of the reason.
     pub fn i18n_key(self) -> String {
         match self {
             Self::UpdateRequired => "sync.updateRequired".to_owned(),
@@ -179,7 +178,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_reasons_have_the_keys_and_names_of_the_renderer() {
+    fn the_reasons_have_their_i18n_keys_and_names() {
         assert_eq!(SyncBlockReason::UpdateRequired.i18n_key(), "sync.updateRequired");
         assert_eq!(SyncBlockReason::BlockedLocal.i18n_key(), "sync.passwordChange.blockedLocal");
         assert_eq!(

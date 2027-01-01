@@ -34,8 +34,7 @@ use pipette_ui::metrics::{LINE_XS, RADIUS_XL, TEXT_XS, rem, space};
 use pipette_ui::theme::{self, ActivePalette as _, ColorScheme, ThemeSelection};
 use pipette_ui::zoom;
 
-/// The window of the React app's screenshots, and the virtual screen of the
-/// screenshot script.
+/// The window, and the virtual screen of the screenshot script.
 const SIZE: (f32, f32) = (1440., 1024.);
 
 struct Board {

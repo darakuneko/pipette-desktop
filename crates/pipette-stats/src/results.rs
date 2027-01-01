@@ -34,7 +34,7 @@ pub struct TypingTestResult {
 impl TypingTestResult {
     /// The result a settings file holds, `None` without a date, a WPM and an
     /// accuracy. Malformed optional fields are expected to have been dropped
-    /// (`validate_ipc_prefs` of `pipette-keyboard-data` does it); here a
+    /// (`validate_device_prefs` of `pipette-keyboard-data` does it); here a
     /// field of another type reads as absent.
     pub fn from_value(value: &Value) -> Option<Self> {
         let o = value.as_object()?;

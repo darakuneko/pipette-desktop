@@ -52,7 +52,7 @@ enum FileOutcome {
 /// changes it, so the file is checked again.
 type ConfirmedOnTarget = HashMap<String, String>;
 
-/// `runConcurrently` of src/shared/concurrency.ts: what the workers left.
+/// What the workers of [`run_concurrently`] left.
 struct ConcurrentRun<R> {
     /// By item; `None` for an item that failed or never started.
     results: Vec<Option<R>>,
@@ -468,7 +468,7 @@ mod tests {
         assert_eq!(run.first_error, Some(PasswordChangeError::Other("boom 1".into())));
         assert!(run.stopped);
         // The first lane ends its item before the second fails and starts
-        // one more, as the lanes of `runConcurrently` do; then nothing.
+        // one more; then nothing.
         assert_eq!(started.load(Ordering::SeqCst), 4);
         assert_eq!(run.results[0], Some(0));
         assert_eq!(run.results[2], Some(2));

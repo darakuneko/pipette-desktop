@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Draws what is in it at another size, as a CSS scale does: everything that
-//! is measured in rem, the text and the keyboard with it.
+//! Draws what is in it at another size: everything that is measured in rem,
+//! the text and the keyboard with it.
 
 use gpui_kit::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId,

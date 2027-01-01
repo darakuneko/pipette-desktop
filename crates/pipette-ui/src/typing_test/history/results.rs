@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The history's results (HistoryResultsPanel.tsx and
-//! HistoryResultsCells.tsx): the filter, the WPM trend, the figures and the
+//! The history's results: the filter, the WPM trend, the figures and the
 //! table.
 
 use std::rc::Rc;

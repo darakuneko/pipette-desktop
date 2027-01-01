@@ -9,8 +9,8 @@ use crate::transport::Transport;
 
 /// Size of the keymap buffer in bytes, two per key, or `None` past
 /// [`MAX_BUFFER_BYTES`]: a request's offset is 16 bits, so a larger keymap
-/// would wrap and read its start again. The TypeScript sequences read on.
-/// Only a broken definition declares one.
+/// would wrap and read its start again. Only a broken definition declares
+/// one.
 pub(crate) fn keymap_bytes(layers: u8, rows: u32, cols: u32) -> Option<usize> {
     u64::from(layers)
         .checked_mul(u64::from(rows))

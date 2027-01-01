@@ -183,7 +183,7 @@ pub fn list_all_device_day_jsonl_files(user_data: &Path) -> Vec<DeviceDayJsonlRe
 /// The UTC calendar day of a time as `YYYY-MM-DD`, the
 /// year padded to four characters as `padStart` pads `String(year)`
 /// (`10000-01-01`, `00-1-01-01`). A time a `Date` cannot hold gives
-/// `0NaN-NaN-NaN`, as there.
+/// `0NaN-NaN-NaN`.
 pub fn utc_day_from_ms(ms: f64) -> String {
     // new Date(ms): TimeClip truncates toward zero.
     let time = ms.trunc();

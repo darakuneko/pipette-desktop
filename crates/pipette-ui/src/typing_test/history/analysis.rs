@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The history's analysis (HistorySections.tsx): the accuracy trend of a
-//! condition, the most missed characters and the mix of errors.
+//! The history's analysis: the accuracy trend of a condition, the most missed
+//! characters and the mix of errors.
 
 use std::rc::Rc;
 

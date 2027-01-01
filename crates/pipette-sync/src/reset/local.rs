@@ -67,7 +67,7 @@ impl Resets {
         }
     }
 
-    /// The `reset_keyboard_data` command: removes `uid`'s local data and
+    /// Reset Keyboard Data: removes `uid`'s local data and
     /// typing analytics, its Drive files when Drive allows it, and its
     /// keyboard name, so the other devices see the removal. Refused while
     /// a sync password change is in progress. When Drive cannot be checked
@@ -104,7 +104,7 @@ impl Resets {
         .await
     }
 
-    /// The `reset_local_targets` command: removes the chosen targets of
+    /// Reset Local Data: removes the chosen targets of
     /// this machine's data. Favorites take the other global user content
     /// with them: the typing-test texts and the key labels.
     pub async fn reset_local_targets(&self, targets: &LocalResetTargets) -> Result<(), DataError> {
@@ -177,7 +177,7 @@ impl Resets {
                 remove_all(local.join("downloads").join("languages")).await?;
                 // Nothing writes `local/logs`: the logger writes
                 // `<userData>/logs`, which `clear_logs` removes. The recorded
-                // resets (tests/fixtures/ts_reset.json) expect `local/logs`
+                // resets (tests/fixtures/recorded_reset.json) expect `local/logs`
                 // gone, so it is removed too.
                 remove_all(local.join("logs")).await?;
             }

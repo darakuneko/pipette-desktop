@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! One saved layout of the Save tab (LayoutStoreEntry.tsx) and the export
-//! buttons the tab and its entries share.
+//! One saved layout of the Save tab and the export buttons the tab and its
+//! entries share.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::*;

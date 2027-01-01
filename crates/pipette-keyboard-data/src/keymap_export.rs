@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The QMK `keymap.c` of a keymap (`src/shared/keymap-export.ts`).
+//! The QMK `keymap.c` of a keymap.
 
 use pipette_js_json::{Object, Value};
 

@@ -464,7 +464,7 @@ fn a_replace_carries_the_hub_post_and_takes_a_gone_entry_as_a_new_save() {
     assert_eq!(labels(&list_snapshots(&h.ctx, UID).unwrap()), ["again", "new"]);
 }
 
-/// A private link as the renderer stores it after a private upload.
+/// A private link as it is stored after a private upload.
 const PRIVATE_LINK: &str = r#"{"id":"p1","url":"/api/private/files/p1?token=t","expiresAt":null}"#;
 
 fn id_of(entry: &Entry) -> String {

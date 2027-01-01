@@ -31,8 +31,8 @@ use crate::metrics::{
 };
 use crate::theme::ActivePalette as _;
 
-/// The tabs in the order of the web app, grouped as overview, speed,
-/// habits, load and layout.
+/// The tabs in the order shown, grouped as overview, speed, habits, load and
+/// layout.
 const TABS: [AnalysisTab; 10] = [
     AnalysisTab::Summary,
     AnalysisTab::Wpm,

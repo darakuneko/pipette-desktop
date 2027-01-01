@@ -131,7 +131,7 @@ impl DriveClient {
     pub async fn delete_files_by_id(&self, ids: &[String]) -> BulkOutcome {
         // The requests are made before the stream runs: a closure the
         // stream held across its awaits would keep the caller's future from
-        // being `Send` for every lifetime (a command's future must be).
+        // being `Send` for every lifetime.
         let deletes: Vec<_> = ids.iter().map(|id| self.delete_file(id)).collect();
         let results: Vec<Result<(), DriveFailure>> =
             stream::iter(deletes).buffered(BULK_CONCURRENCY).collect().await;

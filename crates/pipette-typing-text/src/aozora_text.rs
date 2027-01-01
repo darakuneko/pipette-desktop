@@ -25,8 +25,7 @@ pub enum AozoraTextError {
     DecodeFailed,
     #[error("Cleaned text is empty")]
     EmptyText,
-    /// The import fails here (the IPC call rejects) instead of returning an
-    /// error code.
+    /// The import fails here with an error instead of returning an error code.
     #[error(transparent)]
     InvalidCodePoint(InvalidCodePoint),
 }

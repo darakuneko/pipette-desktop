@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The JSON editors: their text and what typed text writes against the React
-//! editors (scripts/port-goldens/pipette-ui-json.ts), what they keep of an
-//! untouched line, and the dialog in headless windows.
+//! The JSON editors: their text and what typed text writes against the
+//! editors of 0.6.x, recorded once (tests/fixtures/editors-json.json), what
+//! they keep of an untouched line, and the dialog in headless windows.
 
 mod common;
 mod picker_support;
@@ -51,8 +51,8 @@ fn kind(name: &str) -> EntryKind {
     }
 }
 
-/// The error React shows for `error`.
-fn react_message(kind: EntryKind, error: &JsonError) -> String {
+/// The error text the recording holds for `error`.
+fn recorded_message(kind: EntryKind, error: &JsonError) -> String {
     match error {
         JsonError::Invalid => "Invalid JSON format".into(),
         JsonError::Entry(index) if kind == EntryKind::Macro => format!("Invalid macro at index {index}"),
@@ -104,7 +104,7 @@ fn text_and_values_are_react_ones() {
             let text = input["text"].as_str().expect("text");
             match document.read(text, &held, 6, &table) {
                 Err(error) => {
-                    assert_eq!(json!(react_message(kind, &error)), input["error"], "{name}: {text}");
+                    assert_eq!(json!(recorded_message(kind, &error)), input["error"], "{name}: {text}");
                 }
                 Ok(JsonWrite::Entries(changed)) => {
                     let Held::Entries(mut all) = held.clone() else { panic!("entries") };

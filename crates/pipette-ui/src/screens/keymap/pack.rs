@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What a Key Label that can rewrite the keymap adds to the keymap: the tabs
 //! beside the card, the Apply button under its simulation and the dialog that
-//! asks before the rewrite (`KeymapPackTabs.tsx`,
-//! `KeymapApplyConfirmModal.tsx`).
+//! asks before the rewrite.
 
 use gpui_kit::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,

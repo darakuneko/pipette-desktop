@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keymap export (pdf-export.ts): a page for each layer with its keys and
-//! encoders, then the pages of the entries.
+//! The keymap export: a page for each layer with its keys and encoders, then
+//! the pages of the entries.
 
 use pipette_layout::{KleKey, filter_visible_keys, reposition_layout_keys};
 
@@ -52,7 +52,7 @@ fn key_label(raw: &str, qmk_id: &str) -> String {
     qmk_id.strip_prefix("KC_").unwrap_or(qmk_id).to_owned()
 }
 
-/// `label.replace(/\n?\(kc\)$/, '')`.
+/// `label` without a `(kc)` at its end and the newline before it.
 fn without_placeholder(label: &str) -> &str {
     label.strip_suffix("(kc)").map_or(label, |rest| rest.strip_suffix('\n').unwrap_or(rest))
 }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The line charts of the history (WpmTrendChart.tsx and
-//! AccuracyTrendChart.tsx): grid, axes, smooth lines with dots, a legend and
-//! the values of the x nearest the pointer.
+//! The line charts of the history: grid, axes, smooth lines with dots, a
+//! legend and the values of the x nearest the pointer.
 
 use std::rc::Rc;
 

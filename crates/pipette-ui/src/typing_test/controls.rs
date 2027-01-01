@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The buttons of the test (TypingTestControlsRow.tsx).
+//! The buttons of the test.
 
 use gpui_kit::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, div};
 use pipette_typing_test::config::Mode;

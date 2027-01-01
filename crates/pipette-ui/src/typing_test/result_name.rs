@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The dialog naming a result (ResultNameModal.tsx), used for the finished
-//! run and for a row of the history.
+//! The dialog naming a result, used for the finished run and for a row of the
+//! history.
 
 use std::rc::Rc;
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Where the crate stops and the TypeScript reads or writes on: sizes that do
-// not fit the wire's offsets and indices, and an oversized definition.
+// Where the crate stops: sizes that do not fit the wire's offsets and
+// indices, and an oversized definition.
 
 #![allow(clippy::unwrap_used)]
 

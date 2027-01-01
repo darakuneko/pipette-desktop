@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The undo and redo history of the keymap (`useKeymapHistory.ts` and the
-//! decisions of `use-keymap-history-actions.ts`).
+//! The undo and redo history of the keymap.
 
 use std::collections::HashMap;
 use std::sync::Arc;

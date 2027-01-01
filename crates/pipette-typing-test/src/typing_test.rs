@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The run of one typing test view (`useTypingTest`), which takes key,
+//! The run of one typing test view, which takes key,
 //! composition, matrix and timer events. [`crate::host::TypingTestHost`]
 //! drives it and records what it is given.
 //!
@@ -50,11 +50,11 @@ pub(crate) struct Env<'a> {
 /// A word source to load.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Resource {
-    /// A word list (`lang_get`).
+    /// A word list, by language.
     Language(String),
-    /// A tatoeba sentence pack (`lang_get` of the tatoeba provider).
+    /// A tatoeba sentence pack (a word list of the tatoeba provider).
     TatoebaPack(String),
-    /// An imported text (`typing_test_text_store_get`).
+    /// An imported text, by id.
     FileImport(String),
 }
 
@@ -167,7 +167,7 @@ fn missing_resource(config: &TypingTestConfig, language: &str, library: &TextLib
 }
 
 impl<P: Clone> TypingTest<P> {
-    /// A test with a first run from what is loaded (`createInitialState`).
+    /// A test with a first run from what is loaded.
     pub fn new(config: TypingTestConfig, language: &str, env: &mut Env<'_>) -> Self {
         let profile = bias_profile(&config, language, env);
         let run_id = env.run.entropy.run_id();

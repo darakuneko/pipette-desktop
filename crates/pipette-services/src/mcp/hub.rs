@@ -6,8 +6,8 @@
 //! approval dialogs never overlap; reads run side by side. A request enters
 //! the table only while the hub is open, the interface ready and the request's
 //! connection from the current opening (its generation), all checked under
-//! the table's lock, so closing it (or the page reloading) ends every
-//! request it will ever hand to the page, and a connection of an earlier
+//! the table's lock, so closing it (or the interface ceasing to take
+//! requests) ends every request it will ever hand over, and a connection of an earlier
 //! opening (authenticated with an older token) never gets a request in.
 
 use std::collections::HashMap;
@@ -22,8 +22,7 @@ use super::protocol::{
     BridgeError, ClientRequest, ErrorCode, Outcome, ToolKind, reply_line, token_matches, tool_kind,
 };
 
-/// A request handed to the user interface; serialized, the payload of the
-/// Tauri app's `mcp:request` event.
+/// A request handed to the user interface.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Forwarded {
     pub id: u64,
@@ -57,7 +56,7 @@ pub struct Hub {
 }
 
 impl Hub {
-    /// `forward` hands a request to the page; it runs under the pending
+    /// `forward` hands a request to the user interface; it runs under the pending
     /// table's lock, so it must not block (nor wait on the main thread, which
     /// takes this lock in `close` and `set_ready`) nor call back into the
     /// hub. The hub
@@ -68,8 +67,8 @@ impl Hub {
     }
 
     /// As [`new`](Self::new), with `cancel` told the id of each forwarded
-    /// request that ends without the page's answer (timed out, its client
-    /// gone, the bridge stopped), so the page stops working on it. It runs
+    /// request that ends without the interface's answer (timed out, its client
+    /// gone, the bridge stopped), so the interface stops working on it. It runs
     /// outside the table's lock.
     pub fn with_cancel(
         forward: impl Fn(&Forwarded) + Send + Sync + 'static,
@@ -99,7 +98,7 @@ impl Hub {
         pending.generation
     }
 
-    /// Whether request `id` still waits for the page's answer.
+    /// Whether request `id` still waits for the interface's answer.
     pub fn is_waiting(&self, id: u64) -> bool {
         self.pending().waiting.contains_key(&id)
     }
@@ -124,9 +123,9 @@ impl Hub {
         }
     }
 
-    /// The page subscribed to the requests (true), or its page is loading
-    /// again (false: the requests it had will never be answered, so they
-    /// end now).
+    /// The user interface takes requests (true), or stopped taking them
+    /// (false: the requests it had will never be answered, so they end
+    /// now).
     pub fn set_ready(&self, ready: bool) {
         self.ready.store(ready, Ordering::SeqCst);
         if !ready {
@@ -145,7 +144,7 @@ impl Hub {
         }
     }
 
-    /// The page's answer to request `id`. False when no request waits for
+    /// The user interface's answer to request `id`. False when no request waits for
     /// it (it timed out, or the id is unknown).
     pub fn respond(&self, id: u64, outcome: Outcome) -> bool {
         match self.pending().waiting.remove(&id) {
@@ -201,9 +200,9 @@ impl Hub {
         }
     }
 
-    /// Hands the request to the page and waits for its answer, unless the
-    /// hub is closed, reopened since the connection was accepted, or the page
-    /// not ready (checked under the table's lock,
+    /// Hands the request to the user interface and waits for its answer, unless
+    /// the hub is closed, reopened since the connection was accepted, or the
+    /// interface not ready (checked under the table's lock,
     /// which `close` and `set_ready(false)` drain under). Dropped (on a
     /// timeout), it takes its entry out of the pending table.
     async fn call(&self, tool: &str, args: &Value, kind: ToolKind, generation: u64) -> Outcome {

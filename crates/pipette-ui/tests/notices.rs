@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The notices, the About tab and the update window beside what the React
-//! ones showed and did for the same answers.
+//! The notices, the About tab and the update window beside what those of
+//! 0.6.x showed and did for the same answers, recorded once
+//! (tests/fixtures/notices.json).
 
 #![allow(clippy::unwrap_used)] // a recording that does not read fails the test
 

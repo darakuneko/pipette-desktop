@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The analytics tools against what the web app's tools answered from the same
-// rows (tests/fixtures/analytics.json, recorded by
-// scripts/port-goldens/pipette-mcp-tools.ts).
+// The analytics tools against what the tools of an earlier version answered
+// from the same rows (recorded once in tests/fixtures/analytics.json).
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -16,7 +15,7 @@ fn fixture() -> Value {
 }
 
 #[test]
-fn the_analytics_tools_answer_as_the_web_app_does() {
+fn the_analytics_tools_answer_as_recorded() {
     let fixture = fixture();
     let rig = common::start();
     let data = &fixture["data"];

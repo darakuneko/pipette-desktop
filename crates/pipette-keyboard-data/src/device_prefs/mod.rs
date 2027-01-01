@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The settings of a keyboard as the app uses them
-//! (`src/renderer/hooks/device-prefs-validate.ts`): every field has a value
+//! The settings of a keyboard as the app uses them: every field has a value
 //! the app can show.
 
 mod typing_test;
@@ -66,7 +65,7 @@ pub struct ValidatedPrefs {
 }
 
 impl ValidatedPrefs {
-    /// The object the TypeScript returns, without its undefined properties.
+    /// The values as a JSON object, without the ones that are not set.
     pub fn to_value(&self) -> Value {
         let boolean = |b: bool| Some(Value::Bool(b));
         let number = |n: f64| Some(js::num(n));
@@ -148,7 +147,7 @@ fn window_size(raw: Option<&Value>) -> Option<(f64, f64)> {
 /// The settings of a keyboard from its file's object, or `None` when there is
 /// no object. A field the file does not have, or one that does not follow its
 /// rule, takes its default.
-pub fn validate_ipc_prefs(data: Option<&Value>, defaults: &DevicePrefsDefaults) -> Option<ValidatedPrefs> {
+pub fn validate_device_prefs(data: Option<&Value>, defaults: &DevicePrefsDefaults) -> Option<ValidatedPrefs> {
     let data = readable_settings(data?)?;
     let get = |key: &str| js::property(Some(&data), key);
     let boolean = |key: &str| js::boolean(get(key));

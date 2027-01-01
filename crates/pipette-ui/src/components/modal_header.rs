@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A modal's title row with its close button (ModalCloseButton.tsx).
+//! A modal's title row with its close button.
 
 use std::rc::Rc;
 

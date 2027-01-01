@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The PDF exports and their thumbnail. Nothing here needs a window: the
 //! keymap screen, the Data window and the MCP tool give it a keyboard or a
-//! saved layout and take the file's bytes. The pages are those the shipped
-//! app writes, command for command (tests/pdf.rs holds them).
+//! saved layout and take the file's bytes. The pages are, command for command,
+//! those recorded once from the earlier app (tests/pdf.rs holds them).
 
 mod canvas;
 mod card;

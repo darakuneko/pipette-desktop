@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The fields of src/shared/qmk-settings-defs.json. Included by
+// The tabs and fields of the QMK settings the app offers. Included by
 // src/qmk_settings.rs.
 
 pub const QMK_SETTINGS_TABS: &[QmkSettingsTab] = &[

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the charts share: tooltips and the number axes, with the domain and
-//! ticks the web app's chart library computes.
+//! ticks that the chart library of 0.6 and earlier computes.
 
 use pipette_stats::js;
 use serde::Serialize;
@@ -290,8 +290,7 @@ fn steps_until(start: Decimal, end: Decimal, step: Decimal) -> Vec<f64> {
     out
 }
 
-/// Five round ticks that cover `min` to `max` (the chart library's "auto"
-/// domain).
+/// Five round ticks that cover `min` to `max` (an "auto" domain).
 pub fn nice_ticks(min: f64, max: f64, allow_decimals: bool) -> Vec<f64> {
     let (lo, hi) = if min > max { (max, min) } else { (min, max) };
     if !lo.is_finite() || !hi.is_finite() {

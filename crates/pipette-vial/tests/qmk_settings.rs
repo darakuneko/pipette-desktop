@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Against src/shared/qmk-settings-normalize.ts.
+// Trimming a QMK setting response to the setting's width.
 
 use pipette_vial::normalize_qmk_setting_data;
 use serde::Deserialize;

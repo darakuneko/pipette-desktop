@@ -108,7 +108,7 @@ pub fn column_labels(
         .collect()
 }
 
-/// The highest share of events that could not be placed; above this the page
+/// The highest share of events that could not be placed; above this the tab
 /// warns.
 pub const SKIP_RATE_WARNING_THRESHOLD: f64 = 0.05;
 

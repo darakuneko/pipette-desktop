@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the keyboard drawing gets from the keyboard: its keys with the chosen
-//! layout options and the legends of one layer, under the Key Label in use
-//! (`use-layer-keycodes.ts`).
+//! layout options and the legends of one layer, under the Key Label in use.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

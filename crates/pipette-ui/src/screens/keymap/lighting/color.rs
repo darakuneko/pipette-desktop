@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The colours of the picker, in the bytes the keyboard takes: hue,
-//! saturation and value from 0 to 255 (`HSVColorPicker.tsx`).
+//! saturation and value from 0 to 255.
 
 /// A colour as the keyboard holds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,7 +130,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colours_convert_as_the_web_picker_does() {
+    fn colours_convert_between_hsv_and_rgb() {
         assert_eq!(Hsv::new(0, 255, 255).rgb(), (255, 0, 0));
         assert_eq!(Hsv::new(85, 255, 255).rgb(), (0, 255, 0));
         assert_eq!(Hsv::new(170, 255, 255).rgb(), (0, 0, 255));

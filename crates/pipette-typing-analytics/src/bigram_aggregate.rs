@@ -106,9 +106,8 @@ pub fn observed_rollover_ratio(totals: &[PairTotal]) -> Option<f64> {
     (on > 0.0).then(|| oc / on)
 }
 
-/// `sdFromSums` (src/shared/stat-sums.ts): the population standard
-/// deviation from the sum and the sum of squares, a rounding below zero
-/// read as zero; null under two samples.
+/// The population standard deviation from the sum and the sum of squares,
+/// a rounding below zero read as zero; null under two samples.
 pub fn sd_from_sums(sum: f64, sum_sq: f64, count: f64) -> Option<f64> {
     if count < 2.0 {
         return None;
@@ -123,8 +122,7 @@ fn sd_of(entry: &PairTotal) -> Option<f64> {
     entry.sums.and_then(|(sum, sum_sq)| sd_from_sums(sum, sum_sq, entry.count))
 }
 
-/// `avgIkiFromHist`: the average interval by bucket centers, null for an
-/// empty histogram.
+/// The average interval by bucket centers, null for an empty histogram.
 pub fn avg_iki_from_hist(hist: &[f64; HIST_BUCKETS]) -> Option<f64> {
     let (mut sum, mut count) = (0.0, 0.0);
     for (&c, center) in hist.iter().zip(BUCKET_CENTERS_MS) {
@@ -137,8 +135,8 @@ pub fn avg_iki_from_hist(hist: &[f64; HIST_BUCKETS]) -> Option<f64> {
     (count > 0.0).then(|| sum / count)
 }
 
-/// `percentileFromHist`: the `q` quantile (0..=1), interpolated linearly
-/// inside its bucket; null for an empty histogram.
+/// The `q` quantile (0..=1), interpolated linearly inside its bucket; null
+/// for an empty histogram.
 pub fn percentile_from_hist(hist: &[f64; HIST_BUCKETS], q: f64) -> Option<f64> {
     let total: f64 = hist.iter().fold(0.0, |sum, &c| sum + c);
     if total == 0.0 {
@@ -305,7 +303,7 @@ pub fn aggregate_duration_totals(rows: &[MatrixDurationCellRow]) -> Vec<Duration
     totals
 }
 
-/// `TypingDurationCell`: a duration total as the handler answers it.
+/// A duration total as a query answers it.
 pub fn duration_cell(total: &DurationTotal) -> Value {
     let mut out = Object::new();
     out.insert("row", Value::Number(total.row));

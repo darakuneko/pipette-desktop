@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The one matrix poll: the tester, the recording and the layer indicator
-// (use-matrix-tester.ts, useInputModes.ts, use-typing-recording-tray.test.tsx,
-// useRecKeystrokeCounter.test.ts).
+// The one matrix poll: the tester, the recording and the layer indicator.
 
 #![allow(clippy::unwrap_used)]
 

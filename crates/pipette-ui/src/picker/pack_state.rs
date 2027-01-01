@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Which keymap tab of a Key Label pack is shown
-//! (src/renderer/components/editors/use-keymap-pack-tabs.ts): the keyboard's
-//! own keymap, or the pack's simulation of a rewrite.
+//! Which keymap tab of a Key Label pack is shown: the keyboard's own keymap,
+//! or the pack's simulation of a rewrite.
 
 /// The vertical tabs beside the keymap.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -133,7 +133,7 @@ impl<T: Transport> Protocol<T> {
 
     /// Writes `data` from the start of the macro buffer, 28 bytes per request.
     /// Data past the 16-bit offset is refused before anything is sent: its
-    /// offsets would wrap and overwrite the start. The TypeScript writes on.
+    /// offsets would wrap and overwrite the start.
     pub fn set_macro_buffer(&self, data: &[u8]) -> Result<(), ProtocolError> {
         if data.len() > MAX_BUFFER_BYTES {
             return Err(ProtocolError::MacroBufferTooLarge(data.len()));

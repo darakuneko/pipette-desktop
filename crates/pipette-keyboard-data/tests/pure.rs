@@ -17,7 +17,7 @@ use pipette_keyboard_data::qmk_settings::*;
 use pipette_keyboard_data::snapshot_filename::*;
 use pipette_keyboard_data::vil_compat::*;
 use pipette_keyboard_data::vil_file::*;
-use pipette_keyboard_data::{DevicePrefsDefaults, VilFile, validate_ipc_prefs};
+use pipette_keyboard_data::{DevicePrefsDefaults, VilFile, validate_device_prefs};
 
 fn parse(text: &str) -> Value {
     pipette_js_json::parse(text).unwrap()
@@ -38,7 +38,7 @@ fn checks_of_a_file() {
         assert_eq!(file.is_v1(), flag(at(case, "v1")), "{input}");
         match has(at(case, "validKeycodes"), "ok") {
             Some(expected) => assert_eq!(file.has_valid_keycodes(), flag(expected), "{input}"),
-            // The TypeScript throws on an entry that is no object.
+            // The earlier app throws on an entry that is no object.
             None => assert!(!file.has_valid_keycodes(), "{input}"),
         }
     }
@@ -211,7 +211,7 @@ fn favorite_imports() {
         let raw = text(at(case, "raw"));
         let read = read_favorite_export_file(&raw);
         // Stated difference: a name the protocol has keeps its number, where
-        // the TypeScript without a keyboard reads KC_NO.
+        // the earlier app without a keyboard reads KC_NO.
         let recorded = has(case, "spelled").unwrap_or_else(|| at(case, "result"));
         let Some(expected) = has(recorded, "ok") else {
             assert!(matches!(read, Err(FavoriteTransferError::Json(_))), "{raw}");
@@ -363,7 +363,7 @@ fn a_paused_run_keeps_its_half_typed_romaji() {
             "wordResults":[],"correctChars":3,"incorrectChars":0,"elapsedMs":10,"wpmHistory":[],
             "savedAt":"2026-01-01T00:00:00.000Z"}}}}"#
         ));
-        let prefs = validate_ipc_prefs(Some(&settings), &defaults).unwrap();
+        let prefs = validate_device_prefs(Some(&settings), &defaults).unwrap();
         let memory = pipette_js_json::stringify(&prefs.to_value());
         let expected =
             kept.map(|keys| format!(r#""currentInput":"","romajiKeystrokes":"{keys}","wordResults""#));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Parsing, definitions, layout options and key filtering against the
-//! recorded results of the TypeScript modules.
+//! Parsing, definitions, layout options and key filtering against results
+//! recorded once from the earlier app.
 
 mod common;
 

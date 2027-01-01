@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The About tab (AboutTabContent.tsx, AboutUpdateCheck.tsx).
+//! The About tab.
 
 use std::sync::{Arc, LazyLock};
 
@@ -87,7 +87,6 @@ fn legal(window: &mut Window, cx: &mut Cx) -> AnyElement {
             .gap(space(2.))
             .child(text_sm().font_weight(FontWeight::MEDIUM).text_color(palette.content).child(*title))
             .children(paragraphs.iter().map(|paragraph| {
-                // `leading-relaxed`.
                 div()
                     .text_size(TEXT_XS)
                     .line_height(rem(19.5))

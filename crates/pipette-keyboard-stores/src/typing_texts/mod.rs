@@ -22,10 +22,9 @@
 //! the entry's id and body filename, and the import held for the user's
 //! confirmation (import.rs).
 //!
-//! Every operation answers like its handler: failures are values
-//! ([`TypingTextError`], with the handler's error code and `String(err)`),
-//! turned into the `{success, data?, errorCode?, error?}` response by
-//! [`typing_text_response`].
+//! Failures are values ([`TypingTextError`], with the `errorCode` and `error`
+//! of the response), turned into the `{success, data?, errorCode?, error?}`
+//! response by [`typing_text_response`].
 
 mod error;
 mod import;
@@ -218,9 +217,9 @@ impl TypingTextStore {
             .collect())
     }
 
-    /// The live entry `id` and its body (the `typing_test_text_store_get` command): `{meta,
-    /// data}`, the meta with its `romajiCapable` and the body with the
-    /// entry's name, which a rename changes in the index only.
+    /// The live entry `id` and its body: `{meta, data}`, the meta with its
+    /// `romajiCapable` and the body with the entry's name, which a rename
+    /// changes in the index only.
     pub fn get(&self, ctx: &StoreContext, id: &JsString) -> Result<Object, TypingTextError> {
         let dir = store_dir(ctx);
         let meta = read_index(&INDEX, &dir)?.entries.into_iter().find(|entry| has_id(entry, id));

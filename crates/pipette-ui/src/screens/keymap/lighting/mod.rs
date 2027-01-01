@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The lighting dialog (`AppModals.tsx`, `RGBConfigurator.tsx`): the QMK
-//! backlight and underglow, or VialRGB, as the keyboard's definition names
-//! them. Every change is written at once and shown on the keyboard; Save
-//! stores what it shows, and Revert writes back what was last stored, or what
-//! it showed when the dialog was opened.
+//! The lighting dialog: the QMK backlight and underglow, or VialRGB, as the
+//! keyboard's definition names them. Every change is written at once and shown
+//! on the keyboard; Save stores what it shows, and Revert writes back what was
+//! last stored, or what it showed when the dialog was opened.
 
 mod color;
 mod effects;
@@ -80,8 +79,7 @@ impl Bar {
     }
 }
 
-/// The writes that bring `has` of a keyboard showing anything back to
-/// `saved`, in the order of the web app's.
+/// The writes that bring `has` of a keyboard showing anything back to `saved`.
 fn restoring(has: Has, saved: &Lighting) -> Vec<LightingChange> {
     let mut changes = Vec::new();
     if has.backlight {

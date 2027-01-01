@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the keycode picker and its Keyboard tab are given, from the keyboard,
-//! its settings and the editor's selection (`KeymapPickerRegion.tsx`,
-//! `useLayoutPicker.tsx`, `use-layer-keycodes.ts`).
+//! its settings and the editor's selection.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;

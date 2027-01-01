@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The rows of a pack window (PackListRow.tsx, PackNameCell.tsx,
-//! PackDeleteActions.tsx, LanguageInstalledRow.tsx, ThemePackRow.tsx and
-//! KeyLabelsInstalledTable.tsx) and the app's own themes above the theme
-//! packs.
+//! The rows of a pack window and the app's own themes above the theme packs.
 
 use gpui_kit::accesskit::Toggled;
 use gpui_kit::base::Button as BaseButton;
@@ -27,7 +24,7 @@ use crate::state::packs::{Badge, PackKind, PackRow};
 use crate::state::{BUILTIN_LANGUAGE, app_state};
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
-/// `rounded-md`, for the focus ring.
+/// The corner radius of the focus ring.
 const RADIUS_MD_PX: f32 = 6.;
 
 /// The row being dragged, shown under the pointer.

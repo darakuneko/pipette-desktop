@@ -60,7 +60,7 @@ fn a_huge_text_size_list_costs_no_more_per_key() {
     assert!(start.elapsed() < Duration::from_secs(20), "{:?}", start.elapsed());
 }
 
-/// The TypeScript's loop, visiting every switch of the matrix.
+/// The same reading by a loop over every switch of the matrix.
 fn every_switch(data: &[u8], rows: u32, cols: u32) -> Vec<MatrixPos> {
     let row_size = cols.div_ceil(8) as usize;
     let mut pressed = Vec::new();

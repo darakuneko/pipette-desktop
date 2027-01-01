@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Who recorded a minute (with `canonicalScopeKey` of
-//! src/shared/types/typing-analytics.ts): this device's machine hash, its
-//! OS as Node's `os` module names it, and the keyboard.
+//! Who recorded a minute: this device's machine hash, its OS as Node's `os`
+//! module names it, and the keyboard.
 
 use crate::identity::{os_arch, os_platform, os_release};
 use crate::jsonl::row::js_number_string;
@@ -21,7 +20,6 @@ impl OsInfo {
     }
 }
 
-/// `TypingAnalyticsKeyboard`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeyboardInfo {
     pub uid: String,
@@ -30,7 +28,6 @@ pub struct KeyboardInfo {
     pub product_name: String,
 }
 
-/// `TypingAnalyticsFingerprint`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fingerprint {
     pub machine_hash: String,
@@ -39,7 +36,7 @@ pub struct Fingerprint {
 }
 
 impl Fingerprint {
-    /// `canonicalScopeKey`: the parts joined by `|`, numbers as `String(n)`.
+    /// The parts joined by `|`, numbers as `String(n)`.
     /// The product name is left out, so a device whose descriptor differs
     /// between OSes keeps one scope.
     pub fn scope_key(&self) -> String {

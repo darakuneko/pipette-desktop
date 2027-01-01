@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The question before an upload (UploadConfirmModal.tsx): public or private,
+//! The question before an upload: public or private,
 //! and how long a private link lasts.
 
 use std::time::{SystemTime, UNIX_EPOCH};

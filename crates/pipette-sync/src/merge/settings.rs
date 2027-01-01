@@ -69,8 +69,8 @@ pub(super) fn merge_settings(
         }
         Some(files) => prop(files, "pipette_settings.json")?,
     };
-    // `JSON.parse(remoteContent)` reads `String(value)` of a value that is
-    // not a string, and the winner is written as `fs.writeFile` writes it.
+    // A value that is not a string is parsed from the text JavaScript's
+    // `String` gives it, and written as `written_bytes` does.
     let (content, bytes) = match content {
         Some(Value::String(s)) if !s.is_empty() => {
             let text = s.to_string_lossy().into_owned();

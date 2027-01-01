@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The heatmap of the view only mode while recording (useTypingHeatmap): the
-//! presses of the layer shown over the last minutes, read every few seconds.
+//! The heatmap of the view only mode while recording: the presses of the
+//! layer shown over the last minutes, read every few seconds.
 
 use std::collections::HashMap;
 use std::sync::Arc;

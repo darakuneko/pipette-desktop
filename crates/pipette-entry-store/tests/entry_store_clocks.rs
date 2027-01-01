@@ -3,7 +3,7 @@
 //! per-group clock each write path of the stores moves, revival on
 //! explicit overwrites, the fixed built-in entries and the move of body
 //! files to id-carrying names, written as the sequences of helper calls
-//! the store handlers make.
+//! the stores make.
 
 #![allow(clippy::unwrap_used)]
 

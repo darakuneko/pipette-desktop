@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! A list of any number of rows of one height, with a scrollbar; only the
-//! rows in view are built. [`ListRow`] is the app's row (`PackListRow`).
+//! rows in view are built. [`ListRow`] is the app's row.
 
 use std::ops::Range;
 use std::rc::Rc;

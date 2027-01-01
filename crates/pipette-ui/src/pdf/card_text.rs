@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The characters of a card: Liberation Sans's, and for one it lacks (a
-//! Japanese name) a font of the system, as the web view draws it. A character
-//! no font has is left out.
+//! Japanese name) a font of the system. A character no font has is left out.
 
 use fontdb::{Database, FaceInfo, ID, Style};
 use tiny_skia::Path;

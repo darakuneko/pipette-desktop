@@ -2,8 +2,8 @@
 //! The language packs: the store of `sync/i18n`, on the shared pack layer
 //! ([`crate::PackStore`]).
 //!
-//! A pack body is the pack JSON as the page imported it (`{name, version,
-//! …translations}`), opaque here: the page checks it and measures its
+//! A pack body is the pack JSON as it was imported (`{name, version,
+//! …translations}`), opaque here: the caller checks it and measures its
 //! coverage before saving, and the store reads only `name` and `version`.
 //! A meta's name is the pack's name; a rename changes the meta only.
 //!
@@ -25,7 +25,7 @@ use crate::pack_meta::{SaveHub, insert_save_tail};
 use crate::pack_store::{Field, PackStore};
 use crate::result::{ErrorCode, PackError, PackResult};
 
-/// The id of the built-in English entry (`BUILTIN_ENGLISH_PACK_ID`).
+/// The id of the built-in English entry.
 pub const BUILTIN_ENGLISH_PACK_ID: &str = "builtin-english";
 
 /// The language pack store.
@@ -303,7 +303,7 @@ pub fn set_enabled(ctx: &StoreContext, id: &JsString, enabled: bool) -> PackResu
     })
 }
 
-/// A coverage the page measured from a pack's body.
+/// A coverage measured from a pack's body.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoverageValues {
     pub matched_base_version: JsString,

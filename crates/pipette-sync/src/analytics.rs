@@ -178,8 +178,8 @@ mod tests {
 
     fn send<F: Future + Send>(_: F) {}
 
-    /// The command's future must be `Send` for every lifetime of its
-    /// borrows; only the app's build would tell otherwise.
+    /// The sync's future must be `Send` for every lifetime of its
+    /// borrows; only a caller that spawns it would tell otherwise.
     #[expect(dead_code, reason = "checked when it compiles")]
     fn a_sync_is_send(sync: &AnalyticsSync) {
         send(sync.execute_analytics_sync("uid"));

@@ -221,8 +221,8 @@ fn footer_row(state: &mut Choice, _: &mut Window, cx: &mut Context<Host<Choice>>
         .into_any_element()
 }
 
-/// The footer's list is the app's own (`UpwardSelect`), not a native one: the
-/// press that closes it reaches what is under it.
+/// The footer's list, which opens upward, is not a native one: the press that
+/// closes it reaches what is under it.
 #[gpui_kit::test]
 fn a_press_beside_the_footers_list_reaches_what_it_is_on(cx: &mut TestAppContext) {
     init(cx);

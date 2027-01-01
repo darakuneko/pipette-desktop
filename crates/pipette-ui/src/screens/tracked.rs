@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Text with letter spacing (`tracking-*`), which GPUI has none of: a row of
+//! Text with letter spacing, which GPUI has none of: a row of
 //! one element for each character, spaced apart. For short, single-line
 //! texts; it takes the font and colour of its parent.
 

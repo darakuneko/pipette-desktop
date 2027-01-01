@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Notices as a list, in the Notification tab (SettingsNotificationTab.tsx)
-//! and in the startup window (NotificationModal.tsx).
+//! Notices as a list, in the Notification tab and in the startup window.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, FontWeight, IntoElement, Role, SharedString, TestSupportExt as _, div};
@@ -54,7 +53,7 @@ pub(in crate::settings) fn notice_list(notices: &[Notice], style: ListStyle, cx:
                 .text_size(TEXT_XS)
                 .line_height(LINE_XS)
                 .text_color(palette.accent);
-            // Line breaks are kept (`whitespace-pre-line`).
+            // Line breaks are kept.
             let lines = notice.body.split('\n').map(|line| {
                 let line = if line.is_empty() { " " } else { line };
                 div().child(SharedString::from(line.to_owned()))
