@@ -5,9 +5,8 @@
 //! on the window.
 //!
 //! On X11 all of it works but the opacity, which is not set on Linux. On
-//! Wayland the window can only be resized: a client cannot place itself, keep
-//! an aspect ratio or stay on top there, and GPUI sets the minimum size only
-//! as it opens a window. On Windows and macOS see `window_native.rs`.
+//! Wayland the window has a size and a minimum size: a client cannot place
+//! itself, keep an aspect ratio or stay on top there. On Windows and macOS see `window_native.rs`.
 
 use std::cell::RefCell;
 use std::time::Duration;
@@ -128,8 +127,16 @@ mod platform {
         }
     }
 
-    /// Whether the hints were taken; Wayland takes none.
+    /// Whether the hints were taken; Wayland takes the minimum size only.
     pub(super) fn set_hints(window: &Window, hints: Hints) -> bool {
+        if let Ok(handle) = HasWindowHandle::window_handle(window)
+            && let RawWindowHandle::Wayland(handle) = handle.as_raw()
+        {
+            return hints.min_size.is_some_and(|(width, height)| {
+                let min_size = size(px(width as f32), px(height as f32));
+                gpui_platform_linux::set_wayland_window_min_size(handle.surface.as_ptr(), min_size)
+            });
+        }
         let scale = f64::from(window.scale_factor());
         x11(window).is_some_and(|x11| {
             x11.set_hints(hints, scale)

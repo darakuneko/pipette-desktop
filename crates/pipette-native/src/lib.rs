@@ -164,6 +164,19 @@ pub fn set_content_aspect_ratio(window: &impl HasWindowHandle, ratio: Option<f64
     Err(Error::Unsupported)
 }
 
+/// Sets the smallest content the user can resize `window` to, in logical
+/// pixels, in place of the one it was opened with. Must run on the window's
+/// thread.
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_variables))]
+pub fn set_content_min_size(window: &impl HasWindowHandle, width: u16, height: u16) -> Result<(), Error> {
+    #[cfg(windows)]
+    return windows::set_content_min_size(window, width, height);
+    #[cfg(target_os = "macos")]
+    return macos::set_content_min_size(window, width, height);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    Err(Error::Unsupported)
+}
+
 /// A window's outer rectangle, frame included, in points: the position of
 /// its top-left corner from the top-left corner of the first screen, y
 /// growing downwards.
@@ -359,6 +372,7 @@ mod tests {
         assert_eq!(show_about_panel(), Err(Error::Unsupported));
         assert_eq!(set_opacity(&NoWindow, 0.5), Err(Error::Unsupported));
         assert_eq!(set_content_aspect_ratio(&NoWindow, Some(2.0)), Err(Error::Unsupported));
+        assert_eq!(set_content_min_size(&NoWindow, 300, 100), Err(Error::Unsupported));
         let frame = OuterFrame { x: 0.0, y: 0.0, width: 1.0, height: 1.0 };
         assert_eq!(set_outer_frame(&NoWindow, frame), Err(Error::Unsupported));
         assert_eq!(frame_size(&NoWindow), Err(Error::Unsupported));

@@ -104,6 +104,15 @@ pub(crate) fn set_content_aspect_ratio(
     Ok(())
 }
 
+pub(crate) fn set_content_min_size(
+    window: &impl HasWindowHandle,
+    width: u16,
+    height: u16,
+) -> Result<(), Error> {
+    ns_window(window, main_thread()?)?.setContentMinSize(NSSize::new(width.into(), height.into()));
+    Ok(())
+}
+
 pub(crate) fn frame_size(window: &impl HasWindowHandle) -> Result<FrameSize, Error> {
     let ns_window = ns_window(window, main_thread()?)?;
     let outer = ns_window.frame().size;

@@ -29,7 +29,7 @@ pub(crate) use text_system::*;
 #[cfg(feature = "wayland")]
 pub(crate) use wayland::*;
 #[cfg(feature = "wayland")]
-pub use wayland::set_window_hidden;
+pub use wayland::{set_window_hidden, set_window_min_size};
 #[cfg(feature = "x11")]
 pub(crate) use x11::*;
 

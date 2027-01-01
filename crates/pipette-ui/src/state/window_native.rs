@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The window calls of Windows and macOS for `window_controls.rs`, through
-//! pipette-native. GPUI sets the minimum size only as it opens a window, so
-//! the minimum size is left as the window opened with.
+//! pipette-native.
 
 use gpui_kit::{Window, px, size};
 use raw_window_handle::HasWindowHandle;
@@ -42,9 +41,13 @@ pub(super) fn set_bounds(window: &mut Window, bounds: Rect) {
 }
 
 pub(super) fn set_hints(window: &Window, hints: Hints) -> bool {
-    pipette_native::set_content_aspect_ratio(window, hints.aspect)
-        .inspect_err(|err| log::warn!("The aspect ratio could not be set: {err}"))
-        .is_ok()
+    let ratio = pipette_native::set_content_aspect_ratio(window, hints.aspect)
+        .inspect_err(|err| log::warn!("The aspect ratio could not be set: {err}"));
+    let Some((width, height)) = hints.min_size else { return ratio.is_ok() };
+    let side = |length: i32| u16::try_from(length.max(0)).unwrap_or(u16::MAX);
+    let min_size = pipette_native::set_content_min_size(window, side(width), side(height))
+        .inspect_err(|err| log::warn!("The minimum size could not be set: {err}"));
+    ratio.is_ok() && min_size.is_ok()
 }
 
 pub(super) fn set_on_top(window: &Window, on: bool) -> bool {

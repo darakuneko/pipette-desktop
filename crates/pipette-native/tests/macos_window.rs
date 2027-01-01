@@ -43,7 +43,8 @@ mod appkit {
     use objc2_app_kit::{NSApplication, NSBackingStoreType, NSScreen, NSWindow, NSWindowStyleMask};
     use objc2_foundation::{NSPoint, NSRect, NSSize};
     use pipette_native::{
-        Error, OuterFrame, frame_size, set_content_aspect_ratio, set_opacity, set_outer_frame,
+        Error, OuterFrame, frame_size, set_content_aspect_ratio, set_content_min_size, set_opacity,
+        set_outer_frame,
     };
     use raw_window_handle::{
         AppKitWindowHandle, HandleError, HasWindowHandle, RawWindowHandle, WindowHandle,
@@ -134,6 +135,10 @@ mod appkit {
         assert!(close(increments.width, 1.0) && close(increments.height, 1.0), "{increments:?}");
         let increments = window.resizeIncrements();
         assert!(close(increments.width, 1.0) && close(increments.height, 1.0), "{increments:?}");
+
+        set_content_min_size(&view, 300, 100).expect("set the minimum size");
+        let min_size = window.contentMinSize();
+        assert!(close(min_size.width, 300.0) && close(min_size.height, 100.0), "{min_size:?}");
 
         // The frame's top-left corner, from the top of the first screen,
         // in AppKit's bottom-up coordinates.
