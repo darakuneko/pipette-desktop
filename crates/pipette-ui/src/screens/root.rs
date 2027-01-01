@@ -30,7 +30,7 @@ use crate::app::APP_TITLE;
 use crate::components::{cached_view, modal_open};
 use crate::metrics::space;
 use crate::shell::WindowShell;
-use crate::state::{Quitting, TypingView, app_state, is_quitting, remember, typing_model};
+use crate::state::{Quitting, TypingView, app_state, bounds_changed, is_quitting, typing_model};
 use crate::typing_test::TypingScreen;
 
 /// What the window shows.
@@ -96,7 +96,7 @@ impl RootView {
             cx.observe(&upload, |_, _, cx| cx.notify()),
             cx.observe(&typing_model(cx), |_, _, cx| cx.notify()),
             cx.observe_global::<Quitting>(|_, cx| cx.notify()),
-            cx.observe_window_bounds(window, |_, window, cx| remember(window, cx)),
+            cx.observe_window_bounds(window, |_, window, cx| bounds_changed(window, cx)),
             // A focused field that goes away would leave the keys nowhere.
             cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)),
         ];
