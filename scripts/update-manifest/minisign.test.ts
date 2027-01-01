@@ -10,7 +10,7 @@ import { decodePublicKey, signedVersion, verifySignature } from './minisign'
 import { TEST_ONLY_PUBKEY, testOnlySign } from '../fake-update/test-only-signer'
 
 const FIXTURES = join(__dirname, 'fixtures')
-const TAURI_CONF = join(__dirname, '../../src-tauri/tauri.conf.json')
+const TAURI_CONF = join(__dirname, '../../src-tauri/crates/pipette-ui/tauri.conf.json')
 const cliPayload = readFileSync(join(FIXTURES, 'cli-payload.bin'))
 const cliSignature = readFileSync(join(FIXTURES, 'cli-payload.bin.sig'), 'utf8')
 const cliPubkey = readFileSync(join(FIXTURES, 'cli-test-key.pub'), 'utf8')

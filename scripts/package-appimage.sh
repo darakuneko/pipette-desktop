@@ -10,9 +10,7 @@
 #
 # Usage: bash scripts/package-appimage.sh [<release directory>]
 #   <release directory>  where `cargo build --release` put the programs;
-#                        by default src-tauri/target/gpui/release, a target
-#                        directory of its own: the Tauri app's build also
-#                        makes a program named pipette.
+#                        by default src-tauri/target/release.
 # Requires: curl, sha256sum, node, patchelf, ldd, readelf. x86_64 only.
 set -euo pipefail
 
@@ -27,14 +25,12 @@ SYSTEM=(libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0 librt.so.1 libgcc_s.so.1 
   libdbus-1.so.3 libudev.so.1 libxcb.so.1 libfontconfig.so.1 libfreetype.so.6)
 
 [[ "$(uname -m)" == "x86_64" ]] || die "only x86_64 hosts are supported"
-RELEASE="${1-$ROOT/src-tauri/target/gpui/release}"
+RELEASE="${1-$ROOT/src-tauri/target/release}"
 for program in pipette pipette-mcp; do
   [[ -f "$RELEASE/$program" ]] || die "$RELEASE/$program not found; build it first"
 done
 NOTICES="$DIST/THIRD-PARTY-LICENSES.txt"
 [[ -f "$NOTICES" ]] || die "$NOTICES not found; write it with pnpm run licenses:third-party"
-# The Tauri app's program carries the address of its page.
-! grep -a -q 'tauri\.html' "$RELEASE/pipette" || die "$RELEASE/pipette is the Tauri app, not the GPUI one"
 for tool in patchelf ldd readelf node; do
   command -v "$tool" >/dev/null || die "$tool not found"
 done

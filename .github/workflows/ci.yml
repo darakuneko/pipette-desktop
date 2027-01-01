@@ -2,8 +2,8 @@ name: CI
 
 # The checks of the app, in jobs that run side by side. The check job waits
 # for the ones a change must pass and fails unless every one of them
-# succeeded: it is the status check the main branch requires. doc-capture,
-# node-identity and keystore report on their own and are not part of it.
+# succeeded: it is the status check the main branch requires. node-identity
+# and keystore report on their own and are not part of it.
 #
 # A run by hand checks any branch: GitHub knows this workflow from the
 # default branch, and dispatches the file as it is on the branch chosen.
@@ -32,16 +32,10 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # The frontend and the scripts: lint, types, the hooks' dependency order,
-  # the unit tests, and the operation guide's generated HTML.
+  # The scripts: lint, types and unit tests, and the operation guide's
+  # generated HTML.
   pnpm:
     runs-on: ubuntu-latest
-    env:
-      # Tests rely on local wall-clock semantics that the codebase
-      # standardises on JST (e.g. analyze-streak-goal `resolveGoalAt`
-      # uses `toLocalDate`). Pin the runner to Asia/Tokyo so date-based
-      # goal-history comparisons match the developer-machine baseline.
-      TZ: Asia/Tokyo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -50,7 +44,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: npx tsx scripts/check-hook-deps-tdz.ts
       - run: pnpm test
 
       - run: pnpm run doc:guide
@@ -74,13 +67,8 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
 
-      # tauri-build fails without the MCP sidecar externalBin names;
-      # nothing here runs or bundles it, so a placeholder does.
-      - name: Place the MCP sidecar placeholder
-        run: node ../scripts/build-sidecar.mjs --stub
-
       - name: Clippy (debug, with the development tools)
-        run: cargo clippy --workspace --all-targets --features pipette-app/dev-tools,pipette-ui/dev-tools -- -D warnings
+        run: cargo clippy --workspace --all-targets --features pipette-ui/dev-tools -- -D warnings
 
       # Without the development tools: build.rs rejects them in the release
       # profile.
@@ -103,15 +91,12 @@ jobs:
               fi
             done
           }
-          cargo build --release -p pipette-app
-          # shellcheck disable=SC2086
-          check target/release/pipette-app $names
           cargo build --release -p pipette-ui
           # shellcheck disable=SC2086
           check target/release/pipette $names PIPETTE_DEV_UPDATER_PUBKEY PIPETTE_DEV_UPDATER_FAKE_INSTALL
 
-  # The workspace's tests, and every check that reads what they write (the
-  # generated shim files), in one job.
+  # The workspace's tests, and the checks of the scripts the tests and the
+  # release rest on.
   rust-test:
     runs-on: ubuntu-latest
     defaults:
@@ -128,12 +113,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
-      # The export tests in the next step write every file again (the ts-rs
-      # declarations and the app command names), so one whose Rust source is
-      # gone shows up as deleted below.
-      - name: Clear the generated shim files
-        run: rm -rf src/tauri-shim/generated
-
       # The X11 tests of pipette-active-window and pipette-ui start private
       # Xvfb servers of their own, and the ones that run the program need a
       # Vulkan driver (Mesa's software one) and dbus-daemon (the apt index is
@@ -149,11 +128,6 @@ jobs:
           tool: cargo-nextest@0.9.146
           fallback: none
 
-      # tauri-build fails without the MCP sidecar externalBin names;
-      # nothing here runs or bundles it, so a placeholder does.
-      - name: Place the MCP sidecar placeholder
-        run: node scripts/build-sidecar.mjs --stub
-
       # PIPETTE_REQUIRE_FAKE_OAUTH: the sign-in test against the Node fake
       # Google (tests/node_fake_oauth.rs of pipette-google-auth) must run,
       # not skip. PIPETTE_REQUIRE_XVFB: the same for the tests against a
@@ -167,9 +141,9 @@ jobs:
           PIPETTE_REQUIRE_XVFB: "1"
           PIPETTE_REQUIRE_FAKE_UPDATE: "1"
         run: |
-          cargo nextest run --workspace --features pipette-app/dev-tools,pipette-ui/dev-tools
+          cargo nextest run --workspace --features pipette-ui/dev-tools
           # cargo-nextest runs no doc tests.
-          cargo test --workspace --features pipette-app/dev-tools,pipette-ui/dev-tools --doc
+          cargo test --workspace --features pipette-ui/dev-tools --doc
           # A dependency, not a member of the workspace.
           cargo test -p gpui_platform_linux --lib
 
@@ -188,8 +162,8 @@ jobs:
       # The Node fake Drive passes the conformance cases the in-memory Drive
       # of pipette-drive passes (in the step above), the Node fake Hub passes
       # the cases it shares with the in-memory Hub of pipette-hub, the Node
-      # fake notice server answers, records and fails as the resident e2e
-      # tests script it, and the fake update server serves signed and
+      # fake notice server answers, records and fails as the e2e tests script
+      # it, and the fake update server serves signed and
       # tampered releases the release scripts' minisign check agrees with.
       - name: Fake Drive, fake Hub, fake notice and update servers and update manifests
         run: |
@@ -208,47 +182,6 @@ jobs:
           pnpm run test:third-party-licenses
           (cd src-tauri && cargo fetch --locked)
           pnpm run licenses:third-party
-
-      # --intent-to-add makes a new file show up in the diff too;
-      # comparing with HEAD keeps a deleted one in it even when the add
-      # stages the deletion.
-      - name: Check the generated shim files are committed
-        run: |
-          git add --intent-to-add src/tauri-shim/generated
-          git diff --exit-code HEAD -- src/tauri-shim/generated
-
-  # The e2e tests in shards of about the same length
-  # (e2e-tauri/helpers/shard.ts), each a job of its own: tauri-driver
-  # listens on fixed ports and the app owns a name on its session bus, so a
-  # runner runs one WebdriverIO run. Each job builds the app from the same
-  # cache, which is quicker than waiting for one job to build it and
-  # passing it on.
-  e2e:
-    name: e2e (${{ matrix.shard }})
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: ./.github/actions/setup-node-pnpm
-
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - uses: ./.github/actions/build-e2e-app
-
-      # The screen is larger than xvfb-run's default of 1280x1024, which is
-      # the window's minimum size: the window-state test moves and resizes
-      # the window inside it.
-      - name: e2e (Tauri)
-        env:
-          PIPETTE_E2E_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1200x24" dbus-run-session -- pnpm test:e2e
 
   # The end-to-end tests of the app (e2e-gpui), which drive the debug build
   # with the development tools and the UI driver. They start Xvfb servers and
@@ -293,9 +226,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The app (pipette-ui) and everything but the Tauri app on the other two
-  # systems it is released for: clippy in the debug and release builds, the
-  # tests, and the release build of what ships.
+  # The workspace on the other two systems the app is released for: clippy in
+  # the debug and release builds, the tests, and the release build of what
+  # ships.
   gpui:
     name: gpui (${{ matrix.os }})
     strategy:
@@ -340,11 +273,11 @@ jobs:
 
       - name: Clippy (debug, with the development tools)
         working-directory: src-tauri
-        run: cargo clippy --workspace --exclude pipette-app --all-targets --features pipette-ui/dev-tools -- -D warnings
+        run: cargo clippy --workspace --all-targets --features pipette-ui/dev-tools -- -D warnings
 
       - name: Clippy (release)
         working-directory: src-tauri
-        run: cargo clippy --workspace --exclude pipette-app --all-targets --release -- -D warnings
+        run: cargo clippy --workspace --all-targets --release -- -D warnings
 
       - name: Test
         working-directory: src-tauri
@@ -352,9 +285,9 @@ jobs:
           PIPETTE_REQUIRE_FAKE_UPDATE: "1"
         run: |
           status=0
-          cargo nextest run --workspace --exclude pipette-app --features pipette-ui/dev-tools --no-fail-fast || status=$?
+          cargo nextest run --workspace --features pipette-ui/dev-tools --no-fail-fast || status=$?
           # cargo-nextest runs no doc tests; they run even after a failure.
-          cargo test --workspace --exclude pipette-app --features pipette-ui/dev-tools --doc --no-fail-fast || status=$?
+          cargo test --workspace --features pipette-ui/dev-tools --doc --no-fail-fast || status=$?
           exit "$status"
 
       - name: Release build
@@ -375,7 +308,7 @@ jobs:
   # failed, cancelled or skipped job fails it).
   check:
     if: always()
-    needs: [pnpm, rust-lint, rust-test, e2e, gpui, e2e-gpui]
+    needs: [pnpm, rust-lint, rust-test, gpui, e2e-gpui]
     runs-on: ubuntu-latest
     steps:
       - name: Every check passed

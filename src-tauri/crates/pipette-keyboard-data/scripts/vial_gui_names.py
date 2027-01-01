@@ -2,8 +2,7 @@
 """Records which of Pipette's keycode names vial-gui reads back as the same
 number, by running vial-gui's own `Keycode.deserialize` on them.
 
-Run by scripts/port-goldens/pipette-keyboard-data-vial-gui.ts, which writes
-the names. Usage: vial_gui_names.py <names.json> <vial-gui python dir> <crate>
+Usage: vial_gui_names.py <names.json> <vial-gui python dir> <crate>
 """
 
 import ast

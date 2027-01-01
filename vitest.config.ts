@@ -1,51 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// `pnpm test`: the tests of the scripts and of the guide's
+// capture that need no server. The fake
+// servers and the release scripts have configs of their own
+// (scripts/script-vitest-config.ts).
 
-import os from 'node:os'
 import { defineConfig } from 'vitest/config'
-import react from '@vitejs/plugin-react'
-
-// Leave 2 cores free so high-parallelism workers don't starve fake-timer-based
-// polling tests (race-prone under saturated CPU).
-const TEST_MAX_THREADS = Math.max(1, os.cpus().length - 2)
 
 export default defineConfig({
-  plugins: [react()],
-  define: {
-    __APP_VERSION__: JSON.stringify('0.1.0'),
-    // Mirror vite.tauri.config.ts: the renderer reads
-    // `__BUILD_TIME__` for the built-in English language pack row.
-    // Without this, every component that imports LanguagePacksModal
-    // throws at module-init time inside vitest.
-    __BUILD_TIME__: JSON.stringify('1970-01-01T00:00:00.000Z'),
-  },
   test: {
-    // Default: node environment for shim/shared tests
-    // Component tests use // @vitest-environment jsdom directive
-    // The e2e harness's own checks run here too; the specs run under wdio.
-    // So do the takeover rehearsal script's.
     include: [
-      'src/**/__tests__/**/*.test.{ts,tsx}',
-      'e2e-tauri/helpers/__tests__/**/*.test.ts',
-      'e2e-tauri/doc-capture/__tests__/**/*.test.ts',
       'e2e-gpui/doc-capture/__tests__/**/*.test.ts',
       'scripts/takeover-rehearsal/__tests__/**/*.test.ts',
       'scripts/pe-imports/**/*.test.ts',
     ],
-    setupFiles: ['src/renderer/__tests__/setup.ts'],
-    // Retry timer/concurrency-sensitive tests up to 3 times before failing the suite.
+    // The rehearsal's tests start processes, which can be slow on a loaded
+    // machine.
     retry: 3,
-    // Vitest 4's pool rework moved poolOptions.threads.{maxThreads,minThreads}
-    // to this top-level option; minThreads has no replacement (removed).
-    maxWorkers: TEST_MAX_THREADS,
-    // Vitest 4 changed vi.restoreAllMocks() to only restore vi.spyOn() spies
-    // — it no longer clears call history for plain vi.fn() mocks (many test
-    // files call vi.restoreAllMocks() in their own local afterEach, relying
-    // on the Vitest 3 behavior of also resetting those). clearMocks runs
-    // vi.clearAllMocks() before every test to restore that call-history
-    // reset regardless of restoreAllMocks' narrower v4 scope; restoreMocks
-    // is kept alongside it so spies still get their original implementation
-    // back between tests.
-    clearMocks: true,
-    restoreMocks: true,
   },
 })

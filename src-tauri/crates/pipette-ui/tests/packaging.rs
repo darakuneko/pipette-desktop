@@ -10,10 +10,8 @@ use pipette_ui::app::{APP_ID, APP_TITLE};
 
 const DESKTOP: &str = include_str!("../packaging/linux/pipette-desktop.desktop");
 const METAINFO: &str = include_str!("../../../../build/linux/app.pipette.desktop.metainfo.xml");
-/// The Tauri app, whose installations the packages replace.
-const TAURI: &str = include_str!("../../../tauri.conf.json");
-/// What the Windows installer and the macOS app add to it.
-const BUNDLE: &str = include_str!("../../../tauri.gpui.conf.json");
+/// What `tauri bundle` packs the Windows installer and the macOS app by.
+const TAURI: &str = include_str!("../tauri.conf.json");
 const APPIMAGE: &str = include_str!("../../../../scripts/package-appimage.sh");
 const RELEASE: &str = include_str!("../../../../.github/workflows/release.yml");
 const CI: &str = include_str!("../../../../.github/workflows/ci.yml");
@@ -51,10 +49,10 @@ fn the_desktop_entry_names_the_program_and_its_windows() {
 #[test]
 fn every_package_carries_the_licences() {
     assert!(LICENCE_TABLES.contains(&format!("'dist/{NOTICES}'")));
-    let config: serde_json::Value = serde_json::from_str(BUNDLE).unwrap();
+    let config: serde_json::Value = serde_json::from_str(TAURI).unwrap();
     let resources = &config["bundle"]["resources"];
-    assert_eq!(resources["../LICENSE"], "LICENSE");
-    assert_eq!(resources[format!("../dist/{NOTICES}")], NOTICES);
+    assert_eq!(resources["../../../LICENSE"], "LICENSE");
+    assert_eq!(resources[format!("../../../dist/{NOTICES}")], NOTICES);
     for name in ["LICENSE", NOTICES] {
         assert!(APPIMAGE.contains(&format!("\"$APPDIR/usr/share/doc/pipette/{name}\"")), "{name}");
     }
@@ -71,7 +69,7 @@ fn job<'a>(workflow: &'a str, name: &str, next: &str) -> &'a str {
 /// may lack; the runners that build it have it.
 #[test]
 fn the_windows_programs_link_the_c_runtime_and_are_checked_for_it() {
-    for build in [job(RELEASE, "build", "build-tauri"), job(CI, "gpui", "check")] {
+    for build in [job(RELEASE, "build", "release"), job(CI, "gpui", "check")] {
         assert!(
             build.contains("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static")
         );
@@ -84,7 +82,7 @@ fn the_windows_programs_link_the_c_runtime_and_are_checked_for_it() {
 
 #[test]
 fn the_release_writes_the_list_before_it_packs() {
-    let build = job(RELEASE, "build", "build-tauri");
+    let build = job(RELEASE, "build", "release");
     let listed = build.find("pnpm exec tsx scripts/third-party-licenses/cli.ts").unwrap();
     for packs in ["pnpm exec tauri bundle --ci", "run: bash scripts/package-appimage.sh"] {
         assert!(listed < build.find(packs).unwrap(), "{packs}");

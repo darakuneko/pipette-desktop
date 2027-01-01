@@ -16,7 +16,7 @@ use crate::state::os::{TrayEvent, TrayPort};
 #[cfg(target_os = "windows")]
 const ICON: &[u8] = include_bytes!("../../../../../../build/icon.png");
 #[cfg(target_os = "macos")]
-const ICON: &[u8] = include_bytes!("../../../../../icons/tray-template.png");
+const ICON: &[u8] = include_bytes!("../../../assets/tray-template.png");
 
 /// The size the Windows icon is scaled to.
 #[cfg(target_os = "windows")]

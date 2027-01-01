@@ -11,7 +11,5 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["**/*.ts"],
-  // A WebdriverIO spec, checked with the Tauri app's e2e files.
-  "exclude": ["tools/make-tauri-data-folder.e2e.ts"]
+  "include": ["**/*.ts"]
 }

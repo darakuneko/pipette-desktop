@@ -10,7 +10,7 @@ include!("src/windows_resource.rs");
 
 const PACKAGE_JSON: &str = "../../../package.json";
 /// The bundle's publisher and copyright line.
-const TAURI_CONF: &str = "../../tauri.conf.json";
+const TAURI_CONF: &str = "tauri.conf.json";
 const ICON: &str = "../../../build/icon.ico";
 /// Shown as the time of the built-in English pack.
 const ENGLISH_JSON: &str = "locales/english.json";

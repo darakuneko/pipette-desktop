@@ -4,7 +4,7 @@
 // close request a window manager's button would send (there is no window
 // manager). The window is found by _NET_WM_PID.
 
-import { clientMessage, connectX, type XClient } from '../../e2e-tauri/helpers/x11/x-client'
+import { clientMessage, connectX, type XClient } from './x-client'
 import type { Desktop } from './desktop'
 
 interface Found {
