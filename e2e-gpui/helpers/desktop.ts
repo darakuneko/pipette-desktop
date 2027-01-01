@@ -30,8 +30,9 @@ export interface Desktop {
   env: Record<string, string>
   /** The next file dialog is answered with these paths. */
   chooseFiles: (...paths: string[]) => void
-  /** A picture of the whole screen (ImageMagick's `import`). */
-  screenshot: (path: string) => Promise<void>
+  /** A picture of the whole screen, or of one window by its X id
+   *  (ImageMagick's `import`). */
+  screenshot: (path: string, window?: number) => Promise<void>
   /** The addresses the app asked to open, oldest first. */
   opened: () => string[]
   close: () => Promise<void>
@@ -54,13 +55,13 @@ export function appsOf(userData: string): number[] {
     .map(Number)
 }
 
-async function startXvfb(): Promise<{ display: string; server: ChildProcess }> {
+async function startXvfb(screen: string): Promise<{ display: string; server: ChildProcess }> {
   // Workers start at once: each begins at a number of its own.
   const offset = (process.pid * 7) % DISPLAYS
   for (let i = 0; i < DISPLAYS; i += 1) {
     const number = FIRST_DISPLAY + ((offset + i) % DISPLAYS)
     if (existsSync(`/tmp/.X11-unix/X${number}`) || existsSync(`/tmp/.X${number}-lock`)) continue
-    const server = spawn('Xvfb', [`:${number}`, '-screen', '0', '1440x1024x24', '-nolisten', 'tcp'], {
+    const server = spawn('Xvfb', [`:${number}`, '-screen', '0', screen, '-nolisten', 'tcp'], {
       stdio: 'ignore',
     })
     // The lock names the server that holds the display: another worker's may
@@ -101,7 +102,10 @@ async function owned(name: string, env: Record<string, string>): Promise<boolean
   return stdout.includes('boolean true')
 }
 
-export async function openDesktop(): Promise<Desktop> {
+/** The window's default size, so that the app's window fills the screen. */
+const SCREEN = '1440x1024x24'
+
+export async function openDesktop(screen = SCREEN): Promise<Desktop> {
   // Short, as the sockets below it have a length limit.
   const root = mkdtempSync(join(tmpdir(), 'pg-'))
   const [userData, state, home, bin] = ['data', 'state', 'home', 'bin'].map((name) => {
@@ -126,7 +130,7 @@ export async function openDesktop(): Promise<Desktop> {
     rmSync(root, { recursive: true, force: true })
   }
   try {
-    const { display, server } = await startXvfb()
+    const { display, server } = await startXvfb(screen)
     children.push(server)
     const { address, daemon } = await startBus()
     children.push(daemon)
@@ -155,8 +159,9 @@ export async function openDesktop(): Promise<Desktop> {
       state,
       env,
       chooseFiles: (...paths) => writeFileSync(join(state, 'next.txt'), `${paths.join('\n')}\n`),
-      screenshot: async (path) => {
-        await run('import', ['-display', display, '-window', 'root', path], { env })
+      screenshot: async (path, window) => {
+        const target = window === undefined ? 'root' : `0x${window.toString(16)}`
+        await run('import', ['-display', display, '-window', target, '-depth', '8', `png24:${path}`], { env })
       },
       opened: () => (existsSync(openedLog) ? readFileSync(openedLog, 'utf8').split('\n').filter(Boolean) : []),
       close,

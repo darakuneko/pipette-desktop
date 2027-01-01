@@ -27,6 +27,7 @@ export default defineConfig({
       'src/**/__tests__/**/*.test.{ts,tsx}',
       'e2e-tauri/helpers/__tests__/**/*.test.ts',
       'e2e-tauri/doc-capture/__tests__/**/*.test.ts',
+      'e2e-gpui/doc-capture/__tests__/**/*.test.ts',
       'scripts/takeover-rehearsal/__tests__/**/*.test.ts',
       'scripts/pe-imports/**/*.test.ts',
     ],
