@@ -11,7 +11,7 @@
 use std::cell::RefCell;
 use std::time::Duration;
 
-use gpui_kit::{App, Global, Task, Window};
+use gpui_kit::{App, DisplayId, Global, Task, Window};
 
 use super::window::{position_known, shadow};
 use super::window_geometry::{
@@ -43,6 +43,8 @@ struct Controls {
     /// The hints the window has.
     applied: Option<Hints>,
     on_top: bool,
+    /// The display the minimum size was last taken from.
+    display: Option<DisplayId>,
 }
 
 impl Global for Controls {}
@@ -222,7 +224,15 @@ fn act<R>(
     let mut controls = controls(window, cx);
     let asked = Asked::default();
     let result = decide(&mut controls.controller, &asked);
-    let hints = controls.controller.window_hints();
+    let mut hints = controls.controller.window_hints();
+    if !position_known(cx)
+        && let (Some((width, height)), Some(on)) = (&mut hints.min_size, window.display(cx))
+    {
+        // A minimum size is one without the shadow, which `display` gives room.
+        let room = on.visible_bounds().size;
+        *width = (*width).min(room.width.as_f32() as i32);
+        *height = (*height).min(room.height.as_f32() as i32);
+    }
     if controls.applied != Some(hints) && platform::set_hints(window, hints) {
         controls.applied = Some(hints);
     }
@@ -298,6 +308,33 @@ pub fn set_aspect_ratio(window: &mut Window, cx: &mut App, ratio: f64) {
 /// Sets the minimum size.
 pub fn set_min_size(window: &mut Window, cx: &mut App, width: f64, height: f64) {
     act(window, cx, |controller, port| controller.set_min_size(port, width, height));
+}
+
+/// After a change of the displays: the minimum size and the window itself
+/// fitted into the work area it is on now.
+pub(crate) fn displays_changed(window: &mut Window, cx: &mut App) {
+    let bounds = platform::bounds(window);
+    let display = display(window, bounds, cx);
+    let filling = window.is_maximized() || window.is_fullscreen();
+    act(window, cx, |controller, port| controller.work_area_changed(port, bounds, display.as_ref(), filling));
+}
+
+/// The minimum size of the display the window was moved to.
+pub(crate) fn follow_display(window: &mut Window, cx: &mut App) {
+    let Some(on) = window.display(cx).map(|display| display.id()) else { return };
+    let mut controls = controls(window, cx);
+    let before = controls.display.replace(on);
+    let compact = controls.controller.in_compact_mode();
+    if compact {
+        // Leaving it takes the minimum size of the display it is on then.
+        controls.display = before;
+    }
+    cx.set_global(controls);
+    if compact || before.is_none_or(|before| before == on) {
+        return;
+    }
+    let min_size = min_size_for(display(window, content(window), cx).as_ref());
+    set_min_size(window, cx, min_size.width, min_size.height);
 }
 
 /// Keeps the window above the others, or not.

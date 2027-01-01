@@ -233,6 +233,7 @@ pub fn open_first_window(cx: &mut App) {
     if main_window(cx).is_some() || cx.default_global::<Opening>().0 {
         return;
     }
+    follow_displays(cx);
     let config = app_state(cx).config.read(cx);
     if config.flag("startInTray") && config.flag("trayResident") {
         let tray = app_state(cx).tray.clone();
@@ -312,6 +313,40 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
     })
 }
 
+/// How long a change of the displays is left to the system, which moves the
+/// windows of a display that went.
+const DISPLAYS_SETTLE: Duration = Duration::from_millis(500);
+
+/// Fits the window to the displays whenever they change.
+fn follow_displays(cx: &mut App) {
+    cx.observe_displays(|_, cx| {
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(DISPLAYS_SETTLE).await;
+            cx.update(fit_to_displays);
+        })
+        .detach();
+    })
+    .detach();
+}
+
+fn fit_to_displays(cx: &mut App) {
+    if cx.try_global::<Hidden>().is_some_and(|hidden| hidden.0.is_some()) {
+        return;
+    }
+    let Some(window) = cx.try_global::<MainWindow>().map(|window| window.0) else { return };
+    // Fails only for a window that is closed.
+    window.update(cx, |_, window, cx| super::window_controls::displays_changed(window, cx)).ok();
+}
+
+/// For each change of the window's bounds, which may take it to another
+/// display.
+pub(crate) fn bounds_changed(window: &mut Window, cx: &mut App) {
+    remember(window, cx);
+    if cx.try_global::<Hidden>().is_none_or(|hidden| hidden.0.is_none()) {
+        super::window_controls::follow_display(window, cx);
+    }
+}
+
 /// The shadow drawn around `window`, as the width and height it adds to the
 /// window's. A window on Wayland opens at a size without it. An edge the window
 /// is tiled to has none.
@@ -330,7 +365,7 @@ pub(super) fn shadow(window: &Window) -> Size {
 
 /// Keeps the window's bounds, to be saved when it is gone: the position of
 /// its frame, and the size of its content.
-pub(crate) fn remember(window: &Window, cx: &mut App) {
+fn remember(window: &Window, cx: &mut App) {
     // A hidden window does not say what it is like on the screen: the system may
     // have dropped its state.
     if cx.try_global::<Hidden>().is_some_and(|hidden| hidden.0.is_some()) {

@@ -79,7 +79,7 @@ pub use session::{Counted, FRAME, SessionModel};
 pub(crate) use typing::SyncApplied;
 pub use typing::{TypingModel, TypingView, typing_model};
 pub(crate) use typing_ports::{CONSENT_KEY, ports as typing_ports};
-pub(crate) use window::remember;
+pub(crate) use window::bounds_changed;
 pub use window::{is_hidden, main_window, open_first_window, open_main_window, reveal, save_window_state};
 
 /// The entities of the app's state.
