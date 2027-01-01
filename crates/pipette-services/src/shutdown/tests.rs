@@ -397,11 +397,13 @@ fn waiting_for_the_sequence_returns_at_once_unless_it_is_updating_the_marker() {
 
 /// Races a second exit request against the end of the sequence, with the
 /// real marker writer, many times over: whichever side the guard picks,
-/// the marker the exit leaves is the one that side wrote.
+/// the marker the exit leaves is the one that side wrote. A slow disk is given
+/// longer than [`MARKER_TIMEOUT`], after which the exit would go without one.
 #[test]
 fn a_second_request_racing_the_end_of_the_sequence_leaves_one_consistent_marker() {
     let runtime =
         tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_time().build().unwrap();
+    let patience = Duration::from_secs(60);
     let mut picks = [0usize; 2];
     for i in 0..200 {
         let tmp = TempDir::new().unwrap();
@@ -417,7 +419,8 @@ fn a_second_request_racing_the_end_of_the_sequence_leaves_one_consistent_marker(
         let sequence = {
             let (guard, dir) = (Arc::clone(&guard), dir.clone());
             runtime.spawn(async move {
-                run_quit_sequence(phases, Duration::from_millis(1), &dir, &guard).await;
+                let deadline = Duration::from_millis(1);
+                run_quit_sequence_with(phases, deadline, &dir, &guard, update_marker, patience).await;
                 guard.finish();
             })
         };
@@ -432,9 +435,10 @@ fn a_second_request_racing_the_end_of_the_sequence_leaves_one_consistent_marker(
         match decision {
             ExitDecision::ExitNow => {
                 let phase = guard.running_phase();
-                runtime.block_on(record_interruption(phase, QUIT_DEADLINE, &dir));
+                let record = record_interruption_with(phase, QUIT_DEADLINE, &dir, update_marker, patience);
+                runtime.block_on(record);
             }
-            ExitDecision::Exit => guard.wait_until_finished(MARKER_TIMEOUT),
+            ExitDecision::Exit => guard.wait_until_finished(patience),
             ExitDecision::StartSequence => unreachable!(),
         }
         // The state the exit would leave behind.
