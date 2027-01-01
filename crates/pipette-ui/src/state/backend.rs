@@ -309,11 +309,12 @@ impl Backend {
         // The sync counts as quitting from here on: polling stops and no
         // flush is scheduled. The future is dropped before it runs.
         drop(services.quit(deadline));
+        // Noted before the task runs: the system can end the app before it does.
+        progress.enter(Some(SESSION_STEP));
         self.services.spawn(async move {
             let started = Instant::now();
             let left = || deadline.saturating_sub(started.elapsed());
             let mut unfinished = None;
-            progress.enter(Some(SESSION_STEP));
             assert!(!fault, "the test's failure of the quit sequence");
             if tokio::time::timeout(left(), session.shutdown()).await.is_err() {
                 log::warn!("[quit] the keyboard session did not shut down in time");
