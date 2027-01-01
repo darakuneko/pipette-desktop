@@ -11,6 +11,7 @@ use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, Render, TestAppContext, Window,
     WindowHandle, px, size,
 };
+use pipette_i18n::Catalog;
 
 /// The id of the part `name` of the component `id`.
 pub fn part(id: &'static str, name: &'static str) -> gpui_kit::ElementId {
@@ -35,6 +36,13 @@ impl<S: 'static> Render for Host<S> {
 pub struct Fixture<S> {
     pub window: WindowHandle<Root>,
     pub host: Entity<Host<S>>,
+}
+
+/// The English the recorded texts were made from (the copy of pipette-i18n's
+/// tests), which a change of english.json leaves as it is.
+pub fn recorded_catalog() -> Catalog {
+    let english = include_str!("../../../pipette-i18n/tests/fixtures/english.json");
+    Catalog::english().with_base(&pipette_js_json::parse(english).expect("the recorded English"))
 }
 
 /// Sets the app up as the program does.

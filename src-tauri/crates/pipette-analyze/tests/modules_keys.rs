@@ -26,7 +26,6 @@ use pipette_analyze::profile;
 use pipette_analyze::snapshot::{self, SnapshotSource};
 use pipette_analyze::tapping_term;
 use pipette_analyze::typist::{self, TypistFeatures};
-use pipette_i18n::Catalog;
 use pipette_keycodes::SnapshotLabel;
 use pipette_layout::ergonomics::FingerType;
 use pipette_typing_analytics::bigram_aggregate::{avg_iki_from_hist, percentile_from_hist};
@@ -601,7 +600,7 @@ fn export_filters(v: &Value) -> AnalyzeFilters {
 
 #[test]
 fn snapshot_export_and_colour_calculations_match() {
-    let catalog = Catalog::english();
+    let catalog = catalog();
     replay(
         &[
             "analyze-snapshot-codes",

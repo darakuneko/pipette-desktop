@@ -3,9 +3,12 @@
 //! for several keyboards on both protocols (tests/fixtures/picker-*.json,
 //! recorded by scripts/port-goldens/pipette-ui-picker.ts).
 
+mod common;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use common::recorded_catalog;
 use pipette_i18n::{Args, Catalog};
 use pipette_keycodes::{CustomKeycode, KeyboardContext, Keycode, KeycodeTable};
 use pipette_ui::picker::categories::ViewType;
@@ -105,7 +108,7 @@ fn grid_json(tiles: &[Tile]) -> Value {
 
 #[test]
 fn tabs_and_tiles_match() {
-    let catalog = Catalog::english();
+    let catalog = recorded_catalog();
     let t = |key: &str| catalog.t(key, &Args::new());
     for name in KEYBOARDS {
         let data = fixture(&format!("picker-{name}.json"));
@@ -197,7 +200,7 @@ fn results_json(table: &KeycodeTable, scope: &SearchScope, query: &str) -> Value
 
 #[test]
 fn search_results_match() {
-    let catalog = Catalog::english();
+    let catalog = recorded_catalog();
     for name in KEYBOARDS {
         let data = fixture(&format!("picker-{name}.json"));
         let table = table(&data);
@@ -293,7 +296,7 @@ fn popover_state(model: &PopoverModel, table: &KeycodeTable, catalog: &Catalog) 
 
 #[test]
 fn popover_flows_match() {
-    let catalog = Catalog::english();
+    let catalog = recorded_catalog();
     let mut flows = 0;
     for name in ["v6", "v5"] {
         let data = fixture(&format!("picker-{name}.json"));
@@ -405,7 +408,7 @@ fn popover_flows_match() {
 
 #[test]
 fn code_tab_matches() {
-    let catalog = Catalog::english();
+    let catalog = recorded_catalog();
     let t = |key: &str, args: Args| catalog.t(key, &args);
     for name in KEYBOARDS {
         let data = fixture(&format!("picker-{name}.json"));
@@ -565,7 +568,7 @@ fn kind_named(name: &str) -> EntryKind {
 
 #[test]
 fn entry_tiles_and_bubbles_match() {
-    let catalog = Catalog::english();
+    let catalog = recorded_catalog();
     for name in KEYBOARDS {
         let data = fixture(&format!("picker-{name}.json"));
         let table = table(&data);

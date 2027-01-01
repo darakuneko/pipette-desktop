@@ -224,9 +224,11 @@ fn packs_changed(cx: &mut TestAppContext) {
     cx.run_until_parked();
 }
 
-/// Saves the sample Japanese pack and gives its id.
+/// Saves pipette-i18n's copy of the sample Japanese pack, whose texts the
+/// tests expect, and gives its id.
 fn install_japanese(stores: &StoreContext) -> String {
-    let pack = std::fs::read_to_string(sample("i18n/i18n-packs-Japanese.json")).unwrap();
+    let copy = "../pipette-i18n/tests/fixtures/sample-packs/i18n/i18n-packs-Japanese.json";
+    let pack = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(copy)).unwrap();
     let input = language_packs::SavePackInput {
         pack: Some(pipette_js_json::parse(&pack).unwrap()),
         ..Default::default()

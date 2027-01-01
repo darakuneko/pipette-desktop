@@ -15,7 +15,6 @@ use pipette_analyze::filters::{
 };
 use pipette_analyze::layout_comparison::comparison_targets;
 use pipette_analyze::snapshot::KeymapSnapshot;
-use pipette_i18n::Catalog;
 use pipette_layout::ergonomics::FingerType;
 use serde_json::json;
 
@@ -44,7 +43,7 @@ fn seeded_snapshot(protocol: Option<i32>) -> KeymapSnapshot {
 
 #[test]
 fn csv_files_match() {
-    let catalog = Catalog::english();
+    let catalog = catalog();
     let call = &calls("view-csv")[0];
     let input = call.arg_object();
     let expected = &call.result;

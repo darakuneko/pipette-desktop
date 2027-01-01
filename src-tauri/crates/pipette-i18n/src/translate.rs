@@ -26,6 +26,8 @@ pub const MAX_MESSAGE_BYTES: usize = 16 * 1024;
 pub struct Catalog {
     language: String,
     pack: Option<Arc<Object>>,
+    /// Looked up before the built-in English.
+    base: Option<Arc<Object>>,
 }
 
 impl Default for Catalog {
@@ -157,7 +159,7 @@ struct Written<'a> {
 impl Catalog {
     /// The built-in English.
     pub fn english() -> Self {
-        Self { language: BUILTIN_ENGLISH.to_owned(), pack: None }
+        Self { language: BUILTIN_ENGLISH.to_owned(), pack: None, base: None }
     }
 
     /// English under the pack `id`, whose body is `body` as
@@ -177,7 +179,16 @@ impl Catalog {
     }
 
     fn over_english(id: &str, tree: Object) -> Self {
-        Self { language: format!("pack:{id}"), pack: Some(Arc::new(tree)) }
+        Self { language: format!("pack:{id}"), pack: Some(Arc::new(tree)), base: None }
+    }
+
+    /// The same catalog with the English of `body` over the built-in one,
+    /// which still answers for a key `body` lacks. Tests that compare with
+    /// recorded texts put the English those were recorded from here, so that
+    /// a change of english.json leaves them be.
+    #[must_use]
+    pub fn with_base(self, body: &Value) -> Self {
+        Self { base: Some(Arc::new(strip_meta_keys(body))), ..self }
     }
 
     /// A catalog that keeps every message of the pack, for the limits of the
@@ -231,7 +242,7 @@ impl Catalog {
         }
         let mut value = None;
         let mut used = key.clone();
-        for tree in [self.pack.as_deref(), Some(&*ENGLISH)].into_iter().flatten() {
+        for tree in [self.pack.as_deref(), self.base.as_deref(), Some(&*ENGLISH)].into_iter().flatten() {
             if is_valid(value) {
                 break;
             }

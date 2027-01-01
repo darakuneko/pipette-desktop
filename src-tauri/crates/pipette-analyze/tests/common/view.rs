@@ -42,7 +42,7 @@ pub fn load() -> (Data, Vec<Call>) {
     let data = Data {
         zone: first.zone.clone(),
         table: first.table.clone(),
-        catalog: Catalog::english(),
+        catalog: super::catalog(),
         range: range(&raw["range"]),
         now: num(&raw["now"]),
         snapshot: snapshot(&raw["snapshot"]).unwrap(),

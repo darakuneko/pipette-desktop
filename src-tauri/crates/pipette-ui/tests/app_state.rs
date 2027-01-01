@@ -34,8 +34,12 @@ fn screen(state: &mut Screen, _: &mut Window, cx: &mut Context<Host<Screen>>) ->
         .into_any_element()
 }
 
+/// The Japanese pack as the test expects its texts: pipette-i18n's copy.
 fn japanese() -> Catalog {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../sample-packs/i18n/i18n-packs-Japanese.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../pipette-i18n/tests/fixtures/sample-packs/i18n/i18n-packs-Japanese.json"
+    );
     let text = std::fs::read_to_string(path).expect("the Japanese pack");
     Catalog::with_pack("japanese", &pipette_js_json::parse(&text).expect("JSON"))
 }

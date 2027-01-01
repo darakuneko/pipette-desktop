@@ -82,11 +82,12 @@ wide_number_arg!(i64, u64, isize, usize);
 /// ```
 /// use pipette_i18n::{Args, Catalog};
 ///
-/// let text = Catalog::english().t("common.importSummary", &Args::new()
-///     .with("count", 1)
-///     .with("success", 1)
-///     .with("failure", 0));
-/// assert_eq!(text, "Imported 1 file (success 1, failure 0)");
+/// let pack = pipette_js_json::parse(
+///     r#"{"files_one": "{{count}} file of {{total}}", "files_other": "{{count}} files of {{total}}"}"#,
+/// )?;
+/// let text = Catalog::with_pack("p", &pack).t("files", &Args::new().with("count", 1).with("total", 3));
+/// assert_eq!(text, "1 file of 3");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Args {

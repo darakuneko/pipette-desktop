@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The catalog against the app's i18next instance, as recorded by
-//! scripts/port-goldens/pipette-i18n.ts from english.json and the packs of
-//! sample-packs/i18n. Record again after either changes.
+//! The catalog against the app's i18next instance, as recorded from the
+//! copies of english.json and of the sample language packs in
+//! tests/fixtures. The live files can change without touching these.
 
 use std::path::PathBuf;
 
@@ -10,10 +10,6 @@ use pipette_i18n::{
     flatten_translations,
 };
 use pipette_js_json::{Object, Value, parse, stringify};
-
-fn repository() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
-}
 
 fn read(path: PathBuf) -> Value {
     let text = std::fs::read_to_string(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
@@ -66,17 +62,16 @@ fn args(value: &Value) -> Args {
 }
 
 fn catalogs(recorded: &Value) -> Vec<Catalog> {
+    let english = fixture("english.json");
     let packs = items(field(recorded, "packs")).iter().map(|pack| {
         let id = text(field(pack, "id"));
         let object = pack.as_object().expect("a pack");
         match object.get("file") {
-            Some(file) => {
-                Catalog::with_pack(&id, &read(repository().join("sample-packs/i18n").join(text(file))))
-            }
+            Some(file) => Catalog::with_pack(&id, &fixture(&format!("sample-packs/i18n/{}", text(file)))),
             None => Catalog::with_pack(&id, field(pack, "body")),
         }
     });
-    std::iter::once(Catalog::english()).chain(packs).collect()
+    std::iter::once(Catalog::english()).chain(packs).map(|catalog| catalog.with_base(&english)).collect()
 }
 
 fn report(failures: &[String]) {
