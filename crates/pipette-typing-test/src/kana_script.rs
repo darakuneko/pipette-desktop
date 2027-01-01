@@ -28,7 +28,8 @@ pub fn to_katakana(c: char) -> char {
     }
 }
 
-/// `[...word].map(toHiragana)`, with U+FFFD for a lone surrogate.
+/// The hiragana of each code point of `word`, with U+FFFD for a lone
+/// surrogate.
 pub(crate) fn hiragana_points(word: &JsString) -> Vec<String> {
     word.to_string_lossy().chars().map(|c| to_hiragana(c).to_string()).collect()
 }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The keycode lookups of the Layout Comparison resolver, on the keycode
-//! registry of src/shared/keycodes/keycodes.ts as recorded in
-//! data/keycodes.rs.
+//! registry recorded in data/keycodes.rs.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -25,8 +24,8 @@ fn registry() -> &'static Registry {
     })
 }
 
-/// `findInnerKeycode(serialized)?.qmkId`: the keycode inside a masked
-/// keycode (`LSFT(KC_A)` → `KC_A`), or the keycode itself.
+/// The qmkId of the keycode inside a masked keycode (`LSFT(KC_A)` →
+/// `KC_A`), or of the keycode itself.
 pub fn inner_qmk_id(serialized: &str) -> Option<&'static str> {
     let registry = registry();
     let mut id = serialized;

@@ -28,7 +28,7 @@ fn system_locale() -> Locale {
     Locale::from_tag(system_tag().as_deref().unwrap_or("en-US"))
 }
 
-/// The user's preferred language, as a web view goes by.
+/// The user's preferred language.
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 fn system_tag() -> Option<String> {
     sys_locale::get_locale()

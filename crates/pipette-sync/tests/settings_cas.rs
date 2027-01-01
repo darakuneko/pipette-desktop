@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A settings patch of the WebView (src/tauri-shim/api/settings.ts) reads
-//! the file with its etag, builds the new text and writes it back naming
-//! that etag, retrying up to 8 times. A sync merge of the same file runs
-//! under the uid's write lock and writes only when the remote `_updatedAt`
-//! is newer: these tests check that merges landing between a patch's read
-//! and write never make the patch lose its field.
+//! A settings patch (`patch_settings_file` in pipette-session's
+//! `src/settings/store.rs`) reads the file with its etag, builds the new
+//! text and writes it back naming that etag, retrying up to 8 times. A sync
+//! merge of the same file runs under the uid's write lock and writes only when
+//! the remote `_updatedAt` is newer: these tests check that merges landing
+//! between a patch's read and write never make the patch lose its field.
 
 #![allow(clippy::unwrap_used, clippy::panic)]
 
@@ -21,7 +21,7 @@ use pipette_time::iso_8601_millis;
 const UID: &str = "kb";
 const UNIT: &str = "keyboards/kb/settings";
 const NOW: i64 = 1_800_000_000_000;
-/// `MAX_PATCH_ATTEMPTS` of the shim.
+/// `MAX_PATCH_ATTEMPTS` of pipette-session.
 const MAX_PATCH_ATTEMPTS: usize = 8;
 
 struct Quiet;
@@ -60,7 +60,7 @@ fn merge(ctx: &StoreContext, text: &str) -> bool {
     merge_sync_unit(&env, UNIT, &remote_bundle(text), "2026-01-01T00:00:00.000Z").unwrap()
 }
 
-/// The shim's patch: `key` set over the file as read, `_updatedAt` now.
+/// A settings patch: `key` set over the file as read, `_updatedAt` now.
 /// `between` runs after each read, before its write. Answers how many
 /// attempts it took, `None` when every attempt conflicted.
 fn patch(ctx: &StoreContext, key: &str, value: &str, mut between: impl FnMut(usize)) -> Option<usize> {
@@ -153,8 +153,7 @@ fn a_ninth_newer_copy_fails_the_patch_rather_than_dropping_it_silently() {
         let text = settings(&[("seq", &attempt.to_string())], NOW - 10_000 + i64::try_from(attempt).unwrap());
         assert!(!merge(&ctx, &text));
     });
-    // The shim then answers `{ success: false }` with "Settings changed
-    // while being written".
+    // `patch_settings_file` fails here with `PatchError::KeptChanging`.
     assert_eq!(attempts, None);
     assert_eq!(file(&ctx).get("patched"), None);
 }

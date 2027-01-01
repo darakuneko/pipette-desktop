@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Data tab's forms (useSettingsSync.ts, SettingsDataTab.tsx,
-//! PasswordSection.tsx, use-password-change-status.ts): what is typed, which
-//! request waits for its answer, and what is asked of the owner. What a
-//! request does to the account, the password or Google Drive is the sync
-//! service's to decide; the form only shows its answers.
+//! The Data tab's forms: what is typed, which request waits for its answer,
+//! and what is asked of the owner. What a request does to the account, the
+//! password or Google Drive is the sync service's to decide; the form only
+//! shows its answers.
 
 use zeroize::Zeroizing;
 
@@ -86,7 +85,7 @@ pub struct LastResult {
     pub seq: u64,
     pub message: Option<String>,
     pub failed_units: Vec<String>,
-    /// The time it ended, as `formatDate` writes it.
+    /// The time it ended, as `YYYY-MM-DD HH:MM:SS` in local time.
     pub time: Option<String>,
 }
 
@@ -134,7 +133,7 @@ pub enum ChangeStatus {
 /// A password change lock on Google Drive.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DriveLock {
-    /// When it was taken, as `formatDate` writes it.
+    /// When it was taken, as `YYYY-MM-DD HH:MM:SS` in local time.
     pub started_at: Option<String>,
     pub own_machine: bool,
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The pages of the entries (pdf-summary-pages.ts): tap dances, macros,
-//! combos, alt repeat keys and key overrides, as cards.
+//! The pages of the entries: tap dances, macros, combos, alt repeat keys and
+//! key overrides, as cards.
 
 use pipette_js_json::Value;
 use pipette_keyboard_data::MacroAction;

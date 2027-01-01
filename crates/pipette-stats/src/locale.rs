@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! `toLocaleString()` and `toLocaleDateString()`.
 //!
-//! The web app calls both without a locale, so the webview's default, the
-//! operating system's locale, decides the output whatever language the app
-//! shows. [`Locale`] holds the formats of the common locales; any other
-//! reads as `en-US`.
+//! As for a JavaScript call without a locale, the operating system's locale
+//! decides the output, whatever language the app shows. [`Locale`] holds the
+//! formats of the common locales; any other reads as `en-US`.
 
 use crate::{LocalZone, js};
 
@@ -12,8 +11,7 @@ use crate::{LocalZone, js};
 pub enum Locale {
     #[default]
     EnUs,
-    /// `en-US-u-va-posix`: the webview's locale under `C.UTF-8`, which
-    /// groups no digits.
+    /// `en-US-u-va-posix`: the locale of `C.UTF-8`, which groups no digits.
     EnUsPosix,
     EnGb,
     JaJp,
@@ -37,8 +35,8 @@ struct NumberFormat {
 impl Locale {
     /// The locale of a POSIX or BCP 47 tag (`ja_JP.UTF-8`, `ja-JP`, `ja`).
     pub fn from_tag(tag: &str) -> Self {
-        // `C` and `POSIX` on their own read as `en-US`; with a character set
-        // the webview keeps the POSIX form.
+        // `C` and `POSIX` on their own read as `en-US`; `C` with a character
+        // set keeps the POSIX form.
         if tag.starts_with("C.") {
             return Self::EnUsPosix;
         }

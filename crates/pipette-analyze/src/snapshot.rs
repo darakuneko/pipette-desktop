@@ -48,8 +48,7 @@ impl SnapshotLayout {
     }
 }
 
-/// `TypingKeymapSnapshot`: the keymap and layout at the start of a record
-/// session.
+/// The keymap and layout at the start of a record session.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct KeymapSnapshot {
     pub uid: String,
@@ -137,7 +136,8 @@ fn key_from_value(value: &Value) -> (KleKey, (f64, f64)) {
     (key, (row, col))
 }
 
-/// A `KleKey` with the properties and order the web app stores.
+/// A `KleKey` with the properties and order that the snapshots of 0.6 and
+/// earlier have.
 fn key_to_value(key: &KleKey) -> Value {
     let (row, col) = key.matrix_pos().map_or((0.0, 0.0), |p| (f64::from(p.row), f64::from(p.col)));
     let (index, direction) =

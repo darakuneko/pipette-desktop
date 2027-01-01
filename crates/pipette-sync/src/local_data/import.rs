@@ -524,7 +524,7 @@ pub(crate) fn import_with(ctx: &StoreContext, file: &Value, fs: &dyn PlanFs) -> 
     })
 }
 
-/// Imports the parsed export file `file` (`importLocalData`) and answers
+/// Imports the parsed export file `file` and answers
 /// the units it changed, for the caller to report for sync.
 pub fn import_local_data(ctx: &StoreContext, file: &Value) -> Result<Vec<String>> {
     import_with(ctx, file, &RealFs)

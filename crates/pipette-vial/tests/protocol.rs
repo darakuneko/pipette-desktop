@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Every command against the reports src/tauri-shim/protocol.ts sends and the
-// values it returns (scripts/port-goldens/pipette-vial.ts).
+// Every command against reports and returned values recorded once from the
+// earlier app.
 
 mod common;
 

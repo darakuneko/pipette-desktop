@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The history dialog (HistoryToggle.tsx and TypingTestHistory.tsx): the
-//! keyboard's saved results by source, filtered and sorted, their trends and
-//! mistakes, and the keystroke timeline of a run.
+//! The history dialog: the keyboard's saved results by source, filtered and
+//! sorted, their trends and mistakes, and the keystroke timeline of a run.
 
 mod analysis;
 mod results;

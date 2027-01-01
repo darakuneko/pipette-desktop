@@ -40,9 +40,8 @@ tokio = { version = "=1.53.3", features = ["rt", "sync", "time"] }
 zeroize = "=1.9.0"
 
 # The OS key store: the Keychain on macOS, the Credential Manager on Windows
-# and the Secret Service over libdbus on Linux (the dbus crate tao already
-# links), with the Secret Service session encrypted in Rust rather than with
-# OpenSSL.
+# and the Secret Service over libdbus on Linux, with the Secret Service session
+# encrypted in Rust rather than with OpenSSL.
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 keyring = { version = "=3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 

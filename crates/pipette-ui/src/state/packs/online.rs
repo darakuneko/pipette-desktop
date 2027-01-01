@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What a pack window does with the Hub (the hooks of the pack modals):
-//! the search, the downloads, what is done with the posts of installed
-//! packs, how old those are and the preview of a theme.
+//! What a pack window does with the Hub: the search, the downloads, what is
+//! done with the posts of installed packs, how old those are and the preview
+//! of a theme.
 
 use std::collections::HashMap;
 use std::sync::Arc;

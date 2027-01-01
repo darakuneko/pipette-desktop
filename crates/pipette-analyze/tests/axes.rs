@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The axes of the trend charts against the ticks the web app's charts draw,
-//! with each line shown and hidden.
+//! The axes of the trend charts against the ticks of the earlier app's charts,
+//! recorded once, with each line shown and hidden.
 
 #![allow(clippy::unwrap_used)]
 

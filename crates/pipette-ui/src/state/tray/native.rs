@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The tray icon on Windows (the notification area) and macOS (the menu
-//! bar), as the Tauri app makes it: the menu opens on a click on macOS; on
-//! Windows a left click shows the window and a right click opens the menu.
+//! The tray icon on Windows (the notification area) and macOS (the menu bar):
+//! the menu opens on a click on macOS; on Windows a left click shows the
+//! window and a right click opens the menu.
 
 use tokio::sync::mpsc::UnboundedSender;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};

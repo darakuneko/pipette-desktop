@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The error codes of the typing test text store and the handlers' answer.
+//! The error codes of the typing test text store and its responses.
 
 use pipette_js_json::Value;
 
 use crate::coded_error::{CodedStoreError, ErrorCode, coded_store_response};
 
-/// The error codes the renderer branches on (`TypingTestTextStoreErrorCode`
-/// in src/shared/types/typing-test-text-store.ts).
+/// The error codes of the typing test text responses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TypingTextErrorCode {
     InvalidName,
@@ -49,7 +48,7 @@ pub(super) fn not_found() -> TypingTextError {
     TypingTextError::refused(TypingTextErrorCode::NotFound, "Text not found")
 }
 
-/// The handler's answer as JSON text ([`crate::coded_response`]).
+/// The response as JSON text ([`crate::coded_response`]).
 pub fn typing_text_response(result: Result<Option<Value>, TypingTextError>) -> String {
     coded_store_response(result)
 }

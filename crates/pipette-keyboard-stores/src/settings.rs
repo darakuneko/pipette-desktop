@@ -4,7 +4,7 @@
 //!
 //! This is storage only. What a valid file is, which fields a read keeps, how
 //! a patch merges and the text a write stores are the rules of
-//! src/shared/pipette-settings-normalize.ts, which the caller applies: it
+//! `pipette_keyboard_data::pipette_settings`, which the caller applies: it
 //! reads the file with its etag, builds the new text, and writes it back
 //! with that etag. The write happens only while the file still has that
 //! etag, checked under the uid's write lock (the lock of the keyboard's
@@ -90,8 +90,8 @@ fn read_file(path: &Path) -> io::Result<SettingsFile> {
     }
 }
 
-/// `uid`'s settings file as it is now. Reads without waiting for the lock,
-/// as the handler does; the etag tells a later write whether it changed.
+/// `uid`'s settings file as it is now. Reads without waiting for the lock; the
+/// etag tells a later write whether it changed.
 pub fn read_pipette_settings(ctx: &StoreContext, uid: &str) -> Result<SettingsFile, SettingsError> {
     Ok(read_file(&keyboard_dir(ctx, uid)?.join(SETTINGS_FILE))?)
 }
@@ -149,8 +149,7 @@ pub struct KeyboardSettingsFile {
 /// segment, in byte order of the names (Node's `readdir` order on Linux
 /// and macOS); keyboards without a readable file are left out.
 ///
-/// Fails only when the keyboard names file has a `null` entry, as the
-/// handler throws then.
+/// Fails only when the keyboard names file has a `null` entry.
 pub fn read_all_pipette_settings(ctx: &StoreContext) -> Result<Vec<KeyboardSettingsFile>, StoreError> {
     let names = read_active_names(ctx)?.unwrap_or_default();
     let keyboards_dir = ctx.sync_dir().join("keyboards");

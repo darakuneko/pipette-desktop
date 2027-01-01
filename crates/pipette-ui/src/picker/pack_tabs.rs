@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The index tabs beside the keymap while a Key Label pack simulates a
-//! rewrite, and the pack tab's Apply button (KeymapPackTabs.tsx). Which tab
-//! is chosen: [`super::pack_state::PackTabState`].
+//! rewrite, and the pack tab's Apply button. Which tab is chosen:
+//! [`super::pack_state::PackTabState`].
 
 use std::rc::Rc;
 

@@ -2,8 +2,7 @@
 //! The number of every physical key on the three systems.
 //!
 //! The values are those of Linux's `input-event-codes.h`, the Windows scan
-//! codes and Apple's `Events.h`; `tao` has the same ones where it names the
-//! key, but for the volume keys of macOS, where Apple's header counts.
+//! codes and Apple's `Events.h`.
 
 use pipette_typing_test::key::{KeyEvent, PhysicalKey};
 

@@ -32,8 +32,7 @@ use crate::memory::CredentialMemory;
 use crate::progress::ProgressSink;
 use crate::remote_state::RemoteMemory;
 
-/// The busy errors; each is an i18n key the renderer shows
-/// (`t(error, error)`).
+/// The busy errors; each is an i18n key the user interface shows
 pub const RESET_BUSY_MESSAGE: &str = "sync.resetBusy";
 pub const DELETE_BUSY_MESSAGE: &str = "sync.deleteBusy";
 pub const IMPORT_BUSY_MESSAGE: &str = "sync.importBusy";

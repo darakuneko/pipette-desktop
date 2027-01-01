@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Which view of the open keyboard the user is in, the editor, the typing
-//! test or the typing view, and how it is entered and left
-//! (`use-view-mode-routing.ts` and the lock effects of `useInputModes.ts`).
-//! It holds no window: it stays while none is open.
+//! test or the typing view, and how it is entered and left. It holds no
+//! window: it stays while none is open.
 //!
 //! A typing view needs an unlocked keyboard. Entering one asks for the
 //! unlock, a lock or a lost keyboard leaves it, and leaving never asks. The

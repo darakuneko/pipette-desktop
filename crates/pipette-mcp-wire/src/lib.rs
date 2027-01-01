@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The wire format between the MCP sidecar (crates/pipette-mcp) and the
-//! app's bridge (src/mcp_bridge/): one JSON object per line each way. A
+//! app's bridge (crates/pipette-services/src/mcp/): one JSON object per line each way. A
 //! client sends `{id, token, tool, args}`; the bridge answers
 //! `{id, ok: true, result}` or `{id, ok: false, error: {code, message}}`,
 //! with the client's `id` as it came (null when the line was not a
@@ -61,10 +61,10 @@ pub enum ToolKind {
 }
 
 impl ToolKind {
-    /// How long a request may wait for the page's answer; a write includes
-    /// the user's approval when it is asked. The page gives up on a write sooner
-    /// (src/renderer/mcp/run-approved-write.ts), so it never writes after
-    /// the bridge has answered.
+    /// How long a request may wait for the user interface's answer; a write includes
+    /// the user's approval when it is asked. The app gives up on a write sooner
+    /// (`DEADLINE` in pipette-mcp-tools' `src/write/run.rs`), so it does not
+    /// start one after the bridge has answered.
     pub fn timeout(self) -> Duration {
         match self {
             Self::Read => Duration::from_secs(30),
@@ -78,9 +78,8 @@ impl ToolKind {
     }
 }
 
-/// The backups MCP writes save, one directory per keyboard (the app's
-/// src/mcp_bridge/backups.rs; the keyboard resets of pipette-sync remove
-/// them).
+/// The backups MCP writes save, one directory per keyboard (pipette-services'
+/// `src/mcp/backups.rs`; the keyboard resets of pipette-sync remove them).
 pub fn backups_dir(user_data: &Path) -> PathBuf {
     mcp_dir(user_data).join("backups")
 }
@@ -103,9 +102,9 @@ pub fn remove_backups(user_data: &Path, uid: Option<&str>) -> std::io::Result<()
     }
 }
 
-/// The tools the page answers (src/renderer/mcp/mcp-tool-registry.ts), with
+/// The tools the app answers (pipette-mcp-tools), with
 /// their kinds. The bridge refuses a tool missing here without reaching the
-/// page, and the sidecar declares exactly these.
+/// app, and the sidecar declares exactly these.
 pub const TOOLS: &[(&str, ToolKind)] = &[
     ("ping", ToolKind::Read),
     ("list_keyboards", ToolKind::Read),
@@ -182,12 +181,12 @@ pub enum ErrorCode {
     /// The token did not match the one in `<userData>/mcp/token`.
     Unauthorized,
     UnknownTool,
-    /// The page has not subscribed yet (or is reloading).
+    /// The user interface is not taking requests yet (or no longer).
     NotReady,
     Timeout,
     /// The bridge was stopped while the request waited.
     Stopped,
-    /// The page's handler failed; the message is its error.
+    /// The user interface's handler failed; the message is its error.
     ToolFailed,
 }
 

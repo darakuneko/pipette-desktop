@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Reading another keyboard's definition, keymap, layout options and encoders
-//! for the layout picker (`src/shared/hid/probe-sequence.ts`), normally over a
-//! [`crate::ProbeHandle`]. No request is sent again.
+//! for the layout picker, normally over a [`crate::ProbeHandle`]. No request
+//! is sent again.
 
 use std::collections::{BTreeMap, HashSet};
 

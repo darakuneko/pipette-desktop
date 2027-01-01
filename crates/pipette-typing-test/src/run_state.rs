@@ -138,7 +138,7 @@ pub struct TypingTestState {
 }
 
 impl TypingTestState {
-    /// A new run of `words`, `freshState` with a new run id.
+    /// A new run of `words` with the run id `run_id`.
     pub fn fresh(
         words: WordsForConfig,
         status: RunStatus,

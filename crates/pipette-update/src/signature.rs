@@ -37,7 +37,7 @@ pub(crate) fn verify(
     let key = PublicKey::decode(&text_of(pubkey)?)?;
     let signature = Signature::decode(&text_of(signature)?)?;
     // Signatures over the file itself, not over its hash, are taken too, as
-    // the Tauri app takes them.
+    // the updater of 0.5.x and 0.6.x takes them.
     key.verify(data, &signature, true)?;
     // The trusted comment is read only now that the signature covers it.
     let signed = signature

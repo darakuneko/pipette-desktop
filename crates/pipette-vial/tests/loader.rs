@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The load sequence against the reports, progress and state of
-// useKeyboardReload / loadDummy (scripts/port-goldens/pipette-vial.ts).
+// The load sequence against reports, progress and state recorded once from
+// the earlier app.
 
 #![allow(clippy::unwrap_used)]
 
@@ -58,7 +58,7 @@ impl RecordedGeometry {
     }
 }
 
-/// The fields of `KeyboardState` a load fills.
+/// The recorded fields a load fills.
 fn state(k: &LoadedKeyboard) -> Value {
     let l = &k.lighting;
     json!({

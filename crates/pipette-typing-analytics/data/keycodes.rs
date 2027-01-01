@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Recorded data; do not edit by hand.
 //
-// The keycode registry of src/shared/keycodes/keycodes.ts, recorded.
+// The keycode registry, recorded once from the earlier app.
 // Included by src/layout_resolver/keycodes.rs.
 
-/// `maskedKeycodes` of src/shared/keycodes/keycodes.ts.
+/// The masked keycodes.
 pub const MASKED_KEYCODES: &[&str] = &[
     "LSFT",
     "LCTL",
@@ -69,7 +69,7 @@ pub const MASKED_KEYCODES: &[&str] = &[
     "SH_T",
 ];
 
-/// `KEYCODES_MAP`: (key, qmkId of the keycode).
+/// (key, qmkId of the keycode).
 pub const KEYCODES: &[(&str, &str)] = &[
     ("KC_NO", "KC_NO"),
     ("KC_TRNS", "KC_TRNS"),
@@ -820,7 +820,7 @@ pub const KEYCODES: &[(&str, &str)] = &[
     ("MOD_HYPR", "MOD_HYPR"),
 ];
 
-/// The keycodes with a printable character, in `qmkIdToKeycode` order:
+/// The keycodes with a printable character, in their recorded order:
 /// (qmkId, character).
 pub const PRINTABLE_KEYCODES: &[(&str, &str)] = &[
     ("KC_A", "a"),

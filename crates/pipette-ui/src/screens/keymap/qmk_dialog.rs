@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The dialog of one QMK settings tab (QmkSettingsModal.tsx,
-//! QmkSettings.tsx): each setting the keyboard has is read when it opens,
-//! Save writes what changed one setting after another, and Reset puts back the
-//! firmware's defaults, or a file's values as it was opened. Its writes go to
-//! the connection it was opened on only.
+//! The dialog of one QMK settings tab: each setting the keyboard has is read
+//! when it opens, Save writes what changed one setting after another, and
+//! Reset puts back the firmware's defaults, or a file's values as it was
+//! opened. Its writes go to the connection it was opened on only.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -165,7 +164,7 @@ impl QmkDialog {
             let max = i64::from(field.max.unwrap_or(u32::MAX)).max(min);
             let state = new_number_state(window, cx, value, min..=max);
             let typed = cx.subscribe(&state, move |this: &mut Self, state, event: &NumberEvent, cx| {
-                // As `parseInt(value) || 0`, then kept in range.
+                // Text that is no number counts as 0; the form keeps the value in range.
                 let value = match *event {
                     NumberEvent::Edit(value) => value.unwrap_or(0),
                     NumberEvent::Commit(_) => state.read(cx).value(),

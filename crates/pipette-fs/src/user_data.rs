@@ -27,8 +27,7 @@ pub const USER_DATA_DIR_ENV: &str = "PIPETTE_USER_DATA_DIR";
 pub const MIGRATION_USER_DATA_NAME: &str = "app.pipette.desktop";
 
 /// The 0.4 build's userData directory name, its package name (`name`
-/// in package.json, which src/tauri-shim/__tests__/user-data-name.test.ts
-/// checks against this value). A distributed build uses it too.
+/// in package.json). A distributed build uses it too.
 pub const V04_USER_DATA_NAME: &str = "pipette-desktop";
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]

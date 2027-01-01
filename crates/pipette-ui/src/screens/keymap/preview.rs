@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The layer hover preview (`use-layer-hover-preview.ts`): dwelling on a layer
-//! key, on an encoder direction with a layer keycode or on a layer number
-//! draws the keyboard with that layer, without switching to it. The hovered
-//! key keeps its own legend, so that the pointer can stay on it. With auto
-//! switch, a preview that stays switches to the layer.
+//! The layer hover preview: dwelling on a layer key, on an encoder direction
+//! with a layer keycode or on a layer number draws the keyboard with that
+//! layer, without switching to it. The hovered key keeps its own legend, so
+//! that the pointer can stay on it. With auto switch, a preview that stays
+//! switches to the layer.
 
 use std::sync::Arc;
 use std::time::Duration;

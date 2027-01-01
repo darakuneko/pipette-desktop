@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The list of keyboards, shown while nothing is open (DeviceSelector.tsx),
-//! with the Data and Settings windows its header opens. Its Analyze tab
-//! opens the Analyze page; its File tab lists the saved layouts.
+//! The list of keyboards, shown while nothing is open, with the Data and
+//! Settings windows its header opens. Its Analyze tab opens the Analyze page;
+//! its File tab lists the saved layouts.
 
 mod errors;
 mod parts;
@@ -30,7 +30,7 @@ use crate::screens::settings_windows::sync_banner;
 use crate::state::{AnalyzeOrigin, analyze_model, app_state, settings_sync};
 use crate::theme::ActivePalette as _;
 
-/// The height of the device list (`min-h-device-list`).
+/// The height of the device list.
 const LIST_HEIGHT: f32 = 340.;
 /// The width of the focus ring around a control.
 const RING: f32 = 2.;

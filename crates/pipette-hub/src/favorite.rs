@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The favorite post handlers and the private favorite upload, split at the
-//! export JSON. Its keycodes are named by the page's worker
-//! (src/tauri-shim/workers/favorite-transfer-requests.ts), so the page runs
-//! the checks of `prepareFavoritePost` in their order, reads the entry here
+//! export JSON, which the caller builds: it runs the checks
+//! ([`check_post`], [`check_post_id`]), reads the entry here
 //! ([`read_entry`]), builds the JSON and hands it to [`upload`], [`update`]
 //! or [`upload_private`]. These run the same checks again before they send
-//! the post, so a post the page checked passes them.
+//! the post, so a post the caller checked passes them.
 //!
 //! The answers and messages: the Hub errors as the HTTP layer words them, a
 //! 403 or a 429 as its sentinel, and the `TypeError` texts of a Hub answer
@@ -27,8 +26,7 @@ use crate::validate::{is_valid_post_id, validate_title};
 #[cfg(test)]
 mod tests;
 
-/// `FAV_TYPE_TO_EXPORT_KEY` of src/shared/favorite-data.ts: each favorite
-/// type and the `post_type` (and export category) of its posts.
+/// Each favorite type and the `post_type` (and export category) of its posts.
 pub const FAVORITE_TYPES: [(&str, &str); 5] = [
     ("macro", "macro"),
     ("tapDance", "td"),
@@ -37,14 +35,14 @@ pub const FAVORITE_TYPES: [(&str, &str); 5] = [
     ("altRepeatKey", "ark"),
 ];
 
-/// The export key of the favorite type `value` (`isValidFavoriteType`), or
+/// The export key of the favorite type `value`, or
 /// `None` when it is not a type's name.
 fn export_key(value: Option<&Value>) -> Option<(&'static str, &'static str)> {
     let name = value?.as_str()?;
     FAVORITE_TYPES.into_iter().find(|(ty, _)| *ty == name)
 }
 
-/// `isValidHubVialProtocol`: a number that is a non-negative integer;
+/// Whether the Vial protocol is a number that is a non-negative integer;
 /// `None` is `undefined`.
 pub fn is_valid_hub_vial_protocol(value: Option<&Value>) -> bool {
     matches!(value, Some(Value::Number(n)) if n.is_finite() && n.fract() == 0.0 && *n >= 0.0)
@@ -70,7 +68,7 @@ pub struct FavoritePost {
     pub post_type: &'static str,
 }
 
-/// The checks of `prepareFavoritePost` in their order: the type, the Vial
+/// The checks of a favorite post in their order: the type, the Vial
 /// protocol and the title. `params` is the handler's argument (`None`:
 /// `undefined`).
 pub fn check_post(params: Option<&Value>) -> Result<FavoritePost, HubFailure> {
@@ -90,8 +88,8 @@ pub fn check_post(params: Option<&Value>) -> Result<FavoritePost, HubFailure> {
     Ok(FavoritePost { title, post_type })
 }
 
-/// `validatePostId(params.postId)`: the post id as the path takes it
-/// (`String(postId)`).
+/// The post id of `params.postId` as the path takes it (`String(postId)`),
+/// once it passes the post id check.
 pub fn check_post_id(params: Option<&Value>) -> Result<String, HubFailure> {
     match property(params, "postId").map_err(HubFailure::plain)? {
         Some(post_id) if post_id.is_truthy() => {
@@ -183,7 +181,7 @@ fn find_entry<'a>(index: &'a Value, entry_id: Option<&Value>) -> Result<Option<&
 /// normalized and no body is renamed), the first entry with the id that is
 /// not deleted, then its body, which must have `data` and name the type. The
 /// result is `{label?, savedAt?, body}`: the entry's label and save time as
-/// they are, and the text of its body, which the page's worker parses again.
+/// they are, and the text of its body, which the export JSON is built from.
 /// `favorite_type` and `entry_id` are the handler's (`None`: `undefined`).
 pub fn read_entry(
     sync_dir: &Path,
@@ -222,7 +220,7 @@ pub fn read_entry(
     Ok(Value::Object(out))
 }
 
-/// The `hub_favorite_entry` command's answer: `{success: true, entry}` or
+/// The answer of an entry read: `{success: true, entry}` or
 /// `{success: false, error}`.
 pub fn entry_answer(entry: Result<Value, String>) -> Value {
     match entry {
@@ -315,8 +313,8 @@ fn private_answer(result: Result<Option<Value>, HubFailure>) -> Value {
     read.unwrap_or_else(failure)
 }
 
-/// The `hub_upload_favorite_post` command: the post of `params` with the export `json`
-/// the page built for it.
+/// Uploads the post of `params` with the export `json`
+/// the caller built for it.
 pub async fn upload(token: &HubToken, params: Option<&Value>, json: &str) -> Value {
     let post = match check_post(params) {
         Ok(post) => post,
@@ -325,7 +323,7 @@ pub async fn upload(token: &HubToken, params: Option<&Value>, json: &str) -> Val
     post_id_answer(send(token, &Endpoint::UploadFeaturePost, &post, json, None).await)
 }
 
-/// The `hub_update_favorite_post` command: the post id is checked first.
+/// Updates a favorite post: the post id is checked first.
 pub async fn update(token: &HubToken, params: Option<&Value>, json: &str) -> Value {
     let checked = check_post_id(params).and_then(|post_id| check_post(params).map(|post| (post_id, post)));
     let (post_id, post) = match checked {
@@ -336,7 +334,7 @@ pub async fn update(token: &HubToken, params: Option<&Value>, json: &str) -> Val
     post_id_answer(send(token, &endpoint, &post, json, None).await)
 }
 
-/// The `hub_upload_private_favorite_post` command: `expiresInDays` is sent as
+/// Uploads a private favorite post: `expiresInDays` is sent as
 /// `String(expiresInDays)` unless it is `null` or `undefined`.
 pub async fn upload_private(token: &HubToken, params: Option<&Value>, json: &str) -> Value {
     let post = match check_post(params) {

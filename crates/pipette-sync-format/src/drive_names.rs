@@ -11,8 +11,7 @@ use std::sync::LazyLock;
 
 use crate::password_check::PASSWORD_CHECK_UNIT;
 
-/// Sync unit of the keyboard-name index (`KEYBOARD_META_SYNC_UNIT` in
-/// `src/shared/types/keyboard-meta.ts`).
+/// Sync unit of the keyboard-name index.
 pub const KEYBOARD_META_SYNC_UNIT: &str = "meta/keyboard-names";
 
 /// Unencrypted lock a machine holds while it re-encrypts every remote file

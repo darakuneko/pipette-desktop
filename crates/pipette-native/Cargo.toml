@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 [package]
 name = "pipette-native"
-description = "The window calls Tauri does not make on Windows and macOS: a window's opacity and the aspect ratio of its content while the user resizes it, and the lookup of the window in front, and the key of the key event being handled. The only crate of the workspace with unsafe code, behind safe functions"
+description = "The window calls GPUI does not make on Windows and macOS: a window's opacity and the aspect ratio of its content while the user resizes it, and the lookup of the window in front, and the key of the key event being handled. The only crate of the workspace with unsafe code, behind safe functions"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,8 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-# The native handle of the app's window (tauri::Window implements its
-# HasWindowHandle). Same version as Tauri uses.
+# The native handle of the app's window (gpui::Window implements its
+# HasWindowHandle). Same version as GPUI uses.
 raw-window-handle = "=0.6.2"
 thiserror = { workspace = true }
 
@@ -42,7 +42,6 @@ tokio = { version = "=1.53.3", features = ["net"] }
 # AppKit: NSWindow's alphaValue, contentAspectRatio, level, frame (the
 # screens for its coordinates) and contentLayoutRect; NSApplication's About
 # panel; NSWorkspace's frontmost application; the key event being handled.
-# Same versions as tao uses.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [

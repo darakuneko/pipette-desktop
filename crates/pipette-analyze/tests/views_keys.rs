@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the key, finger and layout views draw from the seeded dataset, and the
-//! texts of the dialogs and the page.
+//! texts of the dialogs and the screen, against what was recorded once from
+//! the earlier app.
 
 #![allow(clippy::unwrap_used)]
 
@@ -457,7 +458,7 @@ fn dialog_texts_match() {
 }
 
 #[test]
-fn page_texts_match() {
+fn screen_texts_match() {
     let (d, _) = load();
     let catalog = &d.catalog;
     replay(&["page"], |call| {
@@ -481,7 +482,7 @@ fn page_texts_match() {
                 let mut columns = vec!["Metric".to_owned()];
                 columns.extend(layout_comparison::column_labels(catalog, &targets, name));
                 let (fewer, more) = layout_comparison::heatmap_diff_legend();
-                // The browser writes an alpha without trailing zeros.
+                // The legend's alpha has two decimals, as the recorded text does.
                 let swatch = |c: Rgba| format!("rgba({}, {}, {}, {:.2})", c.r, c.g, c.b, c.a);
                 check(&call.result["columns"], columns, call.context());
                 check(&call.result["skip"], layout_comparison::max_skip_rate(&targets), call.context());

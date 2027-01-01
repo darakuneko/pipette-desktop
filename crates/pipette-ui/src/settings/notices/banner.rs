@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The banner saying that syncing stopped because Google Drive needs a newer
-//! sync format than this app's (SyncUpdateBanner.tsx). The owner shows it at
-//! the top of the window while the format is newer, until it is closed; it
-//! stays closed until the app restarts.
+//! sync format than this app's. The owner shows it at the top of the window
+//! while the format is newer, until it is closed; it stays closed until the
+//! app restarts.
 
 use gpui_kit::{App, ClickEvent, IntoElement as _, ParentElement as _, Window};
 

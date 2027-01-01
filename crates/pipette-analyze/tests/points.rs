@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The lookup of the point a time points at, against a search of every point.
-//! The web app leaves this to its chart library.
+//! No recording covers it: the earlier app leaves this to its chart library.
 
 use pipette_analyze::chart::{Axis, AxisScale, nearest_point};
 

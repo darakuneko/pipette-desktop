@@ -28,7 +28,7 @@ pub use update::{InstallPhase, UpdateCheck, UpdateDialog, UpdateError, UpdateEve
 pub use window::{NoticeDialog, NoticeEvent};
 
 /// The part of a notice or update window under its title, which scrolls
-/// once the window would be higher than `max-h-modal-80vh`.
+/// once the window would be higher than 80% of the app's window.
 fn scrolling_body(id: &'static str, window: &Window) -> ModalBody {
     // The panel's padding and the title's row.
     let frame = space(24.).to_pixels(window.rem_size());
@@ -48,7 +48,7 @@ pub struct Notice {
     pub body: String,
     /// The kind as the notice names it.
     pub kind: String,
-    /// The day it was published, as `formatDateShort` writes it.
+    /// The day it was published, as `YYYY-MM-DD` in local time.
     pub date: String,
 }
 

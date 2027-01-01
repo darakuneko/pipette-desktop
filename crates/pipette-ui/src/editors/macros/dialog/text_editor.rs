@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The macro as text (MacroTextEditor.tsx): the macro JSON of the shown macro
-//! in a dialog of its own. Nothing is taken until it is applied.
+//! The macro as text: the macro JSON of the shown macro in a dialog of its
+//! own. Nothing is taken until it is applied.
 
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::*;

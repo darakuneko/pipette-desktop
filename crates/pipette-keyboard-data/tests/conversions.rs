@@ -114,8 +114,8 @@ fn macros() {
     }
 }
 
-/// The object the TypeScript parsers return, with their translation as the
-/// recording script makes it.
+/// A parser's result as the object the fixtures hold, with the translation
+/// written as they record it.
 fn result_value(result: Result<Value, EntryJsonError>, editor: &str) -> Value {
     let error = |key: &str, options: String| format!("editor.{editor}.{key} {options}");
     let message = match result {
@@ -239,7 +239,7 @@ fn a_file_for_another_protocol() {
                     let expected = text(expected);
                     let expected = if lost.iter().any(|l| matches!(l.place, Place::Macro { .. })) {
                         // Stated difference: a macro that would lose a key is
-                        // left out whole; the TypeScript drops the key alone.
+                        // left out whole; the recording drops the key alone.
                         without_first_macro(&expected, &result)
                     } else {
                         expected
@@ -258,7 +258,7 @@ fn a_file_for_another_protocol() {
     }
 }
 
-/// The TypeScript's file with the macros of `ours`.
+/// The recorded file with the macros of `ours`.
 fn without_first_macro(recorded: &str, ours: &VilFile) -> String {
     let mut file = pipette_js_json::parse(recorded).unwrap().as_object().unwrap().clone();
     for key in ["macros", "macroJson"] {

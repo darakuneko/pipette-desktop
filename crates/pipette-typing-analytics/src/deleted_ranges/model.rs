@@ -131,7 +131,7 @@ pub struct InvalidLocalDay(pub String);
 /// first day's local midnight to the midnight after the last day, all with
 /// `cutoff_ms`. A run joins days whose ranges touch or overlap, so a 23 or
 /// 25 hour day joins its neighbours too. The days are read in the system
-/// time zone, as `localDayRangeMs` reads them.
+/// time zone.
 pub fn deleted_ranges_for_local_days(
     dates: &[&str],
     cutoff_ms: i64,

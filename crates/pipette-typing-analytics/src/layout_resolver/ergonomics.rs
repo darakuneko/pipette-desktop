@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The finger, hand and row of each key estimated from its KLE geometry
-//! (`buildErgonomicsByPos` and the helpers it uses, src/shared/kle/
-//! kle-ergonomics.ts): keys clustered into rows by their center height,
-//! the hands split at a center gap or at the middle of the home row, and
-//! the fingers counted from the middle of each hand.
+//! The finger, hand and row of each key estimated from its KLE geometry:
+//! keys clustered into rows by their center height, the hands split at a
+//! center gap or at the middle of the home row, and the fingers counted from
+//! the middle of each hand.
 //!
 //! The sorts are stable and compare as JavaScript's numeric comparators
 //! do (a NaN difference compares equal), so the clusters come out in the
@@ -61,7 +60,7 @@ impl KleKey {
     }
 }
 
-/// `posKey(row, col)` (src/shared/kle/pos-key.ts).
+/// The `"row,col"` key of a position.
 pub fn pos_key(row: f64, col: f64) -> String {
     format!("{},{}", js_number(row), js_number(col))
 }
@@ -81,7 +80,7 @@ impl Hand {
     }
 }
 
-/// `FingerType`, in `FINGER_LIST` order.
+/// The finger names, from the left pinky to the right pinky.
 pub const FINGERS: [&str; 10] = [
     "left-pinky",
     "left-ring",
@@ -95,13 +94,13 @@ pub const FINGERS: [&str; 10] = [
     "right-pinky",
 ];
 
-/// `HAND_OF_FINGER`, for a name of [`FINGERS`].
+/// The hand of a name of [`FINGERS`].
 pub fn hand_of_finger(finger: &str) -> Hand {
     if finger.starts_with("left-") { Hand::Left } else { Hand::Right }
 }
 
 /// The estimate of one key; each part is absent when the geometry does
-/// not decide it (`ErgonomicsMeta`). Fingers and rows are their names.
+/// not decide it. Fingers and rows are their names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ergonomics {
     pub finger: Option<String>,
@@ -120,7 +119,7 @@ fn by(a: f64, b: f64) -> Ordering {
     a.partial_cmp(&b).unwrap_or_else(|| a.is_nan().cmp(&b.is_nan()))
 }
 
-/// `clusterRowsByY`: rows top to bottom, each left to right.
+/// Rows top to bottom, each left to right.
 fn cluster_rows_by_y(keys: &[KleKey]) -> Vec<Vec<KleKey>> {
     let mut sorted = keys.to_vec();
     sorted.sort_by(|a, b| by(a.center_y(), b.center_y()));
@@ -143,8 +142,8 @@ fn cluster_rows_by_y(keys: &[KleKey]) -> Vec<Vec<KleKey>> {
     clusters
 }
 
-/// `detectSplitGap`: the middle of the widest gap between key centers
-/// when it is at least 1.5 units and 1.5 times the next widest.
+/// The middle of the widest gap between key centers when it is at least
+/// 1.5 units and 1.5 times the next widest.
 fn detect_split_mid_x(keys: &[KleKey]) -> Option<f64> {
     if keys.len() < 2 {
         return None;
@@ -169,8 +168,8 @@ fn detect_split_mid_x(keys: &[KleKey]) -> Option<f64> {
     (max_gap >= SPLIT_GAP_MIN_UNITS && max_gap > second * SPLIT_GAP_RATIO).then_some(mid_x)
 }
 
-/// `computeHandMidX`: between the two middle keys of the home row (the
-/// third row from the bottom), else the middle of the key centers.
+/// Between the two middle keys of the home row (the third row from the
+/// bottom), else the middle of the key centers.
 fn hand_mid_x(clusters: &[Vec<KleKey>], keys: &[KleKey]) -> f64 {
     if let Some(home) = clusters.len().checked_sub(3).map(|i| &clusters[i])
         && home.len() >= 2
@@ -193,14 +192,13 @@ fn hand_mid_x(clusters: &[Vec<KleKey>], keys: &[KleKey]) -> f64 {
     (min_x + max_x) / 2.0
 }
 
-/// `rowCategoryForIndex`.
 fn row_category(index: usize, total: usize) -> Option<&'static str> {
     const ABOVE_THUMB: [&str; 5] = ["bottom", "home", "top", "number", "function"];
     let bottom = total - 1;
     if index == bottom { Some("thumb") } else { ABOVE_THUMB.get(bottom - index - 1).copied() }
 }
 
-/// The geometry every key's estimate shares (`ErgonomicsContext`).
+/// The geometry every key's estimate shares.
 struct Context {
     clusters: Vec<Vec<KleKey>>,
     thumbs: HashSet<String>,
@@ -214,7 +212,7 @@ impl Context {
         }
         let split_mid_x = detect_split_mid_x(keys);
         let clusters = cluster_rows_by_y(keys);
-        // `detectThumbSet`: the bottom row, when there are two or more.
+        // The thumbs: the bottom row, when there are two or more.
         let thumbs = match clusters.as_slice() {
             [_, .., bottom] => bottom.iter().map(|k| pos_key(k.row, k.col)).collect(),
             _ => HashSet::new(),
@@ -227,7 +225,6 @@ impl Context {
         self.clusters.iter().enumerate().find(|(_, row)| row.iter().any(|k| k.same_position(key)))
     }
 
-    /// `estimateFingerFromXY`.
     fn finger(&self, key: &KleKey, hand: Hand) -> Option<String> {
         if self.thumbs.contains(&pos_key(key.row, key.col)) {
             return Some(format!("{}-thumb", hand.name()));
@@ -258,7 +255,6 @@ impl Context {
         Some(format!("{}-{role}", hand.name()))
     }
 
-    /// `estimateErgonomicsWithContext`.
     fn estimate(&self, key: &KleKey) -> Ergonomics {
         let hand = if key.center_x() <= self.hand_mid_x { Hand::Left } else { Hand::Right };
         let row = if self.clusters.len() < 2 {
@@ -270,8 +266,8 @@ impl Context {
     }
 }
 
-/// `buildErgonomicsByPos`: the estimate of every key by `posKey`; a later
-/// key at the same position replaces an earlier one. Empty without keys.
+/// The estimate of every key by [`pos_key`]; a later key at the same
+/// position replaces an earlier one. Empty without keys.
 pub fn ergonomics_by_pos(keys: &[KleKey]) -> HashMap<String, Ergonomics> {
     let Some(context) = Context::new(keys) else { return HashMap::new() };
     keys.iter().map(|key| (pos_key(key.row, key.col), context.estimate(key))).collect()

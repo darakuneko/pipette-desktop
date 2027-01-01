@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The two-click confirmation: ConfirmButton.tsx and useConfirmAction.ts.
-//! The first press arms the button, the second runs the action.
+//! The two-click confirmation: the first press arms the button, the second
+//! runs the action.
 
 use std::rc::Rc;
 

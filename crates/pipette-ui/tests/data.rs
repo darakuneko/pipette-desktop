@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Data window: the steps recorded from the React window, replayed on it,
-//! with a stand-in for the owner.
+//! The Data window: the steps recorded once from the window of 0.6.x,
+//! replayed on it, with a stand-in for the owner.
 
 #![allow(clippy::unwrap_used)] // a recording that does not read fails the test
 
@@ -191,7 +191,7 @@ fn kind_name(kind: EntryKind) -> &'static str {
     pipette_ui::data::model::kind_name(kind)
 }
 
-/// The calls the React window made for `request`.
+/// `request` as the recorded calls write it.
 fn calls_of(request: &DataRequest) -> Value {
     match request {
         DataRequest::RenameFavorite { kind, id, label } => {
@@ -342,8 +342,8 @@ impl Owner {
     }
 }
 
-/// The ids in this window of a test id of the React window, in the order the
-/// entries are listed: a saved entry's parts carry the entry's id here.
+/// The ids in this window that a recorded test id stands for, in the order
+/// the entries are listed: a saved entry's parts carry the entry's id here.
 fn element_ids(test_id: &str, stores: &Value) -> Vec<String> {
     let of_each = |key: &str| {
         list(&stores[key]).iter().map(|entry| format!("{test_id}-{}", text(&entry["id"]))).collect()

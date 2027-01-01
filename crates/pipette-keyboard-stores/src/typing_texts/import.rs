@@ -46,11 +46,11 @@ fn decode(bytes: &[u8]) -> Option<&str> {
 }
 
 impl TypingTextStore {
-    /// Imports the file the user picked (the `typing_test_text_store_import` command once its
-    /// dialog answered). A file over [`TYPING_TEXT_MAX_FILE_BYTES`] is not
-    /// read. A name a live text has (ignoring case) is held for
-    /// [`Self::confirm_import`] and answered as `DUPLICATE_NAME` with the
-    /// name as the error; any other import drops a held one and saves.
+    /// Imports the file the user picked. A file over
+    /// [`TYPING_TEXT_MAX_FILE_BYTES`] is not read. A name a live text has
+    /// (ignoring case) is held for [`Self::confirm_import`] and answered as
+    /// `DUPLICATE_NAME` with the name as the error; any other import drops a
+    /// held one and saves.
     pub fn import_file(&self, ctx: &StoreContext, path: &Path) -> Result<Entry, TypingTextError> {
         if fs::metadata(path)?.len() > TYPING_TEXT_MAX_FILE_BYTES {
             return Err(TypingTextError::refused(
@@ -79,10 +79,9 @@ impl TypingTextStore {
         self.save(ctx, &TypingTextSave::new(name, text))
     }
 
-    /// Saves `text` as a new text named `name` (the
-    /// `typing_test_text_store_save` command), with the limits of a file
-    /// import: at most [`TYPING_TEXT_MAX_FILE_BYTES`] of UTF-8, and the
-    /// words [`Self::save`] keeps. A name a live text has is refused as
+    /// Saves `text` as a new text named `name`, with the limits of a file
+    /// import: at most [`TYPING_TEXT_MAX_FILE_BYTES`] of UTF-8, and the words
+    /// [`Self::save`] keeps. A name a live text has is refused as
     /// `DUPLICATE_NAME`; nothing is held for confirmation.
     pub fn save_text(
         &self,
@@ -90,8 +89,8 @@ impl TypingTextStore {
         name: JsString,
         text: JsString,
     ) -> Result<Entry, TypingTextError> {
-        // A string from the command is valid UTF-8 and read in place; only
-        // text with unpaired surrogates is measured through a copy.
+        // Valid UTF-8 is read in place; only text with unpaired surrogates is
+        // measured through a copy.
         let bytes = text.as_str().map_or_else(|| text.to_string_lossy().len(), str::len);
         if u64::try_from(bytes).map_or(true, |len| len > TYPING_TEXT_MAX_FILE_BYTES) {
             return Err(TypingTextError::refused(
@@ -103,8 +102,7 @@ impl TypingTextStore {
     }
 
     /// Saves the import held by [`Self::import_file`] over the text it
-    /// collided with, keeping that text's current name
-    /// (the `typing_test_text_store_import_confirm` command).
+    /// collided with, keeping that text's current name.
     pub fn confirm_import(&self, ctx: &StoreContext) -> Result<Entry, TypingTextError> {
         let held = self.state.take_pending().ok_or_else(|| {
             TypingTextError::refused(TypingTextErrorCode::NotFound, "No pending import to confirm")

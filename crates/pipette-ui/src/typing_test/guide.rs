@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The romaji and kana guide rows below the reading window
-//! (TypingTestGuideRows.tsx).
+//! The romaji and kana guide rows below the reading window.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Recorded values of src/shared/constants/protocol.ts. Included by
-// src/lib.rs.
+// Vial wire and transport constants. Included by src/lib.rs.
 
 /// Every HID report (request and response) is exactly this many bytes.
 pub const MSG_LEN: usize = 32;

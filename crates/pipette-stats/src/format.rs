@@ -114,17 +114,17 @@ fn with_date(zone: &LocalZone, value: &str, format: impl FnOnce(crate::LocalPart
     zone.parts(zone.date_parse(value)).map_or_else(|| value.to_owned(), format)
 }
 
-/// `formatDateShort`: `YYYY-MM-DD` of an ISO date text.
+/// `YYYY-MM-DD` of an ISO date text.
 pub fn format_date_short(zone: &LocalZone, value: &str) -> String {
     with_date(zone, value, |p| p.date())
 }
 
-/// `formatDate`: `YYYY-MM-DD HH:mm:ss` of an ISO date text.
+/// `YYYY-MM-DD HH:mm:ss` of an ISO date text.
 pub fn format_date(zone: &LocalZone, value: &str) -> String {
     with_date(zone, value, |p| format!("{} {:02}:{:02}:{:02}", p.date(), p.hour, p.minute, p.second))
 }
 
-/// `formatDateTime`: `YYYY-MM-DD HH:mm` of an ISO date text.
+/// `YYYY-MM-DD HH:mm` of an ISO date text.
 pub fn format_date_time(zone: &LocalZone, value: &str) -> String {
     with_date(zone, value, |p| format!("{} {:02}:{:02}", p.date(), p.hour, p.minute))
 }

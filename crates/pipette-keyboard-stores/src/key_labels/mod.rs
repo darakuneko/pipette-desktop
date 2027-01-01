@@ -22,10 +22,9 @@
 //! lookup of an existing name) read the index as it is. A reorder is per
 //! device: it moves no clock and reports no change.
 //!
-//! Every operation answers like its handler: failures are values
-//! ([`KeyLabelError`], with the handler's error code and `String(err)`),
-//! turned into the `{success, data?, errorCode?, error?}` response by
-//! [`key_label_response`].
+//! Failures are values ([`KeyLabelError`], with the `errorCode` and `error`
+//! of the response), turned into the `{success, data?, errorCode?, error?}`
+//! response by [`key_label_response`].
 
 mod label_file;
 mod transfer;
@@ -60,8 +59,7 @@ pub const KEY_LABEL_SYNC_UNIT: &str = "key-labels";
 /// The id of the built-in QWERTY entry, the same on every device.
 pub const QWERTY_ENTRY_ID: &str = "qwerty";
 
-/// The error codes the renderer branches on (`KeyLabelStoreErrorCode` in
-/// src/shared/types/key-label-store.ts).
+/// The error codes of the key label responses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyLabelErrorCode {
     InvalidName,
@@ -98,7 +96,7 @@ fn not_found() -> KeyLabelError {
     KeyLabelError::refused(KeyLabelErrorCode::NotFound, "Key label not found")
 }
 
-/// The handler's answer as JSON text ([`crate::coded_response`]).
+/// The response as JSON text ([`crate::coded_response`]).
 pub fn key_label_response(result: Result<Option<Value>, KeyLabelError>) -> String {
     coded_store_response(result)
 }
@@ -169,10 +167,10 @@ fn ensure_qwerty_locked(ctx: &StoreContext, dir: &Path) -> Result<(), KeyLabelEr
     Ok(())
 }
 
-/// The entries of a list (the `key_label_store_list` / `key_label_store_list_all` command), in the
-/// index's order, tombstones included when `include_deleted`. Makes sure of
-/// the QWERTY entry first, taking the lock only when it has to be written.
-/// Over an unusable index file it is the QWERTY entry alone, unwritten.
+/// The entries of a list, in the index's order, tombstones included when
+/// `include_deleted`. Makes sure of the QWERTY entry first, taking the lock
+/// only when it has to be written. Over an unusable index file it is the
+/// QWERTY entry alone, unwritten.
 pub fn list_key_labels(ctx: &StoreContext, include_deleted: bool) -> Result<Vec<Entry>, KeyLabelError> {
     let dir = store_dir(ctx);
     let Listed::Index(index) = list_index(&INDEX, &dir)? else {
@@ -188,9 +186,9 @@ pub fn list_key_labels(ctx: &StoreContext, include_deleted: bool) -> Result<Vec<
     Ok(entries.into_iter().filter(|entry| include_deleted || !entry.is_deleted()).collect())
 }
 
-/// The live entry `id` and its body (the `key_label_store_get` command): `{meta,
-/// data}`, the body as [`normalize_file`] reads it with the entry's name,
-/// which a rename changes in the index only.
+/// The live entry `id` and its body: `{meta, data}`, the body as
+/// [`normalize_file`] reads it with the entry's name, which a rename changes
+/// in the index only.
 pub fn get_key_label(ctx: &StoreContext, id: &JsString) -> Result<Object, KeyLabelError> {
     let dir = store_dir(ctx);
     let index = read_index(&INDEX, &dir)?;
@@ -211,8 +209,7 @@ pub fn get_key_label(ctx: &StoreContext, id: &JsString) -> Result<Object, KeyLab
     Ok([("meta", Value::from(meta)), ("data", Value::Object(data))].into_iter().collect())
 }
 
-/// What a save writes. The optional Hub fields are
-/// kept when truthy, as the handler does.
+/// What a save writes. The optional Hub fields are kept when truthy.
 #[derive(Clone, Debug, PartialEq)]
 pub struct KeyLabelSave {
     /// The entry to write over or create; a new UUID when `None`.

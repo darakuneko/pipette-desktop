@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Data tab (SettingsDataTab.tsx, SyncStatusSection.tsx,
-//! DisconnectConfirmButton.tsx).
+//! The Data tab.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -136,7 +135,7 @@ fn controls(this: &SettingsDialog, cx: &mut Cx) -> AnyElement {
 /// The state of the sync and how its last run ended.
 fn status(data: &SyncData, cx: &mut Cx) -> AnyElement {
     let palette = cx.palette();
-    // `mb-6`, of which the rule below gives the first 16 pixels.
+    // 24 pixels to what follows, of which the rule below gives 16.
     let section = div().flex().flex_col().gap(space(1.)).mb(space(2.));
     let status_label = |text: SharedString, color| {
         with_text(text_sm().id("sync-status-label"), text).test_support().text_color(color)
@@ -191,8 +190,7 @@ fn status(data: &SyncData, cx: &mut Cx) -> AnyElement {
     section.into_any_element()
 }
 
-/// The Hub part, which this app has no connection for: its switch is shown
-/// disabled.
+/// The tab: the Google account, the data sync and the Pipette Hub.
 pub(super) fn view(this: &mut SettingsDialog, window: &mut Window, cx: &mut Cx) -> AnyElement {
     let palette = cx.palette();
     let data = this.props.sync.clone();

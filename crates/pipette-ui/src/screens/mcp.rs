@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The approval of an MCP write (McpApprovalModal.tsx): what the client asks
-//! to change, before and after, and the backup note. Approve writes; Reject,
-//! the close button and Escape reject; a click outside does nothing. After
-//! Approve it stays as "applying", its buttons disabled, until the write
-//! ends. Also what Settings shows of the integration.
+//! The approval of an MCP write: what the client asks to change, before and
+//! after, and the backup note. Approve writes; Reject, the close button and
+//! Escape reject; a click outside does nothing. After Approve it stays as
+//! "applying", its buttons disabled, until the write ends. Also what Settings
+//! shows of the integration.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{

@@ -343,7 +343,6 @@ fn the_data_window_posts_a_save_without_recording_it(cx: &mut TestAppContext) {
     }
     click(&rig, cx, &part("upload", &id));
     rig.wait(cx, "the post", |_, _| asked(&hub, "files.create").len() == 1);
-    // As the shipped app does.
     assert_eq!(saves_of(cx, &uid)[0].2, "");
     wait_for(&rig, cx, &part("upload", &id));
 }

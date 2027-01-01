@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The recording dialog of the status bar (TypingRecordModal.tsx) and the
-//! consent the first recording asks for (TypingRecordingConsentModal.tsx).
+//! The recording dialog of the status bar and the consent the first recording
+//! asks for.
 
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Render,
@@ -17,7 +17,7 @@ use crate::metrics::{LINE_SM, MODAL_TYPING, TEXT_SM, space};
 use crate::state::{CONSENT_KEY, app_state};
 use crate::theme::ActivePalette as _;
 
-/// `TYPING_HEATMAP_WINDOW_OPTIONS`, in minutes.
+/// The heatmap windows offered, in minutes.
 const HEATMAP_WINDOWS: [u32; 15] = [1, 2, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
 
 pub(super) struct RecordDialog {

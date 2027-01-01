@@ -131,9 +131,9 @@ x11rb = { version = "=0.14.0", default-features = false }
 # Forcing the app's own title bar on a decorated window, and the services on a
 # test's fakes, for the tests and the gallery.
 test-support = ["pipette-services/test-support"]
-# The development tools, as in the Tauri app: the endpoint variables that
-# point the sync at servers on the loopback interface and the plain-text key
-# file. build.rs refuses it in the release profile.
+# The development tools: the endpoint variables that point the sync at servers
+# on the loopback interface and the plain-text key file. build.rs refuses it in
+# the release profile.
 dev-tools = ["pipette-services/dev-tools", "pipette-update/dev-tools"]
 # gpui-kit's UI driver, for the screenshot script; it starts only in a build
 # with debug assertions, and only when GPUI_KIT_DRIVER is set.

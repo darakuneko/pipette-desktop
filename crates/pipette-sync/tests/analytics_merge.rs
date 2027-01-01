@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The behaviors of the typing-analytics merges and the own-hash reconcile that
-//! the recorded scenarios (ts_analytics_merge.rs) do not reach: the waits on
+//! the recorded scenarios (recorded_analytics_merge.rs) do not reach: the waits on
 //! the flush chain and the store lock, concurrent writers of a deleted-ranges
 //! file, refused unit names, a state of revision 1, a state that cannot be
 //! read or saved and day directories that cannot be read.

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A setting's row: its name on the left, a toggle on the right
-//! (`ToggleRow` and `SettingsToggleRow` in modal-controls.tsx).
+//! A setting's row: its name on the left, a toggle on the right.
 
 use std::rc::Rc;
 

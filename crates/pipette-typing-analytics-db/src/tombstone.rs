@@ -19,7 +19,7 @@ pub struct DeleteRange {
     pub cutoff_ms: i64,
 }
 
-/// Rows tombstoned per table (`TypingTombstoneResult`).
+/// Rows tombstoned per table.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TombstoneResult {
     pub char_minutes: u64,

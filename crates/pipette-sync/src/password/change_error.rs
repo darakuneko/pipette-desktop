@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Why a password-change operation stopped. The message is what the renderer
-//! shows: an i18n key, or the text of a Drive or storage failure.
+//! Why a password-change operation stopped. The message is what the user
+//! interface shows: an i18n key, or the text of a Drive or storage failure.
 
 use pipette_drive::retry::DriveFailure;
 
@@ -75,7 +75,7 @@ impl From<DriveFailure> for PasswordChangeError {
 }
 
 impl PasswordChangeError {
-    /// The `reason` the renderer shows its own message for: the credential
+    /// The `reason` the user interface shows its own message for: the credential
     /// failure of [`PreflightError::Credential`].
     pub fn reason(&self) -> Option<&'static str> {
         match self {

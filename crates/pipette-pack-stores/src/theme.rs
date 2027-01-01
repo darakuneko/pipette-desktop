@@ -2,11 +2,10 @@
 //! The theme packs: the store of `sync/themes`, on the shared pack layer
 //! ([`crate::PackStore`]).
 //!
-//! A pack body is the pack JSON as the page imported it (`{name, version,
-//! colorScheme, colors}`), checked before saving as `validateThemePack`
-//! (src/shared/theme/validate.ts) checks it ([`crate::theme_validate`]);
-//! the store reads only `name` and `version`. A meta's name is the pack's name;
-//! a rename changes the meta only. Unlike the language packs, there is no
+//! A pack body is the pack JSON as it was imported (`{name, version,
+//! colorScheme, colors}`), checked before saving ([`crate::theme_validate`]);
+//! the store reads only `name` and `version`. A meta's name is the pack's
+//! name; a rename changes the meta only. Unlike the language packs, there is no
 //! built-in pack and no enabled state.
 
 use pipette_entry_store::{Entry, EntryStore};
@@ -106,9 +105,8 @@ pub struct SaveThemeInput {
 /// name, or as a new pack. Every save is the user's (an import or a Hub
 /// download), so it brings a deleted pack back. Answers its meta.
 ///
-/// The pack is checked as the page checks it (`validateThemePack`) before
-/// anything is read or written; a pack that fails answers `INVALID_FILE`
-/// with the check's errors.
+/// The pack is checked ([`validate_theme_pack`]) before anything is read or
+/// written; a pack that fails answers `INVALID_FILE` with the check's errors.
 pub fn save_pack(ctx: &StoreContext, input: SaveThemeInput) -> PackResult<Entry> {
     let checked = validate_theme_pack(input.pack.as_ref());
     let Some((header_name, version)) = checked.header.clone() else {

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The finger assignment dialog (FingerAssignmentModal.tsx): the keyboard
-//! with each key's finger, and a popover over a clicked key to set another.
-//! Nothing is written until Save.
+//! The finger assignment dialog: the keyboard with each key's finger, and a
+//! popover over a clicked key to set another. Nothing is written until Save.
 
 use std::collections::HashMap;
 use std::sync::Arc;

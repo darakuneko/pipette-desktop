@@ -45,8 +45,7 @@ fn quits(rig: &Rig, cx: &mut TestAppContext) {
 }
 
 /// The last window has closed with no tray icon to open it again: the app
-/// quits, but on macOS, where it stays for the Dock icon, as the Tauri app
-/// does.
+/// quits, but on macOS, where it stays for the Dock icon.
 fn left_without_a_tray(rig: &Rig, cx: &mut TestAppContext) {
     assert_eq!(cx.update(|cx| is_quitting(cx)), !cfg!(target_os = "macos"));
     if cfg!(target_os = "macos") {

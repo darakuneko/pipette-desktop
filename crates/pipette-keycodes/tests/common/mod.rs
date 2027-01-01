@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Reading the fixtures that `scripts/port-goldens/pipette-keycodes.ts` records.
+//! Reading the fixtures, values recorded once from the earlier app.
 
 #![allow(dead_code, clippy::unwrap_used)]
 

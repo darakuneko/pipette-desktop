@@ -23,7 +23,7 @@ pub fn redirect_uri(port: u16) -> String {
     format!("http://127.0.0.1:{port}")
 }
 
-/// `randomBytes(32).toString('base64url')`.
+/// 32 random bytes in base64url.
 pub fn code_verifier(random: &[u8; 32]) -> Zeroizing<String> {
     Zeroizing::new(URL_SAFE_NO_PAD.encode(random))
 }
@@ -33,7 +33,7 @@ pub fn code_challenge(verifier: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
 }
 
-/// `randomBytes(16).toString('hex')`.
+/// 16 random bytes in hex.
 pub fn state(random: &[u8; 16]) -> String {
     hex::encode(random)
 }

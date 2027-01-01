@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A keyboard's typing days, this computer's or another device's
-//! (TypingAnalyticsContent.tsx).
+//! A keyboard's typing days, this computer's or another device's.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::*;

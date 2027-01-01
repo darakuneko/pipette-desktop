@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What a saved entry's card shows of its Hub post: a favorite's
-//! (FavoriteHubActions.tsx), in the favorites column and in the Data window,
-//! and a layout's (LayoutStoreHubActions.tsx), in the Save tab and the Data
-//! window.
+//! What a saved entry's card shows of its Hub post: a favorite's, in the
+//! favorites column and in the Data window, and a layout's, in the Save tab
+//! and the Data window.
 
 use std::rc::Rc;
 
@@ -273,8 +272,7 @@ pub(crate) fn layout_post_row(
         buttons.push(open_button(id("share-link"), address, cx));
     }
     if row.link.is_some() && row.removable && row.confirming {
-        // The question is asked in text buttons (`CONFIRM_DELETE_BTN`,
-        // `ACTION_BTN`).
+        // The question is asked in text buttons.
         let remove = button("remove-confirm", cx.t("hub.confirmRemove"), LayoutRowEvent::Remove);
         buttons.push(remove.variant(ButtonVariant::RowDanger).into_any_element());
         let keep = button("remove-cancel", cx.t("common.cancel"), LayoutRowEvent::Keep);

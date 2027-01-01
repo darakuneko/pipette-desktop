@@ -213,8 +213,8 @@ impl ChartData {
     }
 
     /// The ticks of `side` to draw in `plot`: from the highest down, each
-    /// that has room under the one drawn before it (the web app's chart
-    /// library drops overlapping labels the same way).
+    /// that has room under the one drawn before it, so that labels never
+    /// overlap.
     pub fn shown_ticks(&self, plot: &Plot, side: Side) -> Vec<usize> {
         let axis = &self.y_axis(side).axis;
         let mut shown: Vec<usize> = Vec::new();

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The JSON of all entries of a kind (TapDanceJsonEditor.tsx,
-//! json-entry-serializers.ts, useKeymapJsonEditors.ts): the text the editor
-//! opens with, and what typed text writes.
+//! The JSON of all entries of a kind: the text the editor opens with, and what
+//! typed text writes.
 //!
 //! Only what the user changed in the text is read and written, so that an
 //! untouched line never replaces what the keyboard holds by now, and a macro

@@ -100,7 +100,7 @@ impl RenderOnce for WindowShell {
             .flex_col()
             .bg(palette.surface)
             .text_color(palette.content)
-            // The stylesheet's base line height.
+            // The base line height.
             .line_height(relative(1.5))
             .children(title_bar)
             .child(
@@ -119,7 +119,7 @@ impl RenderOnce for WindowShell {
     }
 }
 
-/// The bar along the bottom of a window (StatusBar.tsx): texts on the left,
+/// The bar along the bottom of a window: texts on the left,
 /// controls on the right.
 #[derive(IntoElement)]
 pub struct StatusBar {
@@ -177,7 +177,7 @@ impl RenderOnce for StatusBar {
 
 /// The `|` between the items of the status bar.
 pub fn status_separator(cx: &App) -> impl IntoElement + use<> {
-    // The width the line has in the shipped app: some fonts give `|` much room
-    // at its sides, which over a full bar leaves the items too little.
+    // A fixed width: some fonts give `|` much room at its sides, which over a
+    // full bar leaves the items too little.
     div().flex().flex_shrink_0().justify_center().w(rem(3.)).text_color(cx.palette().edge).child("|")
 }

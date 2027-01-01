@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The probe handle: a second, temporary handle on a keyboard other than the
-//! main connection, over which the WebView runs the probe sequence
-//! (src/shared/hid/probe-sequence.ts) for the layout picker. At most one is
+//! main connection, over which the probe sequence runs
+//! (`pipette_vial::run_probe_sequence`) for the layout picker. At most one is
 //! open; each open gets a new id, so a request with the id of a handle that
 //! has since been replaced or closed fails instead of reaching another
 //! keyboard.

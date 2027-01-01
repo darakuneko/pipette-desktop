@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The one poll of the switch matrix, and what watches it: the matrix
-//! tester, a typing test or view, the recorder and the layer indicator
-//! (`use-matrix-tester.ts`, `useInputModes.ts` and the snapshot of
-//! `use-typing-recording-tray.ts`).
+//! tester, a typing test or view, the recorder and the layer indicator.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;

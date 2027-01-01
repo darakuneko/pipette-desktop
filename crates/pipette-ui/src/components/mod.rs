@@ -128,8 +128,8 @@ pub fn child_id(id: &ElementId, name: impl Into<SharedString>) -> ElementId {
 }
 
 /// `element`, a control or a label that shows `text`, able to shrink where its
-/// text can be broken. GPUI has no smallest width of the longest word, as CSS
-/// has: squeezed, it breaks a word anywhere. A text without a place to break
+/// text can be broken. GPUI does not keep an element as wide as its longest
+/// word: squeezed, it breaks a word anywhere. A text without a place to break
 /// (no space, and no character a line may break beside) is kept on one line,
 /// and the element is not shrunk below it unless told to (`min_w_0`,
 /// `truncate`).

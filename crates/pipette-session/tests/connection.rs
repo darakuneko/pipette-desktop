@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Connecting, disconnecting, losing a keyboard, the other modes, restoring
-// the last keyboard and waiting for the cloud
-// (useDeviceConnection*.test.ts, useDeviceLifecycle.test.ts,
-// useSessionRestore.test.ts, useKeyboardReload.test.ts).
+// the last keyboard and waiting for the cloud.
 
 #![allow(clippy::unwrap_used)]
 

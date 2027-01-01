@@ -250,7 +250,7 @@ pub struct TypingTestConfig {
 }
 
 impl Default for TypingTestConfig {
-    /// `DEFAULT_CONFIG`.
+    /// The default config.
     fn default() -> Self {
         Self::new(Mode::Words { word_count: 30.0 })
     }

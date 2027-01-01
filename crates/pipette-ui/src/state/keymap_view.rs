@@ -57,8 +57,7 @@ pub fn drawn_slot(slot: Slot) -> DrawnSlot {
     }
 }
 
-/// What the unlock dialog draws so that every unlock key of the layout shows
-/// (`computeUnlockKeyView`).
+/// What the unlock dialog draws so that every unlock key of the layout shows.
 #[derive(Debug, Default, PartialEq)]
 pub struct UnlockKeys {
     /// Unlock positions with no drawable key in the layout, in their order.

@@ -24,7 +24,8 @@ pub(super) struct Recording {
     _keys: Subscription,
 }
 
-/// The modifiers as the keys a browser reports.
+/// Each modifier: whether it is held, its GPUI name and its
+/// `KeyboardEvent.key` name.
 fn named(modifiers: Modifiers) -> [(bool, &'static str, &'static str); 4] {
     [
         (modifiers.shift, "shift", "Shift"),

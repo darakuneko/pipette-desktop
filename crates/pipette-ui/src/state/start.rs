@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The start of the program, in the order of the Tauri app: refuse while the
-//! 0.4 build holds the userData directory, take it for this process, and only
-//! then write to it (the log, the app config); then the services, the session
-//! and the window.
+//! The start of the program: refuse while the 0.4 build holds the userData
+//! directory, take it for this process, and only then write to it (the log,
+//! the app config); then the services, the session and the window.
 //!
 //! A second launch hands over to the running app before it touches the
 //! directory, and ends.

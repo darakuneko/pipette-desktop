@@ -3,8 +3,8 @@
 //! the freshness timestamps, the download into the local store, and the
 //! upload, update, sync and delete of a local label linked to its Hub post.
 //!
-//! The handlers take their arguments as the renderer sent them, as
-//! JavaScript values, and answer `{ success, data?, errorCode?, error? }`
+//! The handlers take their arguments as unchecked JSON values,
+//! and answer `{ success, data?, errorCode?, error? }`
 //! as JSON text, with the Hub's values in the order the Hub sent them. A
 //! bad argument is `NOT_FOUND`, a failed Hub request `IO_ERROR` with the
 //! request's message; the store's own failures keep their codes. A 404 of
@@ -30,15 +30,14 @@ use crate::retry_after::js_number;
 use crate::token::{HubFailure, HubToken};
 use crate::validate::{clamp_int, is_valid_post_id};
 
-/// `HUB_KEY_LABEL_TIMESTAMPS_BATCH_LIMIT`: the most ids one timestamps
-/// request may carry (the Hub answers more with a 400).
+/// The most ids one timestamps request may carry (the Hub answers more with a 400).
 pub const TIMESTAMPS_BATCH_LIMIT: usize = 100;
 
 /// `HUB_ERROR_KEY_LABEL_DUPLICATE`: the error of an upload or update the Hub
 /// refuses with a 409 (a label of the same name).
 pub const HUB_ERROR_KEY_LABEL_DUPLICATE: &str = "KEY_LABEL_DUPLICATE";
 
-/// The list's page size when the renderer gives none.
+/// The list's page size when none is given.
 const DEFAULT_PER_PAGE: f64 = 20.0;
 /// The largest page size the list asks for.
 const MAX_PER_PAGE: f64 = 100.0;
@@ -85,7 +84,7 @@ fn not_found(message: &str) -> KeyLabelError {
 }
 
 /// A failed Hub request, or a TypeError while reading its answer: `IO_ERROR`
-/// with the message (`extractError`).
+/// with the message.
 fn io_error(message: impl AsRef<str>) -> KeyLabelError {
     refused(KeyLabelErrorCode::IoError, message.as_ref())
 }
@@ -115,7 +114,7 @@ fn nullish(a: Option<&Value>, b: Option<Value>) -> Option<Value> {
     }
 }
 
-/// The text of `typeof id === 'string' && POST_ID_RE.test(id)`.
+/// The id when it is a string that [`is_valid_post_id`] accepts.
 fn hub_post_id(id: Option<&Value>) -> Option<&str> {
     match id {
         Some(Value::String(id)) => id.as_str().filter(|id| is_valid_post_id(id)),
@@ -177,8 +176,8 @@ fn input_of(record: &Object) -> KeyLabelInput {
     }
 }
 
-/// The `key_label_hub_list` command: the page (1 when not given) and the page size (20
-/// when not given, within 1 to 100) the renderer asks for.
+/// The Hub's key label list: the page (1 when not given) and the page size (20
+/// when not given, within 1 to 100) that `params` asks for.
 pub async fn list(http: &HubHttp, params: Option<&Value>) -> String {
     let param = |key: &str| params.and_then(Value::as_object).and_then(|object| object.get(key));
     let page = clamp_int(number_param(param("page")), 1.0, MAX_PAGE).unwrap_or(1.0);
@@ -208,7 +207,7 @@ fn number_param(value: Option<&Value>) -> Option<f64> {
     }
 }
 
-/// The `key_label_hub_detail` command.
+/// The detail of one key label post.
 pub async fn detail(http: &HubHttp, hub_post_id: Option<&Value>) -> String {
     let Some(post_id) = self::hub_post_id(hub_post_id) else {
         return key_label_response(Err(not_found("Invalid hub post id")));
@@ -217,7 +216,7 @@ pub async fn detail(http: &HubHttp, hub_post_id: Option<&Value>) -> String {
     key_label_response(data.map_err(hub_failure))
 }
 
-/// The `key_label_hub_timestamps` command: the ids without repeats, sent 100 to a
+/// The Hub times of key label posts: the ids without repeats, sent 100 to a
 /// request, all at once; the answer lists the ids the Hub knows in the
 /// order they were given.
 pub async fn timestamps(http: &HubHttp, ids: Option<&Value>) -> String {
@@ -304,7 +303,7 @@ fn save_of(
     keep_current_name: bool,
     payload: Payload,
 ) -> Result<KeyLabelSave, KeyLabelError> {
-    // `validateName` of the save, which comes before any other check.
+    // The name check of the save, which comes before any other check.
     let Some(Value::String(name)) = name else {
         return Err(refused(KeyLabelErrorCode::InvalidName, "name must be a string"));
     };
@@ -328,7 +327,7 @@ async fn save(stores: &StoreContext, save: KeyLabelSave) -> Answer {
     Ok(Some(meta.into()))
 }
 
-/// The `key_label_hub_download` command: saves the post as the label whose id is the
+/// Downloads a post: saves it as the label whose id is the
 /// post id, so a keyboard's layout that names it can still be matched with
 /// the Hub once the label is gone locally.
 pub async fn download(http: &HubHttp, stores: &StoreContext, hub_post_id: Option<&Value>) -> String {
@@ -387,7 +386,7 @@ async fn link(
     Ok(meta.into())
 }
 
-/// The `key_label_hub_upload` command: posts the local label and links it to the new
+/// Posts the local label and links it to the new
 /// post, with the post's uploader and Hub time, so the label shows its
 /// author and its Hub actions at once.
 pub async fn upload(token: &HubToken, stores: &StoreContext, local_id: Option<&Value>) -> String {
@@ -419,7 +418,7 @@ pub async fn upload(token: &HubToken, stores: &StoreContext, local_id: Option<&V
     key_label_response(answer.await)
 }
 
-/// The `key_label_hub_update` command: posts the local label over its Hub post and
+/// Posts the local label over its Hub post and
 /// keeps the post's new Hub time; the uploader stays as it is.
 pub async fn update(token: &HubToken, stores: &StoreContext, local_id: Option<&Value>) -> String {
     let answer = async {
@@ -443,7 +442,7 @@ pub async fn update(token: &HubToken, stores: &StoreContext, local_id: Option<&V
     key_label_response(answer.await)
 }
 
-/// The `key_label_hub_sync` command: takes the post's map, composite labels and keymap
+/// Takes the post's map, composite labels and keymap
 /// mark into the local label, with its uploader and Hub time (the cached
 /// ones when the detail fails). The label keeps its id, its post and the
 /// name it has when the save runs, so a rename made meanwhile stays.
@@ -462,7 +461,7 @@ pub async fn sync(http: &HubHttp, stores: &StoreContext, local_id: Option<&Value
     key_label_response(answer.await)
 }
 
-/// The `key_label_hub_delete` command: deletes the Hub post and unlinks the local
+/// Deletes the Hub post and unlinks the local
 /// label, which stays.
 pub async fn delete(token: &HubToken, stores: &StoreContext, local_id: Option<&Value>) -> String {
     let answer = async {

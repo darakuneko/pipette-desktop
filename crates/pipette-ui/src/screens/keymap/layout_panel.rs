@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Menu panel below its button (KeycodesOverlayPanel.tsx): the layout
-//! options, the Save tab and the settings tab, where only the Key Tester is
-//! missing.
+//! The Menu panel below its button: the layout options, the Save tab and the
+//! settings tab.
 
 use std::sync::Arc;
 
@@ -238,8 +237,7 @@ impl LayoutPanel {
             .into_any_element()
     }
 
-    /// A row with an Edit button that shows whether its setting is on
-    /// (OverlaySettingsCard.tsx).
+    /// A row with an Edit button that shows whether its setting is on.
     fn card(
         id: &'static str,
         label: SharedString,

@@ -5,7 +5,7 @@
 //! projected for the Hub, and the export built on the typing analytics
 //! cache.
 //!
-//! The parameters are the JavaScript value the renderer sent, read with the
+//! The parameters are one unchecked JSON value, read with the
 //! handler's checks: a field of the wrong type gets the handler's answer for
 //! it.
 
@@ -242,7 +242,7 @@ fn has_own_keys(value: &Value) -> bool {
 /// The saved filters as the Hub takes them: it opens on the summary tab, the
 /// tab filters go as saved (a key the saved filters lack is left out), the
 /// bigram limits are fixed with the saved pair interval threshold, and the
-/// renderer's finger assignments go as sent when there are any.
+/// given finger assignments go as they are when there are any.
 fn project_filters_for_hub(filters: Option<&Value>, finger_overrides: &Value) -> Value {
     let saved = |key: &str| filters.and_then(|f| prop(f, key)).cloned();
     let mut out = Object::new();

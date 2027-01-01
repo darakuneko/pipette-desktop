@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Trimming a QMK setting response to the setting's width
-//! (`src/shared/qmk-settings-normalize.ts`).
+//! Trimming a QMK setting response to the setting's width.
 
 include!("../data/qmk_setting_widths.rs");
 

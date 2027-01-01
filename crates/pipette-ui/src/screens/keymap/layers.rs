@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The list of layers with their names (LayerListPanel.tsx): a number
-//! switches to the layer and previews it under the pointer, a click on the
-//! name renames it in place.
+//! The list of layers with their names: a number switches to the layer and
+//! previews it under the pointer, a click on the name renames it in place.
 
 use std::time::Duration;
 
@@ -23,7 +22,7 @@ use crate::metrics::{ICON_SM, LINE_XS, RADIUS_MD, RADIUS_XL, TEXT_XS, rem, space
 use crate::state::app_state;
 use crate::theme::{ActivePalette as _, color::with_alpha};
 
-/// How long the list takes to fold or open (`duration-200`).
+/// How long the list takes to fold or open.
 const FOLD: Duration = Duration::from_millis(200);
 
 /// The room the list takes, which slides when it is folded or opened.

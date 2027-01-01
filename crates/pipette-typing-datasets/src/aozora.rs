@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Aozora Bunko import and its handler: one work of the aozora catalog,
+//! The Aozora Bunko import: one work of the aozora catalog,
 //! named by its manifest `name` (the work id, a zip path under the dataset's
 //! `downloadUrlBase`), downloaded, unzipped, decoded from Shift_JIS, cleaned
 //! and saved as a typing test text with the catalog as its `source`.
@@ -20,8 +20,7 @@ const AOZORA_PROVIDER: &str = "aozora";
 
 const NOT_IN_CATALOG: &str = "NOT_IN_CATALOG";
 
-/// Why an import fails instead of answering (the IPC call rejects with the
-/// message).
+/// Why an import fails with an error instead of answering.
 #[derive(Debug, thiserror::Error)]
 pub enum AozoraImportError {
     /// The overrides could not be read, or a blocking task did not finish.
@@ -144,10 +143,9 @@ async fn import(
     Ok(meta.into())
 }
 
-/// The `aozora_import` command: imports the catalog work `work_id` (a non-empty string,
-/// else the handler's `Invalid work id`) and answers the handler's
-/// `{success: true, meta}` or `{success: false, errorCode, error}` as JSON
-/// text.
+/// Imports the catalog work `work_id` (a non-empty string, else `Invalid work
+/// id`) and answers `{success: true, meta}` or `{success: false, errorCode,
+/// error}` as JSON text.
 pub async fn import_aozora_work(
     languages: &LanguageStore,
     ctx: &StoreContext,

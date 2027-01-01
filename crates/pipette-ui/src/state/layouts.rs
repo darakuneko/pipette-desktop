@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keyboard's saved layouts and its files (`useLayoutStore.ts`,
-//! `useFileIO.ts`, `useSideloadJson.ts`): save, load, rename and delete,
+//! The keyboard's saved layouts and its files: save, load, rename and delete,
 //! import and export, and a sideloaded definition. What a file would leave
-//! out, and what the Tauri app asks about, is confirmed before anything is
-//! written.
+//! out, and what else may be wrong with it (another keyboard, no Vial
+//! protocol), is confirmed before anything is written.
 
 use crate::state::pending_writes;
 use std::collections::{HashSet, VecDeque};

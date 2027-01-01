@@ -4,9 +4,8 @@
 //! `analyze.<name>`, and the time of the last change in [`MARKER`], and no
 //! `_updatedAt`: everything else in it is a default, so it must not outrank
 //! another copy until the two have been merged. That copy is then the base,
-//! with the named fields on top; a list or a map is added to the base's
-//! (src/shared/pipette-settings-lists.ts has the same rules), and a single
-//! value of a base changed after the last change here stays. A named field is
+//! with the named fields on top; a list or a map is added to the base's,
+//! and a single value of a base changed after the last change here stays. A named field is
 //! taken whole, so the defaults a filter object or the untouched half of the
 //! goal holds go with it.
 //!
@@ -25,10 +24,12 @@ use pipette_time::{date_value_ms, iso_8601_millis};
 /// The fields and the time of a file not merged yet.
 pub(super) const MARKER: &str = "_afterDamage";
 
-/// The results a keyboard keeps (src/renderer/typing-test/types.ts).
+/// The results a keyboard keeps, as `MAX_TYPING_TEST_RESULTS` of
+/// pipette-typing-test's `src/config.rs`.
 const MAX_TYPING_TEST_RESULTS: usize = 500;
 
-/// The goal shown without a saved one (src/shared/types/pipette-settings.ts).
+/// The goal shown without a saved one, as pipette-analyze's `src/streak.rs`
+/// has it.
 const DEFAULT_GOAL_DAYS: f64 = 10.0;
 const DEFAULT_GOAL_KEYSTROKES: f64 = 1000.0;
 

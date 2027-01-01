@@ -16,7 +16,7 @@ use super::status::{self, RowKind, TrayStatus};
 use crate::state::backend::Inbound;
 use crate::state::os::{TrayEvent, TrayPort};
 
-/// The app icon, as the Tauri app gives it to its tray.
+/// The app icon.
 const APP_ICON: &[u8] = include_bytes!("../../../../../build/icon.png");
 /// The sizes offered to the host.
 const ICON_SIZES: [u32; 5] = [22, 24, 32, 48, 64];
@@ -111,7 +111,7 @@ fn literal(label: &str) -> String {
 }
 
 impl ksni::Tray for Item {
-    /// A click opens the menu, as it does for the Tauri app's icon.
+    /// A click opens the menu.
     const MENU_ON_ACTIVATE: bool = true;
 
     fn id(&self) -> String {

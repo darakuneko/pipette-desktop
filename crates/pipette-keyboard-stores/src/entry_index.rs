@@ -169,8 +169,8 @@ pub(crate) fn find_active_by_name<'a, C: ErrorCode>(
     Ok(None)
 }
 
-/// `validateName`: the name trimmed, refused when empty or longer than
-/// [`MAX_NAME_LENGTH`] code units.
+/// The name trimmed, refused when empty or longer than [`MAX_NAME_LENGTH`]
+/// code units.
 pub(crate) fn validate_name<C: ErrorCode>(name: &JsString) -> Result<JsString, CodedStoreError<C>> {
     let name = js_trim(name);
     if name.is_empty() {

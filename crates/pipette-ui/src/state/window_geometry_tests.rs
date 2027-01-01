@@ -198,10 +198,10 @@ impl Replay {
     /// Runs `action` and answers the step's `result`.
     fn run(&mut self, action: &Value) -> Value {
         let advance = action["advanceMs"].as_u64();
-        if let Some(ipc) = action["ipc"].as_str() {
+        if let Some(command) = action["ipc"].as_str() {
             let args = action["args"].as_array().unwrap();
             let undefined = json!({ "value": "undefined" });
-            return match ipc {
+            return match command {
                 "WINDOW_SET_COMPACT_MODE" => {
                     let before = self.settled.len();
                     let answer = self.compact(args);
@@ -232,7 +232,7 @@ impl Replay {
                     self.controller.set_min_size(&self.window, n(&args[0]), n(&args[1]));
                     undefined
                 }
-                other => panic!("unknown ipc {other}"),
+                other => panic!("unknown command {other}"),
             };
         }
         if action.get("settle").is_some() {
@@ -278,8 +278,7 @@ impl Replay {
             return Value::Null;
         }
         match action["windowEvent"].as_str().unwrap() {
-            // The `moved` listener; main_window::update_min_size adds a
-            // check of the monitor in front of it.
+            // A move: the minimum size of the window's display.
             "moved" if !self.controller.in_compact_mode() => {
                 let display = self.display(self.window.bounds.get());
                 self.controller.apply_min_size(&self.window, min_size_for(display.as_ref()));
@@ -298,8 +297,8 @@ impl Replay {
         Value::Null
     }
 
-    /// The window's `closed`: the screen listener goes, and so does the
-    /// state of compact mode.
+    /// The window has closed: it listens to the screen no more, and the state
+    /// of compact mode goes.
     fn close(&mut self) {
         self.listening = false;
         self.controller = Controller::new(None);
@@ -452,8 +451,8 @@ fn run_on(controller: &mut Controller, window: &Sized, mut animation: Animation)
 
 /// Enters compact mode at `size` on a macOS window with a title bar
 /// `title_bar` high, then leaves it; answers the content size compact
-/// mode had, the size the renderer saves from its viewport, with the
-/// frame the decision was given.
+/// mode had, which is what is stored as the view's size, with the frame
+/// the decision was given.
 fn compact_round_trip(
     controller: &mut Controller,
     window: &Sized,
@@ -472,9 +471,9 @@ fn compact_round_trip(
 
 #[test]
 fn a_saved_compact_size_comes_back_after_leaving_and_entering_again() {
-    // The renderer saves the viewport after entering and enters with
-    // it again (after a disconnect, the view mode restores it): with
-    // the title bar as the frame, the size stays.
+    // The stored content size is entered with again (after a disconnect, the
+    // view mode restores it): with the title bar as the frame, the size
+    // stays.
     const TITLE_BAR: f64 = 32.0;
     let title_bar = Size { width: 0.0, height: TITLE_BAR };
     let window = Sized(Cell::new(WINDOW));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The macro editor's decisions against what the React editor showed and saved
-//! (scripts/port-goldens/pipette-ui-macros.ts), and the rules of its own: the
-//! memory limit, macros it cannot show, and changes from outside.
+//! The macro editor's decisions against what the editor of 0.6.x showed and
+//! saved, recorded once (tests/fixtures/editors-macros.json), and the rules of
+//! its own: the memory limit, macros it cannot show, and changes from outside.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -139,7 +139,7 @@ fn every_step_shows_and_saves_what_react_does() {
                 }
                 if let Some(write) = written {
                     closes += 1;
-                    // The whole memory is written; React sends the macros alone.
+                    // The whole memory is written; the recording holds the macros alone.
                     let recorded = bytes(&expected["saves"][0]);
                     assert_eq!(write.buffer.len(), SIZE, "{context}");
                     let (content, rest) = write.buffer.split_at(recorded.len());

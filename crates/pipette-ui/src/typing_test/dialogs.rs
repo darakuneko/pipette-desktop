@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The finished run's name dialog and the resume dialog
-//! (PauseResumeModal.tsx).
+//! The finished run's name dialog and the resume dialog.
 
 use std::rc::Rc;
 

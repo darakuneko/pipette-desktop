@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Picking a keycode into a field that may hold a masked key, as the editors'
-//! dialogs do (src/renderer/hooks/useMaskedKeycodeSelection.ts): a masked
-//! keycode is picked first, then the key or modifiers inside it.
+//! dialogs do: a masked keycode is picked first, then the key or modifiers
+//! inside it.
 
 use pipette_keycodes::{Keycode, KeycodeTable};
 

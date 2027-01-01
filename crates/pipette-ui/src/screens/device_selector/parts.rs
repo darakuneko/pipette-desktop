@@ -189,7 +189,7 @@ impl DeviceSelector {
             .line_height(rem(15.))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(cx.palette().content_muted)
-            // `tracking-widest`: 0.1em of the text's 10px.
+            // Letter spacing of 0.1em of the text's 10px.
             .child(tracked(&text.to_uppercase(), rem(1.)))
     }
 
@@ -208,7 +208,7 @@ impl DeviceSelector {
         let second =
             div().mt(space(0.5)).text_size(TEXT_XS).line_height(LINE_XS).text_color(palette.content_muted);
         let second = match detail {
-            // `tracking-wide`: 0.025em of the text's 12px.
+            // Letter spacing of 0.025em of the text's 12px.
             Detail::Code(text) => {
                 second.font_family(cx.theme().mono_font_family.clone()).child(tracked(&text, rem(0.3)))
             }

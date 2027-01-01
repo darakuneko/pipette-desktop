@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The encrypted envelope (`SyncEnvelope` in `src/shared/types/sync.ts`).
+//! The encrypted envelope.
 
 use serde::{Deserialize, Serialize};
 

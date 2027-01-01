@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What the user does in the macro editor (MacroEditor.tsx,
-//! useMacroKeycodeSelection.ts): the macro worked on, the keycode being
-//! picked, what reverting that pick puts back, and Save.
+//! What the user does in the macro editor: the macro worked on, the keycode
+//! being picked, what reverting that pick puts back, and Save.
 
 use std::sync::Arc;
 
@@ -79,8 +78,8 @@ fn with_keycodes(action: &MacroAction, keycodes: Vec<i64>) -> MacroAction {
     }
 }
 
-/// The delay a typed text stands for, read as `parseInt` reads it: the
-/// leading digits, 0 without any, kept in the offered range.
+/// The delay a typed text stands for: the leading digits, 0 without any, kept
+/// in the offered range.
 pub fn read_delay(text: &str) -> f64 {
     let text = text.trim_start();
     let (sign, rest) = match text.strip_prefix('-') {

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The keys of the virtual keyboard, held from outside for the end-to-end
-//! tests (the Tauri app's `dev_virtual_device_*` commands). Only a build with
-//! the development tools has this, and it listens only when
-//! `PIPETTE_DEV_VIRTUAL_CONTROL` names a socket to make.
+//! tests. Only a build with the development tools has this, and it listens
+//! only when `PIPETTE_DEV_VIRTUAL_CONTROL` names a socket to make.
 //!
 //! One JSON object per line: `{"press":[row,col]}`, `{"release":[row,col]}`,
 //! `{"releaseAll":true}`, `{"unlockCounterMax":n}`; `{}` changes nothing.

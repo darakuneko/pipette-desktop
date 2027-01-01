@@ -3,8 +3,7 @@
 use crate::backend::RawDeviceInfo;
 use crate::constants::BOOTLOADER_SERIAL_MAGIC;
 
-/// The kinds of `DeviceType` in `src/shared/types/protocol.ts`; the
-/// serialized names are `DeviceTypeDto` in src/hid_commands.rs.
+/// The kind of a listed device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceType {
     Vial,
@@ -12,7 +11,7 @@ pub enum DeviceType {
     Bootloader,
 }
 
-/// Same shape as `DeviceInfo` in `src/shared/types/protocol.ts`.
+/// One listed device.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeviceInfo {
     pub vendor_id: u16,

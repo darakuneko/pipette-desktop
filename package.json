@@ -1,7 +1,7 @@
 {
   "name": "pipette-desktop",
   "version": "0.7.0",
-  "description": "Pipette — Vial-compatible keyboard configurator built with Tauri and TypeScript",
+  "description": "Pipette — Vial-compatible keyboard configurator, a native app written in Rust and drawn by GPUI",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "author": "darakuneko <tvkids@gmail.com>",

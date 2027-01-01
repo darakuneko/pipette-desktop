@@ -2,7 +2,7 @@
 //! The range aggregates: the Monitor App
 //! lists, the key heatmap, the bigram ranking, the rollover trend, the
 //! keypress durations and the Layout Comparison, each over a window and a
-//! [`DeviceScope`] the handler resolves itself.
+//! [`DeviceScope`] the query resolves itself.
 
 use pipette_js_json::{Object, Value};
 use pipette_typing_analytics_db::{AppAggregate, Gram, ScopeFilters};
@@ -16,7 +16,7 @@ use crate::bigram_aggregate::{
 use crate::keymap_snapshots::get_keymap_snapshot_for_range;
 use crate::layout_comparison;
 
-/// The checked `(uid, sinceMs, untilMs, scope)` of a range handler: a
+/// The checked `(uid, sinceMs, untilMs, scope)` of a range query: a
 /// non-empty uid, finite bounds with `until` above `since`, a scope.
 pub(super) struct Range<'a> {
     uid: &'a str,
@@ -33,7 +33,7 @@ fn range<'a>(args: Args<'a>, uid: usize, since: usize, until: usize, scope: usiz
 }
 
 /// The checked `(uid, sinceMs, untilMs, scope)` of the Monitor App lists;
-/// an empty list when the handler rejects one.
+/// an empty list when the query rejects one.
 pub(super) fn app_range_args(args: Args<'_>) -> Result<Range<'_>, Value> {
     range(args, 0, 1, 2, 3).ok_or_else(empty_list)
 }
@@ -82,13 +82,13 @@ pub(super) fn matrix_heatmap(args: Args<'_>, cx: &Context<'_>) -> Result<Value, 
 }
 
 /// The window and the layer of `GetMatrixHeatmapForRange`; an empty
-/// heatmap when the handler rejects one.
+/// heatmap when the query rejects one.
 pub(super) fn matrix_heatmap_args(args: Args<'_>) -> Result<(Range<'_>, f64), Value> {
     let checked = (|| Some((range(args, 0, 2, 3, 4)?, args.finite(1).filter(|&l| l >= 0.0)?)))();
     checked.ok_or_else(|| Value::Object(Object::new()))
 }
 
-/// The checked arguments of the scoped handlers: the window as sent, the
+/// The checked arguments of the scoped queries: the window as sent, the
 /// device hash and the filters.
 struct Scoped<'a> {
     uid: &'a str,
@@ -103,7 +103,7 @@ fn scoped<'a>(r: Range<'a>, filters: ScopeFilters, cx: &Context<'_>) -> Scoped<'
 }
 
 /// The checked `(uid, scope, sinceMs, untilMs)` of `ListRolloverMinutes`
-/// and `ListDurationCells`; an empty list when the handler rejects one.
+/// and `ListDurationCells`; an empty list when the query rejects one.
 pub(super) fn scoped_range_args(args: Args<'_>) -> Result<Range<'_>, Value> {
     range(args, 0, 2, 3, 1).ok_or_else(empty_list)
 }
@@ -146,7 +146,7 @@ impl BigramOptions {
 }
 
 /// The view and the window of `GetBigramAggregateForRange`; the view's
-/// answer without entries when the handler rejects one (`top`'s for an
+/// answer without entries when the query rejects one (`top`'s for an
 /// unknown view).
 pub(super) fn bigram_args(args: Args<'_>) -> Result<(&'static str, Range<'_>), Value> {
     let view = match args.get(3) {
@@ -205,7 +205,7 @@ pub(super) fn duration_cells(args: Args<'_>, cx: &Context<'_>) -> Result<Value, 
 }
 
 /// The window and the options of `GetLayoutComparisonForRange`; null when
-/// the handler rejects one.
+/// the query rejects one.
 pub(super) fn layout_comparison_args(
     args: Args<'_>,
 ) -> Result<(Range<'_>, layout_comparison::Options), Value> {

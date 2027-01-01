@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keyboard file of `.pipette` snapshots and `.vil` saves
-//! (`src/shared/vil-file.ts`).
+//! The keyboard file of `.pipette` snapshots and `.vil` saves.
 //!
 //! A [`VilFile`] keeps the parsed JSON object, so that a file is written back
 //! with the properties it had, unknown ones included, in their order.

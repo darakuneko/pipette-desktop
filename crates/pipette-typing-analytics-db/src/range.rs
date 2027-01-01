@@ -41,8 +41,7 @@ impl AppAggregate {
 }
 
 impl TypingAnalyticsDb {
-    /// One row per minute, the scopes sharing it merged, oldest first
-    /// (`listMinuteStatsInRangeForUid*`).
+    /// One row per minute, the scopes sharing it merged, oldest first.
     pub fn minute_stats_in_range(
         &self,
         uid: &str,
@@ -122,8 +121,7 @@ impl TypingAnalyticsDb {
         all(&self.conn, sql::SELECT_TYPING_TEST_RUNS_FOR_UID_IN_RANGE, &params, TypingTestRun::from_row)
     }
 
-    /// The sessions that start in the range, oldest first
-    /// (`listSessionsInRangeForUid*`).
+    /// The sessions that start in the range, oldest first.
     pub fn sessions_in_range(
         &self,
         uid: &str,
@@ -141,8 +139,7 @@ impl TypingAnalyticsDb {
         all(&self.conn, sql, &params, SessionRow::from_row)
     }
 
-    /// The Backspace presses per minute, minutes without one left out
-    /// (`listBksMinuteInRangeForUid*`).
+    /// The Backspace presses per minute, minutes without one left out.
     pub fn backspace_minutes(
         &self,
         uid: &str,
@@ -163,8 +160,8 @@ impl TypingAnalyticsDb {
         all(&self.conn, sql, &params, BksMinuteRow::from_row)
     }
 
-    /// The peak records (`getPeakRecordsInRangeForUid*`). The filters do not
-    /// apply to the longest session: sessions have no app or test tag.
+    /// The peak records. The filters do not apply to the longest session:
+    /// sessions have no app or test tag.
     pub fn peak_records(
         &self,
         uid: &str,

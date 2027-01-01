@@ -96,7 +96,7 @@ impl KeyPopover {
         let mask = self.model.mod_mask(&self.props.table);
         let right_side = mask & RIGHT_BIT != 0;
         let any = mask & 0x0f != 0;
-        // The groups are named as in the React strip, which has no text keys.
+        // The groups' names are fixed English: the strip has no text keys.
         let rows: Vec<_> =
             [(false, "popover-mods-left", "Left modifiers"), (true, "popover-mods-right", "Right modifiers")]
                 .into_iter()

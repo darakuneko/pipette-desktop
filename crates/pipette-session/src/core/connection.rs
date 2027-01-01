@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Connecting, disconnecting, losing a keyboard and watching the device list
-//! (`useDeviceConnection.ts` and `useDeviceLifecycle.ts`).
+//! Connecting, disconnecting, losing a keyboard and watching the device list.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

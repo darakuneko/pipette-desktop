@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The saved files of the File tab: the stored keyboards, the saved layouts of
-//! one of them, and opening a layout as a file (`refreshPipetteFileEntries`
-//! and `handleOpenPipetteFileEntry` of `useDeviceLifecycle.ts`).
+//! one of them, and opening a layout as a file.
 
 use std::sync::Arc;
 

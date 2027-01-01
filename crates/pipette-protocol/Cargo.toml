@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 [package]
 name = "pipette-protocol"
-description = "Vial wire and transport constants shared by the Rust crates, generated from the TypeScript sources"
+description = "Vial wire and transport constants shared by the Rust crates"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Analyze screen (src/renderer/components/analyze/): the typing
-//! analytics of a keyboard under filters, one tab at a time.
+//! The Analyze screen: the typing analytics of a keyboard under filters, one
+//! tab at a time.
 //!
 //! The application gives [`AnalyzeScreen`] its [`AnalyzePorts`]. It reads
 //! through [`AnalyzeServices`], whose answers are computed off the window's

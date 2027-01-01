@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Whether the Analyze page is shown and where it was opened from, which Back
-//! returns to (the analytics part of `use-view-mode-routing.ts`). It holds no
-//! window: the page stays asked for while none is open.
+//! returns to. It holds no window: the page stays asked for while none is
+//! open.
 
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription};
 use pipette_session::{ConnectStage, Connection, Snapshot};

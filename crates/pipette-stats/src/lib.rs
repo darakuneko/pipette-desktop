@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The calculations the Analyze screens and the typing test share, with the
-//! results of the web app's TypeScript.
+//! results 0.6 and earlier give.
 //!
 //! Times are milliseconds since the Unix epoch as `f64`, the way the
 //! analytics rows hold them. Everything that reads the local clock takes a

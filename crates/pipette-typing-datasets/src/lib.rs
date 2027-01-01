@@ -2,7 +2,7 @@
 //! The Typing Test word datasets:
 //!
 //! - the bundled default dataset of each provider (monkeytype, tatoeba,
-//!   aozora), from src/shared/data/typing-test-providers.ts;
+//!   aozora), from `data/provider-defaults.json`;
 //! - the Hub overrides of those datasets (`local/typing-test-dataset.json`)
 //!   and their update from the Hub's anonymous dataset API;
 //! - the downloaded word lists (`local/downloads/languages/{provider}`);
@@ -10,7 +10,7 @@
 //!
 //! Requests go through the [`pipette_net::Http`] the store is given, and
 //! the file work of each call runs on the Tokio blocking pool, so the calls
-//! run on a Tokio runtime (Tauri's).
+//! run on a Tokio runtime.
 
 mod aozora;
 mod dataset;

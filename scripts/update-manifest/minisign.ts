@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// minisign as the Tauri updater uses it: the public key and each signature
-// are the text of a minisign file, base64-encoded once more (the `pubkey` of
+// minisign as `tauri signer` writes it and the app's updater reads it: the
+// public key and each signature are the text of a minisign file, base64-encoded once more (the `pubkey` of
 // crates/pipette-ui/tauri.conf.json, the `.sig` files `tauri signer sign` writes and
 // the `signature` of the update manifest). The app verifies with the
 // minisign-verify crate; this is the same check in Node, for the release
@@ -10,8 +10,8 @@
 // algorithm (`ED`: Ed25519 over the BLAKE2b-512 hash of the file; `Ed`: over
 // the file itself), the 8-byte key id and the 64-byte signature, then
 // `trusted comment: <text>`, then base64 of the global signature: Ed25519
-// over the signature and the trusted comment's text. Tauri's trusted
-// comment is `timestamp:<s>\tfile:<name>\tversion:<v>`, the version being
+// over the signature and the trusted comment's text. The trusted comment
+// `tauri signer` writes is `timestamp:<s>\tfile:<name>\tversion:<v>`, the version being
 // the one `--app-version` binds.
 
 import { createHash, createPublicKey, verify as verifyEd25519, type KeyObject } from 'node:crypto'
@@ -51,9 +51,9 @@ function lines(text: string): string[] {
   return text.replace(/\r\n/g, '\n').split('\n').filter((line, i, all) => line !== '' || i < all.length - 1)
 }
 
-/** The Tauri form of a public key (base64 of the `.pub` file) decoded. */
-export function decodePublicKey(tauriPubkey: string): PublicKey {
-  const file = fromBase64(tauriPubkey, 'the public key').toString('utf8')
+/** A public key in its base64 form (of the `.pub` file) decoded. */
+export function decodePublicKey(encodedPubkey: string): PublicKey {
+  const file = fromBase64(encodedPubkey, 'the public key').toString('utf8')
   const [comment, body] = lines(file)
   if (!comment?.startsWith('untrusted comment:') || body === undefined) throw new Error('the public key is not a minisign public key file')
   const bytes = fromBase64(body, 'the public key line')
@@ -63,9 +63,9 @@ export function decodePublicKey(tauriPubkey: string): PublicKey {
   return { keyId: keyIdHex(keyIdBytes), keyIdBytes, key }
 }
 
-/** The Tauri form of a signature (base64 of the `.sig` file) decoded. */
-export function decodeSignature(tauriSignature: string): Signature {
-  const file = fromBase64(tauriSignature, 'the signature').toString('utf8')
+/** A signature in its base64 form (of the `.sig` file) decoded. */
+export function decodeSignature(encodedSignature: string): Signature {
+  const file = fromBase64(encodedSignature, 'the signature').toString('utf8')
   const [comment, body, trusted, global] = lines(file)
   if (!comment?.startsWith('untrusted comment:') || body === undefined || global === undefined || !trusted?.startsWith('trusted comment: ')) {
     throw new Error('the signature is not a minisign signature file')
@@ -99,15 +99,15 @@ export function signedBytes(data: Buffer, prehashed: boolean): Buffer {
 }
 
 /**
- * Verifies `tauriSignature` of `data` with `tauriPubkey` as the app does
+ * Verifies `encodedSignature` of `data` with `encodedPubkey` as the app does
  * with `requireSignedVersion`: the key ids match, the signature and the
  * global signature verify, and the trusted comment binds `version` (a
  * leading `v` on either side ignored). Throws with the reason otherwise;
  * answers the trusted comment.
  */
-export function verifySignature(data: Buffer, tauriSignature: string, tauriPubkey: string, version: string): string {
-  const key = decodePublicKey(tauriPubkey)
-  const sig = decodeSignature(tauriSignature)
+export function verifySignature(data: Buffer, encodedSignature: string, encodedPubkey: string, version: string): string {
+  const key = decodePublicKey(encodedPubkey)
+  const sig = decodeSignature(encodedSignature)
   if (!sig.keyIdBytes.equals(key.keyIdBytes)) {
     throw new Error(`signed with key ${keyIdHex(sig.keyIdBytes)}, not with ${key.keyId}`)
   }

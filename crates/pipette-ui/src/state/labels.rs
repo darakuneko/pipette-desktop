@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Key Labels: the installed legend packs, and each one read when it is
-//! first asked for (`useKeyLabels` and `useKeyLabelLookup`).
+//! first asked for.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -30,8 +30,8 @@ pub struct LabelPack {
 }
 
 impl LabelPack {
-    /// What writing the pack to the keymap changes, when it can be
-    /// (`isKeymapWritable`); its legends then show what a rewrite would type.
+    /// What writing the pack to the keymap changes, when it can be; its legends
+    /// then show what a rewrite would type.
     pub fn writable(&self) -> Option<&KeymapRewriteTable> {
         self.rewrite.as_ref().filter(|table| self.applicable && !table.is_empty())
     }

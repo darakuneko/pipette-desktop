@@ -11,8 +11,7 @@ use gpui_kit::{
     SvgTextFont, TextRun, TransformationMatrix, Window, black, point, px,
 };
 
-/// The sans-serif fonts a browser picks for the keyboard's SVG text, by
-/// preference.
+/// The sans-serif fonts for the keyboard's legends, by preference.
 #[cfg(target_os = "linux")]
 const LABEL_FONTS: &[&str] = &["DejaVu Sans", "Noto Sans", "Liberation Sans"];
 #[cfg(target_os = "macos")]
@@ -113,7 +112,7 @@ fn svg_family(family: &str) -> String {
 }
 
 /// The fonts to shape with; the "central" baseline is that of the sans-serif
-/// one, as the browser takes it from the first font of the text.
+/// one, the first font of the text, as in SVG.
 #[derive(Clone)]
 pub(super) struct Shaper {
     fonts: LabelFonts,

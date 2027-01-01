@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The saved `windowState` of the main window and where the window opens:
-//! the pure rules of the Tauri app (its window_state.rs and window_bounds.rs),
-//! over device-independent pixels, which GPUI's pixels are.
+//! The saved `windowState` of the main window and where the window opens, as
+//! pure rules over device-independent pixels, which GPUI's pixels are.
 //!
 //! `windowState` is `{x, y, width, height}`. `x` and `y` both -1 is the
 //! marker of a state with no position: the window then opens centered.
@@ -193,8 +192,8 @@ fn primary_display(displays: &[Display], primary: Option<usize>) -> Option<&Disp
     primary.and_then(|index| displays.get(index)).or_else(|| displays.first())
 }
 
-/// `screen.getDisplayMatching(rect)`: the first display with the largest
-/// area in common with `rect`, if any has some.
+/// The first display with the largest area in common with `rect`, if any has
+/// some.
 pub fn display_matching<'a>(rect: &Rect, displays: &'a [Display]) -> Option<&'a Display> {
     let mut best: Option<(&Display, f64)> = None;
     for display in displays {

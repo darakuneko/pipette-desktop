@@ -282,7 +282,7 @@ function sumsFromHist(hist: readonly number[], centers: readonly number[]): { s:
 // --- Keypress-duration (v8 `dh`/`ds`/`dq`) and rollover (v8 `oc`/`on`) ---
 //
 // Mirrors DURATION_BUCKET_CENTERS_MS in
-// crates/pipette-analyze/src/duration.rs.
+// crates/pipette-stats/src/duration_buckets.rs.
 const DURATION_BUCKET_CENTERS_MS = [25, 65, 95, 125, 160, 215, 325, 600] as const
 
 // Fixed-shape duration histogram template (8 buckets), peak at index 3
@@ -604,7 +604,7 @@ function buildMinuteRows(
       minuteTs,
       keystrokes: total,
       activeMs: 60_000,
-      // Ratios mirror the original hand-tuned single-session seed
+      // Hand-picked ratios
       // (avg 180 / min 40 / p25 90 / p50 160 / p75 260 / max 520ms)
       // scaled to this minute's own average interval (60s / count,
       // guarded against a zero-keystroke minute).

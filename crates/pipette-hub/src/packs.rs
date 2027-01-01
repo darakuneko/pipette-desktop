@@ -5,8 +5,8 @@
 //! `validate_theme_pack`), the upload, update and delete with the local
 //! pack's Hub link, and the freshness timestamps.
 //!
-//! The handlers take their arguments as the renderer sent them, as
-//! JavaScript values, and answer `{ success, … }` objects with the Hub's
+//! The handlers take their arguments as unchecked JSON values,
+//! and answer `{ success, … }` objects with the Hub's
 //! values in the order the Hub sent them. Where a property of a value that
 //! is not there would be read, the answer carries the `TypeError` message
 //! V8 gives.
@@ -33,9 +33,7 @@ use crate::sources::BoxFuture;
 use crate::token::HubToken;
 use crate::validate::is_valid_post_id;
 
-/// `HUB_I18N_PACK_TIMESTAMPS_BATCH_LIMIT` and
-/// `HUB_THEME_PACK_TIMESTAMPS_BATCH_LIMIT`: the most ids one timestamps
-/// request may carry (the Hub answers more with a 400).
+/// The most ids one timestamps request may carry (the Hub answers more with a 400).
 pub const TIMESTAMPS_BATCH_LIMIT: usize = 100;
 
 /// What `Buffer.from(JSON.stringify(undefined))` throws for a theme pack
@@ -202,8 +200,8 @@ fn is_params(params: Option<&Value>) -> bool {
     matches!(params, Some(Value::Object(_) | Value::Array(_)))
 }
 
-/// The text of a post id that passes `validatePostId`, which coerces any
-/// value that is not falsy to a string.
+/// The text of a post id that passes the post id check, which reads any
+/// value that is not falsy as `String(value)`.
 fn valid_post_id(post_id: Option<&Value>) -> Option<String> {
     let post_id = post_id.filter(|value| value.is_truthy())?;
     let text = js_string(Some(post_id));
@@ -353,8 +351,8 @@ async fn fetch_list(http: &HubHttp, kind: PackKind, query: ListQuery<'_>) -> Res
     list_answer(raw)
 }
 
-/// `HUB_LIST_I18N_POSTS` / the `hub_list_theme_posts` command: `q` and `name` when they
-/// are strings, `page` and `perPage` when they are numbers.
+/// The list of the Hub's posts of `kind`: `q` and `name` when they are strings,
+/// `page` and `perPage` when they are numbers.
 pub async fn list(http: &HubHttp, kind: PackKind, params: Option<&Value>) -> Value {
     let params = params.filter(|params| is_params(Some(params)));
     let text = |key: &str| match params.and_then(|params| param(params, key)) {
@@ -375,8 +373,7 @@ pub async fn list(http: &HubHttp, kind: PackKind, params: Option<&Value>) -> Val
     answer(fetch_list(http, kind, query).await.map(|data| success("data", Some(data))))
 }
 
-/// `HUB_DOWNLOAD_I18N_POST` / the `hub_download_theme_post` command: the pack, once it
-/// passes its check.
+/// Downloads a post: the pack, once it passes its check.
 pub async fn download(http: &HubHttp, kind: PackKind, post_id: Option<&Value>) -> Value {
     let Some(post_id) = string_post_id(post_id) else { return failure("Invalid post ID") };
     let body = match http.send(&kind.download(post_id), None, RequestBody::None).await {
@@ -440,8 +437,7 @@ pub(crate) async fn fetch_timestamp_items(
     Ok(by_id)
 }
 
-/// `HUB_I18N_PACK_TIMESTAMPS` / the `theme_pack_hub_timestamps` command: the distinct
-/// ids asked for in batches of [`TIMESTAMPS_BATCH_LIMIT`], sent at once;
+/// The Hub times of posts: the distinct ids asked for in batches of [`TIMESTAMPS_BATCH_LIMIT`], sent at once;
 /// the Hub's items come back in the order of the ids, without the ids it
 /// did not answer.
 pub async fn timestamps(http: &HubHttp, kind: PackKind, ids: Option<&Value>) -> Value {
@@ -597,8 +593,7 @@ async fn submit(
         .map_err(|err| err.message.into())
 }
 
-/// `HUB_UPLOAD_I18N_POST` / the `hub_upload_theme_post` command: uploads `params.pack`,
-/// then links the local pack `params.entryId` to the new post with the
+/// Uploads `params.pack`, then links the local pack `params.entryId` to the new post with the
 /// uploader and Hub time the list of the pack's name gives.
 pub async fn upload(
     token: &HubToken,
@@ -623,8 +618,7 @@ pub async fn upload(
     )
 }
 
-/// `HUB_UPDATE_I18N_POST` / the `hub_update_theme_post` command: replaces the post
-/// `params.postId` with `params.pack`, then refreshes the local pack's Hub
+/// Replaces the post `params.postId` with `params.pack`, then refreshes the local pack's Hub
 /// time from the timestamps (its uploader stays).
 pub async fn update(
     token: &HubToken,
@@ -648,8 +642,7 @@ pub async fn update(
     )
 }
 
-/// `HUB_DELETE_I18N_POST` / the `hub_delete_theme_post` command: deletes the post, then
-/// unlinks the local pack `local_pack_id` when it is a non-empty string.
+/// Deletes the post, then unlinks the local pack `local_pack_id` when it is a non-empty string.
 pub async fn delete(
     token: &HubToken,
     links: &dyn PackLinks,

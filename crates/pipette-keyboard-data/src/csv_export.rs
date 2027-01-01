@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! CSV text (`src/shared/csv-export.ts`): a header row, escaped fields and
-//! `\n` line ends.
+//! CSV text: a header row, escaped fields and `\n` line ends.
 
 use pipette_js_json::Value;
 

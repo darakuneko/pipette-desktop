@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The pure decisions against what the renderer's hooks and functions did
-// (scripts/port-goldens/pipette-session.ts).
+// The pure decisions against values recorded once from the earlier app.
 
 #![allow(clippy::unwrap_used)]
 

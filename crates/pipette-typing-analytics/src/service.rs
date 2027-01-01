@@ -4,7 +4,7 @@
 //! rebuilding it when the schema migration dropped tables or `sync_state.json`
 //! asks for it.
 //!
-//! The commands wait for [`TypingAnalytics::ready`]. One initialization
+//! Callers wait for [`TypingAnalytics::ready`]. One initialization
 //! runs at a time and every caller waiting for it gets its outcome; after
 //! a failure the next call starts again. Each initialization that succeeds
 //! runs the hook of [`TypingAnalytics::on_initialized`], which starts the
@@ -87,7 +87,7 @@ impl TypingAnalytics {
     }
 
     /// The machine hash, without waiting for the initialization: the keymap
-    /// snapshot handlers need the hash and nothing else. Blocks on file I/O
+    /// snapshot calls need the hash and nothing else. Blocks on file I/O
     /// the first time.
     pub fn machine_hash(&self) -> Result<String, IdentityError> {
         self.identity.machine_hash()

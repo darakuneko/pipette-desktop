@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A kind's saved favorites (FavoriteTabContent.tsx).
+//! A kind's saved favorites.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::Escape;
@@ -19,7 +19,7 @@ use crate::theme::{ActivePalette as _, color::with_alpha};
 
 type Cx<'a> = Context<'a, DataDialog>;
 
-/// A small text button of a saved entry's row (`ACTION_BTN`, `DELETE_BTN`).
+/// A small text button of a saved entry's row.
 pub(super) fn row_button(id: String, text: SharedString, danger: bool) -> Button {
     let variant = if danger { ButtonVariant::RowDanger } else { ButtonVariant::RowPlain };
     Button::new(SharedString::from(id), text).variant(variant)

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The defaults, the keys the renderer may set and the zoom factor range,
-//! as src/shared/types/app-config.ts defines them. data/defaults.json is a
-//! recorded copy of those values; src/shared/__tests__/rust-data-copies.test.ts
-//! fails when the two differ.
+//! The defaults, the settable keys and the zoom factor range, held in
+//! data/defaults.json.
 
 use std::sync::LazyLock;
 
@@ -12,11 +10,11 @@ const DEFAULTS_JSON: &str = include_str!("../data/defaults.json");
 
 /// The parsed data/defaults.json.
 pub struct Defaults {
-    /// `DEFAULT_APP_CONFIG`, in its key order.
+    /// The default values, in the key order of data/defaults.json.
     pub values: Object,
-    /// `SETTABLE_APP_CONFIG_KEYS`.
+    /// The keys [`crate::AppConfigStore::set_settable_json`] sets.
     pub settable_keys: Vec<String>,
-    /// `ZOOM_FACTOR_MIN`, `ZOOM_FACTOR_MAX`, `ZOOM_FACTOR_DEFAULT`.
+    /// The zoom factor range and default, in percent.
     pub zoom_min: f64,
     pub zoom_max: f64,
     pub zoom_default: f64,

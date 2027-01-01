@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The secret files on a temporary userData with an in-memory key store:
 //! the status of each state of the file and the key store against the
-//! recorded golden (tests/fixtures/ts_secret_status.json), the writes, the
+//! recorded golden (tests/fixtures/recorded_secret_status.json), the writes, the
 //! record of the key's account name (`local/auth/key-account`) that keeps the
 //! secrets readable when the userData directory moves, and that the 0.4
 //! build's `*.enc` files are neither read nor written.
@@ -96,7 +96,8 @@ async fn store_in_state(user_data: &Path, file: &str, available: bool) -> Secret
 
 #[tokio::test]
 async fn reports_the_status_in_the_recorded_order() {
-    let rows: Vec<StatusRow> = serde_json::from_str(include_str!("fixtures/ts_secret_status.json")).unwrap();
+    let rows: Vec<StatusRow> =
+        serde_json::from_str(include_str!("fixtures/recorded_secret_status.json")).unwrap();
     assert_eq!(rows.len(), 5);
     for row in rows {
         let dir = tempfile::tempdir().unwrap();

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What the app holds of a keyboard, and the files made of it
-//! (`serialize` and `serializeVialGui` of `useKeyboardPersistence.ts`, and
-//! the helpers that read the same state).
+//! What the app holds of a keyboard, and the files made of it.
 
 use pipette_js_json::{JsString, Object, Value};
 use pipette_keycodes::KeycodeTable;

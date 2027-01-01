@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What a tile says: the labels of the active Key Label pack
-//! (src/renderer/hooks/useKeyboardLayout.ts, KeycodeGrid.tsx) and the
-//! keycode descriptions in the language in use (keycode-tooltip-text.ts).
+//! What a tile says: the labels of the active Key Label pack and the keycode
+//! descriptions in the language in use.
 
 use std::collections::HashMap;
 
@@ -18,22 +17,20 @@ pub struct KeyLabels {
 }
 
 impl KeyLabels {
-    /// The pack's text for a name, or the name itself (`remapLabel`).
+    /// The pack's text for a name, or the name itself.
     pub fn remap<'a>(&'a self, qmk_id: &'a str) -> &'a str {
         self.composite.get(qmk_id).or_else(|| self.map.get(qmk_id)).map_or(qmk_id, String::as_str)
     }
 
-    /// The label the pack shows for a name, when it changes it
-    /// (`getRemapDisplayLabel`). A pack text that names a keycode shows that
-    /// keycode's label.
+    /// The label the pack shows for a name, when it changes it. A pack text that
+    /// names a keycode shows that keycode's label.
     pub fn display(&self, table: &KeycodeTable, qmk_id: &str) -> Option<String> {
         let remapped = self.remap(qmk_id);
         (remapped != qmk_id).then(|| table.keycode_label(remapped))
     }
 }
 
-/// The base and shifted legends of a split tile from a pack's label
-/// (`getSplitRemapProps`).
+/// The base and shifted legends of a split tile from a pack's label.
 pub fn split_display(display: &str) -> (String, Option<String>) {
     let mut lines = display.split('\n');
     let first = lines.next().unwrap_or_default().to_owned();

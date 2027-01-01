@@ -226,7 +226,7 @@ pub async fn delete_trash_files(
     Ok(TrashDeleteResult { deleted, skipped })
 }
 
-/// The `sync_restore_trash` command: [`restore_trash_file`] holding the
+/// [`restore_trash_file`] holding the
 /// sync lock as a reset of the file's keyboard, or busy
 /// (`sync.trashBusy`) at once.
 pub async fn restore_trash(env: &TrashEnv<'_>, file_id: &str) -> Result<(), DataError> {
@@ -235,7 +235,7 @@ pub async fn restore_trash(env: &TrashEnv<'_>, file_id: &str) -> Result<(), Data
     runtime.with_reset_lock(&target, TRASH_BUSY_MESSAGE, restore_trash_file(env, file_id)).await?
 }
 
-/// The `sync_delete_trash` command: [`delete_trash_files`] holding the
+/// [`delete_trash_files`] holding the
 /// sync lock as a reset of the files' keyboards, or busy at once.
 pub async fn delete_trash(env: &TrashEnv<'_>, file_ids: &[String]) -> Result<TrashDeleteResult, DataError> {
     let target = trash_lock_target(env, file_ids).await?;

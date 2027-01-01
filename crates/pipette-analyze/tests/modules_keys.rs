@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The key, finger, bigram, ergonomics and heatmap calculations against the
-//! recorded calls of the TypeScript modules.
+//! calls recorded once from the earlier app.
 
 #![allow(clippy::unwrap_used)]
 
@@ -297,7 +297,7 @@ fn ergonomics_layer_and_advisor_calculations_match() {
                         })
                         .collect();
                     let period = LearningPeriod::from_name(text(&input["period"])).unwrap();
-                    // Unlike the web app, the crate counts the day a range
+                    // Unlike the earlier app, the crate counts the day a range
                     // starts in (`thresholds.rs`), so a recorded range that
                     // starts after midnight is replayed from the next one.
                     let mut recorded = range(&input["range"]);

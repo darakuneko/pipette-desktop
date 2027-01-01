@@ -1,5 +1,5 @@
 {
-  "comment": "How a list or a map changed without knowing the stored one is added to it. The app (src/shared/pipette-settings-lists.ts) and the sync merge (pipette-sync) are both held to these.",
+  "comment": "How a list or a map changed without knowing the stored one is added to it. The sync merge (pipette-sync) is held to these.",
   "cases": [
     {
       "name": "results are joined, newest first",

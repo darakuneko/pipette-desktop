@@ -13,7 +13,7 @@ use crate::keyboard_meta::{
 };
 use crate::{StoreContext, StoreError};
 
-/// A stored keyboard (`StoredKeyboardInfo`). `name` is what the keyboard
+/// A stored keyboard. `name` is what the keyboard
 /// names hold for it, which is a string unless the file was edited by
 /// hand.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,8 +30,7 @@ pub struct StoredKeyboard {
 /// none); failing that, its uid. The keyboard names unit
 /// is reported once, after the list, when any name was recorded.
 ///
-/// Fails only when the keyboard names file has a `null` entry, as the
-/// handler throws then.
+/// Fails only when the keyboard names file has a `null` entry.
 pub fn list_stored_keyboards(ctx: &StoreContext) -> Result<Vec<StoredKeyboard>, StoreError> {
     let names = read_active_names(ctx)?;
     let records = names.is_some();
@@ -59,7 +58,7 @@ pub fn list_stored_keyboards(ctx: &StoreContext) -> Result<Vec<StoredKeyboard>, 
     Ok(list)
 }
 
-/// The list as the JSON text of the handler's response.
+/// The list as the JSON text of the response.
 pub fn stored_keyboards_json(list: &[StoredKeyboard]) -> String {
     let items = list
         .iter()
@@ -88,8 +87,8 @@ pub(crate) fn keyboard_dirs(dir: &Path, accept: fn(&str) -> bool) -> Vec<String>
 }
 
 /// The device name in the filename of the first entry of
-/// `snapshots/index.json` that is not deleted; `None` wherever the handler
-/// reads none or throws.
+/// `snapshots/index.json` that is not deleted; `None` when none can be read
+/// from it.
 pub(crate) fn snapshot_device_name(keyboard_dir: &Path) -> Option<JsString> {
     let bytes = std::fs::read(keyboard_dir.join("snapshots").join("index.json")).ok()?;
     let index = pipette_js_json::parse(&String::from_utf8_lossy(&bytes)).ok()?;

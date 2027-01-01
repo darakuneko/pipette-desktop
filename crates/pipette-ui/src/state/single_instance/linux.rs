@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The single instance on the session bus (`tauri-plugin-single-instance`'s
-//! name, path and interface).
+//! The single instance on the session bus, by the name, path and interface of
+//! versions 0.5 and 0.6.
 
 use std::time::Duration;
 

@@ -122,7 +122,7 @@ impl Resets {
         self.pending.cancel(prefixes.as_deref(), write_always).map_err(DataError::other)
     }
 
-    /// The `sync_delete_files` command: deletes the Drive files of
+    /// Deletes the Drive files of
     /// `file_ids` (only those ids, as listed on the screen), refused with
     /// `sync.deleteBusy` while a sync runs and by the sync guards.
     pub async fn delete_files(&self, file_ids: &[String]) -> Result<(), DataError> {
@@ -157,7 +157,7 @@ impl Resets {
         Ok(self.drive().delete_files_by_prefix(prefix).await.map_err(PreflightError::from)?)
     }
 
-    /// The `sync_reset_targets` command: removes the chosen targets from
+    /// Removes the chosen targets from
     /// Drive, and the keyboard names of removed keyboards, so the other
     /// devices learn of it. Every target is attempted; those with a failed
     /// delete are named in the error.

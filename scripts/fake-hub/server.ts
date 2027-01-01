@@ -37,8 +37,8 @@
 // `owner` is an account's email; a missing one is created with the local
 // part as its display name.
 //
-// The Tauri build reaches it through `PIPETTE_HUB_URL` (`fakeHubEnv`).
-// Run on its own:
+// The app reaches it through `PIPETTE_HUB_URL` (`fakeHubEnv`). Run on its
+// own:
 //   npx tsx scripts/fake-hub/server.ts [port]
 // prints the URL and the variables as JSON and serves until it is stopped.
 

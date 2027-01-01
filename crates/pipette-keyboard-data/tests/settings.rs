@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // What the crate reads and writes of a keyboard's settings file, against what
-// the TypeScript does with the same file and patch.
+// the earlier app did with the same file and patch, recorded once.
 //
 // Where this build differs on purpose: a patch may give back an invalid value
-// that the file holds, at the place it holds it. The TypeScript refuses such a
+// that the file holds, at the place it holds it. The earlier app refuses such a
 // patch; here the file keeps what it has.
 
 #![allow(clippy::unwrap_used)]
@@ -13,7 +13,9 @@ mod common;
 use common::*;
 use pipette_js_json::{Object, Value};
 use pipette_keyboard_data::pipette_settings::*;
-use pipette_keyboard_data::{DevicePrefsDefaults, InvalidSettings, patch_settings_text, validate_ipc_prefs};
+use pipette_keyboard_data::{
+    DevicePrefsDefaults, InvalidSettings, patch_settings_text, validate_device_prefs,
+};
 
 struct Fixture {
     value: Value,
@@ -50,7 +52,7 @@ fn parse(text: &str) -> Value {
 }
 
 #[test]
-fn reads_as_the_typescript_does() {
+fn reads_as_recorded() {
     let fixture = Fixture::load();
     let d = list(at(&fixture.value, "defaults"));
     let defaults = DevicePrefsDefaults {
@@ -76,7 +78,7 @@ fn reads_as_the_typescript_does() {
         let expected = expected.as_object().unwrap();
         let readable = parse_pipette_settings(&input).unwrap().readable();
         let mut ours = readable.as_object().unwrap().clone();
-        // The TypeScript gives the version it writes, whatever the file says,
+        // The earlier app gives the version it writes, whatever the file says,
         // and fills in what every reader needs.
         ours.insert("_rev", Value::Number(1.0));
         for (key, value) in &filled {
@@ -87,7 +89,7 @@ fn reads_as_the_typescript_does() {
         for field in &fields {
             assert_eq!(ours.get(field).map(json), expected.get(field).map(json), "{field}: {input}");
         }
-        let prefs = validate_ipc_prefs(Some(&parse(&input)), &defaults).unwrap();
+        let prefs = validate_device_prefs(Some(&parse(&input)), &defaults).unwrap();
         assert_same(&prefs.to_value(), at(case, "prefs"), &input);
         reads += 1;
     }
@@ -98,7 +100,7 @@ fn reads_as_the_typescript_does() {
 }
 
 #[test]
-fn writes_as_the_typescript_does() {
+fn writes_as_recorded() {
     let fixture = Fixture::load();
     let (mut written, mut refused, mut given_back) = (0, 0, Vec::new());
     for case in list(at(&fixture.value, "writes")) {
@@ -113,7 +115,7 @@ fn writes_as_the_typescript_does() {
             continue;
         }
         // Only what the file already holds gets through, and it is written as
-        // the TypeScript merges it.
+        // the earlier app merges it.
         match result {
             Err(InvalidSettings) => refused += 1,
             Ok(result) => {
@@ -122,7 +124,7 @@ fn writes_as_the_typescript_does() {
             }
         }
     }
-    println!("accepted though the TypeScript refuses the patch: {given_back:#?}");
+    println!("accepted though the earlier app refuses the patch: {given_back:#?}");
     assert!(written > 2000 && refused > 100, "{written} written, {refused} refused");
 }
 
@@ -149,7 +151,7 @@ fn giving_back_what_is_stored_changes_nothing() {
 }
 
 #[test]
-fn a_new_file_starts_as_the_typescript_starts_it() {
+fn a_new_file_starts_as_recorded() {
     let fixture = Fixture::load();
     for case in list(at(&fixture.value, "newBases")) {
         let config = at(case, "config");

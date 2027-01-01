@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // A keyboard's settings: patches with their etag retry, the queue they share
-// with snapshot writes, and reading them again after a sync merge
-// (src/tauri-shim/api/settings.ts, key-queue.ts and
-// use-device-prefs-reload.test.ts).
+// with snapshot writes, and reading them again after a sync merge.
 
 #![allow(clippy::unwrap_used)]
 

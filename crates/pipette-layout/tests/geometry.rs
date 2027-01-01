@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Outlines, rotation, label positions and bounds against the recorded
-//! results of the TypeScript modules and the rendered keyboard components.
+//! Outlines, rotation, label positions and bounds against results recorded
+//! once from the earlier app and its rendered keyboard.
 
 mod common;
 

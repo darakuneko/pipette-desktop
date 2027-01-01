@@ -62,7 +62,7 @@ pictures are the window as the test's X server shows it, since gpui-kit's
 driver cannot render one on Linux; `tools/x-input.py` moves the server's
 pointer and types by keycode for the captures.
 
-## The Tauri data folder
+## The data folder of 0.6
 
-`fixtures/tauri-data` is a data folder written by the Tauri app of version
-0.6.4, which the repository no longer builds; the folder stays as recorded.
+`fixtures/data-of-0.6` is a data folder written by version 0.6.4. Its recorded
+values stay as they are.

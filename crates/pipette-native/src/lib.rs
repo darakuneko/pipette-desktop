@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The window calls Tauri and tao do not make on Windows and macOS:
+//! The window calls GPUI does not make on Windows and macOS:
 //!
 //! - [`set_always_on_top`]: Windows: the window goes to the topmost band
 //!   (`SetWindowPos`); macOS: the floating window level.
@@ -166,7 +166,7 @@ pub fn set_content_aspect_ratio(window: &impl HasWindowHandle, ratio: Option<f64
 
 /// A window's outer rectangle, frame included, in points: the position of
 /// its top-left corner from the top-left corner of the first screen, y
-/// growing downwards (the coordinates Tauri's positions have on macOS).
+/// growing downwards.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OuterFrame {
     pub x: f64,
@@ -196,10 +196,9 @@ pub struct FrameSize {
 
 /// The frame of `window` on macOS: its `frame` less its
 /// `contentLayoutRect`, the part of the window the title bar does not
-/// cover, which is the web content's viewport. Tauri's inner size is the
-/// webview's frame instead, which is not that area on every macOS version
-/// (it has been seen to be the whole window, title bar included).
-/// [`Error::Unsupported`] elsewhere. Must run on the main thread.
+/// cover. The content view's frame is not that area when the content view
+/// extends under the title bar: it is then the whole window, title bar
+/// included. [`Error::Unsupported`] elsewhere. Must run on the main thread.
 #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 pub fn frame_size(window: &impl HasWindowHandle) -> Result<FrameSize, Error> {
     #[cfg(target_os = "macos")]

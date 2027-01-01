@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The rules of `analyze.filters` (`src/shared/types/analyze-filters.ts`).
+//! The rules of `analyze.filters`.
 
 use pipette_js_json::{Value, parse};
 
@@ -123,8 +123,8 @@ pub(super) const FILTERS: &[(&str, Rule)] = &[
     ("layoutComparison", Section(LAYOUT_COMPARISON)),
 ];
 
-/// The filters a pane fills in (`src/shared/analyze-filter-defaults.ts`), with
-/// `month` (`YYYY-MM`) as the calendar's last one.
+/// The filters a pane fills in, with `month` (`YYYY-MM`) as the calendar's
+/// last one.
 pub(super) fn default_filters(month: &str) -> Option<Value> {
     let text = r#"{"deviceScopes":["own"],"appScopes":[],"typingTestScopes":[],"runIdScopes":[],
         "filterDimension":"app",

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Reading the files chosen in a pack import dialog (shared by the language
-//! and theme packs). Each file is read on its own, so one
-//! that cannot be read never stops the others. The text is handed to the
-//! page, which parses it with its own `JSON.parse` (the shim builds
-//! `{filePath, raw, fileSizeBytes}` or `{…, parseError}` of it).
+//! and theme packs). Each file is read on its own, so one that cannot be read
+//! never stops the others. The text is handed to the caller, which parses it.
 
 use std::path::Path;
 

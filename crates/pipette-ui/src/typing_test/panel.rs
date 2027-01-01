@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The settings panel beside the test (TypingTestPaneSettingsPanel.tsx and
-//! TypingTestSettingsBar.tsx). It draws from a model the screen keeps up to
-//! date, so that typing does not draw it again.
+//! The settings panel beside the test. It draws from a model the screen keeps
+//! up to date, so that typing does not draw it again.
 
 use std::rc::Rc;
 
@@ -65,7 +64,7 @@ impl PanelModel {
     }
 }
 
-/// An `h-8` button of a choice (`optionButtonClass`).
+/// An `h-8` button of a choice.
 pub(super) fn option_button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,

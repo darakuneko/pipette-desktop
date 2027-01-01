@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Record-start keymap snapshots and the three handlers that save, pick and
+//! Record-start keymap snapshots and the three calls that save, pick and
 //! list them.
 //!
 //! Each (keyboard uid, machine hash) has a directory of `{savedAt}.json`
@@ -144,7 +144,7 @@ impl SaveSnapshotResult {
     }
 }
 
-/// Writes `snapshot` (as the handler builds
+/// Writes `snapshot` (as [`save_snapshot_request`] builds
 /// it, with a string `uid` and `machineHash` and a number `savedAt`) as
 /// `{savedAt}.json` unless the newest snapshot of its directory has the
 /// same content; then it answers that snapshot's `savedAt`.
@@ -225,9 +225,9 @@ pub fn list_keymap_snapshot_summaries(
         .collect())
 }
 
-// --- the IPC handlers ------------------------------------------------------
+// --- calls on unchecked values ---------------------------------------------
 
-/// A non-empty string, as the handlers check `uid`.
+/// A non-empty string, the check on a `uid`.
 fn uid_of(value: Option<&Value>) -> Option<&str> {
     match value {
         Some(Value::String(uid)) if !uid.is_empty() => uid.as_str(),
@@ -242,7 +242,7 @@ fn finite(value: &Value) -> Option<f64> {
     }
 }
 
-/// The snapshot the save handler builds from what the renderer sent:
+/// The snapshot [`save_snapshot_request`] builds from its request:
 /// `productName` a string or `''`, `savedAt` a finite number or `now_ms`,
 /// `layers` a number or 0, `matrix` and `layout` as sent unless null or
 /// absent (`{ rows: 0, cols: 0 }` and null then), `keymap` an array or
@@ -282,8 +282,8 @@ fn snapshot_from_request(request: &Object, uid: &str, machine_hash: &str, now_ms
     snapshot
 }
 
-/// The save handler (`typingAnalyticsSaveKeymapSnapshot`): nothing saved
-/// for a request that is not an object with a non-empty `uid`; a failure
+/// Saves the snapshot `request` describes: nothing saved for a request
+/// that is not an object with a non-empty `uid`; a failure
 /// (the machine hash, the file system, a newest snapshot it cannot
 /// compare) is logged and answers nothing saved too.
 pub fn save_snapshot_request(
@@ -303,8 +303,8 @@ pub fn save_snapshot_request(
     })
 }
 
-/// The pick handler (`typingAnalyticsGetKeymapSnapshotForRange`) on this
-/// device's snapshots: null for a uid that is not a non-empty string or a
+/// [`get_keymap_snapshot_for_range`] on this device's snapshots, with
+/// unchecked arguments: null for a uid that is not a non-empty string or a
 /// bound that is not a finite number.
 pub fn snapshot_for_range_request(
     user_data: &Path,
@@ -319,8 +319,8 @@ pub fn snapshot_for_range_request(
     Ok(get_keymap_snapshot_for_range(user_data, uid, &machine_hash()?, from_ms, to_ms)?)
 }
 
-/// The list handler (`typingAnalyticsListKeymapSnapshots`) on this
-/// device's snapshots: none for a uid that is not a non-empty string.
+/// [`list_keymap_snapshot_summaries`] on this device's snapshots, with an
+/// unchecked uid: none for a uid that is not a non-empty string.
 pub fn snapshot_summaries_request(
     user_data: &Path,
     uid: &Value,

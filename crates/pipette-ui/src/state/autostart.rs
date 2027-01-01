@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Starting at sign-in, through `pipette-autostart`: the entry the Tauri app
-//! writes, taken over under the same name.
+//! Starting at sign-in, through `pipette-autostart`: the entry earlier
+//! versions wrote, taken over under the same name.
 
 use std::path::Path;
 

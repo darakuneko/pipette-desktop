@@ -15,9 +15,8 @@
 //!
 //! The save runs under the uid's write lock, the lock the keyboard's other
 //! stores share, and moves legacy body names to id-carrying ones on its
-//! read of the index; the list and the get read the index as it is. Every
-//! operation answers like its handler: failures are values
-//! ([`RunLogError`], whose text is the handler's error text).
+//! read of the index; the list and the get read the index as it is. Failures
+//! are values ([`RunLogError`], whose text is the `error` of the response).
 
 mod validate;
 
@@ -51,10 +50,10 @@ pub fn run_logs_sync_unit(uid: &str) -> String {
     format!("keyboards/{uid}/runs")
 }
 
-/// Why a run log operation failed. The text is what the handler answers as
-/// `error`: its own messages as they are, a thrown error as `String(err)`.
-/// The text of a file-system error is this OS's, and that of a body that
-/// is not JSON this parser's, not Node's.
+/// Why a run log operation failed. The text is the `error` of the response:
+/// the store's own messages as they are, any other error as JavaScript's
+/// `String(err)` writes it. The text of a file-system error is this OS's, and
+/// that of a body that is not JSON this parser's, not Node's.
 #[derive(Debug, thiserror::Error)]
 pub enum RunLogError {
     #[error("Invalid uid")]
@@ -144,11 +143,10 @@ fn unlink_bodies<'a>(dir: &Path, entries: impl IntoIterator<Item = &'a Entry>) {
     }
 }
 
-/// Saves `raw`, the log the renderer sent (`None` when it sent none), as
-/// the run log of `uid` (the `typing_run_log_save` command), replacing a saved run of
-/// the same id. `consent_accepted` is the app config's
-/// `typingRecordingConsentAccepted`. Returns the run's entry as saved,
-/// before the trim.
+/// Saves `raw`, the log to store (`None` when there is none), as the run log
+/// of `uid`, replacing a saved run of the same id. `consent_accepted` is the
+/// app config's `typingRecordingConsentAccepted`. Returns the run's entry as
+/// saved, before the trim.
 pub fn save_run_log(
     ctx: &StoreContext,
     uid: &str,
@@ -211,14 +209,13 @@ fn read_runs(ctx: &StoreContext, uid: &str) -> Result<(PathBuf, KeyboardIndex), 
     Ok((dir, index))
 }
 
-/// The live runs of `uid` (the `typing_run_log_list` command), in the index's order.
+/// The live runs of `uid`, in the index's order.
 pub fn list_run_logs(ctx: &StoreContext, uid: &str) -> Result<Vec<Entry>, RunLogError> {
     let (_, index) = read_runs(ctx, uid)?;
     Ok(index.entries.into_iter().filter(|entry| !entry.is_deleted()).collect())
 }
 
-/// The log of `uid`'s run `run_id` (the `typing_run_log_get` command), as `JSON.parse`
-/// reads its body.
+/// The log of `uid`'s run `run_id`, as `JSON.parse` reads its body.
 pub fn get_run_log(ctx: &StoreContext, uid: &str, run_id: &str) -> Result<Value, RunLogError> {
     let (dir, index) = read_runs(ctx, uid)?;
     let entry = find_entry(&index.entries, &JsString::from(run_id))

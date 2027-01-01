@@ -333,7 +333,7 @@ pub fn dispatch(name: &str, call: &mut Call<'_>) -> Option<Value> {
         "isTapKeycode" => is_tap_keycode(number(&a[0]) as u16).into(),
         "producesChar" => produces_char(call.table, number(&a[0]) as u16).into(),
         "resolveCharFromKeycode" => char_result(resolve_char_from_keycode(call.table, number(&a[0]) as u16)),
-        // Only the TypeScript tests use these two.
+        // Only the recorded tests use these two.
         "isShiftKeycode" | "resolveCharFromMatrix" => SKIP.into(),
 
         "toInsertedText" => string(to_inserted_text(text(&a[0]), a[1].as_str())),

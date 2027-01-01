@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The private (unlisted) keymap post handlers: the upload, which answers
-//! the share URL and the expiry for the page to keep on its entry, and the
+//! the share URL and the expiry for the caller to keep on its entry, and the
 //! delete that Remove and the switch to public share.
 //!
 //! The upload checks and sends a keymap post as [`crate::posts`] does, to
@@ -19,7 +19,7 @@ use crate::posts::{
 };
 use crate::token::{HubFailure, HubToken};
 
-/// The `hub_upload_private_post` command: `{ success, id, url, expiresAt }`.
+/// Uploads a private keymap post: `{ success, id, url, expiresAt }`.
 /// `expires_in_days` is `None` for no expiry; it is written as
 /// `String(expiresInDays)`. The checks are those of a public upload.
 pub async fn upload_private_post(
@@ -30,7 +30,7 @@ pub async fn upload_private_post(
     upload_private_prepared(token, prepare_upload(params), expires_in_days).await
 }
 
-/// The `hub_upload_private_post` command of a post [`prepare_upload`] prepared.
+/// [`upload_private_post`] of a post [`prepare_upload`] prepared.
 pub async fn upload_private_prepared(
     token: &HubToken,
     post: Result<CheckedKeymapPost, HubFailure>,
@@ -56,8 +56,8 @@ pub async fn upload_private_prepared(
     answer(result)
 }
 
-/// The `hub_delete_private_post` command: `kind` is `String(kind)` of what the page
-/// sent; `id` is `None` for a value that is not a string.
+/// Deletes a private post: `kind` is the post's kind as text, and `id` is `None`
+/// for a value that is not a string.
 pub async fn delete_private_post(token: &HubToken, kind: &str, id: Option<&str>) -> Value {
     let Some(id) = id.filter(|id| !id.is_empty()) else {
         return answer(Err(HubFailure::plain("Invalid id")));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The entry dialogs' decisions against what the React dialogs showed and
-//! saved (scripts/port-goldens/pipette-ui-editors.ts).
+//! The entry dialogs' decisions against what the dialogs of 0.6.x showed and
+//! saved, recorded once (tests/fixtures/editors-entries.json).
 
 mod common;
 mod picker_support;

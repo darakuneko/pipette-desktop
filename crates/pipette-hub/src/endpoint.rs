@@ -57,8 +57,7 @@ impl ListQuery<'_> {
     }
 }
 
-/// `?<search>` for a non-empty search:
-/// `` `${base}${route}${search ? `?${search}` : ''}` ``.
+/// `route`, with `?<search>` after it for a non-empty search.
 fn with_search(route: &str, search: String) -> String {
     if search.is_empty() { route.to_owned() } else { format!("{route}?{search}") }
 }

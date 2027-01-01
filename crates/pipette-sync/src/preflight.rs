@@ -36,8 +36,8 @@ pub const CREATED_MEMORY_MS: u64 = 5 * 60 * 1000;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// Why a part stopped the entry point. The message is what the renderer
-/// shows (an i18n key, or the text of a Drive or storage failure).
+/// Why a part stopped the entry point. The message is what the user
+/// interface shows (an i18n key, or the text of a Drive or storage failure).
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PreflightError {
     /// The guard blocks sync.

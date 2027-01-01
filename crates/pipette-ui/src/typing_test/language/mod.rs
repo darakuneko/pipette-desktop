@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The dialog choosing what is typed (LanguageSelectorModal.tsx,
-//! LanguagePackTab.tsx and AozoraCatalogTab.tsx): a word list, a sentence
-//! pack, an Aozora work or an imported text.
+//! The dialog choosing what is typed: a word list, a sentence pack, an Aozora
+//! work or an imported text.
 
 mod entries;
 mod rows;

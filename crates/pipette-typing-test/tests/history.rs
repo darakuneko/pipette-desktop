@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The History table against what the TypeScript component renders and
-//! exports (scripts/port-goldens/pipette-typing-test-history.ts).
+//! The History table against what the earlier app renders and exports,
+//! recorded once.
 
 mod common;
 

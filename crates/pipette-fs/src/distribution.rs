@@ -232,7 +232,7 @@ mod tests {
             ("/home/u/target/Pipette/usr/bin/pipette", None, None, &[], true),
             // Another program's cache directory tag.
             ("/home/u/.cache/apps/pipette", None, None, other_tag, true),
-            // Release builds in a source tree, the bundles of `tauri build`.
+            // Release builds in a source tree, and the bundles made from them.
             (tree, None, None, tree_marks, false),
             (
                 "/home/u/pipette-desktop/target/release/bundle/appimage/Pipette.AppDir/usr/bin/pipette",

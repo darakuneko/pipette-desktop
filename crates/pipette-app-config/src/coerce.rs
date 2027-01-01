@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Reading a config value: whatever is stored, converted to the expected
-//! type, so a value the renderer wrote that is not that type still reads as
-//! a usable one.
+//! type, so a stored value of another type still reads as a usable one.
 
 use pipette_js_json::Value;
 
 use crate::defaults::DEFAULTS;
 
-/// `clampZoomFactor(value)` of src/shared/types/app-config.ts: a number
-/// rounded as `Math.round` does (halves up) and clamped to the zoom range;
-/// the default for anything else.
+/// The stored zoom factor: a number rounded as JavaScript's `Math.round`
+/// does (halves up) and clamped to the zoom range; the default for anything
+/// else.
 pub fn clamp_zoom_factor(value: Option<&Value>) -> f64 {
     let n = match value {
         Some(Value::Number(n)) if !n.is_nan() => *n,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The square tiles of the Tap Dance, Macro, Combo, Key Override and Alt
-//! Repeat Key tabs (TileGrids.tsx), twelve to a row.
+//! Repeat Key tabs, twelve to a row.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -129,7 +129,7 @@ impl EntryGrid {
                                 .text_color(faint)
                                 .child(SharedString::from(prefix.clone())),
                         )
-                        // One line, as `white-space: nowrap` shows a text.
+                        // One line, never wrapped.
                         .child(
                             div()
                                 .min_w_0()

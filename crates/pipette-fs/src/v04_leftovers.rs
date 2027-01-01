@@ -20,7 +20,7 @@ use std::path::Path;
 use crate::v04_lock_holder;
 
 /// The Chromium profile the 0.4 build kept directly in the userData
-/// directory. Its renderer used none of the web storage in it.
+/// directory, whose web storage it did not use.
 const CHROMIUM_PROFILE: &[&str] = &[
     "Cache",
     "Code Cache",

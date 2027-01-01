@@ -317,7 +317,7 @@ describe('a launch with operations', () => {
     expect(report.passed).toBe(false)
   })
 
-  it('lists the WebView caches changing or going on the second launch without stopping', async () => {
+  it('lists caches changing or going on the second launch without stopping', async () => {
     const { layout } = rehearsalRoot()
     const cache = join(layout.home, '.cache/app.pipette.desktop/WebKitCache/salt')
     const shader = join(layout.home, '.cache/mesa_shader_cache/index')

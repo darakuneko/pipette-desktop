@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The window's content (App.tsx): the device list while nothing is open,
-//! else the connected view with its banners and status bar, showing the
-//! keymap editor, the typing test or the typing view; the Analyze page in
-//! place of either while asked for; the connecting overlay and the unlock
-//! dialog over it.
+//! The window's content: the device list while nothing is open, else the
+//! connected view with its banners and status bar, showing the keymap editor,
+//! the typing test or the typing view; the Analyze page in place of either
+//! while asked for; the connecting overlay and the unlock dialog over it.
 
 use std::sync::Arc;
 

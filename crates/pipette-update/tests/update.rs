@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Check, download and install against a server on the loopback interface
-//! serving what scripts/port-goldens/pipette-update.ts recorded: the fake
+//! serving what tests/fixtures/update.json holds, recorded once: the fake
 //! update server's manifest, and signatures made with the test-only key.
 
 #![allow(clippy::unwrap_used)]

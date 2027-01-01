@@ -101,8 +101,7 @@ pub fn keeps_running_without_windows(cx: &App) -> bool {
 }
 
 /// What a request to close `window` does. While the tray icon can bring it
-/// back it is hidden with all that is open in it, as the Tauri app does; true
-/// lets it close.
+/// back it is hidden with all that is open in it; true lets it close.
 pub fn close_requested(window: &mut Window, cx: &mut App) -> bool {
     // A window of its own, such as a refusal's, has no app behind it.
     if !cx.has_global::<AppState>() || is_quitting(cx) || !app_state(cx).tray.read(cx).is_shown() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! When to lock an unlocked keyboard that is not used (`useAutoLock.ts`).
+//! When to lock an unlocked keyboard that is not used.
 
 /// Any change of these restarts the timer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

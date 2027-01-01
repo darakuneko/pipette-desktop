@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The comparison baseline dialog (ComparisonToggle.tsx) and the change of a
-//! figure against the baseline.
+//! The comparison baseline dialog and the change of a figure against the
+//! baseline.
 
 use std::rc::Rc;
 

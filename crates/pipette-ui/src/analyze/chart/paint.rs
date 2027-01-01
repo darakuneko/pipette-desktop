@@ -168,7 +168,7 @@ fn x_ticks(data: &ChartData, plot: &Plot) -> Vec<(f32, SharedString)> {
 
 /// Which of the labels `spans` (centre and width, left to right) are written:
 /// from the last one back, each that ends left of the one written after it,
-/// as the web app's chart library drops names that would run into each other.
+/// so that names never run into each other.
 fn apart(spans: &[(f32, f32)]) -> Vec<bool> {
     let mut left = f32::INFINITY;
     let mut shown: Vec<bool> = spans

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The stored filters and saved conditions, the choices derived from them and
-//! the filter row's controls, against the web app's hooks and components.
+//! the filter row's controls, against results recorded once from the earlier
+//! app.
 
 #![allow(clippy::unwrap_used)]
 
@@ -128,8 +129,8 @@ fn stored_filters_and_conditions_match() {
                         prune_stale_scopes(&scopes, &remotes)
                     })
                     .flatten();
-                // The web app hands on the kept scopes and normalizes where it
-                // stores them.
+                // The recording hands on the kept scopes, which the earlier app
+                // normalizes where it stores them.
                 let recorded = (!expected["pruned"].is_null())
                     .then(|| normalize_device_scopes(&self::scopes(&expected["pruned"])));
                 assert_eq!(pruned, recorded, "{}", call.context());

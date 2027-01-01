@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The unlock sequence, when it is asked for, and the locks
-// (useKeyboardSetters.bootGuard.test.ts, use-typing-recording-tray.test.tsx,
-// useAutoLock.test.ts, useDeviceLifecycle.test.ts).
+// The unlock sequence, when it is asked for, and the locks.
 
 #![allow(clippy::unwrap_used)]
 

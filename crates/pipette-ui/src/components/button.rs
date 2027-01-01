@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The text buttons, in the variants of src/renderer/constants/ui-tokens.ts
-//! and the footer buttons of StatusBar.tsx.
+//! The text buttons, in the app's variants, the footer's among them.
 
 use std::rc::Rc;
 
@@ -198,7 +197,7 @@ variants! {
     /// The two sides of a choice: `rounded-md border px-3 py-1.5 text-sm`.
     ChoiceActive => ButtonLook { radius: 6., ..on(STANDARD) },
     ChoiceInactive => ButtonLook { radius: 6., ..off(STANDARD) },
-    /// An action on a saved entry's post (`HUB_BTN`).
+    /// An action on a saved entry's post.
     HubRow => ButtonLook {
         pad_x: 8.,
         pad_y: 2.,
@@ -211,7 +210,7 @@ variants! {
         not_allowed_when_disabled: false,
         ..on(STANDARD)
     },
-    /// A small action in a panel's row (`IMPORT_BTN`).
+    /// A small action in a panel's row.
     OutlineXs => ButtonLook {
         text: Some(|p| p.content_muted),
         background: Some(|p| with_alpha(p.surface, 0.3)),
@@ -219,9 +218,8 @@ variants! {
         hover_text: Some(|p| p.content),
         ..small(STANDARD)
     },
-    /// A file format a layout is exported as (`FORMAT_BTN`).
-    /// The Analyze filters' button (`FILTER_BUTTON`): `rounded-md border px-2
-    /// py-1 text-xs` on the surface.
+    /// The Analyze filters' button: `rounded-md border px-2 py-1 text-xs` on the
+    /// surface.
     Filter => ButtonLook {
         radius: 6.,
         pad_x: 8.,
@@ -234,6 +232,7 @@ variants! {
         disabled_opacity: Some(0.4),
         ..STANDARD
     },
+    /// A file format a layout is exported as.
     Format => ButtonLook {
         radius: 4.,
         pad_x: 8.,
@@ -247,8 +246,7 @@ variants! {
         hover_text: Some(|p| p.content),
         ..STANDARD
     },
-    /// A borderless action in a saved entry's row, and its two tones
-    /// (`ACTION_BTN`, `LOAD_BTN`, `DELETE_BTN`).
+    /// A borderless action in a saved entry's row, and its two tones.
     RowPlain => ButtonLook { text: Some(|p| p.content), ..ROW },
     RowAccent => ButtonLook {
         text: Some(|p| p.accent),

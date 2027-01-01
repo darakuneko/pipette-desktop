@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The poll bookkeeping of UnlockDialog.tsx.
+// The poll bookkeeping of `UnlockTracker`.
 
 use pipette_vial::{
     HidError, MSG_LEN, ProtocolError, UNLOCK_MAX_CONSECUTIVE_ERRORS, UnlockStep, UnlockTracker,

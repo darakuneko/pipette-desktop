@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The lighting setters and saving them in the keyboard
-//! (`useKeyboardLighting.ts`).
+//! The lighting setters and saving them in the keyboard.
 
 use pipette_vial::{
     Lighting, Protocol, ProtocolError, QMK_BACKLIGHT_BRIGHTNESS, QMK_BACKLIGHT_EFFECT,

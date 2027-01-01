@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Hub actions on an installed pack's second line (PackHubActions.tsx).
+//! The Hub actions on an installed pack's second line.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, ElementId, Role, SharedString, TestSupportExt as _, div};

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The saved search conditions of a keyboard (AnalyzeFilterStorePanel.tsx),
-//! in a panel over the right of the pane. It lists, renames and deletes them
-//! itself; saving, loading and exporting are asked of the screen, which holds
-//! the conditions.
+//! The saved search conditions of a keyboard, in a panel over the right of the
+//! pane. It lists, renames and deletes them itself; saving, loading and
+//! exporting are asked of the screen, which holds the conditions.
 
 mod entry;
 mod errors;
@@ -31,8 +30,7 @@ use crate::state::hub::replace::HubLink;
 use crate::theme::ActivePalette as _;
 
 /// Closes the panel on a press on a modal over it. Its buttons may lie within
-/// the panel's bounds, but the press is outside the panel, as the shipped
-/// app's page has it.
+/// the panel's bounds, but a press on them still counts as outside the panel.
 fn over_modals(panel: WeakEntity<StorePanel>, toggle: Rc<Cell<Bounds<Pixels>>>) -> impl IntoElement {
     let listen = move |_: Bounds<Pixels>, (), window: &mut Window, _: &mut App| {
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {

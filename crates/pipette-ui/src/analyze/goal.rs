@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The goal editor in the streak's third card (InlineGoalSettings): the
-//! keystrokes a day and the days in a row. A changed number waits for
-//! Confirm; Escape puts the saved ones back.
+//! The goal editor in the streak's third card: the keystrokes a day and the
+//! days in a row. A changed number waits for Confirm; Escape puts the saved
+//! ones back.
 
 use gpui_kit::{
     Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,

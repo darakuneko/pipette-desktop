@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The arguments of the resets and deletes as the renderer sends them, checked,
-//! with their messages. `None` is an argument the renderer left out
-//! (`undefined`).
+//! The arguments of the resets and deletes as unchecked JSON values, and their
+//! checks, with their messages. `None` is an argument left out (`undefined`).
 
 use pipette_entry_store::is_safe_key;
 use serde_json::Value;
@@ -133,7 +132,7 @@ impl LocalResetTargets {
     }
 }
 
-/// A uid the renderer sent: a string of word characters and `-`.
+/// A uid argument: a string of word characters and `-`.
 pub fn uid_arg(value: Option<&Value>) -> Result<String, String> {
     value
         .and_then(Value::as_str)

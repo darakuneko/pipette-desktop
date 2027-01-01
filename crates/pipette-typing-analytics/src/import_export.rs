@@ -260,7 +260,7 @@ impl DataOps {
     /// `paths` on its own, so one bad file
     /// does not stop the rest, replaces the accepted ones and rebuilds the
     /// cache when any was imported (a failed rebuild is logged). A failure
-    /// while replacing a file fails the whole import, as there.
+    /// while replacing a file fails the whole import.
     pub async fn import_typing_files(
         self: &Arc<Self>,
         paths: Vec<PathBuf>,

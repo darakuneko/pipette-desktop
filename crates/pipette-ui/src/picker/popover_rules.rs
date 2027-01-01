@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the key popover does with a keycode: the wrapper modes (mod mask,
-//! mod-tap, LT, SH_T, LM) and when a pick is applied
-//! (use-popover-keycode-workflow.ts), the Code tab's hex input
-//! (PopoverTabCode.tsx) and the search box's first text (PopoverTabKey.tsx).
+//! mod-tap, LT, SH_T, LM) and when a pick is applied, the Code tab's hex input
+//! and the search box's first text.
 
 use std::sync::Arc;
 

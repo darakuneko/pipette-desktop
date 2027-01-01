@@ -204,7 +204,7 @@ pub fn trigram_minute_row_id(scope_id: &str, minute_ts: f64, run_id: &str) -> St
     format!("trigram|{}|{}|{}", enc(scope_id), js_number_string(minute_ts), enc(run_id))
 }
 
-// --- parseRow ------------------------------------------------------------
+// --- validation ----------------------------------------------------------
 
 fn is_string(p: &Object, key: &str) -> bool {
     matches!(p.get(key), Some(Value::String(_)))

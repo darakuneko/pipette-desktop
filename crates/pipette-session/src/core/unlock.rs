@@ -376,7 +376,7 @@ impl Core {
                 }
             }
             // No answer for a while: a connect under way fails, and an open
-            // keyboard's prompt is closed (`UnlockDialog.tsx`), which fails
+            // keyboard's prompt is closed, which fails
             // what waited for it.
             UnlockStep::Disconnected if connecting => {
                 self.close_prompt();

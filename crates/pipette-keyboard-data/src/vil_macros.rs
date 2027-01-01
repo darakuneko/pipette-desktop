@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Macros of a keyboard file, which holds them twice: as the numbers written
-//! to the keyboard (`macros`) and by name (`macroJson`)
-//! (`src/shared/vil-macros.ts`).
+//! to the keyboard (`macros`) and by name (`macroJson`).
 
 use pipette_js_json::Value;
 use pipette_keycodes::KeycodeTable;
@@ -14,8 +13,7 @@ use crate::macros::{
 };
 use crate::vil_file::VilFile;
 
-/// A part of a file that the conversion cannot read, where the TypeScript
-/// throws.
+/// A part of a file that the conversion cannot read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum VilDataError {
     #[error("A macro of the file cannot be read")]

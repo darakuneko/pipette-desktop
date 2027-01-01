@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What the Tools tab shows and writes (SettingsToolsTab.tsx,
-//! McpSettings.tsx, McpClientConfig.tsx): the settings read from the app's
+//! What the Tools tab shows and writes: the settings read from the app's
 //! config and what a change of each writes.
 
 use pipette_app_config::{DEFAULTS, Object, Value, clamp_zoom_factor};
@@ -11,8 +10,8 @@ pub const AUTO_LOCK_MINUTES: [u32; 6] = [10, 20, 30, 40, 50, 60];
 /// The lengths offered for the keymap history.
 pub const HISTORY_SIZES: [u32; 6] = [10, 25, 50, 100, 200, 500];
 
-/// What the app offers of the settings the shipped app has. What it lacks is
-/// shown and cannot be changed.
+/// Which optional settings the app offers. What it lacks is shown and cannot
+/// be changed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Features {
     /// The MCP integration.

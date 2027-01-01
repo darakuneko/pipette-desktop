@@ -114,8 +114,8 @@ impl StartupSyncOutcome {
         lines
     }
 
-    /// Whether the pass changed a pack, so `i18n-pack:changed` goes to
-    /// every window.
+    /// Whether the pass changed a pack, so the app reports that the language packs
+    /// changed.
     pub fn changed(&self) -> bool {
         !self.stopped && self.result.updated > 0
     }

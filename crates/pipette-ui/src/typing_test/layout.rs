@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Where the words go: the rows of the reading window, as the flex wrapping
-//! of the shipped app lays them out. Only the rows in view are drawn, so a
-//! long run costs a key press no more than a short one.
+//! Where the words go: the rows of the reading window, the words wrapped to
+//! its width. Only the rows in view are drawn, so a long run costs a key press
+//! no more than a short one.
 
 use std::ops::Range;
 
@@ -89,7 +89,7 @@ impl Wrapper {
             return;
         }
         // A word wider than a row takes rows of its own and breaks inside
-        // them (`min-w-0 break-all`).
+        // them.
         self.close();
         let mut from = 0;
         let mut used = 0.;

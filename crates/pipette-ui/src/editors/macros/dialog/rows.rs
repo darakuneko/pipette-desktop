@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The rows of the macro editor, one for each action (MacroActionItem.tsx):
-//! their inputs and keycode fields, and how they are drawn.
+//! The rows of the macro editor, one for each action: their inputs and keycode
+//! fields, and how they are drawn.
 
 use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};

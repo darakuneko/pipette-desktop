@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The QMK settings the app offers (`src/shared/qmk-settings-defs.json`), the
+//! The QMK settings the app offers (`data/qmk_settings_defs.rs`), the
 //! translation key of a field and the tapping term.
 
 use pipette_js_json::Object;

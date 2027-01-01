@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The order and rules of reading a keyboard
-//! (`src/renderer/hooks/useKeyboardReload.ts`), and the blank keyboard built
-//! from a definition alone (`loadDummy` of `useKeyboardLoaders.ts`).
+//! The order and rules of reading a keyboard, and the blank keyboard built
+//! from a definition alone.
 //!
 //! Only the wire is read here. Saved settings, keycode names and
 //! keyboard-specific keycodes are up to the caller, which finds what it needs

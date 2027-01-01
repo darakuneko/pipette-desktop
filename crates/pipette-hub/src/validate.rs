@@ -4,7 +4,7 @@
 //! ECMAScript whitespace, `Math.floor` and the non-finite numbers, and the
 //! character replacement of file names per UTF-16 code unit (a character
 //! outside the BMP becomes two `_`). The messages are the ones
-//! src/renderer/utils/hub-error-i18n.ts maps.
+//! pipette-ui's `src/state/hub/errors.rs` maps.
 
 use crate::base64::node_base64_decode;
 use crate::js::{js_length, js_trim};
@@ -19,12 +19,12 @@ fn invalid(message: &str) -> InvalidInput {
     InvalidInput(message.to_owned())
 }
 
-/// `POST_ID_RE`: `^[a-zA-Z0-9_-]+$`.
+/// Whether `post_id` matches `^[a-zA-Z0-9_-]+$`.
 pub fn is_valid_post_id(post_id: &str) -> bool {
     !post_id.is_empty() && post_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// `validatePostId`.
+/// Fails with `Invalid post ID` unless [`is_valid_post_id`] accepts `post_id`.
 pub fn validate_post_id(post_id: &str) -> Result<(), InvalidInput> {
     if is_valid_post_id(post_id) { Ok(()) } else { Err(invalid("Invalid post ID")) }
 }
@@ -143,8 +143,7 @@ pub fn validate_file_sizes(files: &KeymapFiles) -> Result<(), InvalidInput> {
     Ok(())
 }
 
-/// The text inputs of a keymap post (`HubUploadPostParams` without the
-/// title).
+/// The text inputs of a keymap post, the title aside.
 #[derive(Debug, Clone, Copy)]
 pub struct KeymapPostInput<'a> {
     pub keyboard_name: &'a str,

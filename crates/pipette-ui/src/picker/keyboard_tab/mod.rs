@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The picker's "Keyboard" tab (LayoutPickerContent.tsx, useLayoutPicker.tsx):
-//! a keyboard drawn to pick keycodes from, the connected one, another one
-//! read from a device, or a saved file.
+//! The picker's "Keyboard" tab: a keyboard drawn to pick keycodes from, the
+//! connected one, another one read from a device, or a saved file.
 //!
 //! The owner keeps an `Entity<KeyboardTab>`, passes it to the picker as its
 //! keyboard tab, gives it the lists and keymaps in [`KeyboardTabProps`] and

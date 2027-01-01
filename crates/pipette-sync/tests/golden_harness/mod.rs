@@ -87,7 +87,7 @@ pub fn request(event: &str) -> String {
     }
 }
 
-/// The progress report as the renderer receives it.
+/// The progress report in the shape the recordings hold it.
 pub fn progress_json(p: &SyncProgress) -> Value {
     let mut object = Map::new();
     object.insert(

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The entry points of the resumable sync password change: start, resume,
 //! revert, abandon, the deletion of files neither password opens, the recovery
-//! at startup and the status for the renderer. The re-encryption is in
+//! at startup and the status for the user interface. The re-encryption is in
 //! [`super::switch`], the local state and keys in [`super::state`], the Drive
 //! lock in [`super::lock`].
 //!
@@ -53,10 +53,10 @@ impl Default for PasswordChangeTuning {
 /// This machine's hash; the error is its message.
 pub type MachineHash = Arc<dyn Fn() -> Result<String, String> + Send + Sync>;
 
-/// A new random lock id (`randomUUID`).
+/// A new random lock id.
 pub type NewLockId = Arc<dyn Fn() -> String + Send + Sync>;
 
-/// A random version-4 UUID, as `randomUUID` writes it.
+/// A random version-4 UUID in the hyphenated lowercase form.
 pub fn random_lock_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
@@ -550,7 +550,7 @@ impl PasswordChange {
         .await
     }
 
-    /// The progress for the renderer.
+    /// The progress for the user interface.
     pub async fn status(&self) -> PasswordChangeStatus {
         let state = match self.preflight.change_state.read().await {
             ChangeStateRead::None => return PasswordChangeStatus::None,

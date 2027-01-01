@@ -44,12 +44,11 @@ fn file_name_of(path: &Path) -> JsString {
     path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default().into()
 }
 
-/// Imports the files the user picked (the `data` of the `key_label_store_import` command
-/// once its dialog answered): `{imported: [{fileName, meta}], rejections:
-/// [{fileName, errorCode, error}]}`. Each file stands alone, in the order
-/// given; one that cannot be read or saved is a rejection and the others
-/// still import. A second file with the name of an earlier one in the same
-/// batch is saved over it.
+/// Imports the files the user picked: `{imported: [{fileName, meta}],
+/// rejections: [{fileName, errorCode, error}]}`. Each file stands alone, in
+/// the order given; one that cannot be read or saved is a rejection and the
+/// others still import. A second file with the name of an earlier one in the
+/// same batch is saved over it.
 pub fn import_key_label_files(ctx: &StoreContext, paths: &[PathBuf]) -> Object {
     let mut imported = Vec::new();
     let mut rejections = Vec::new();

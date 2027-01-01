@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The View Matrix map as the settings keep it (`view-matrix.ts`): the logical
-//! place of a key where it differs from its own, by the key's "row,col". It
-//! orders Auto Move, Shift ranges and pastes, and nothing on the keyboard.
+//! The View Matrix map as the settings keep it: the logical place of a key
+//! where it differs from its own, by the key's "row,col". It orders Auto Move,
+//! Shift ranges and pastes, and nothing on the keyboard.
 
 use std::collections::HashMap;
 

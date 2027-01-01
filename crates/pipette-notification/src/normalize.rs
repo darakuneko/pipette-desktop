@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The response of the notice query to the result the renderer gets: a
+//! The response of the notice query to the result of the fetch: a
 //! status outside 2xx is `HTTP <status>`, the body is read as
 //! `response.json()` reads it, a body without a `notifications` array is
 //! `Invalid response format`, items that are not notices are dropped, and
@@ -7,7 +7,7 @@
 //! date_parse.rs) or written as `toISOString` writes it (a Firestore
 //! timestamp). A Firestore timestamp past the range of a `Date` fails the
 //! whole fetch, as `toISOString` throws a RangeError for it. The notices
-//! keep the response's order; the renderer sorts them.
+//! keep the response's order; pipette-ui sorts them by date.
 
 use pipette_js_json::{JsString, Object, Value};
 use pipette_net::HttpReply;
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::date_parse::is_valid_iso_date;
 
-/// `AppNotification` of src/shared/types/notification.ts.
+/// One startup notice.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppNotification {
@@ -28,7 +28,7 @@ pub struct AppNotification {
     pub published_at: String,
 }
 
-/// `NotificationFetchResult` of src/shared/types/notification.ts.
+/// What a fetch of the notices gives.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotificationFetchResult {
     pub success: bool,
@@ -154,7 +154,7 @@ fn normalize_timestamp(value: &Value) -> Result<Option<String>, &'static str> {
     Ok(Some(pipette_time::iso_8601_millis(ms as i64)))
 }
 
-/// The text of a string the renderer gets; a lone surrogate, which a Rust
+/// The text of a string of a notice; a lone surrogate, which a Rust
 /// string cannot hold, becomes U+FFFD.
 fn lossy(text: &JsString) -> String {
     text.to_string_lossy().into_owned()
@@ -284,7 +284,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lone_surrogate_reaches_the_renderer_as_a_replacement_character() {
+    fn a_lone_surrogate_becomes_a_replacement_character() {
         let result = result_from_reply(&reply(
             200,
             r#"{"notifications":[{"title":"a\ud800","body":"Body","type":"Info","publishedAt":"2025-01-01T00:00:00Z"}]}"#,
@@ -305,7 +305,7 @@ mod tests {
     }
 
     #[test]
-    fn serializes_as_the_renderer_reads_it() {
+    fn serializes_with_the_recorded_field_names() {
         assert_eq!(
             serde_json::to_value(NotificationFetchResult::fetched(vec![notice("T", "2025-01-01T00:00:00Z")]))
                 .unwrap_or_default(),

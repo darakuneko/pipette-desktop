@@ -208,7 +208,7 @@ where
     unreachable!("the attempts are numbered without end")
 }
 
-/// The before-quit handler holds the app open until pending changes are
+/// The quit holds the app open until pending changes are
 /// flushed, so no retry starts once quitting begins.
 fn can_retry(env: &dyn RetryEnv, attempt: u32) -> bool {
     attempt < MAX_ATTEMPTS && !env.is_quitting()

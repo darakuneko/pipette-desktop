@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What the picker's Keyboard tab browses (`useLayoutPicker.tsx`): another
-//! keyboard that is plugged in, the stored keyboards, their saved layouts,
-//! and the keymap shown to pick keycodes from. Nothing of it is written to a
-//! keyboard.
+//! What the picker's Keyboard tab browses: another keyboard that is plugged
+//! in, the stored keyboards, their saved layouts, and the keymap shown to pick
+//! keycodes from. Nothing of it is written to a keyboard.
 
 use std::collections::HashMap;
 use std::sync::Arc;

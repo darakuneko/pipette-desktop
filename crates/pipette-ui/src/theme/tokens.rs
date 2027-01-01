@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The semantic colour tokens of src/renderer/style.css, light and dark.
+//! The semantic colour tokens, light and dark.
 
 use gpui_kit::Rgba;
 
@@ -8,15 +8,14 @@ use super::color::{hex, mix_srgb};
 
 macro_rules! palette {
     ($($(#[$doc:meta])* $field:ident = $name:literal,)*) => {
-        /// One resolved set of the colour tokens, named as the CSS custom
-        /// properties are.
+        /// One resolved set of the colour tokens, named as theme packs name them.
         #[derive(Clone, Copy, Debug, PartialEq)]
         pub struct Palette {
             $($(#[$doc])* pub $field: Rgba,)*
         }
 
         impl Palette {
-            /// Every token name, without the leading `--`.
+            /// Every token name, as theme packs write them.
             pub const NAMES: &'static [&'static str] = &[$($name,)*];
 
             /// The token `name`.
@@ -97,20 +96,20 @@ impl Palette {
         palette
     }
 
-    /// Sets the tokens the stylesheet computes from others.
+    /// Sets the tokens that are computed from others.
     pub(crate) fn derive_mixes(&mut self) {
         self.key_mask_bg = mix_srgb(self.key_bg, 0.7, self.surface, 0.3);
         self.key_bg_duplicate = mix_srgb(self.warning, 0.45, self.key_bg, 0.55);
     }
 
     /// The palette of a surface that shows simulated legends: the remap tint
-    /// is the simulated one (`.remap-simulated`).
+    /// is the simulated one.
     pub fn simulated(mut self) -> Self {
         self.key_label_remap = self.key_label_simulated;
         self
     }
 
-    /// The selected-key fill of the keyboard picker (`.picker-hover-keys`).
+    /// The selected-key fill of the keyboard picker.
     pub fn picker_multi_selected(&self) -> Rgba {
         super::color::with_alpha(self.accent, 0.2)
     }

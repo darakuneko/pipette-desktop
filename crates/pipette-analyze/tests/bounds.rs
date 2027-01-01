@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Stored values far outside what the app writes: nothing built from them may
-//! take all the memory or run on. The web app has no such limits, so these
+//! take all the memory or run on. The earlier app has no such limits, so these
 //! check bounds, not recorded results.
 
 #![allow(clippy::unwrap_used)]

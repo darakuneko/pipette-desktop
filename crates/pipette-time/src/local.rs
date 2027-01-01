@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Local calendar days: `new Date(year, month, day).getTime()` of
 //! JavaScript in the system time zone ([`local_date_ms`]), the local day
-//! range of a `YYYY-MM-DD` date ([`local_day_range_ms`],
-//! `localDayRangeMs` of src/shared/local-day-range.ts) and the UTC day
+//! range of a `YYYY-MM-DD` date ([`local_day_range_ms`]) and the UTC day
 //! check of the typing-analytics files ([`is_utc_day`]).
 //!
 //! The time zone is the one JavaScript reads too: `TZ` when set, otherwise
@@ -69,9 +68,9 @@ fn local_midnight_to_utc(tz: &TimeZone, local_days: i64) -> Option<i64> {
     instant.as_millisecond().checked_add(cycles.checked_mul(DAYS_PER_CYCLE * MS_PER_DAY)?)
 }
 
-/// `localDayRangeMs(date)`: the `[start, end)` milliseconds of the local
-/// calendar day `date` (`YYYY-MM-DD`), from its local midnight to the next
-/// one, so the day of a daylight saving change is 23 or 25 hours long.
+/// The `[start, end)` milliseconds of the local calendar day `date`
+/// (`YYYY-MM-DD`), from its local midnight to the next one, so the day of a
+/// daylight saving change is 23 or 25 hours long.
 /// `None` for text of another form and for a day a `Date` cannot hold. The
 /// parts are read as numbers and carry like [`local_date_ms`]: `0050-01-01`
 /// is 1950-01-01 and `2026-13-01` is 2027-01-01.

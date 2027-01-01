@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The marked-up messages (react-i18next's `<Trans components>`): a message
-//! split at the tags of the components the caller draws.
+//! The marked-up messages: a message split at the tags of the components the
+//! caller draws.
 
 use crate::args::Args;
 use crate::translate::Catalog;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The in-app update, without a window. It does what the Tauri app's updater
-//! does, from the same manifests and release files:
+//! The in-app update, without a window. It takes the same manifests and
+//! release files as the updater of 0.5.x and 0.6.x:
 //!
 //! 1. [`Setup::resolve`] says whether this process updates itself, and from
 //!    which manifest.

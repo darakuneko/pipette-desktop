@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The macro editor (MacroModal.tsx and what it shows).
+//! The macro editor: the macro dialog and what it shows.
 
 mod dialog;
 pub mod draft;

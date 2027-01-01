@@ -55,7 +55,7 @@ install -Dm755 "$RELEASE/pipette" "$APPDIR/usr/bin/pipette"
 install -Dm755 "$RELEASE/pipette-mcp" "$APPDIR/usr/bin/pipette-mcp"
 ln -s usr/bin/pipette "$APPDIR/AppRun"
 
-# Where the Tauri app's AppImage has the udev rules.
+# The udev rules, at the path the AppImages of 0.5 and 0.6 have them.
 install -Dm644 "$ROOT/scripts/59-vial.rules" "$APPDIR/usr/lib/Pipette/udev/59-vial.rules"
 
 install -Dm644 "$ROOT/LICENSE" "$APPDIR/usr/share/doc/pipette/LICENSE"

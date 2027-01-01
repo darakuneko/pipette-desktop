@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! How much of English a language pack covers (src/shared/i18n/coverage.ts).
+//! How much of English a language pack covers.
 
 use std::collections::HashSet;
 
@@ -113,9 +113,9 @@ impl Flatten {
     }
 }
 
-/// The translations of a pack body as `path.to.key` → text
-/// (`flattenTranslations`). The `name` and `version` of the body are not
-/// among them, nor is a path longer than any key of the app.
+/// The translations of a pack body as `path.to.key` → text. The `name` and
+/// `version` of the body are not among them, nor is a path longer than any
+/// key of the app.
 pub fn flatten_translations(body: &Value) -> Object {
     let mut flatten = Flatten::default();
     if let Value::Object(object) = body {
@@ -130,8 +130,8 @@ fn sample(mut keys: Vec<&JsString>, limit: usize) -> Vec<String> {
     keys.into_iter().take(limit).map(|key| key.to_string_lossy().into_owned()).collect()
 }
 
-/// Which keys of `base` the pack has (`computeCoverage`), with every missing
-/// and excess key: what a template of the missing keys is built from.
+/// Which keys of `base` the pack has, with every missing and excess key:
+/// what a template of the missing keys is built from.
 pub fn compute_coverage(pack: &Value, base: &Value) -> CoverageResult {
     compute_coverage_sample(pack, base, usize::MAX)
 }
@@ -162,8 +162,8 @@ pub fn compute_coverage_sample(pack: &Value, base: &Value, limit: usize) -> Cove
     }
 }
 
-/// The part of `base` under the dot-separated `key_paths`
-/// (`buildSubsetFromKeys`): the file of missing keys a translator fills in.
+/// The part of `base` under the dot-separated `key_paths`: the file of
+/// missing keys a translator fills in.
 pub fn build_subset_from_keys<S: AsRef<str>>(base: &Value, key_paths: &[S]) -> Object {
     let mut out = Object::new();
     let Value::Object(base) = base else { return out };
@@ -205,8 +205,7 @@ fn put(into: &mut Object, segments: &[&str], value: &Value) {
     }
 }
 
-/// The translation tree of a pack body, without its `name` and `version`
-/// (`stripMetaKeys`).
+/// The translation tree of a pack body, without its `name` and `version`.
 pub fn strip_meta_keys(pack: &Value) -> Object {
     let Value::Object(pack) = pack else { return Object::new() };
     pack.iter()

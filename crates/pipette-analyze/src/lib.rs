@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The calculations of the Analyze screens, with the results of the web app's
-//! TypeScript. They differ from it where a stored value is far outside what
-//! the app writes (lengths are bounded), where something stored is unknown to
+//! The calculations of the Analyze screens, with the results 0.6 and earlier
+//! give. They differ from those where a stored value is far outside what the
+//! app writes (lengths are bounded), where something stored is unknown to
 //! this version (a write keeps it) and in the learning curve's first day
 //! (it counts).
 //!

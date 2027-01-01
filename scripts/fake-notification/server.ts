@@ -7,7 +7,7 @@
 //
 // The answer is the script as it is: the fake does not apply the query's
 // filter, order or limit, so a test decides exactly what the app receives
-// (the renderer sorts the notices itself). Without a script it answers
+// (the app sorts the notices itself). Without a script it answers
 // `{"notifications":[]}`.
 //
 // Control endpoints (JSON bodies; every write answers `{}`):
@@ -27,7 +27,7 @@
 // Every path outside /__control/ is the notice endpoint, since the real one
 // is the root of its host.
 //
-// The Tauri build reaches it through `PIPETTE_NOTIFICATION_URL`
+// A development build reaches it through `PIPETTE_NOTIFICATION_URL`
 // (`fakeNotificationEnv`). Run on its own:
 //   npx tsx scripts/fake-notification/server.ts [port]
 // prints the URL and the variables as JSON and serves until it is stopped.

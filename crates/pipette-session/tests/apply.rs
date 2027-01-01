@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Applying a keyboard file, its rollback, and quitting in the middle of a
-// write (useKeyboardPersistence.test.ts).
+// write.
 
 #![allow(clippy::unwrap_used)]
 

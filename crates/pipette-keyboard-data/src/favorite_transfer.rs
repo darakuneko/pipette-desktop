@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The export and import of favorites (`src/shared/favorite-transfer.ts`):
-//! stored favorites hold keycode numbers, export files their names at the
-//! file's Vial protocol.
+//! The export and import of favorites: stored favorites hold keycode numbers,
+//! export files their names at the file's Vial protocol.
 //!
 //! Names are those of the keycodes without a connected keyboard, whatever
 //! keyboard is on screen.
@@ -23,8 +22,8 @@ use crate::js;
 
 static DEFAULT_TABLE: LazyLock<KeycodeTable> = LazyLock::new(|| KeycodeTable::new(6));
 
-/// The protocol number that names keycodes as `setProtocol(protocol)` does:
-/// only 6 itself selects the protocol 6 numbers.
+/// The protocol number of the keycode table that names the keycodes of a file
+/// of `protocol`: only 6 itself selects the protocol 6 numbers.
 pub(crate) fn table_protocol(protocol: f64) -> i32 {
     if js::is_integer(protocol) && protocol.abs() <= f64::from(i32::MAX) { protocol as i32 } else { 0 }
 }

@@ -30,7 +30,7 @@ fn tauri(key: &str) -> String {
 }
 
 #[test]
-fn the_program_keeps_the_names_of_the_tauri_app() {
+fn the_program_keeps_the_names_of_the_bundle_configuration() {
     let program = Path::new(env!("CARGO_BIN_EXE_pipette")).file_stem().unwrap();
     assert_eq!(program.to_str(), Some(tauri("mainBinaryName").as_str()));
     assert_eq!(APP_ID, tauri("identifier"));

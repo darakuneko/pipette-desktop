@@ -11,8 +11,8 @@
 //!   returns).
 //! - [`content_hash`] — the body hash used as a conflict tie-break.
 //!
-//! No Tauri dependency: this crate is pure data formatting plus the one
-//! platform query the machine id needs.
+//! This crate is pure data formatting plus the one platform query the machine
+//! id needs.
 
 pub mod content_hash;
 pub mod crypto;

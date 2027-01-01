@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The cases of the Tauri app's update policy.
+//! The cases of the update policy.
 
 #![allow(clippy::unwrap_used)] // A test fails on a broken setup.
 

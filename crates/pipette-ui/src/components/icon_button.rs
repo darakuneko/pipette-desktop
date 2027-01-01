@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A button that is only an icon (`ICON_BTN_BASE`: `rounded p-1`), such as a
-//! modal's close button.
+//! A button that is only an icon (`rounded p-1`), such as a modal's close
+//! button.
 
 use std::rc::Rc;
 

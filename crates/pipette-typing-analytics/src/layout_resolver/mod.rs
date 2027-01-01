@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Where each recorded key would have been pressed on another keyboard
-//! layout (with the layout maps of src/shared/keymap/layout-parse.ts): a
-//! position's keycode on the
-//! snapshot's layer gives the character the source layout types there,
+//! layout: a position's keycode on the snapshot's layer gives the character
+//! the source layout types there,
 //! the target layout gives the keycode that types that character, and the
 //! snapshot gives where that keycode sits, with its finger, hand and row.
 //!
@@ -42,14 +41,14 @@ pub enum Resolved {
     },
 }
 
-/// A layout map entry that `parseLayoutEntry` cannot split (a truthy value
-/// that is not a string).
+/// A layout map entry that no base character can be taken from (a truthy
+/// value that is not a string).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("layout map entry {0} is not a string")]
 pub struct BadLayoutEntry(pub String);
 
-/// The base character of a layout display string (`parseLayoutEntry`):
-/// the line after the first `\n` when there is one, up to the four spaces
+/// The base character of a layout display string: the line after the first
+/// `\n` when there is one, up to the four spaces
 /// before an AltGr label. A falsy value has none.
 fn layout_entry_base(key: &JsString, raw: &Value) -> Result<JsString, BadLayoutEntry> {
     match raw {
@@ -66,7 +65,8 @@ fn layout_entry_base(key: &JsString, raw: &Value) -> Result<JsString, BadLayoutE
     }
 }
 
-/// `firstCodePoint(s)?.toLowerCase()`; a lone surrogate stays as it is.
+/// The first code point of `s` in lower case; a lone surrogate stays as it
+/// is.
 fn first_char_lowercase(s: &JsString) -> Option<JsString> {
     let units = s.utf16_units();
     let first = char::decode_utf16(units.iter().copied()).next()?;
@@ -77,7 +77,7 @@ fn first_char_lowercase(s: &JsString) -> Option<JsString> {
 }
 
 /// A layout's qmkId → base character map: the QWERTY base of every
-/// printable keycode, then the layout's own entries (`getForwardMap`).
+/// printable keycode, then the layout's own entries.
 /// An entry for a keycode already there keeps its place.
 fn forward_map(map: &Value) -> Result<Vec<(JsString, JsString)>, BadLayoutEntry> {
     let mut out: Vec<(JsString, JsString)> = keycodes::PRINTABLE_KEYCODES
@@ -106,11 +106,10 @@ fn forward_map(map: &Value) -> Result<Vec<(JsString, JsString)>, BadLayoutEntry>
     Ok(out)
 }
 
-/// A layout map (`LayoutShape.map`) as the resolver uses it.
+/// A layout map as the resolver uses it.
 pub struct Layout {
     forward: HashMap<JsString, JsString>,
-    /// Lowercased base character → the first qmkId that types it
-    /// (`getReverseMap`).
+    /// Lowercased base character → the first qmkId that types it.
     reverse: HashMap<JsString, JsString>,
 }
 
@@ -165,7 +164,7 @@ impl SnapshotKeys {
     }
 }
 
-/// Every position's result from `source` to `target`, by `posKey`; a
+/// Every position's result from `source` to `target`, by `"row,col"`; a
 /// position without one is `UnmappedKeycode`.
 pub struct Resolver {
     results: HashMap<String, Resolved>,

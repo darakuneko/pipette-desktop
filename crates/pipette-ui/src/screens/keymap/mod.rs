@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keymap editor (KeymapEditor.tsx): the keymap with undo, redo and the
-//! scale beside it and the Menu button, and below it the layer list and the
-//! picker's slot. A double click on a key opens the key popover on it.
+//! The keymap editor: the keymap with undo, redo and the scale beside it and
+//! the Menu button, and below it the layer list and the picker's slot. A
+//! double click on a key opens the key popover on it.
 
 mod board;
 mod browse;

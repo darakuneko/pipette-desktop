@@ -104,8 +104,8 @@ impl DeviceIo for HidDevice {
 /// why), so I/O hidapi leaves pending always belongs to a live thread and
 /// the close cancels it from the thread that issued it. Each handle has one
 /// caller at a time (the main connection's requests are serialized by the
-/// service's queue, a probe's by the WebView awaiting each one), so the
-/// thread does not add waiting.
+/// service's queue, a probe's by the probe sequence waiting for each
+/// answer), so the thread does not add waiting.
 struct ThreadedHandle<D: DeviceIo> {
     thread: OwnerThread<Option<D>>,
 }

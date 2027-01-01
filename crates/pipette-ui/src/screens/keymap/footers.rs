@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The buttons under the picker's tabs (`use-keymap-tab-footer.tsx`): the
-//! JSON editors, the QMK settings and the lighting dialog.
+//! The buttons under the picker's tabs: the JSON editors, the QMK settings
+//! and the lighting dialog.
 
 use std::collections::HashMap;
 use std::rc::Rc;

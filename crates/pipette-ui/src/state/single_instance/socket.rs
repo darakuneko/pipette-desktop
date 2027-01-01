@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The single instance on macOS, on the Unix socket the Tauri app uses there
-//! (tauri-plugin-single-instance): the running instance listens on it, and a
-//! start that can connect sends its directory and arguments, as that plugin
-//! does, and ends. So a start of either app hands over to the other, which
-//! also keeps the two from writing one data folder; launches of the same app
-//! bundle come to the running one as the reopen event.
+//! The single instance on macOS, on the Unix socket versions 0.5 and 0.6 use
+//! there: the running instance listens on it, and a start that can connect
+//! sends its directory and arguments, as those versions do, and ends. So a
+//! start of this app or of one of them hands over to the other, which also
+//! keeps the two from writing one data folder; launches of the same app bundle
+//! come to the running one as the reopen event.
 //!
 //! The socket is in /tmp, which every user of the machine shares: one that
 //! another user made is left alone, and a file no one listens on, left by a
 //! crash, is replaced. Two starts of this app are kept apart by a lock on a
-//! file beside the socket, held as long as the socket is. The Tauri app takes
-//! no such lock: it removes a socket that refused it and binds its own, so
-//! the socket is looked at again after it was bound.
+//! file beside the socket, held as long as the socket is. Versions 0.5 and 0.6
+//! take no such lock: they remove a socket that refused them and bind their
+//! own, so the socket is looked at again after it was bound.
 
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Read as _, Write as _};
@@ -24,7 +24,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 /// How long a start that connected has to send what it sends.
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
-/// Longer than the Tauri app takes between a refused connection and the
+/// Longer than versions 0.5 and 0.6 take between a refused connection and the
 /// removal of the socket, which follow each other at once.
 const SETTLE: Duration = Duration::from_millis(100);
 /// How often the socket is taken again after another took it.
@@ -32,7 +32,7 @@ const ATTEMPTS: u32 = 5;
 /// How long the start that holds the lock has to listen.
 const OTHER_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The socket of the app `identifier`, as the plugin names it.
+/// The socket of the app `identifier`, as versions 0.5 and 0.6 name it.
 pub(super) fn path_for(identifier: &str) -> PathBuf {
     PathBuf::from(format!("/tmp/{}_si.sock", identifier.replace(['.', '-'], "_")))
 }
@@ -162,13 +162,13 @@ fn take_settling(path: &Path, uid: u32, settle: Duration) -> Taken {
         let _ = std::fs::remove_file(path);
         let listener = match UnixListener::bind(path) {
             Ok(listener) => listener,
-            // Bound by the Tauri app in between.
+            // Bound by an earlier version in between.
             Err(err) if err.kind() == ErrorKind::AddrInUse => continue,
             Err(err) => return Taken::Unavailable(err.to_string()),
         };
         let bound = file_at(path);
         std::thread::sleep(settle);
-        // The Tauri app may have removed it, to bind its own.
+        // An earlier version may have removed it, to bind its own.
         if let Some(bound) = bound.filter(|bound| file_at(path) == Some(*bound)) {
             return listen(listener, Listening { path: path.to_owned(), bound, _lock: lock });
         }
@@ -232,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn the_socket_is_the_one_of_the_tauri_app() {
+    fn the_socket_is_the_one_of_versions_0_5_and_0_6() {
         assert_eq!(path_for(crate::app::APP_ID), Path::new("/tmp/app_pipette_desktop_si.sock"));
     }
 
@@ -245,12 +245,12 @@ mod tests {
     }
 
     #[test]
-    fn a_second_start_sends_what_the_plugin_reads() {
+    fn a_second_start_sends_what_earlier_versions_read() {
         let (_dir, path) = socket();
-        let tauri = UnixListener::bind(&path).unwrap();
+        let earlier = UnixListener::bind(&path).unwrap();
         let second = std::thread::spawn(move || matches!(take(&path, uid()), Taken::Second));
         let mut sent = String::new();
-        tauri.accept().unwrap().0.read_to_string(&mut sent).unwrap();
+        earlier.accept().unwrap().0.read_to_string(&mut sent).unwrap();
         assert!(second.join().unwrap());
         let (cwd, args) = sent.split_once("\0\0").unwrap();
         assert_eq!(Path::new(cwd), std::env::current_dir().unwrap());
@@ -295,13 +295,13 @@ mod tests {
         assert_eq!((first, second), (1, 3));
     }
 
-    /// The Tauri app found no socket just before this start bound one: it
+    /// An earlier version found no socket just before this start bound one: it
     /// removes what is there and binds its own.
     #[test]
-    fn a_socket_the_tauri_app_takes_over_is_handed_to() {
+    fn a_socket_an_earlier_version_takes_over_is_handed_to() {
         let (_dir, path) = socket();
         let theirs = path.clone();
-        let tauri = std::thread::spawn(move || {
+        let earlier = std::thread::spawn(move || {
             while !theirs.exists() {
                 std::thread::sleep(Duration::from_millis(1));
             }
@@ -313,7 +313,7 @@ mod tests {
         });
         // Long enough for a busy machine to run the other side in between.
         assert!(matches!(take_settling(&path, uid(), Duration::from_secs(2)), Taken::Second));
-        assert!(!tauri.join().unwrap().is_empty());
+        assert!(!earlier.join().unwrap().is_empty());
         assert!(path.exists(), "theirs is left");
     }
 

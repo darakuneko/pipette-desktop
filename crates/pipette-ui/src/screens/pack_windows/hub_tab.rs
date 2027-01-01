@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Find on Hub tab of a pack window (PackHubTab.tsx,
-//! PackHubResultRow.tsx, ThemeHubRow.tsx, the HubTable of
-//! KeyLabelsInstalledTable.tsx and PackHubEmptyState.tsx).
+//! The Find on Hub tab of a pack window.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, FontWeight, Role, SharedString, TestSupportExt as _, Window, div};

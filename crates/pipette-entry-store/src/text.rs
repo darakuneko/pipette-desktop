@@ -5,8 +5,8 @@
 //! Windows, never more than the UTF-8 byte count), so a multi-byte name
 //! hits the limit before its character count does.
 //!
-//! Same rules as src/shared/utils/utf8-truncate.ts: a lone surrogate counts
-//! 3 bytes, the bytes of the U+FFFD it is written as.
+//! A lone surrogate counts 3 bytes, the bytes of the U+FFFD it is written
+//! as.
 //!
 //! Also the string methods the stores compare and clean names with
 //! (`trim`, `toLowerCase`, `length`), with JavaScript's meaning.

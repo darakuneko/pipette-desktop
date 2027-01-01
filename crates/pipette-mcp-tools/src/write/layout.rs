@@ -153,7 +153,7 @@ pub(crate) fn set_layout_options(args: &Args, keyboard: &Keyboard) -> Result<Pla
     let current = unpack_layout_options(held as i64, &options);
     let mut next = current.clone();
     next.insert(option.index, value);
-    // The signed 32-bit number of the web app, written as its bits.
+    // `pack_layout_options` gives a signed 32-bit number; its bits are written.
     let packed = pack_layout_options(&next, &options) as u32;
     let previous = current.get(&option.index).copied().unwrap_or(0);
     let keys = key_changes(keyboard, &current, &next);

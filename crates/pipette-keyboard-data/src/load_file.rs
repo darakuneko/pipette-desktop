@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Opening a `.pipette` file as a keyboard (`loadPipetteFile` of
-//! `useKeyboardLoaders.ts`).
+//! Opening a `.pipette` file as a keyboard.
 
 use std::collections::HashSet;
 

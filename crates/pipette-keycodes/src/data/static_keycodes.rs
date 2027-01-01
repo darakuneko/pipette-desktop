@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Generated from the TypeScript keycode modules; do not edit. Regenerate with
-// `npx tsx scripts/port-goldens/pipette-keycodes.ts`.
 
 use crate::keycode::{Category, DEF, Def, TooltipValue as P};
 

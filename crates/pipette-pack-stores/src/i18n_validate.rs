@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The check of a language pack (`validatePack` of
-//! src/shared/i18n/validate.ts), with the same errors, warnings, dangerous
-//! keys and header. The Hub download of a language pack is refused when it
-//! fails (crates/pipette-hub). The size of a pack is not checked here: the Hub
+//! The check of a language pack: errors, warnings, dangerous keys and header.
+//! The Hub download of a language pack is refused when it fails
+//! (crates/pipette-hub). The size of a pack is not checked here: the Hub
 //! enforces it.
 //!
 //! The patterns are matched on UTF-16 code units with JavaScript's meaning
@@ -13,11 +12,11 @@ use pipette_js_json::{JsString, Object, Value};
 
 use crate::theme_validate::{Part, is_semver, is_word, message};
 
-/// `I18N_PACK_LIMITS.MAX_DEPTH`: the deepest translation tree.
+/// The deepest translation tree.
 pub const MAX_DEPTH: usize = 8;
-/// `I18N_PACK_LIMITS.MAX_KEYS`: the most translation keys.
+/// The most translation keys.
 pub const MAX_KEYS: usize = 5000;
-/// `I18N_PACK_LIMITS.MAX_NAME_LENGTH`: the longest name (UTF-16 units).
+/// The longest name (UTF-16 units).
 pub const MAX_NAME_LENGTH: usize = 64;
 
 const DANGEROUS_KEYS: [&str; 3] = ["__proto__", "constructor", "prototype"];
@@ -39,7 +38,6 @@ impl PackCheck {
     }
 }
 
-/// `validateName`.
 fn name_error(value: Option<&Value>) -> Option<String> {
     let Some(Value::String(name)) = value else { return Some("name must be a string".into()) };
     let trimmed = js_trim(name);
@@ -50,7 +48,6 @@ fn name_error(value: Option<&Value>) -> Option<String> {
         .then(|| format!("name must be at most {MAX_NAME_LENGTH} characters"))
 }
 
-/// `validateVersion`.
 fn version_error(value: Option<&Value>) -> Option<&'static str> {
     let Some(Value::String(version)) = value else { return Some("version must be a string") };
     (!is_semver(&js_trim(version).utf16_units())).then_some("version must be a valid semver (e.g. 0.1.0)")
@@ -66,7 +63,7 @@ fn is_dangerous(key: &JsString) -> bool {
     DANGEROUS_KEYS.iter().any(|&dangerous| key.as_str() == Some(dangerous))
 }
 
-/// `path.join('.')`.
+/// The keys of a path joined with dots.
 fn joined(path: &[JsString]) -> JsString {
     let mut units = Vec::new();
     for (i, key) in path.iter().enumerate() {
@@ -94,9 +91,9 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
-    /// `walk`: the depth, the key shapes, the leaves and the dangerous keys
-    /// of a translation tree. Past `MAX_KEYS` keys, each object stops at
-    /// the key that went over.
+    /// The depth, the key shapes, the leaves and the dangerous keys of a
+    /// translation tree. Past `MAX_KEYS` keys, each object stops at the key
+    /// that went over.
     fn node(&mut self, node: &Value, path: &mut Vec<JsString>, depth: usize) {
         if depth > MAX_DEPTH {
             let at = joined(path);
@@ -163,14 +160,14 @@ impl Walk<'_> {
     }
 }
 
-/// The keys that are not the pack's metadata, as `validatePack` copies them
-/// into a plain object: `name` and `version` are left out, and so is
-/// `__proto__`, which sets the copy's prototype instead of adding a key.
+/// The keys that are not the pack's metadata: `name` and `version` are left
+/// out, and so is `__proto__`, which in JavaScript, assigned to a plain
+/// object, sets its prototype instead of adding a key.
 fn translation_entries(pack: &Object) -> impl Iterator<Item = (&JsString, &Value)> {
     pack.iter().filter(|(key, _)| !matches!(key.as_str(), Some("name" | "version" | "__proto__")))
 }
 
-/// Checks the pack `raw` (`None` is `undefined`) as `validatePack` does.
+/// Checks the pack `raw` (`None` is `undefined`).
 pub fn validate_pack(raw: Option<&Value>) -> PackCheck {
     let mut check = PackCheck::default();
     let Some(Value::Object(pack)) = raw else {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The files made of a keyboard on Vial protocols 5 and 6 (`.pipette`, the
-// vial-gui `.vil`, keymap.c), against the recordings of the TypeScript.
+// vial-gui `.vil`, keymap.c), against what was recorded once from the earlier
+// app.
 
 #![allow(clippy::unwrap_used)]
 

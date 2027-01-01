@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! One long-lived thread that owns a value and runs every call on it.
 //!
-//! hidapi ties state to the thread that made a call, and the blocking-pool
-//! threads the commands run on exit after being idle:
+//! hidapi ties state to the thread that made a call, and a caller's thread
+//! may exit, as blocking-pool threads do after being idle:
 //! - hidapi's macOS backend keeps one global `IOHIDManager` and schedules it
 //!   on the run loop of the thread that first initialises the library
 //!   (`init_hid_manager` in hidapi's `mac/hid.c`). Every later

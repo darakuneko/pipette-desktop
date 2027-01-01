@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What the Data window shows and does (useDataNavTree.ts and the pages of
-//! data-modal/), on the stores and the sync services.
+//! What the Data window shows and does, on the stores and the sync services.
 //!
 //! It belongs to no window: a delete, restore or import that was asked for
 //! runs to its end when the window closes, and the next window reads what it
@@ -228,8 +227,8 @@ impl DataModel {
     }
 
     /// Does what was asked of the post of the save `id` of `uid`, named
-    /// `name`. As in the shipped app, an upload records no link on the save
-    /// and a removal leaves the one it had; the outcome is only logged.
+    /// `name`. An upload records no link on the save and a removal leaves the
+    /// one it had; the outcome is only logged.
     pub fn layout_post(
         &mut self,
         uid: String,

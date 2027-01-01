@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! A word-final ん typed with a single "n", keystroke by keystroke, against
-//! the cases written by the TypeScript engine's tests
-//! (`src/renderer/typing-test/__tests__/romaji-single-n-fixture.test.ts`),
-//! which both implementations answer alike.
+//! the cases recorded once from the tests of the earlier app's engine, which
+//! both engines answer alike.
 
 mod common;
 
@@ -80,7 +79,7 @@ fn present(value: &Value) -> Value {
 }
 
 #[test]
-fn a_single_final_n_is_taken_as_the_typescript_engine_takes_it() {
+fn a_single_final_n_is_taken_as_the_recorded_cases_say() {
     let data = pipette_js_json::parse(include_str!("fixtures/romaji-single-n.json")).expect("json");
     let cases = array(get(&data, "cases"));
     assert!(cases.len() >= 40);

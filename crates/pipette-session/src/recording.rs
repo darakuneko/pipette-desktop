@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The recorder's side of the matrix poll: the frames become analytics events
-//! while recording is on (`useInputModes.ts`, `use-typing-analytics-sink.ts`),
-//! the layer indicator follows the held layer keys, and the tray's keystroke
-//! count (`useRecKeystrokeCounter.ts`).
+//! while recording is on, the layer indicator follows the held layer keys,
+//! and the tray's keystroke count.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;

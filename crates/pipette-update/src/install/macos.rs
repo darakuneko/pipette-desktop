@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Replacing the application bundle, as the Tauri app's updater does: the
-//! archive is unpacked next to the app's file system, and the two bundles
-//! change places. Where the app's directory is not the user's to write, an
-//! administrator is asked.
+//! Replacing the application bundle: the archive is unpacked next to the
+//! app's file system, and the two bundles change places. Where the app's
+//! directory is not the user's to write, an administrator is asked.
 //!
 //! Only std, `rustix` and the archive crates: the steps are tested on Linux.
 

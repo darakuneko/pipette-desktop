@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The keymap scale, typed over on a click (ScaleInput in
-//! keymap-editor-toolbar.tsx): beside the keymap, and under the View Matrix's.
+//! The keymap scale, typed over on a click: beside the keymap, and under the
+//! View Matrix's.
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
@@ -65,7 +65,7 @@ impl ScaleField {
 
     fn commit(&mut self, cx: &mut Context<Self>) {
         let Some(edit) = self.edit.take() else { return };
-        // As parseInt: the digits at the start.
+        // The digits at the start are the percentage; what follows is ignored.
         let text = edit.input.read(cx).value();
         let digits: String = text.trim().chars().take_while(char::is_ascii_digit).collect();
         if let Ok(percent) = digits.parse::<u32>() {

@@ -12,7 +12,7 @@ use super::canvas::{Color, Document, Font, Op, Page, Style, Text, advance};
 
 const REGULAR: &[u8] = include_bytes!("../../assets/fonts/LiberationSans-Regular.ttf");
 const BOLD: &[u8] = include_bytes!("../../assets/fonts/LiberationSans-Bold.ttf");
-/// The shipped app's JPEG quality (`toDataURL('image/jpeg', 0.8)`).
+/// The thumbnail's JPEG quality.
 const QUALITY: u8 = 80;
 /// The miter limit a PDF starts with.
 const MITER_LIMIT: f32 = 10.;

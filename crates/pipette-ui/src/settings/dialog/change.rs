@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! An unfinished password change of this machine
-//! (PasswordChangeStatusPanel.tsx) and a change lock on Google Drive
-//! (PasswordChangeLockBanner.tsx).
+//! An unfinished password change of this machine and a change lock on Google
+//! Drive.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, ElementId, IntoElement, SharedString, TestSupportExt as _, div};

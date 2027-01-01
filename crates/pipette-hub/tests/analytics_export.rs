@@ -2,7 +2,7 @@
 //! The Analyze post export builder on a seeded cache: the totals, the
 //! device scopes, the category picker, the Layout Comparison and the size.
 //! The byte-for-byte comparison with the recorded golden is
-//! ts_hub_analytics_export.rs.
+//! recorded_hub_analytics_export.rs.
 
 #![allow(clippy::unwrap_used)]
 
@@ -22,7 +22,7 @@ const NOW: i64 = 1_792_108_800_000;
 
 fn seeded() -> TypingAnalyticsDb {
     let seed = std::fs::read_to_string(format!(
-        "{}/tests/fixtures/ts_hub_analytics_export_seed.jsonl",
+        "{}/tests/fixtures/recorded_hub_analytics_export_seed.jsonl",
         env!("CARGO_MANIFEST_DIR")
     ))
     .unwrap();

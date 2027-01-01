@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The connecting view's spinner (ConnectingOverlay.tsx): a pulsing ring, a
-//! track with a turning quarter arc, and a keyboard in the middle. Sizes are
-//! those of its 56px box.
+//! The connecting view's spinner: a pulsing ring, a track with a turning
+//! quarter arc, and a keyboard in the middle. Sizes are those of its 56px box.
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::time::Duration;
@@ -99,8 +98,8 @@ pub(super) fn spinner(palette: &Palette) -> impl IntoElement + use<> {
     let (accent, track) = (palette.accent, palette.edge_subtle);
     let arc_color = with_alpha(accent, 0.5);
     let glyph = with_alpha(palette.content_muted, 0.5);
-    // `animate-pulse-ring`: it grows from 0.8 to 1.15 while it fades, then
-    // shrinks back unseen.
+    // The ring grows from 0.8 to 1.15 while it fades, then shrinks back
+    // unseen.
     let pulse = div()
         .absolute()
         .rounded_full()

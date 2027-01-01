@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The axis ticks against the web app's chart library, and the export's CSV
-//! files against its builders.
+//! The axis ticks against those of the earlier app's chart library, and the
+//! export's CSV files against those of its builders, recorded once.
 
 #![allow(clippy::unwrap_used)]
 
@@ -32,8 +32,8 @@ fn ticks_match_the_chart_library() {
     });
 }
 
-/// The snapshot the golden script seeds, as the export holds it: the keys of
-/// the recorded dataset's layout.
+/// The snapshot the recordings were seeded with, as the export holds it: the
+/// keys of the recorded dataset's layout.
 fn seeded_snapshot(protocol: Option<i32>) -> KeymapSnapshot {
     let dataset = &calls("view-data")[0];
     let mut snap = snapshot(&dataset.result["snapshot"]).unwrap();

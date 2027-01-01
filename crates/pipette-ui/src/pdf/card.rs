@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The thumbnail of an Analyze post (analyze-thumbnail.ts): a dark card with
-//! the keyboard's name, the period and the count of keystrokes.
+//! The thumbnail of an Analyze post: a dark card with the keyboard's name, the
+//! period and the count of keystrokes.
 
 use tiny_skia::{
     Color, FillRule, GradientStop, LinearGradient, Paint, Pixmap, Point, Rect, SpreadMode, Transform,
@@ -13,7 +13,7 @@ use super::raster::{Fonts, ThumbnailError, glyph, jpeg};
 const WIDTH: u32 = 800;
 const HEIGHT: u32 = 450;
 const LEFT: f32 = 48.;
-/// The shipped app's JPEG quality (`toDataURL('image/jpeg', 0.85)`).
+/// The card's JPEG quality.
 const QUALITY: u8 = 85;
 
 fn color(rgb: u32) -> Color {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Replacing and deleting the Hub post an entry links (hub-post-replace.ts).
+//! Replacing and deleting the Hub post an entry links.
 //! A post that no entry links stays on the Hub with nothing left to remove it
 //! from, so the old one goes only once a listed entry holds the new one. A
 //! post that another entry still links is never deleted.

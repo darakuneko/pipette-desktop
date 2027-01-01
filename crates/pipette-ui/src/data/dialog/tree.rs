@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The tree of pages (DataNavTree.tsx).
+//! The tree of pages.
 
 use std::collections::BTreeSet;
 

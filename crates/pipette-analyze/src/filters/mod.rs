@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The filter state of an Analyze pane (`analyze-filters.ts` and
-//! `useAnalyzeFilters.ts`): its choices, their defaults, the normalization of
-//! the scopes, reading it from a settings file or a saved condition and
+//! The filter state of an Analyze pane: its choices, their defaults, the
+//! normalization of the scopes, reading it from a settings file or a saved
+//! condition and
 //! writing it back. `pipette-keyboard-data` checks what a settings file may
 //! hold.
 

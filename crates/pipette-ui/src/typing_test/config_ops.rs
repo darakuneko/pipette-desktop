@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The configs the settings panel and its dialogs make
-//! (TypingTestSettingsBar.tsx, RomajiSettingsModal.tsx,
-//! WeakSpotSettingsModal.tsx).
+//! The configs the settings panel and its dialogs make.
 
 use pipette_typing_test::config::{
     InputMethod, Mode, QuoteLength, RomajiCaseStyle, RomajiDetailSettings, RomajiStyle, TatoebaPattern,

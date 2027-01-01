@@ -104,7 +104,7 @@ pub struct EditorModel {
     pending: usize,
     /// A write of several keys (a paste, a swap, undo or redo) is under way.
     /// No other keymap write starts meanwhile, and none of these starts while
-    /// a single key is being written (`use-keymap-write-guard.ts`).
+    /// a single key is being written.
     copying: bool,
     single_writes: usize,
     /// The layout options asked for that the keyboard has not all answered.

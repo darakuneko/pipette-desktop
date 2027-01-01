@@ -43,7 +43,7 @@ pub const ACCOUNT_SWITCH_BUSY_MESSAGE: &str =
 /// Refusal of a sign-out while a password change runs (an i18n key).
 pub const SIGN_OUT_PASSWORD_CHANGING: &str = "sync.signOutPasswordChanging";
 
-/// The `reason` of a refusal the renderer shows its own message for.
+/// The `reason` of a refusal the user interface shows its own message for.
 pub const SYNC_BUSY_REASON: &str = "syncBusy";
 
 /// Why a sign-in or sign-out did not switch the tokens.
@@ -63,7 +63,7 @@ pub enum AccountSwitchError {
 }
 
 impl AccountSwitchError {
-    /// The `reason` the IPC result carries.
+    /// The `reason` code of the refusal; only [`Self::Busy`] has one.
     pub fn reason(&self) -> Option<&'static str> {
         matches!(self, Self::Busy).then_some(SYNC_BUSY_REASON)
     }
@@ -128,7 +128,7 @@ impl<A: SignedInAccount> AccountSwitcher<A> {
     }
 
     /// The startup's [`Self::adopt_pending_for_signed_in_account`], which
-    /// runs alongside the commands: `changes` counts the changes of the
+    /// runs alongside the sign-ins and sign-outs: `changes` counts the changes of the
     /// stored sign-in (bumped by `GoogleAuth::on_account_changed`). A
     /// sign-in or sign-out that changed it after the account was read hands
     /// the units over itself, so the account read is then stale and nothing

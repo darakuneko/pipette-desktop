@@ -3,8 +3,8 @@
 //! as the unit of the same name.
 //!
 //! `index.json` is `{uid, entries}` written as `JSON.stringify(index, null,
-//! 2)`; each body (`{device}_{ts}_{id}.pipette`) is the renderer's text as
-//! it is. A file that cannot be read or is no index of the keyboard is never
+//! 2)`; each body (`{device}_{ts}_{id}.pipette`) is the text as it was
+//! given. A file that cannot be read or is no index of the keyboard is never
 //! written over (keyboard_index.rs). Fields this build does not know, of the
 //! index and of its entries, and their order survive a write.
 //!
@@ -13,9 +13,9 @@
 //! device name in the keyboard names under their own lock (uid, then meta).
 //! The list and the load read the index as it is.
 //!
-//! Every operation answers like its handler: failures are values
-//! ([`SnapshotError`], whose text is the handler's `String(err)`), turned
-//! into the `{success, …}` response by [`crate::response_json`].
+//! Failures are values ([`SnapshotError`], whose text is the `error` of the
+//! response), turned into the `{success, …}` response by
+//! [`crate::response_json`].
 
 use std::fs;
 use std::io;
@@ -45,9 +45,10 @@ pub fn snapshots_sync_unit(uid: &str) -> String {
     format!("keyboards/{uid}/snapshots")
 }
 
-/// Why a snapshot operation failed. The text is what the handler answers
-/// as `error`: its own messages as they are, a thrown `Error` as
-/// `Error: …`. The text of a file-system error is this OS's, not Node's.
+/// Why a snapshot operation failed. The text is the `error` of the response:
+/// the store's own messages as they are, any other failure as JavaScript's
+/// `String(err)` writes a thrown `Error` (`Error: …`). The text of a
+/// file-system error is this OS's, not Node's.
 #[derive(Debug, thiserror::Error)]
 pub enum SnapshotError {
     #[error("Error: Invalid uid")]
@@ -135,17 +136,16 @@ fn find_entry(entries: &[Entry], id: &str) -> Option<usize> {
     keyboard_index::find_entry(entries, &JsString::from(id))
 }
 
-/// The live snapshots of `uid` (the `snapshot_store_list` command), newest first.
+/// The live snapshots of `uid`, newest first.
 pub fn list_snapshots(ctx: &StoreContext, uid: &str) -> Result<Vec<Entry>, SnapshotError> {
     validate_uid(uid)?;
     let index = read_index(&snapshot_dir(ctx, uid), uid)?;
     Ok(index.entries.into_iter().filter(|entry| !entry.is_deleted()).collect())
 }
 
-/// Saves `json` as a new snapshot of `uid` (the `snapshot_store_save` command), first
-/// in the index, and records `device_name` in the keyboard names. Refused
-/// when the keyboard has [`MAX_SNAPSHOTS_PER_KEYBOARD`] live snapshots.
-/// Returns the new entry.
+/// Saves `json` as a new snapshot of `uid`, first in the index, and records
+/// `device_name` in the keyboard names. Refused when the keyboard has
+/// [`MAX_SNAPSHOTS_PER_KEYBOARD`] live snapshots. Returns the new entry.
 pub fn save_snapshot(
     ctx: &StoreContext,
     uid: &str,
@@ -263,7 +263,7 @@ fn record_device(
     }
 }
 
-/// The body of `uid`'s snapshot `id` (the `snapshot_store_load` command).
+/// The body of `uid`'s snapshot `id`.
 pub fn load_snapshot(ctx: &StoreContext, uid: &str, id: &str) -> Result<String, SnapshotError> {
     validate_uid(uid)?;
     let dir = snapshot_dir(ctx, uid);
@@ -275,15 +275,14 @@ pub fn load_snapshot(ctx: &StoreContext, uid: &str, id: &str) -> Result<String, 
     Ok(read_text(&body_path(&dir, entry)?)?)
 }
 
-/// Writes `json` over the body of `uid`'s snapshot `id`
-/// (the `snapshot_store_update` command), with `vil_version` when given.
+/// Writes `json` over the body of `uid`'s snapshot `id`, with `vil_version`
+/// when given.
 ///
 /// Without `migrate_from` this is a user save: an explicit overwrite that
-/// brings a deleted entry back. With it, it is the mechanical v1 → v2
-/// rewrite of a body: refused for a deleted entry and for a stored body
-/// other than `migrate_from`, and the body clock moves 1 ms past its old
-/// value instead of to now, so a real edit made elsewhere after that body
-/// still wins.
+/// brings a deleted entry back. With it, it is the mechanical v1 → v2 rewrite
+/// of a body: refused for a deleted entry and for a stored body other than
+/// `migrate_from`, and the body clock moves 1 ms past its old value instead of
+/// to now, so a real edit made elsewhere after that body still wins.
 pub fn update_snapshot(
     ctx: &StoreContext,
     uid: &str,
@@ -302,8 +301,7 @@ pub fn update_snapshot(
         if let Some(version) = vil_version {
             next.set("vilVersion", version);
         }
-        // Checked where the handler checks it: after the deleted check of a
-        // migration.
+        // Its error is answered after the deleted check of a migration.
         let path = body_path(&dir, entry).map_err(SnapshotError::from);
         let updated = match migrate_from {
             Some(from) => {
@@ -345,8 +343,7 @@ fn change_entry(
     mutation: EntryMutation,
     mutate: impl FnOnce(&mut Entry),
 ) -> Result<(), SnapshotError> {
-    // The handler checks the uid inside the lock; the answer is the same,
-    // and an invalid uid then never takes a lock.
+    // Checked before the lock, so an invalid uid never takes one.
     validate_uid(uid)?;
     ctx.locks.with_write_lock(uid, || {
         let dir = snapshot_dir(ctx, uid);
@@ -361,21 +358,19 @@ fn change_entry(
     })
 }
 
-/// Gives `uid`'s snapshot `id` the label `label` (the `snapshot_store_rename` command).
+/// Gives `uid`'s snapshot `id` the label `label`.
 pub fn rename_snapshot(ctx: &StoreContext, uid: &str, id: &str, label: &str) -> Result<(), SnapshotError> {
     change_entry(ctx, uid, id, EntryMutation::Meta(MetaGroup::Name), |entry| entry.set("label", label))
 }
 
-/// Tombstones `uid`'s snapshot `id` (the `snapshot_store_delete` command); its body
-/// stays for sync.
+/// Tombstones `uid`'s snapshot `id`; its body stays for sync.
 pub fn delete_snapshot(ctx: &StoreContext, uid: &str, id: &str) -> Result<(), SnapshotError> {
     change_entry(ctx, uid, id, EntryMutation::Delete, |_| {})
 }
 
-/// Links `uid`'s snapshot `id` to a public Hub post
-/// (the `snapshot_store_set_hub_post_id` command), dropping any private link: the two
-/// are exclusive. A post id that is `None` or blank once trimmed clears the
-/// link instead.
+/// Links `uid`'s snapshot `id` to a public Hub post, dropping any private
+/// link: the two are exclusive. A post id that is `None` or blank once trimmed
+/// clears the link instead.
 pub fn set_snapshot_hub_post_id(
     ctx: &StoreContext,
     uid: &str,
@@ -398,9 +393,8 @@ pub fn set_snapshot_hub_post_id(
     })
 }
 
-/// Links `uid`'s snapshot `id` to a private Hub post
-/// (the `snapshot_store_set_hub_private` command), dropping any public post id, or
-/// clears the private link when `link` is `None`.
+/// Links `uid`'s snapshot `id` to a private Hub post, dropping any public post
+/// id, or clears the private link when `link` is `None`.
 pub fn set_snapshot_hub_private(
     ctx: &StoreContext,
     uid: &str,

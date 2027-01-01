@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the time based views draw from the seeded dataset: the stat cards,
-//! chart series and tooltips, tables, titles and colours the web app shows.
+//! chart series and tooltips, tables, titles and colours, as recorded once
+//! from the earlier app.
 
 #![allow(clippy::unwrap_used)]
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The MCP integration: the bridge's socket while `mcpEnabled` is on
 //! (`pipette_services::mcp`), the tools that answer its requests
-//! (`pipette_mcp_tools`), and the change that waits for the user's approval
-//! (`approval-store.ts`). It holds no window: requests are answered while
-//! none is open, and one that needs the user brings the window up.
+//! (`pipette_mcp_tools`), and the change that waits for the user's approval.
+//! It holds no window: requests are answered while none is open, and one that
+//! needs the user brings the window up.
 //!
 //! The tools run on the services' runtime and reach this side by messages
 //! ([`Port`]), so that they never wait for the main thread.

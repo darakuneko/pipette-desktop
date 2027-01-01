@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The in-app update of the running app (useUpdateCheck.ts,
-//! AboutUpdateCheck.tsx and updater.rs): the check at the start, the check of
-//! the About tab, the update window's state, and the install through the
-//! quit sequence.
+//! The in-app update of the running app: the check at the start, the check of
+//! the About tab, the update window's state, and the install through the quit
+//! sequence.
 
 use std::path::PathBuf;
 use std::sync::Arc;

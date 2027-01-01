@@ -326,7 +326,7 @@ pub fn duration_totals(v: &Value) -> Vec<DurationTotal> {
         .collect()
 }
 
-/// A duration cell as the web app names its properties.
+/// A duration cell with the property names of the recordings.
 pub fn duration_value(c: &DurationTotal) -> Value {
     json!({
         "row": c.row, "col": c.col, "layer": c.layer,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Writing to the open keyboard: the gate every write goes through and the
-//! setters that are not about single keys (`useKeyboardSetters.ts`).
+//! setters that are not about single keys.
 
 use pipette_keyboard_data::MacroAction;
 use pipette_keyboard_data::entries::{

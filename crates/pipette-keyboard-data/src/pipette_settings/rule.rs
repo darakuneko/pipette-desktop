@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The shape of a settings file as a tree of rules (`src/shared/
-//! settings-rules.ts`). A value, or an entry of a collection, that does not
-//! follow its rule is judged by itself: a read leaves only it out, and a write
-//! keeps it in the file.
+//! The shape of a settings file as a tree of rules. A value, or an entry of a
+//! collection, that does not follow its rule is judged by itself: a read
+//! leaves only it out, and a write keeps it in the file.
 
 use pipette_js_json::{JsString, Object, Value};
 

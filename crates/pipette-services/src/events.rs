@@ -1,33 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the services tell the user interface on their own, and the sink a
-//! shell receives it through. Each event has the name and payload of its
-//! `IpcChannels` entry (src/shared/ipc/channels.ts), which a WebView shell
-//! forwards as they are; a native shell matches on the variants.
+//! shell receives it through. A shell matches on the variants; each event
+//! also has a name and a serialized payload.
 
 use pipette_sync::format::SyncFormatStatus;
 use pipette_sync_runtime::{SyncDirection, SyncProgress, SyncStatus};
 use serde::Serialize;
 
-/// `IpcChannels.SYNC_PENDING_STATUS`: whether any sync unit is pending.
+/// Whether any sync unit is pending.
 pub const SYNC_PENDING_STATUS: &str = "sync:pending-status";
 
-/// `IpcChannels.SYNC_FORMAT_STATUS_CHANGED`: the sync-format status of the
-/// update banner changed (`None` once forgotten).
+/// The sync-format status of the update banner changed (`None` once forgotten).
 pub const SYNC_FORMAT_STATUS_CHANGED: &str = "sync:format-status-changed";
 
-/// `IpcChannels.SYNC_PROGRESS`: a sync pass's progress (`SyncProgress`).
+/// A sync pass's progress (`SyncProgress`).
 pub const SYNC_PROGRESS: &str = "sync:progress";
 
-/// `IpcChannels.SYNC_UNIT_APPLIED`: a sync merge rewrote a unit's local
-/// files (`{ syncUnit }`).
+/// A sync merge rewrote a unit's local files (`{ syncUnit }`).
 pub const SYNC_UNIT_APPLIED: &str = "sync:unit-applied";
 
-/// `IpcChannels.I18N_PACK_CHANGED`: the language packs changed outside the
-/// page's own calls.
+/// The language packs changed outside the user interface's own calls.
 pub const I18N_PACK_CHANGED: &str = "i18n-pack:changed";
 
-/// `IpcChannels.THEME_PACK_CHANGED`: a theme pack was imported, renamed,
-/// reordered, deleted or linked to the Hub.
+/// A theme pack was imported, renamed, reordered, deleted or linked to the Hub.
 pub const THEME_PACK_CHANGED: &str = "theme-pack:changed";
 
 /// One event of the services.
@@ -49,7 +44,7 @@ pub enum Event {
 }
 
 impl Event {
-    /// The `IpcChannels` name of the event.
+    /// The name of the event.
     pub fn name(&self) -> &'static str {
         match self {
             Self::SyncPendingStatus(_) => SYNC_PENDING_STATUS,
@@ -61,7 +56,7 @@ impl Event {
         }
     }
 
-    /// The payload of the event's channel, serialized as the page reads it.
+    /// The payload of the event, which serializes as its data alone.
     pub fn payload(&self) -> Payload<'_> {
         match self {
             Self::SyncPendingStatus(pending) => Payload::Pending(*pending),
@@ -97,8 +92,7 @@ pub struct UnitApplied<'a> {
     sync_unit: &'a str,
 }
 
-/// `SyncProgress` of src/shared/types/sync.ts; the absent fields are left
-/// out.
+/// A [`SyncProgress`] as it serializes; the absent fields are left out.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProgressPayload<'a> {

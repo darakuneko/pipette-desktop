@@ -2,12 +2,11 @@
 //! The saved keyboard files and their rules: `.pipette` and `.vil` files,
 //! favorites, macros, a keyboard's settings file, `keymap.c` and CSV.
 //!
-//! Files are read and written as the TypeScript of the web app does, byte for
-//! byte: JSON goes through `pipette-js-json`, and files are kept as the parsed
-//! objects, so that unknown properties and the property order stay. It
-//! differs where the TypeScript loses data: applying a file ([`apply`]),
-//! reading one ([`read_layout`]) and the names of a vial-gui file
-//! ([`vial_gui_names`]).
+//! Files are read and written as 0.6 and earlier do, byte for byte: JSON goes
+//! through `pipette-js-json`, and files are kept as the parsed objects, so
+//! that unknown properties and the property order stay. It differs where those
+//! versions lose data: applying a file ([`apply`]), reading one
+//! ([`read_layout`]) and the names of a vial-gui file ([`vial_gui_names`]).
 //! Nothing here touches files or devices: functions take and return text and
 //! values, and applying a file gives a list of writes.
 //!
@@ -48,7 +47,7 @@ pub use apply::{
     ApplyError, ApplyPlan, DeviceWrite, LayoutFile, Place, SkipReason, Skipped, needs_unlock,
     plan_apply_vil_file,
 };
-pub use device_prefs::{DevicePrefsDefaults, ValidatedPrefs, validate_ipc_prefs};
+pub use device_prefs::{DevicePrefsDefaults, ValidatedPrefs, validate_device_prefs};
 pub use favorite_types::FavoriteType;
 pub use keyboard_data::KeyboardData;
 pub use load_file::{

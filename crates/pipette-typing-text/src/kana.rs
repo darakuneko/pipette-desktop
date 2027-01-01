@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Whether the romaji input can type a text: `isKanaOnlyText` of
-//! src/shared/kana-purity.ts with `toHiragana` of src/shared/kana-script.ts.
+//! Whether the romaji input can type a text.
 
 use pipette_entry_store::is_js_whitespace;
 
 use crate::units::bmp;
 
-/// ぁ..ゖ, the hiragana `toHiragana` folds katakana into.
+/// ぁ..ゖ, hiragana.
 const HIRAGANA: std::ops::RangeInclusive<u16> = 0x3041..=0x3096;
-/// ァ..ヶ, the katakana `toHiragana` folds (0x60 above the hiragana).
+/// ァ..ヶ, katakana (0x60 above the hiragana).
 const KATAKANA: std::ops::RangeInclusive<u16> = 0x30a1..=0x30f6;
 /// ー, the long vowel mark, which has no hiragana counterpart.
 const LONG_VOWEL_MARK: u16 = 0x30fc;
-/// `ROMAJI_PUNCTUATION`: allowed in a kana text, but not kana content.
+/// Allowed in a kana text, but not kana content.
 const ROMAJI_PUNCTUATION: [u16; 4] = bmp("。、？！");
 
 /// True when every character of `text` other than whitespace is hiragana,

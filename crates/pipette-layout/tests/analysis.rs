@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Ergonomics estimates, matrix wires, position keys and the matrix state
-//! against the recorded results of the TypeScript modules.
+//! against results recorded once from the earlier app.
 
 mod common;
 

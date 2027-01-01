@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A keycode shown as one key, the editors' way of holding a keycode
-//! (src/renderer/components/editors/KeycodeField.tsx): a click selects it, a
-//! click on a part of a masked key selects that part, a double click asks for
-//! the popover.
+//! A keycode shown as one key, the editors' way of holding a keycode: a click
+//! selects it, a click on a part of a masked key selects that part, a double
+//! click asks for the popover.
 
 use std::sync::Arc;
 use std::time::Duration;

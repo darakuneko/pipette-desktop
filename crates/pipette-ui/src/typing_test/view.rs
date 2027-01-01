@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Drawing the screen (TypingTestView.tsx and TypingTestPane.tsx).
+//! Drawing the screen.
 
 use std::rc::Rc;
 use std::sync::Arc;

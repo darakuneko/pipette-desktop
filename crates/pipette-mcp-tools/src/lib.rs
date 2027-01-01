@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The tools the app answers for the MCP bridge (`src/renderer/mcp/`), by the
+//! The tools the app answers for the MCP bridge, by the
 //! names the sidecar declares (`pipette_mcp_wire::TOOLS`): their arguments,
 //! checks, answers and error texts.
 //!

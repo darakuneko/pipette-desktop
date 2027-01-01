@@ -5,18 +5,17 @@
 //!   reached 5 MB: `pipette-3.log` → `pipette-4.log`, …, `pipette-0.log` →
 //!   `pipette-1.log`, and the old `pipette-4.log` is deleted;
 //! - one line per record, `[<ISO 8601 UTC with ms>] [<LEVEL>] <message>\n`
-//!   (tests/ts_log_lines.rs checks recorded lines of the 0.4 build's logger).
+//!   (tests/recorded_log_lines.rs checks recorded lines of the 0.4 build's logger).
 //!
 //! Every line is written to stderr; to the files only while they are
 //! enabled ([`set_file_enabled`], off after [`init`]). The home folder in a
 //! message is replaced with `~` on both (mask.rs). Records of the app's own crates
 //! (targets starting with `pipette`) are kept from DEBUG up; those of other
-//! crates (Tauri, the WebView) from WARN up, so their debug output does not
-//! fill the files. A panic is logged as an ERROR before the default panic
-//! output, except one raised inside [`expecting_panics`], which its caller
-//! catches and reports itself: that one is logged as a DEBUG record only.
-//! When the log directory cannot be created the logger still writes to
-//! stderr.
+//! crates from WARN up, so their debug output does not fill the files. A panic
+//! is logged as an ERROR before the default panic output, except one raised
+//! inside [`expecting_panics`], which its caller catches and reports itself:
+//! that one is logged as a DEBUG record only. When the log directory cannot be
+//! created the logger still writes to stderr.
 //!
 //! [`set_file_enabled`] works on the files under the logger's lock, and does
 //! nothing before [`init`] or when the logger writes to stderr only. Nothing
@@ -38,7 +37,7 @@ pub use format::format_line;
 use mask::HomeMask;
 use rotating_file::{MAX_FILE_SIZE, RotatingFile};
 
-/// Targets of the app's own crates (`pipette_app`, `pipette_hid`, …).
+/// Targets of the app's own crates (`pipette_ui`, `pipette_hid`, …).
 const OWN_TARGET_PREFIX: &str = "pipette";
 
 #[derive(Debug, thiserror::Error)]

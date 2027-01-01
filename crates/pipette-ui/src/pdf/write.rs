@@ -11,7 +11,7 @@ const FONTS: [Font; 3] = [Font::Normal, Font::Bold, Font::Italic];
 /// fonts.
 const BEFORE_PAGES: usize = 2 + FONTS.len();
 
-/// A number as `toFixed(16)` writes it, without its trailing zeros.
+/// A number to 16 decimals, without its trailing zeros.
 fn number(value: f64) -> String {
     let mut text = format!("{value:.16}");
     text.truncate(text.trim_end_matches('0').len());

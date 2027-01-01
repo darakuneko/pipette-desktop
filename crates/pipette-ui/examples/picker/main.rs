@@ -34,8 +34,7 @@ use pipette_ui::picker::{
 use pipette_ui::theme::{self, ActivePalette as _, ColorScheme, ThemeSelection};
 use pipette_ui::zoom;
 
-/// The window of the React app's screenshots, and the virtual screen of the
-/// screenshot script.
+/// The window, and the virtual screen of the screenshot script.
 const SIZE: (f32, f32) = (1440., 1024.);
 /// Where the keymap editor puts its picker in that window.
 const PICKER: (f32, f32, f32, f32) = (200., 341., 1224., 632.);

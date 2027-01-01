@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The sizes of the design system: the renderer's
-//! Tailwind scale and the `@theme` block of src/renderer/style.css.
+//! The sizes of the design system: spacing, type, corner radii, icons,
+//! modals and shadows.
 //!
 //! Every size is in rem, 16px of the design at 100% UI zoom, so the zoom
 //! works by changing the window's rem size alone (see [`crate::zoom`]).
@@ -15,7 +15,7 @@ pub const fn rem(px: f32) -> Rems {
     Rems(px / REM_PX)
 }
 
-/// The Tailwind spacing scale: `space(2.5)` is what `px-2.5` sets.
+/// The spacing scale, in steps of 4 design pixels.
 pub const fn space(steps: f32) -> Rems {
     rem(steps * 4.)
 }
@@ -32,7 +32,7 @@ pub const SPACE_MD: Rems = rem(16.);
 pub const SPACE_LG: Rems = rem(24.);
 pub const SPACE_XL: Rems = rem(32.);
 
-// Type scale: the size and, where the class sets one, the line height.
+// Type scale: each size and, where one is set, its line height.
 pub const TEXT_3XS: Rems = rem(9.);
 pub const TEXT_2XS: Rems = rem(10.);
 pub const TEXT_XS: Rems = rem(12.);
@@ -50,15 +50,15 @@ pub const LINE_XL: Rems = rem(28.);
 // Corner radii.
 pub const RADIUS_PX: f32 = 4.;
 pub const RADIUS_LG_PX: f32 = 8.;
-/// `rounded`: buttons, inputs, badges.
+/// Buttons, inputs, badges.
 pub const RADIUS: Rems = rem(RADIUS_PX);
-/// `rounded-md`: cards, select controls.
+/// Cards, select controls.
 pub const RADIUS_MD: Rems = rem(6.);
-/// `rounded-lg`: popovers, medium panels.
+/// Popovers, medium panels.
 pub const RADIUS_LG: Rems = rem(RADIUS_LG_PX);
-/// `rounded-xl`: floating picker panels.
+/// Floating picker panels.
 pub const RADIUS_XL: Rems = rem(12.);
-/// `rounded-2xl`: large modals.
+/// Large modals.
 pub const RADIUS_2XL: Rems = rem(16.);
 
 // Icon sizes.
@@ -104,17 +104,17 @@ pub const MODAL_SETTINGS_MAX_HEIGHT: Rems = rem(900.);
 pub const TOOLTIP_DELAY_MS: u64 = 300;
 pub const TOOLTIP_OFFSET_PX: f32 = 8.;
 pub const VIEWPORT_MARGIN_PX: f32 = 8.;
-/// `max-w-sm`.
+/// The widest a tooltip gets.
 pub const TOOLTIP_MAX_WIDTH: Rems = rem(384.);
-/// `max-w-xs`.
+/// The widest a narrow tooltip gets.
 pub const TOOLTIP_NARROW_WIDTH: Rems = rem(320.);
 
-/// The dimmed layer behind a modal (`bg-black/50`).
+/// The dimmed layer behind a modal.
 pub fn backdrop() -> Rgba {
     Rgba { r: 0., g: 0., b: 0., a: 0.5 }
 }
 
-/// Tailwind's `shadow-md`, `shadow-lg` and `shadow-xl`.
+/// The shadow of a surface laid over others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Elevation {
     Tooltip,

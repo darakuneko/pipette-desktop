@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The update window (UpdateAvailableModal.tsx): a new version, with Update
-//! and the install's progress, or the failure the last update left.
+//! The update window: a new version, with Update and the install's progress,
+//! or the failure the last update left.
 //!
 //! The owner opens [`UpdateEvent::OpenReleasePage`]'s address, closes the
 //! window on [`UpdateEvent::Close`] ("Not now") and
@@ -46,7 +46,7 @@ impl UpdateError {
     }
 }
 
-/// What a check for updates found (`UpdateCheckResult`).
+/// What a check for updates found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateCheck {
     /// This copy does not update itself.

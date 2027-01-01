@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 [package]
 name = "pipette-password-strength"
-description = "How strong a sync password is, rated as the app's checker (zxcvbn-ts) rates it, with its word lists"
+description = "How strong a sync password is, rated as zxcvbn-ts rates it, with its word lists"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

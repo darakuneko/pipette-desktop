@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Tools tab (SettingsToolsTab.tsx).
+//! The Tools tab.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, IntoElement, SharedString, TestSupportExt as _, Window, div};

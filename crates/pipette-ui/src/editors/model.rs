@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What the entry dialogs decide (useKeycodeEntryModal.ts and the adapters of
-//! TapDanceModal, ComboPanelModal, KeyOverridePanelModal and
-//! AltRepeatKeyPanelModal): when an entry counts as set, when it may be
+//! What the entry dialogs decide: when an entry counts as set, when it may be
 //! enabled, what Clear, Revert and Save do, and what a change of the entry
 //! from outside does to unsaved input.
 
@@ -206,10 +204,9 @@ impl Draft {
     }
 
     /// The keyboard now holds `saved`. It replaces the edited entry, unsaved
-    /// input and a waiting Save included, as in the React editors: a later
-    /// Save would undo the change otherwise. The entry this dialog saved
-    /// itself does not, so what was typed while it was written stays. Answers
-    /// whether the edited entry was replaced.
+    /// input and a waiting Save included: a later Save would undo the change
+    /// otherwise. The entry this dialog saved itself does not, so what was typed
+    /// while it was written stays. Answers whether the edited entry was replaced.
     pub fn follow(&mut self, saved: Entry) -> bool {
         if saved == self.saved {
             return false;

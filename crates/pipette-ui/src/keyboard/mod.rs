@@ -7,11 +7,10 @@
 //! widget holds no app state: only what the pointer and the keyboard cursor
 //! are doing, and its drawing caches.
 //!
-//! Sizes are those of the React widget: design pixels at the keymap scale,
-//! times the UI zoom. The caches follow the keys, legends and scale (geometry),
-//! the zoom and font (shaped legends) and the place in the window (paths);
-//! colours are resolved as each frame is painted, so a theme change rebuilds
-//! nothing.
+//! Sizes are design pixels at the keymap scale, times the UI zoom. The caches
+//! follow the keys, legends and scale (geometry), the zoom and font (shaped
+//! legends) and the place in the window (paths); colours are resolved as each
+//! frame is painted, so a theme change rebuilds nothing.
 
 mod cache;
 mod canvas;

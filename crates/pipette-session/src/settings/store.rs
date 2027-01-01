@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Patching a keyboard's settings file (`src/tauri-shim/api/settings.ts`):
-//! read with the etag, change, and write naming that etag. A file a sync merge
-//! changed in between answers `Conflict` and the patch starts over, so the
-//! merge is never overwritten.
+//! Patching a keyboard's settings file: read with the etag, change, and write
+//! naming that etag. A file a sync merge changed in between answers `Conflict`
+//! and the patch starts over, so the merge is never overwritten.
 
 use pipette_entry_store::is_safe_path_segment;
 use pipette_js_json::{Object, Value};

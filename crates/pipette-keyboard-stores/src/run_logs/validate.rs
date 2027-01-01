@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The checks of a run log about to be saved: its shape, its size, and keystroke
-//! times relative to the run's own start, done here whatever the renderer
-//! already checked, since the log is the data a typed text is most easily
-//! recovered from.
+//! The checks of a run log about to be saved: its shape, its size, and
+//! keystroke times relative to the run's own start, done here whatever the
+//! caller already checked, since the log is the data a typed text is most
+//! easily recovered from.
 //!
-//! The log arrives as the value `JSON.parse` reads from the text the shim
-//! sends, so it holds no `undefined`, `NaN` or `Infinity` (JSON writes the
-//! last two as `null`); each check answers for those as the handler does
-//! for the value it got, a number check failing on `null` as it does on
-//! `NaN`.
+//! The log arrives as a JSON value, so it holds no `undefined`, `NaN` or
+//! `Infinity` (JSON writes the last two as `null`); a number check fails on
+//! `null` as it would on `NaN`.
 
 use pipette_entry_store::{is_safe_path_segment, utf16_len};
 use pipette_js_json::{JsString, Object, Value};
@@ -135,8 +133,8 @@ fn is_valid_line_breaks(value: &Value, word_count: usize) -> bool {
     true
 }
 
-/// Checks `raw`, the log the renderer sent for `expected_uid` (`None` when
-/// it sent none), and answers the handler's first failure.
+/// Checks `raw`, the log to save for `expected_uid` (`None` when there is
+/// none), and answers the first failure.
 pub(crate) fn validate_run_log(raw: Option<&Value>, expected_uid: &str) -> Result<ValidRunLog, RunLogError> {
     // An array is an object to `typeof` and fails on its missing runId.
     let empty = Object::new();

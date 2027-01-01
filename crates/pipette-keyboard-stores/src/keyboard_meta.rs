@@ -389,9 +389,9 @@ pub fn name_keyboard_on_connect(
     write_name(ctx, uid, device_name, Rule::AnyActive)
 }
 
-/// The `keyboard_meta_name_if_missing` command: `uid` and `name` are the
-/// renderer's arguments when they are strings. Does nothing unless the uid
-/// is a safe key; reports the unit when the names changed.
+/// [`name_keyboard_on_connect`] for arguments that may be missing. Does
+/// nothing unless `uid` and `name` are given and the uid is a safe key;
+/// reports the unit when the names changed.
 pub fn keyboard_meta_name_if_missing(
     ctx: &StoreContext,
     uid: Option<&str>,

@@ -134,7 +134,7 @@ fn closing_the_last_window_quits_without_the_tray(cx: &mut TestAppContext) {
     let mut rig = start(cx, "");
     rig.connect(cx);
     rig.close_window(cx);
-    // On macOS the app stays for the Dock icon, as the Tauri app does.
+    // On macOS the app stays for the Dock icon.
     assert_eq!(cx.update(|cx| is_quitting(cx)), !cfg!(target_os = "macos"));
     if !cfg!(target_os = "macos") {
         rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
@@ -152,7 +152,7 @@ fn the_next_launch_reopens_the_last_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_application_menu_holds_the_tauri_app_s_items_and_quits_through_the_sequence(cx: &mut TestAppContext) {
+fn the_application_menu_holds_its_items_and_quits_through_the_sequence(cx: &mut TestAppContext) {
     let rig = start(cx, "");
     cx.update(pipette_ui::state::app_menu::install);
     let menus = cx.update(|cx| cx.get_menus()).unwrap();
@@ -370,7 +370,7 @@ fn closing_to_the_tray_hides_the_window_with_its_drafts(cx: &mut TestAppContext)
     assert_eq!(cx.update(|cx| cx.windows().len()), 1);
     assert!(rig.exists(cx, "json-editor-error"), "the draft is still there");
 
-    // Quitting from the tray asks nothing, as the Tauri app.
+    // Quitting from the tray asks nothing.
     ask_to_close(&rig, cx);
     rig.inbound.send(Inbound::Tray(TrayEvent::Quit)).unwrap();
     rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));

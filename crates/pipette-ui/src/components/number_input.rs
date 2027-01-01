@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! A whole number in a range, as `<input type="number">` is used by the zoom
-//! setting and the QMK settings: typed text is taken on Enter or when the
-//! field loses the focus, and the arrows (keys or buttons) step at once.
+//! A whole number in a range, for the zoom setting and the QMK settings: typed
+//! text is taken on Enter or when the field loses the focus, and the arrows
+//! (keys or buttons) step at once.
 
 use std::ops::RangeInclusive;
 

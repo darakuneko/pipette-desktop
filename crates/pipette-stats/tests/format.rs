@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The number, date and duration formatters and the small calculations
-//! against the recorded results of the TypeScript modules.
+//! against results recorded once from the earlier app.
 
 #![allow(clippy::unwrap_used)]
 
@@ -43,7 +43,7 @@ fn locales_match() {
 fn locale_tags() {
     assert_eq!(Locale::from_tag("ja_JP.UTF-8"), Locale::JaJp);
     assert_eq!(Locale::from_tag("C"), Locale::EnUs);
-    // As WebKitGTK reads the POSIX form: digits are not grouped.
+    // The POSIX form: digits are not grouped.
     assert_eq!(Locale::from_tag("C.UTF-8"), Locale::EnUsPosix);
     assert_eq!(locale::number(Locale::from_tag("C.utf8"), 1_234_567.5), "1234567.5");
     assert_eq!(Locale::from_tag(""), Locale::EnUs);

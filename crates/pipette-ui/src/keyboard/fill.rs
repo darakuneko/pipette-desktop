@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The colours of one key or encoder direction from its state, as KeyWidget
-//! and EncoderWidget resolve them.
+//! The colours of one key or encoder direction from its state.
 
 use gpui_kit::Rgba;
 
@@ -46,10 +45,9 @@ pub fn inverts_on_hue(hue: f64, scheme: ColorScheme) -> bool {
 }
 
 impl Fill {
-    /// Whether the label on this fill takes the inverse colour
-    /// (src/renderer/components/keyboard/fill-luminance.ts). Every new fill is
-    /// decided here for both themes; a colour of the owner's own keeps the
-    /// default label.
+    /// Whether the label on this fill takes the inverse colour. Every new fill is
+    /// decided here for both themes; a colour of the owner's own keeps the default
+    /// label.
     pub fn inverts_label(self, scheme: ColorScheme) -> bool {
         match self {
             Self::Key | Self::Hover | Self::Mask | Self::MultiSelected | Self::Color(_) => false,

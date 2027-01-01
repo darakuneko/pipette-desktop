@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The account's posts of one keyboard (the Hub page of DataModal.tsx,
-//! HubPostRow of hub-post-shared.tsx): renamed, opened and deleted after a
+//! The account's posts of one keyboard: renamed, opened, and deleted after a
 //! confirmation.
 
 use gpui_kit::prelude::*;

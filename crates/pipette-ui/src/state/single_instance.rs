@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! One running instance: a second start asks the first to show its window and
 //! ends. On Linux the instance is the owner of [`NAME`] on the session bus,
-//! with the interface the Tauri app serves there, so either app hands over to
-//! the other. On Windows it serves a named pipe ([`claim`]). On macOS, which
-//! hands a second launch of an app bundle to the running one itself (the
-//! reopen event), it listens on the Tauri app's socket, so that a copy of
-//! either app started by hand hands over too. The userData directory has a
-//! lock of its own.
+//! with the interface versions 0.5 and 0.6 serve there, so this app and they
+//! hand over to each other. On Windows it serves a named pipe ([`claim`]). On
+//! macOS, which hands a second launch of an app bundle to the running one
+//! itself (the reopen event), it listens on the socket of versions 0.5 and
+//! 0.6, so that a copy started by hand hands over too. The userData directory
+//! has a lock of its own.
 
 #[cfg(any(target_os = "windows", test))]
 mod handover;

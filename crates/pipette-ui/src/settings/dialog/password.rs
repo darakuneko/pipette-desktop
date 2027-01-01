@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The sync password of the Data tab (PasswordSection.tsx).
+//! The sync password of the Data tab.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, IntoElement, Rgba, SharedString, TestSupportExt as _, Window, div};

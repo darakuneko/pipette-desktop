@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the picker shows: which tabs there are and, for a tab, its headings
-//! and tiles with their labels and their places in the multi-selection order
-//! (TabbedKeycodes.tsx, BasicKeyboardView.tsx, KeycodeGrid.tsx). The view
-//! draws exactly this.
+//! and tiles with their labels and their places in the multi-selection order.
+//! The view draws exactly this.
 
 use std::collections::HashSet;
 use std::sync::Arc;

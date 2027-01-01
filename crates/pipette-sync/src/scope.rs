@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Which units a sync of a scope covers, and the scopes the renderer may ask
-//! for.
+//! Which units a sync of a scope covers, and the scopes a caller may ask for.
 //!
 //! - `'all'`: every unit; a download takes a keyboard's units only for the
 //!   keyboards that have a local directory (lazy);
@@ -26,7 +25,7 @@ use crate::units::{is_analytics_sync_unit, is_run_log_sync_unit};
 const I18N_SYNC_UNIT_PREFIX: &str = "i18n/";
 const THEME_SYNC_UNIT_PREFIX: &str = "themes/";
 
-/// `SyncScope` of src/shared/types/sync.ts.
+/// What a sync pass covers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SyncScope {
     All,
@@ -38,7 +37,7 @@ pub enum SyncScope {
 }
 
 impl SyncScope {
-    /// The scope `raw` names, `None` for one the renderer may not ask for. The
+    /// The scope `raw` names, `None` for one a caller may not ask for. The
     /// keyboard must be a safe key; an object with a keyboard and `favorites`
     /// other than `true` is the keyboard alone.
     pub fn from_json(raw: &Value) -> Option<Self> {
@@ -147,7 +146,7 @@ mod tests {
     }
 
     #[test]
-    fn validates_scopes_as_the_ipc_handler_does() {
+    fn validates_the_scopes_a_caller_may_ask_for() {
         assert_eq!(SyncScope::from_json(&json!("all")), Some(SyncScope::All));
         assert_eq!(SyncScope::from_json(&json!("packs")), Some(SyncScope::Packs));
         assert_eq!(SyncScope::from_json(&json!({ "keyboard": "0x1" })), Some(kb("0x1")));

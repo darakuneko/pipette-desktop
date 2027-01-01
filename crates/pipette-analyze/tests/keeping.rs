@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What is stored and this version does not read survives its writes. The web
-//! app drops some of it, so these check the rule rather than recorded
+//! What is stored and this version does not read survives its writes. The
+//! earlier app drops some of it, so these check the rule rather than recorded
 //! results.
 
 #![allow(clippy::unwrap_used)]

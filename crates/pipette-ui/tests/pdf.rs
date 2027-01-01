@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The PDF exports against the pages the shipped app writes for the same
-//! saved layouts and definitions (tests/fixtures/pdf.json, recorded by
-//! scripts/port-goldens/pipette-ui-pdf.ts), and the file and thumbnail made of
-//! them.
+//! The PDF exports against the pages 0.6.x writes for the same saved layouts
+//! and definitions, recorded once (tests/fixtures/pdf.json), and the file and
+//! thumbnail made of them.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -125,14 +124,14 @@ fn layout_of(case: &Value) -> LayoutSheet {
 }
 
 #[test]
-fn keymap_pages_match_the_shipped_app() {
+fn keymap_pages_match_the_recorded_ones() {
     for case in fixture()["keymap"].as_array().unwrap() {
         assert_pages(case["name"].as_str().unwrap(), &keymap_of(case), &case["pages"]);
     }
 }
 
 #[test]
-fn layout_option_pages_match_the_shipped_app() {
+fn layout_option_pages_match_the_recorded_ones() {
     for case in fixture()["layout"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let sheet = layout_of(case);
@@ -173,8 +172,8 @@ fn the_analyze_card_is_a_dark_picture_with_an_accent_stripe() {
     }
 }
 
-/// A Japanese keyboard name is drawn where the system has a font for it, as
-/// the web view draws it; without one the card is made without it.
+/// A Japanese keyboard name is drawn where the system has a font for it;
+/// without one the card is made without it.
 #[test]
 fn the_analyze_card_writes_japanese_with_a_system_font() {
     let ink = |name: &str| {

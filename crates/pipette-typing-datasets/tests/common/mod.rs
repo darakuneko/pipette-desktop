@@ -43,7 +43,7 @@ impl Harness {
         let (replies, urls) = (Arc::clone(replies), Arc::clone(urls));
         let http = Http::new(move |url: &str| {
             urls.lock().unwrap().push(url.to_owned());
-            // No reply is a rejected fetch, as in the fixture generator.
+            // No reply is a rejected fetch, as in the recordings.
             replies
                 .lock()
                 .unwrap()

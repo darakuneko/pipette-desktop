@@ -39,7 +39,7 @@ pub struct HeatCell {
     pub hold: f64,
 }
 
-/// `TypingHeatmapByCell`: presses by `"row,col"`.
+/// Presses by `"row,col"`.
 pub type HeatmapByCell = IndexMap<String, HeatCell>;
 
 /// The heatmap of the rows a query answers for one layer.

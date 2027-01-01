@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What the macro recorder makes of key presses (MacroRecorder.tsx). The keys
-//! are written in the order pressed: a short press is a tap, or text for a key
-//! that types a character; a longer one is a press and a release. A key is
-//! written as down … up around later keys only when one is pressed while it
-//! is held and it is a modifier or has been held longer than a tap.
+//! What the macro recorder makes of key presses. The keys are written in the
+//! order pressed: a short press is a tap, or text for a key that types a
+//! character; a longer one is a press and a release. A key is written as down
+//! … up around later keys only when one is pressed while it is held and it is
+//! a modifier or has been held longer than a tap.
 
 use std::borrow::Cow;
 use std::time::{Duration, Instant};
@@ -19,8 +19,8 @@ const TAP: Duration = Duration::from_millis(200);
 const MODIFIERS: [&str; 8] =
     ["KC_LCTRL", "KC_RCTRL", "KC_LSHIFT", "KC_RSHIFT", "KC_LALT", "KC_RALT", "KC_LGUI", "KC_RGUI"];
 
-/// The name a browser gives the key `key` that typed `key_char`, which the
-/// keycodes' recorder names are matched against.
+/// The `KeyboardEvent.key` name of the key `key` that typed `key_char`, which
+/// the keycodes' recorder names are matched against.
 pub fn key_name(key: &str, key_char: Option<&str>) -> String {
     if let Some(typed) = key_char {
         let mut chars = typed.chars();
@@ -43,7 +43,7 @@ pub fn key_name(key: &str, key_char: Option<&str>) -> String {
     name.to_owned()
 }
 
-/// The recorder name of a browser's key name, in lower case.
+/// The recorder name of a `KeyboardEvent.key` name, in lower case.
 fn alias(name: &str) -> &str {
     match name {
         " " => "space",
@@ -72,7 +72,7 @@ fn is_symbol(id: &str) -> bool {
 }
 
 struct Press {
-    /// The browser's name of the key, in lower case.
+    /// The `KeyboardEvent.key` name of the key, in lower case.
     name: String,
     down: Instant,
     /// Unset while the key is held.

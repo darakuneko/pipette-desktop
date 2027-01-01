@@ -11,13 +11,12 @@
 //!
 //! A window's frame size is its `frame` less its `contentLayoutRect`, the
 //! area the title bar leaves to the content (the content view's frame,
-//! or less of it when the content view extends under the title bar), and
-//! never the webview's frame.
+//! or less of it when the content view extends under the title bar).
 //!
-//! A window's frame is set in one `setFrame:display:`: Tauri's setters set
-//! the position and the content size apart, and `setContentSize:` keeps the
-//! bottom edge where it is, so a resize after a move shifts the top-left
-//! corner by the change of height.
+//! A window's frame is set in one `setFrame:display:`. Setting the position
+//! and then the content size would not do: `setContentSize:` keeps the bottom
+//! edge where it is, so a resize after a move shifts the top-left corner by
+//! the change of height.
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -118,7 +117,7 @@ pub(crate) fn set_outer_frame(window: &impl HasWindowHandle, frame: OuterFrame) 
     // AppKit's screen coordinates start at the bottom-left corner of the
     // first screen (the one with the menu bar) and grow upwards; the frame
     // given starts at the top-left corner of that screen and grows
-    // downwards, as Tauri's positions on macOS do.
+    // downwards.
     let first_screen = NSScreen::screens(main_thread)
         .firstObject()
         .ok_or_else(|| Error::NoHandle("there is no screen".into()))?;

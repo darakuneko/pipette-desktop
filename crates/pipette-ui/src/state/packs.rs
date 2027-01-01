@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What a pack window holds: the installed language packs, theme packs or
-//! key labels, and what is done with them (the hooks of
-//! components/i18n-packs, theme-packs and key-labels, without the Hub). The
-//! stores are read and written off the main thread; once one of them
-//! changed, the app reads its packs again, whether the window is still open
-//! or not.
+//! What a pack window holds: the installed language packs, theme packs or key
+//! labels, and what is done with them, without the Hub. The stores are read
+//! and written off the main thread; once one of them changed, the app reads
+//! its packs again, whether the window is still open or not.
 
 mod files;
 mod online;

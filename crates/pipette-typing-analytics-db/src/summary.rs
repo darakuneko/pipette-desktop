@@ -62,7 +62,7 @@ impl TypingAnalyticsDb {
         all(&self.conn, sql::SELECT_KEYBOARDS_WITH_TYPING_DATA, &[], KeyboardSummary::from_row)
     }
 
-    /// One row per local day, newest first (`listDailySummariesForUid*`).
+    /// One row per local day, newest first.
     pub fn daily_summaries(
         &self,
         uid: &str,
@@ -81,8 +81,7 @@ impl TypingAnalyticsDb {
         all(&self.conn, sql, &params, DailySummary::from_row)
     }
 
-    /// One row per local day with interval data, newest first
-    /// (`listIntervalSummariesForUid*`).
+    /// One row per local day with interval data, newest first.
     pub fn interval_summaries(
         &self,
         uid: &str,
@@ -99,7 +98,7 @@ impl TypingAnalyticsDb {
     }
 
     /// Keystrokes per local day of the week and hour in `[since_ms,
-    /// until_ms)` (`listActivityGridForUid*`).
+    /// until_ms)`.
     pub fn activity_grid(
         &self,
         uid: &str,
@@ -120,8 +119,7 @@ impl TypingAnalyticsDb {
         all(&self.conn, sql, &params, ActivityCell::from_row)
     }
 
-    /// Keystrokes per layer in `[since_ms, until_ms)`, by layer
-    /// (`listLayerUsageForUid*`).
+    /// Keystrokes per layer in `[since_ms, until_ms)`, by layer.
     pub fn layer_usage(
         &self,
         uid: &str,
@@ -142,8 +140,7 @@ impl TypingAnalyticsDb {
         all(&self.conn, sql, &params, LayerUsageRow::from_row)
     }
 
-    /// Per-(layer, row, col) totals in `[since_ms, until_ms)`
-    /// (`listMatrixCellsForUid*`).
+    /// Per-(layer, row, col) totals in `[since_ms, until_ms)`.
     pub fn matrix_cells(
         &self,
         uid: &str,
@@ -165,7 +162,7 @@ impl TypingAnalyticsDb {
     }
 
     /// Per-(cell, minute) keypress durations in `[since_ms, until_ms)` of
-    /// the rows that have them (`listMatrixDurationCellsForUid*`).
+    /// the rows that have them.
     pub fn matrix_duration_cells(
         &self,
         uid: &str,
@@ -187,7 +184,7 @@ impl TypingAnalyticsDb {
     }
 
     /// Per-(local day, layer, row, col) totals in `[since_ms, until_ms)`,
-    /// oldest day first (`listMatrixCellsByDayForUid*`).
+    /// oldest day first.
     pub fn matrix_cells_by_day(
         &self,
         uid: &str,

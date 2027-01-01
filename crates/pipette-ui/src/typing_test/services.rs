@@ -22,24 +22,23 @@ pub const AOZORA: &str = "aozora";
 /// The services. Failures that the screen only reports are `false` or
 /// [`Err`]; the implementation logs them.
 pub trait TypingServices: Send + Sync {
-    /// The packs of `provider`, or its catalog, each with its `status`
-    /// (`lang_list`).
+    /// The packs of `provider`, or its catalog, each with its `status`.
     fn packs(&self, provider: &'static str) -> Answer<Result<Vec<Value>, ()>>;
 
-    /// A downloaded pack, `None` when it is not (`lang_get`).
+    /// A downloaded pack, `None` when it is not.
     fn pack(&self, provider: &'static str, name: String) -> Answer<Result<Option<Value>, ()>>;
 
     fn download_pack(&self, provider: &'static str, name: String) -> Answer<bool>;
 
     fn delete_pack(&self, provider: &'static str, name: String) -> Answer<bool>;
 
-    /// Whether the Hub has a newer dataset (`typing_dataset_check`).
+    /// Whether the Hub has a newer dataset.
     fn update_available(&self, provider: &'static str) -> Answer<bool>;
 
     /// Takes the newer dataset; whether anything changed.
     fn update_dataset(&self, provider: &'static str) -> Answer<bool>;
 
-    /// The imported texts' metas (`typing_test_text_store_list`).
+    /// The imported texts' metas.
     fn texts(&self) -> Answer<Result<Vec<Value>, ()>>;
 
     /// An imported text as `{meta, data}`, `None` when there is none.
@@ -47,8 +46,7 @@ pub trait TypingServices: Send + Sync {
 
     fn delete_text(&self, id: String) -> Answer<bool>;
 
-    /// Imports the text file the user chose
-    /// (`typing_test_text_store_import`).
+    /// Imports the text file the user chose.
     fn import_text(&self, path: PathBuf) -> Answer<Value>;
 
     /// Saves the import held for a name that is taken.
@@ -61,17 +59,16 @@ pub trait TypingServices: Send + Sync {
     /// Every keyboard's saved results, each with its `keyboardName`.
     fn all_results(&self) -> Answer<Vec<Value>>;
 
-    /// The ids of the runs of a keyboard that have a saved keystroke log
-    /// (`typing_run_log_list`).
+    /// The ids of the runs of a keyboard that have a saved keystroke log.
     fn run_log_ids(&self, uid: String) -> Answer<Result<Vec<String>, ()>>;
 
-    /// A saved run log, `None` when there is none (`typing_run_log_get`).
+    /// A saved run log, `None` when there is none.
     fn run_log(&self, uid: String, run_id: String) -> Answer<Result<Option<Value>, ()>>;
 
     /// Writes the CSV `content` to the file the user chose.
     fn export_csv(&self, path: PathBuf, content: String) -> Answer<bool>;
 
     /// The presses of a layer since `since_ms` on the wall clock, by
-    /// `"row,col"` (`typing_analytics_get_matrix_heatmap`).
+    /// `"row,col"`.
     fn matrix_heatmap(&self, uid: String, layer: u32, since_ms: f64) -> Answer<Result<HeatmapCells, ()>>;
 }

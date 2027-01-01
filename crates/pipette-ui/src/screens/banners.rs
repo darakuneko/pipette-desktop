@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The warnings over the connected view (AppBanners.tsx).
+//! The warnings over the connected view.
 
 use gpui_kit::{AnyElement, App, IntoElement, ParentElement as _, Styled as _, div};
 use pipette_session::{Mode, Snapshot};

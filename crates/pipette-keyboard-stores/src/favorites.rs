@@ -4,8 +4,8 @@
 //! `favorites/{type}`.
 //!
 //! `index.json` is `{type, entries}` written as `JSON.stringify(index,
-//! null, 2)`; each body (`{type}_{ts}_{id}.json`) is `{type, data}` as the
-//! renderer or the import wrote it. A file that is not an object, names
+//! null, 2)`; each body (`{type}_{ts}_{id}.json`) is `{type, data}` as a save
+//! or an import wrote it. A file that is not an object, names
 //! another type or has no `entries` list is no index of the type (one naming
 //! no type is its folder's): it reads
 //! as empty, and the next write sets it aside first
@@ -20,15 +20,15 @@
 //! their read of the index. The list, the load and the read for an export
 //! read the index as it is.
 //!
-//! The export and the import convert keycodes, which the renderer's side
-//! does (src/shared/favorite-transfer.ts): an export reads the stored
-//! favorites here ([`read_favorites_for_export`]) and the file is written
-//! where the user chooses; an import hands over the converted favorites of
-//! one type ([`import_favorites`]).
+//! The export and the import convert keycodes, which this store does not do
+//! (`favorite_transfer` of pipette-keyboard-data does): an export reads the
+//! stored favorites here ([`read_favorites_for_export`]) and the file is
+//! written where the user chooses; an import hands over the converted
+//! favorites of one type ([`import_favorites`]).
 //!
-//! Every operation answers like its handler: failures are values
-//! ([`FavoriteError`], whose text is the handler's `String(err)`), turned
-//! into the `{success, …}` response by [`crate::response_json`].
+//! Failures are values ([`FavoriteError`], whose text is the `error` of the
+//! response), turned into the `{success, …}` response by
+//! [`crate::response_json`].
 
 use std::fs;
 use std::io;
@@ -66,7 +66,7 @@ impl FavoriteType {
         FavoriteType::AltRepeatKey,
     ];
 
-    /// The type's name (`FavoriteType` in src/shared/types/favorite-store.ts).
+    /// The type's name.
     pub fn name(self) -> &'static str {
         match self {
             FavoriteType::TapDance => "tapDance",
@@ -88,9 +88,10 @@ impl FavoriteType {
     }
 }
 
-/// Why a favorite operation failed. The text is what the handler answers
-/// as `error`: its own messages as they are, a thrown `Error` as
-/// `Error: …`. The text of a file-system error is this OS's, not Node's.
+/// Why a favorite operation failed. The text is the `error` of the response:
+/// the store's own messages as they are, any other failure as JavaScript's
+/// `String(err)` writes a thrown `Error` (`Error: …`). The text of a
+/// file-system error is this OS's, not Node's.
 #[derive(Debug, thiserror::Error)]
 pub enum FavoriteError {
     #[error("Error: Invalid favorite type")]
@@ -242,14 +243,14 @@ fn write_new_favorite(
     Ok(create_entry(STORE, fields, now))
 }
 
-/// The live favorites of `ty` (the `favorite_store_list` command), newest first.
+/// The live favorites of `ty`, newest first.
 pub fn list_favorites(ctx: &StoreContext, ty: FavoriteType) -> Result<Vec<Entry>, FavoriteError> {
     let index = read_index(&favorite_dir(ctx, ty), ty)?;
     Ok(index.entries.into_iter().filter(|entry| !entry.is_deleted()).collect())
 }
 
-/// Saves `json` as a new favorite of `ty` labelled `label`
-/// (the `favorite_store_save` command), first in the index. Returns the new entry.
+/// Saves `json` as a new favorite of `ty` labelled `label`, first in the
+/// index. Returns the new entry.
 pub fn save_favorite(
     ctx: &StoreContext,
     ty: FavoriteType,
@@ -273,7 +274,7 @@ fn find_entry<'a>(entries: &'a [Entry], id: &str) -> Option<&'a Entry> {
     entries.iter().find(|entry| entry.id().is_some_and(|own| own.as_str() == Some(id)))
 }
 
-/// The body of the favorite `id` of `ty` (the `favorite_store_load` command).
+/// The body of the favorite `id` of `ty`.
 pub fn load_favorite(ctx: &StoreContext, ty: FavoriteType, id: &str) -> Result<String, FavoriteError> {
     let dir = favorite_dir(ctx, ty);
     let index = read_index(&dir, ty)?;
@@ -306,8 +307,7 @@ fn change_entry(
     })
 }
 
-/// Gives the favorite `id` of `ty` the label `label`
-/// (the `favorite_store_rename` command).
+/// Gives the favorite `id` of `ty` the label `label`.
 pub fn rename_favorite(
     ctx: &StoreContext,
     ty: FavoriteType,
@@ -317,16 +317,14 @@ pub fn rename_favorite(
     change_entry(ctx, ty, id, EntryMutation::Meta(MetaGroup::Name), |entry| entry.set("label", label))
 }
 
-/// Tombstones the favorite `id` of `ty` (the `favorite_store_delete` command); its
-/// body stays for sync.
+/// Tombstones the favorite `id` of `ty`; its body stays for sync.
 pub fn delete_favorite(ctx: &StoreContext, ty: FavoriteType, id: &str) -> Result<(), FavoriteError> {
     change_entry(ctx, ty, id, EntryMutation::Delete, |_| {})
 }
 
-/// Links the favorite `id` of `ty` to a public Hub post
-/// (the `favorite_store_set_hub_post_id` command), dropping any private link: the two
-/// are exclusive. A post id that is `None` or blank once trimmed clears the
-/// link instead.
+/// Links the favorite `id` of `ty` to a public Hub post, dropping any private
+/// link: the two are exclusive. A post id that is `None` or blank once trimmed
+/// clears the link instead.
 pub fn set_favorite_hub_post_id(
     ctx: &StoreContext,
     ty: FavoriteType,
@@ -349,9 +347,8 @@ pub fn set_favorite_hub_post_id(
     })
 }
 
-/// Links the favorite `id` of `ty` to a private Hub post
-/// (the `favorite_store_set_hub_private` command), dropping any public post id, or
-/// clears the private link when `link` is `None`.
+/// Links the favorite `id` of `ty` to a private Hub post, dropping any public
+/// post id, or clears the private link when `link` is `None`.
 pub fn set_favorite_hub_private(
     ctx: &StoreContext,
     ty: FavoriteType,
@@ -369,12 +366,11 @@ pub fn set_favorite_hub_private(
     })
 }
 
-/// The live favorites of `ty` an export reads (the
-/// `favorite_store_read_for_export` command):
-/// all of them, or those with the id `id`, as `{label, savedAt, body}`
-/// with the entry's label and save time as they are and the text of its
-/// body. A favorite whose body cannot be read is left out. Fails with
-/// [`FavoriteError::NotFound`] when `id` names no live favorite.
+/// The live favorites of `ty` an export reads: all of them, or those with the
+/// id `id`, as `{label, savedAt, body}` with the entry's label and save time
+/// as they are and the text of its body. A favorite whose body cannot be read
+/// is left out. Fails with [`FavoriteError::NotFound`] when `id` names no live
+/// favorite.
 pub fn read_favorites_for_export(
     ctx: &StoreContext,
     ty: FavoriteType,
@@ -422,12 +418,11 @@ pub struct ImportCounts {
     pub skipped: usize,
 }
 
-/// Imports `favorites` into the store of `ty` (the
-/// `favorite_store_import_batch` command), each first in the index in turn. A favorite
-/// with the label and save time of a live one (one imported earlier in the
-/// same call included) is skipped; the others keep the exported save time
-/// and get every clock at now. The index is read and migrated, and the
-/// directory made, even when nothing is imported.
+/// Imports `favorites` into the store of `ty`, each first in the index in
+/// turn. A favorite with the label and save time of a live one (one imported
+/// earlier in the same call included) is skipped; the others keep the exported
+/// save time and get every clock at now. The index is read and migrated, and
+/// the directory made, even when nothing is imported.
 pub fn import_favorites(
     ctx: &StoreContext,
     ty: FavoriteType,

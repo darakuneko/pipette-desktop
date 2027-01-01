@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Layout Comparison of an Analyze post's export: the metrics of the
-//! typing analytics crate on the layouts and key geometry the renderer
-//! sends, with the target names and the Hub's finger names.
+//! typing analytics crate on the layouts and key geometry of the post's
+//! parameters, with the target names and the Hub's finger names.
 
 use std::collections::HashMap;
 
@@ -14,7 +14,7 @@ use super::export::{ExportError, ExportInput};
 
 const MINUTE_MS: f64 = 60_000.0;
 
-/// The Layout Comparison part of the export input, as the renderer sent it
+/// The Layout Comparison part of the export input, as given
 /// (`layoutComparisonInputs` with the metrics checked). The layouts, the
 /// keys and the layer are read when the comparison is computed, only when
 /// its category is picked.
@@ -58,7 +58,7 @@ pub fn sanitize_finger_overrides(value: &Value) -> Option<HashMap<String, String
     (!out.is_empty()).then_some(out)
 }
 
-/// The layer the renderer sent (`inputs.layer ?? 0`) as the database
+/// The layer given (`inputs.layer ?? 0`) as the database
 /// matches it, and as an index into the snapshot's keymap: `None` where
 /// JavaScript's `keymap[layer]` finds no layer. A value that is not a
 /// number matches no layer.

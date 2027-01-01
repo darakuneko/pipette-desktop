@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The parsers against the virtual GPK60-63R's recorded reports, in the
-// transcript's order (as protocol-virtual-device.test.ts does).
+// transcript's order.
 
 mod common;
 

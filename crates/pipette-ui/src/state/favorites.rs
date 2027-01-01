@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The favorites of one kind of entry, beside the dialog that edits one
-//! (`useFavoriteStore.ts`, `use-favorite-entries.ts`): save the edited entry,
-//! give a saved one to the dialog, rename, delete, export and import. A saved
-//! entry only ever reaches the dialog's draft, never the keyboard. The store
-//! and the files are read and written off the window's thread.
+//! The favorites of one kind of entry, beside the dialog that edits one: save
+//! the edited entry, give a saved one to the dialog, rename, delete, export
+//! and import. A saved entry only ever reaches the dialog's draft, never the
+//! keyboard. The store and the files are read and written off the window's
+//! thread.
 
 use crate::state::pending_writes;
 use std::path::PathBuf;

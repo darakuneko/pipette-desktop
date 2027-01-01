@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Replays every call recorded while the TypeScript tests of the Typing Test
-//! ran (scripts/port-goldens/pipette-typing-test.ts) and compares the
-//! answers.
+//! Replays every call recorded once from the earlier app's tests of the
+//! Typing Test and compares the answers.
 
 #[path = "../common/mod.rs"]
 mod common;

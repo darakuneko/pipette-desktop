@@ -18,7 +18,7 @@ pub struct Features {
 pub struct FavoriteRow {
     pub id: String,
     pub label: String,
-    /// When it was saved, as `formatDate` writes it.
+    /// When it was saved, as `YYYY-MM-DD HH:MM:SS` in local time.
     pub date: String,
     /// Its post on the Hub.
     pub link: Option<HubLink>,
@@ -30,7 +30,7 @@ pub struct HubPost {
     pub id: String,
     pub title: String,
     pub keyboard: String,
-    /// When it was made, as `formatDate` writes it.
+    /// When it was made, as `YYYY-MM-DD HH:MM:SS` in local time.
     pub date: String,
 }
 
@@ -68,8 +68,8 @@ pub struct TrashRow {
     pub id: String,
     /// Its sync unit, or its name when it has none.
     pub label: String,
-    /// When it was changed last and when it goes, as `formatDateTime` writes
-    /// them.
+    /// When it was changed last and when it goes, as `YYYY-MM-DD HH:MM` in
+    /// local time.
     pub updated: String,
     pub expires: String,
     /// This computer's own typing days can only be deleted.

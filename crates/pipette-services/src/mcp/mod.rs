@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The app's side of the MCP integration: while the bridge is enabled
-//! (`AppConfig.mcpEnabled`), a local socket (server.rs) takes requests from
+//! (the app config's `mcpEnabled`), a local socket (server.rs) takes requests from
 //! the MCP sidecar and hands each to the user interface ([`McpUi`]), which
 //! runs the tool and answers with [`McpBridge::respond`]. The interface says
 //! when it can take requests ([`McpBridge::set_ready`]); until then they are
 //! answered "not ready". A write request waits for the user's approval there
-//! unless `AppConfig.mcpAutoApprove` is on ([`shows_window`]).
+//! unless the app config's `mcpAutoApprove` is on ([`shows_window`]).
 
 pub mod backups;
 mod hub;

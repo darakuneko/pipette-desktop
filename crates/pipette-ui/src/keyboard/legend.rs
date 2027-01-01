@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The text a key shows for its keycode, as KeyWidget and EncoderWidget
-//! derive it.
+//! The text a key shows for its keycode.
 
 use gpui_kit::SharedString;
 use pipette_keycodes::KeycodeTable;

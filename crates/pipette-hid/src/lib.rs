@@ -2,8 +2,8 @@
 //! Raw HID transport for Vial keyboards.
 //!
 //! Only byte transport lives here — listing, opening and 32-byte request /
-//! response exchange. The Vial protocol itself is implemented by the
-//! WebView-side `protocol.ts`. Depending on the [`VirtualDeviceMode`] the
+//! response exchange. The Vial protocol itself is implemented by
+//! `pipette-vial`. Depending on the [`VirtualDeviceMode`] the
 //! service is built with, the virtual keyboard from `pipette-virtual-device`
 //! is listed next to (or instead of) real hardware and, once opened, answers
 //! every report in place of a real device.

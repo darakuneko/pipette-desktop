@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Macros as actions, as device bytes and as the JSON that names them
-//! (`src/shared/macro.ts`).
+//! Macros as actions, as device bytes and as the JSON that names them.
 //!
 //! A macro buffer holds JavaScript numbers. They are bytes, except in files
 //! written with a delay above the format's maximum, which hold the overflowed

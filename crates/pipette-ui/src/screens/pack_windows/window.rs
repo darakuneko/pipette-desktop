@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The frame of a pack window (PackManagerModal.tsx) and what its rows do:
-//! rename in place, drag, delete once confirmed.
+//! The frame of a pack window and what its rows do: rename in place, drag,
+//! delete once confirmed.
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
@@ -21,7 +21,7 @@ use crate::state::packs::{
 };
 use crate::theme::ActivePalette as _;
 
-/// The share of the window's height the frame takes (`h-modal-80vh`).
+/// The share of the window's height the frame takes.
 const HEIGHT: f32 = 0.8;
 /// The longest names a language or theme pack and a key label take.
 const PACK_NAME_LENGTH: usize = 64;

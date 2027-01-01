@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The query layer between the commands and the database: the Analyze and
-//! Data modal handlers and the range aggregates, each a [`Query`] answering the
-//! handler's arguments with the handler's value.
+//! The query layer over the database: the Analyze and Data modal reads and
+//! the range aggregates, each a [`Query`] answering a list of arguments with
+//! one value.
 //!
-//! The arguments arrive as the JavaScript values the renderer sent, in the
-//! handler's order, and go through the handler's own checks: an argument
-//! of the wrong type gets the handler's answer for it (an empty list, an
-//! empty object, null, the empty peak records), never a failure.
+//! The arguments are JavaScript values in the query's order, and each query
+//! checks them: an argument of the wrong type gets the query's answer for it
+//! (an empty list, an empty object, null, the empty peak records), never a
+//! failure.
 
 mod analyze;
 mod range;
@@ -46,7 +46,7 @@ pub enum Family {
     PeakRecords,
 }
 
-/// One IPC member that reads the cache.
+/// One query that reads the cache.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Query {
     ListKeyboards,
@@ -79,7 +79,7 @@ const FAMILIES: [(&str, Family); 10] = [
 ];
 
 impl Query {
-    /// The query of a VialAPI member (`typingAnalyticsListItemsLocal`, …).
+    /// The query of a member name (`typingAnalyticsListItemsLocal`, …).
     pub fn from_member(member: &str) -> Option<Self> {
         let name = member.strip_prefix("typingAnalytics")?;
         let single = match name {
@@ -110,8 +110,8 @@ impl Query {
         })
     }
 
-    /// The handler's answer to `args` when it rejects them, which needs no
-    /// cache: the handlers check their arguments before they read it.
+    /// The query's answer to `args` when it rejects them, which needs no
+    /// cache: a query checks its arguments before it reads it.
     /// `None` when the query reads the cache.
     pub fn rejection(self, args: &[Value]) -> Option<Value> {
         let args = Args(args);
@@ -132,7 +132,7 @@ impl Query {
         }
     }
 
-    /// The handler's answer to `args` on the cache of `cx`, as the JSON
+    /// The query's answer to `args` on the cache of `cx`, as the JSON
     /// text `JSON.stringify` writes.
     pub fn answer(self, args: &[Value], cx: &Context<'_>) -> Result<String, crate::Error> {
         let args = Args(args);
@@ -192,7 +192,7 @@ fn empty_list() -> Value {
     Value::Array(Vec::new())
 }
 
-/// The handler's positional arguments; a missing one is undefined, which
+/// A query's positional arguments; a missing one is undefined, which
 /// every check treats as null does.
 #[derive(Clone, Copy)]
 struct Args<'a>(&'a [Value]);
@@ -231,7 +231,7 @@ impl<'a> Args<'a> {
         self.finite(index).filter(|&n| n > since).unwrap_or(MAX_SAFE_INTEGER)
     }
 
-    /// `normalizeAppScopes` of the argument.
+    /// The argument through [`normalize_app_scopes`].
     fn scopes(self, index: usize) -> Vec<String> {
         normalize_app_scopes(self.get(index))
     }
@@ -246,9 +246,8 @@ impl<'a> Args<'a> {
     }
 }
 
-/// `normalizeAppScopes` (src/shared/types/analyze-filters.ts): the string
-/// elements of a list trimmed as JavaScript trims, the empty ones and
-/// repeats left out, in order. Anything that is not a list has none.
+/// The string elements of a list trimmed as JavaScript trims, the empty ones
+/// and repeats left out, in order. Anything that is not a list has none.
 pub fn normalize_app_scopes(value: &Value) -> Vec<String> {
     let Value::Array(items) = value else { return Vec::new() };
     let mut out: Vec<String> = Vec::new();
@@ -261,7 +260,8 @@ pub fn normalize_app_scopes(value: &Value) -> Vec<String> {
     out
 }
 
-/// `DeviceScope` as `parseDeviceScope` (analyze-filters.ts) reads it.
+/// The device scope argument: `"own"`, `"all"` or
+/// `{kind: "hash", machineHash}`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum DeviceScope {
     Own,
@@ -354,7 +354,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_window_bounds_as_the_handlers_do() {
+    fn reads_window_bounds_with_their_fallbacks() {
         let values =
             [Value::Number(-1.0), Value::Number(5.0), Value::Number(f64::INFINITY), Value::from("5")];
         let args = Args(&values);

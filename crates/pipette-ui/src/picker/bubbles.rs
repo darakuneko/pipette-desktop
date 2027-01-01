@@ -74,7 +74,7 @@ trait Dwells: Sized + 'static {
     }
 }
 
-/// The style the bubbles share (`BUBBLE_BASE`).
+/// The style the bubbles share.
 fn surface(id: impl Into<ElementId>, window: &Window, cx: &App) -> gpui_kit::Stateful<gpui_kit::Div> {
     let palette = cx.palette();
     div()

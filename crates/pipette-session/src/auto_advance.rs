@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Auto Move and the choices made after a keycode is picked, as pure
-//! decisions (`keymap-auto-advance.ts`, `view-matrix.ts`,
-//! `selectable-keys.ts` and `useKeymapSelectionHandlers.ts`).
+//! decisions.
 
 use pipette_js_json::Value;
 use pipette_keycodes::KeycodeTable;

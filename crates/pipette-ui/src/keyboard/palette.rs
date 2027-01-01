@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The wide-hue ramp of src/renderer/utils/chart-palette.ts, shared by the
-//! keyboard heatmap and the chart series: hue 220 (blue) to 0 (red), with a
-//! lightness band per theme.
+//! The wide-hue ramp shared by the keyboard heatmap and the chart series: hue
+//! 220 (blue) to 0 (red), with a lightness band per theme.
 
 use gpui_kit::Rgba;
 
@@ -43,7 +42,7 @@ impl Hsl {
     }
 }
 
-/// `Math.round`: halves go up.
+/// Rounds halves up.
 fn round(value: f64) -> f64 {
     let floor = value.floor();
     if value - floor >= 0.5 { floor + 1. } else { floor }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The rules of applying a file where this build differs from the TypeScript:
+// The rules of applying a file where this build differs from the earlier app:
 // what is left out and reported, and what is converted.
 
 #![allow(clippy::unwrap_used)]

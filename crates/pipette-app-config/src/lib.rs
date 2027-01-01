@@ -5,8 +5,6 @@
 //! indentation and no final newline, JavaScript's number formatting and key
 //! order (pipette-js-json), unknown keys and conf's `__internal__` kept.
 //! The goldens in tests/fixtures are recorded from the real conf.
-//!
-//! Tauri-free; the app wires the IPC commands and the change listeners.
 
 mod coerce;
 mod defaults;

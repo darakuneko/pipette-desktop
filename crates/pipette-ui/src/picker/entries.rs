@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Macros, tap dances, combos, key overrides and alt repeat keys as the
-//! picker's square tiles and the hover bubble show them (TileGrids.tsx,
-//! hover-entry.ts, hover-entry-content.ts, entry-flag-names.ts,
-//! macro-action-format.ts).
+//! picker's square tiles and the hover bubble show them.
 
 use std::sync::Arc;
 
@@ -159,7 +157,7 @@ pub const TILE_COLUMNS: usize = 12;
 pub const TILE_GAP: f64 = 4.;
 
 /// The macro lines that fit a square tile in a grid `width` design pixels
-/// wide (`useMacroFitLines`).
+/// wide.
 pub fn macro_fit_lines(width: f64) -> usize {
     let tile = (width - TILE_GAP * (TILE_COLUMNS - 1) as f64) / TILE_COLUMNS as f64;
     // Border, padding and the space under the index label.

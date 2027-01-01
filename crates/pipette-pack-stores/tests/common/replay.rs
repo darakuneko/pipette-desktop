@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Replays the recorded golden scenarios through the handlers of this crate, comparing each step's response, the
-//! default file name of each export, the notified sync units and the
-//! userData tree left behind.
+//! Replays scenarios recorded once from the earlier app through the handlers
+//! of this crate, comparing each step's response, the default file name of
+//! each export, the notified sync units and the userData tree left behind.
 //!
-//! The import dialog's answer is built from the files this crate reads, as
-//! the shim builds it (src/tauri-shim/api/{i18n,theme}-packs.ts). The
-//! recording normalizes the paths under userData and the texts of
-//! file-system and `JSON.parse` errors, and hashes large responses and
-//! files; the replay normalizes its own answers the same way.
+//! The import dialog's answer is built from the files this crate reads, in the
+//! recorded shape (`{filePath, raw, fileSizeBytes}` or `{…, parseError}`). The
+//! recording normalizes the paths under userData and the texts of file-system
+//! and `JSON.parse` errors, and hashes large responses and files; the replay
+//! normalizes its own answers the same way.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -93,8 +93,8 @@ pub fn answer_outcome(answer: Answer, user_data: &Path) -> Value {
     outcome(response)
 }
 
-/// The import dialog's answer for the chosen `paths`, as the shim builds it
-/// from what the backend reads.
+/// The import dialog's answer for the chosen `paths`, from what this crate
+/// reads.
 pub fn import_outcome(user_data: &Path, chosen: Option<&Value>) -> Value {
     let paths: Vec<PathBuf> = match chosen {
         Some(Value::Array(list)) => list.iter().map(|path| user_data.join(text(path))).collect(),

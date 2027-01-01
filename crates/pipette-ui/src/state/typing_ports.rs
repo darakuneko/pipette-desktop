@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use gpui_kit::App;
 use pipette_js_json::{JsString, Object, Value};
-use pipette_keyboard_data::{DevicePrefsDefaults, validate_ipc_prefs};
+use pipette_keyboard_data::{DevicePrefsDefaults, validate_device_prefs};
 use pipette_keyboard_stores::{StoreContext, typing_text_response};
 use pipette_services::Services;
 use pipette_session::{AnalyzeUpdate, SessionHandle, SettingsChange};
@@ -215,8 +215,7 @@ async fn recorded_names(services: &Services) -> Vec<(String, String)> {
     keyboards.iter().filter_map(named).collect()
 }
 
-/// Every keyboard's saved results, each with its `keyboardName`
-/// (`pipetteSettingsListAllTypingResults` in src/tauri-shim).
+/// Every keyboard's saved results, each with its `keyboardName`.
 async fn pooled_results(services: Arc<Services>) -> Vec<Value> {
     let stores = services.stores.clone();
     let read =
@@ -234,7 +233,7 @@ async fn pooled_results(services: Arc<Services>) -> Vec<Value> {
     let mut names = None;
     let mut pooled = Vec::new();
     for file in files {
-        let Some(prefs) = validate_ipc_prefs(Some(&parsed(&file.content)), &defaults) else { continue };
+        let Some(prefs) = validate_device_prefs(Some(&parsed(&file.content)), &defaults) else { continue };
         if prefs.typing_test_results.is_empty() {
             continue;
         }

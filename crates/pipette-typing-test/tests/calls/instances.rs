@@ -260,7 +260,7 @@ fn replay_instance(class: &str, instance: &Value, tables: &[KeycodeTable; 2]) ->
                     recorder_call(&mut recorder, method, &a, table)
                 }
                 "createMistakeProfileCache" => {
-                    // The TypeScript cache drops its entries when it gets
+                    // The recorded cache drops its entries when it gets
                     // another history or logs object.
                     let inputs = pipette_js_json::stringify(&Value::Array(vec![a(0), a(1)]));
                     if inputs != cached_inputs {
