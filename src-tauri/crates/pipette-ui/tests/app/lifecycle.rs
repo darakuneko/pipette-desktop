@@ -5,13 +5,13 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use gpui_kit::{AppContext as _, ElementId, Entity, Keystroke, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, ElementId, Entity, Keystroke, TestAppContext, VisualTestContext, px, size};
 use pipette_session::Connection;
 use pipette_ui::screens::RootView;
 use pipette_ui::state::os::TrayEvent;
 use pipette_ui::state::{
-    FailureNotice, Inbound, app_state, failure_told, has_failed, is_quitting, quit_finished, request_quit,
-    window_failed,
+    FailureNotice, Inbound, app_state, failure_told, has_failed, is_quitting, main_window, quit_finished,
+    request_quit, window_failed,
 };
 
 use crate::os::Answer;
@@ -74,6 +74,23 @@ fn closing_the_window_keeps_the_edit_and_the_recording(cx: &mut TestAppContext) 
     assert!(rig.exists(cx, "recording-status"));
     let config = std::fs::read_to_string(rig.user_data().join("config.json")).unwrap();
     assert!(config.contains("\"windowState\""), "{config}");
+}
+
+#[gpui_kit::test]
+fn quitting_in_full_screen_saves_the_size_from_before(cx: &mut TestAppContext) {
+    let rig = start(cx, r#"{"windowState": {"x": 30, "y": 20, "width": 1500, "height": 1030}}"#);
+    let window = cx.update(|cx| main_window(cx)).unwrap();
+    window.update(cx, |_, window, _| window.toggle_fullscreen()).unwrap();
+    cx.run_until_parked();
+    cx.simulate_window_resize(window, size(px(1900.), px(1060.)));
+    cx.run_until_parked();
+
+    cx.update(request_quit);
+    rig.wait(cx, "the quit", |_, cx| cx.update(|cx| quit_finished(cx)));
+    let config = std::fs::read_to_string(rig.user_data().join("config.json")).unwrap();
+    let saved = pipette_js_json::parse(&config).unwrap();
+    let state = saved.as_object().unwrap().get("windowState").unwrap().as_object().unwrap();
+    assert_eq!(state.get("width"), Some(&pipette_js_json::Value::Number(1500.)), "{config}");
 }
 
 #[gpui_kit::test]
