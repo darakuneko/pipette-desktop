@@ -12,7 +12,7 @@ mod os;
 #[path = "app/rig.rs"]
 mod rig;
 #[allow(dead_code, reason = "this test uses the services only")]
-#[path = "typing_support/services.rs"]
+#[path = "ui/typing_support/services.rs"]
 mod services;
 #[allow(dead_code, reason = "this test uses a part of the device")]
 #[path = "app/wire.rs"]

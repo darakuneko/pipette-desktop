@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The tests of the app's parts, each opened on its own. They are one program:
+//! every test program holds the whole app, which takes long to link.
+
+mod analyze_saved;
+mod analyze_screen;
+mod analyze_support;
+mod analyze_tabs;
+mod app_state;
+mod common;
+mod controls;
+mod data;
+mod data_dir;
+mod editor_dialogs;
+mod editor_goldens;
+mod editor_json;
+mod editor_macro_dialog;
+mod editor_macro_goldens;
+mod english_texts;
+mod keyboard_access;
+mod keyboard_drag;
+mod keyboard_goldens;
+mod keyboard_hover;
+mod keyboard_pointer;
+mod keyboard_safety;
+mod keyboard_state;
+mod keyboard_support;
+mod keyboard_tile;
+mod modal;
+mod modal_layout;
+mod modal_stack;
+mod new_controls;
+mod notices;
+mod overlays;
+mod packaging;
+mod pdf;
+mod picker_dialogs;
+mod picker_goldens;
+mod picker_popover;
+mod picker_reorder;
+mod picker_support;
+mod picker_view;
+mod select;
+mod settings;
+mod theme_packs;
+mod tooltip;
+mod typing_dead_keys;
+mod typing_support;
+mod typing_test_history;
+mod typing_test_panel;
+mod typing_test_screen;
+mod window_controls;
+mod window_x11;

@@ -14,8 +14,18 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  # A pull request is tested with main merged into it, so what lands needs no
+  # second run. One of main saves the caches every branch reads, and is needed
+  # when what they are built from changes.
   push:
     branches: [main]
+    paths:
+      - Cargo.lock
+      - Cargo.toml
+      - rust-toolchain.toml
+      - vendor/**
+      - pnpm-lock.yaml
+      - .github/**
   workflow_dispatch:
 
 permissions:
@@ -82,6 +92,10 @@ jobs:
       # browserless sign-in, the Google endpoint overrides) must not even be
       # named in the binary a release build bundles.
       - name: The release binary has no development variables
+        env:
+          # What is left out must be left out of the source, not by the
+          # optimizer.
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
         run: |
           names="PIPETTE_DEV_KEYSTORE PIPETTE_DEV_SUPPRESS_BROWSER PIPETTE_GOOGLE_AUTH_URL PIPETTE_GOOGLE_TOKEN_URL PIPETTE_DRIVE_API_URL PIPETTE_DRIVE_UPLOAD_URL"
           check() {
@@ -291,10 +305,13 @@ jobs:
           cargo test --workspace --features pipette-ui/dev-tools --doc --no-fail-fast || status=$?
           exit "$status"
 
+      # That it builds and links, and what it links to. release.yml builds the
+      # optimized programs.
       - name: Release build
         env:
           # As the released programs are built (release.yml).
           CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
         run: cargo build --release -p pipette-ui -p pipette-mcp
 
       - name: Check what the programs need to start
