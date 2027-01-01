@@ -10,17 +10,21 @@ use pipette_ui::assets::IconName;
 use pipette_ui::components::{
     Banner, BannerTone, Button, ButtonVariant, ChangeEntity as _, Checkbox, ConfirmButton, DisclosureRow,
     Icon, IconButton, IconButtonTone, ListRow, ListSide, Modal, ModalBody, ModalFooter, ModalHeader,
-    ModalHeaderStyle, NumberInput, Popover, RemStyled as _, RowList, Select, SelectKind, Side, Slider,
-    TabBar, TabPanel, TabStyle, TextArea, TextInput, Toggle, ToggleRow, Tooltip,
+    ModalHeaderStyle, ModalHeight, NameInput, NumberInput, Popover, PopoverAlign, PopoverSide,
+    RemStyled as _, RowList, Select, SelectKind, Side, Slider, TabBar, TabPanel, TabStyle, TextArea,
+    TextInput, Toggle, ToggleRow, Tooltip, TooltipAlign,
 };
 use pipette_ui::i18n::Translate as _;
-use pipette_ui::metrics::{ICON_LG, ICON_MD, MODAL_LG, MODAL_SM, TEXT_XS, space};
+use pipette_ui::metrics::{
+    ICON_LG, ICON_MD, MODAL_HEIGHT_70VH, MODAL_HEIGHT_80VH, MODAL_LG, MODAL_SETTINGS_MAX_HEIGHT, MODAL_SM,
+    TEXT_XS, space,
+};
 use pipette_ui::shell::{StatusBar, WindowShell, status_separator};
 use pipette_ui::theme::ActivePalette as _;
 
 use super::{Gallery, Scene};
 
-fn section(title: &'static str, cx: &App) -> gpui_kit::Div {
+pub fn section(title: &'static str, cx: &App) -> gpui_kit::Div {
     div().flex().flex_col().items_start().gap(space(2.)).child(
         div()
             .text_size(TEXT_XS)
@@ -30,7 +34,7 @@ fn section(title: &'static str, cx: &App) -> gpui_kit::Div {
     )
 }
 
-fn row() -> gpui_kit::Div {
+pub fn row() -> gpui_kit::Div {
     div().flex().flex_wrap().items_center().gap(space(2.))
 }
 
@@ -59,6 +63,7 @@ impl Gallery {
                 )
                 .child(IconButton::new("close", IconName::X, cx.t("common.close")).size(ICON_LG))
                 .child(IconButton::new("warn", IconName::Info, "Info").tone(IconButtonTone::Warning))
+                .child(IconButton::new("muted", IconName::Download, "Download").tone(IconButtonTone::Muted))
                 .child(IconButton::new("trash", IconName::Trash2, "Delete").tone(IconButtonTone::Danger))
                 .child(
                     ConfirmButton::new(
@@ -117,12 +122,17 @@ impl Gallery {
                             .w(space(48.))
                             .child(TextInput::new("locked", &self.filled, "Name").disabled(true)),
                     )
-                    .child(NumberInput::new("number", &self.number, "Zoom")),
+                    .child(NumberInput::new("number", &self.number, "Zoom"))
+                    .child(div().w(space(32.)).child(NameInput::new("name", &self.filled, "Name")))
+                    .child(
+                        div().w(space(32.)).child(NameInput::new("name-bold", &self.filled, "Name").bold()),
+                    ),
             )
             .child(
                 row()
                     .child(
                         Select::new("view", "Basic Tab View", self.views.clone(), self.choice.clone())
+                            .kind(SelectKind::Form)
                             .on_change(move |value, _, cx| {
                                 let value = value.clone();
                                 choices.change(cx, |this, _| this.choice = value)
@@ -138,6 +148,10 @@ impl Gallery {
                                 let value = value.clone();
                                 languages.change(cx, |this, _| this.language = value)
                             }),
+                    )
+                    .child(
+                        Select::new("panel", "Basic Tab View", self.views.clone(), "jis")
+                            .kind(SelectKind::Panel),
                     ),
             )
     }
@@ -157,6 +171,7 @@ impl Gallery {
                 .child(
                     frame().child(
                         TabBar::new("modal-tabs", self.tab.clone())
+                            .style(TabStyle::Modal)
                             .tab("tools", "Tools")
                             .tab("data", "Connect")
                             .tab("about", "About")
@@ -180,6 +195,15 @@ impl Gallery {
                             .tab("installed", cx.t("common.installed"))
                             .tab("hub", cx.t("common.findOnHub"))
                             .on_change(pick(|this| &mut this.pack_tab)),
+                    ),
+                )
+                .child(
+                    frame().child(
+                        TabBar::new("overlay-tabs", self.overlay_tab.clone())
+                            .style(TabStyle::Overlay)
+                            .tab("keys", "Keys")
+                            .tab("view", "View")
+                            .on_change(pick(|this| &mut this.overlay_tab)),
                     ),
                 ),
         )
@@ -306,9 +330,11 @@ impl Gallery {
                     })
                 })
         });
-        let popover = self.popover.then(|| {
+        let popover = self.popover.map(|(side, align)| {
             Popover::new("popover", "Key", key)
-                .on_close(move |_, cx| close.change(cx, |this, _| this.popover = false))
+                .on_close(move |_, cx| close.change(cx, |this, _| this.popover = None))
+                .side(side)
+                .align(align)
                 .p(space(3.))
                 .gap(space(2.))
                 .child("A popover anchored to a key")
@@ -348,18 +374,38 @@ impl Gallery {
                         .side(Side::Right),
                 ),
             )
-            .child(
-                at(80., 150.)
-                    .child(Select::new("many", "Many", self.many.clone(), "150").opens(ListSide::Auto)),
+            .children(
+                [
+                    ("Top", Side::Top, TooltipAlign::Start),
+                    ("Left", Side::Left, TooltipAlign::Center),
+                    ("Bottom", Side::Bottom, TooltipAlign::End),
+                ]
+                .into_iter()
+                .zip([20., 40., 60.])
+                .map(|((name, side, align), left)| {
+                    let text = format!("{side:?}, {align:?}");
+                    let trigger = Button::new(SharedString::from(format!("{name}-button")), name);
+                    at(left, 125.)
+                        .child(Tooltip::new(SharedString::from(name), text, trigger).side(side).align(align))
+                }),
             )
-            .child(
-                div().absolute().left(key.left()).top(key.top()).child(
-                    Button::new("key", "K")
-                        .w(key.size.width)
-                        .h(key.size.height)
-                        .on_click(move |_, _, cx| open.change(cx, |this, _| this.popover = !this.popover)),
-                ),
-            )
+            .children([(40., ListSide::Above), (80., ListSide::Auto), (120., ListSide::Below)].map(
+                |(left, side)| {
+                    let id = SharedString::from(format!("many-{side:?}"));
+                    at(left, 150.).child(Select::new(id, "Many", self.many.clone(), "150").opens(side))
+                },
+            ))
+            .child(div().absolute().left(key.left()).top(key.top()).child(
+                Button::new("key", "K").w(key.size.width).h(key.size.height).on_click(move |_, _, cx| {
+                    open.change(cx, |this, _| {
+                        this.popover = match this.popover {
+                            None => Some((PopoverSide::Below, PopoverAlign::Start)),
+                            Some((PopoverSide::Below, _)) => Some((PopoverSide::Above, PopoverAlign::End)),
+                            Some((PopoverSide::Above, _)) => None,
+                        }
+                    })
+                }),
+            ))
             .children(targets)
             .child(bubble)
             .children(popover)
@@ -384,8 +430,11 @@ impl Gallery {
         Modal::new("settings", cx.t("settings.title"))
             .width(MODAL_SM)
             .on_close(|_, _| {})
-            .height(pipette_ui::components::ModalHeight::Fraction(0.7))
-            .child(ModalHeader::new(cx.t("settings.title"), "settings-close", |_, _| {}))
+            .height(ModalHeight::AtMost(MODAL_SETTINGS_MAX_HEIGHT, MODAL_HEIGHT_70VH))
+            .child(
+                ModalHeader::new(cx.t("settings.title"), "settings-close", |_, _| {})
+                    .style(ModalHeaderStyle::Tabbed),
+            )
             .child(
                 TabBar::new("settings-tabs", self.tab.clone())
                     .tab("tools", cx.t("settings.tabTools"))
@@ -417,7 +466,7 @@ impl Gallery {
     fn stack(&mut self, cx: &mut Context<Self>) -> [AnyElement; 2] {
         let list = Modal::new("list", "Key Labels")
             .width(MODAL_LG)
-            .height(pipette_ui::components::ModalHeight::Fraction(0.8))
+            .height(ModalHeight::Fraction(MODAL_HEIGHT_80VH))
             .child(ModalHeader::new("Key Labels", "list-close", |_, _| {}).style(ModalHeaderStyle::Divided))
             .child(
                 ModalBody::new("list-body").px(space(4.)).py(space(2.)).gap(space(2.)).children(
@@ -426,6 +475,7 @@ impl Gallery {
             );
         let confirm = Modal::new("confirm-delete", "Delete")
             .width(MODAL_SM)
+            .height(ModalHeight::Content)
             .p(space(6.))
             .child(
                 ModalHeader::new("Delete the pack?", "confirm-close", |_, _| {})
@@ -445,7 +495,7 @@ impl Gallery {
 }
 
 impl Render for Gallery {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let status = StatusBar::new("status-bar")
             .left("GPK60-63R")
             .left(status_separator(cx))
@@ -467,6 +517,7 @@ impl Render for Gallery {
         let content = div().flex().flex_col().flex_1().min_h_0().map(|this| match scene {
             Scene::Overlays => this.child(self.overlays(cx)),
             Scene::Forms => this.child(self.forms(cx)),
+            Scene::Tokens => this.child(self.tokens(window, cx)),
             _ => this.child(self.controls(cx)),
         });
         let modals: Vec<AnyElement> = match scene {
