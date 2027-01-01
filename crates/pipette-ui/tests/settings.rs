@@ -752,6 +752,21 @@ fn a_saved_password_empties_the_field(cx: &mut TestAppContext) {
     assert_eq!(find(&ui, cx, "sync-password-input").unwrap().value().unwrap_or(""), "");
 }
 
+/// The Hub stays enabled through a sign-out from Google.
+#[gpui_kit::test]
+fn the_hub_is_connected_only_while_signed_in_to_google(cx: &mut TestAppContext) {
+    for signed_in in [true, false] {
+        let mut props = props();
+        props.sync.hub_enabled = true;
+        props.sync.authenticated = signed_in;
+        let ui = open(cx, props);
+        click(&ui, cx, "settings-tab-data");
+        assert!(find(&ui, cx, "hub-enable-toggle").is_some(), "it can be disabled either way");
+        assert_eq!(find(&ui, cx, "hub-enabled-status").is_some(), signed_in);
+        assert_eq!(find(&ui, cx, "hub-requires-auth").is_some(), !signed_in);
+    }
+}
+
 #[gpui_kit::test]
 fn settings_the_app_lacks_are_disabled(cx: &mut TestAppContext) {
     let mut first = props();
