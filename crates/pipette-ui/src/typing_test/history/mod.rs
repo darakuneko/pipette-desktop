@@ -6,7 +6,6 @@ mod analysis;
 mod results;
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -44,6 +43,7 @@ use crate::components::{
 };
 use crate::i18n::Translate as _;
 use crate::metrics::{LINE_LG, LINE_XS, MODAL_2XL, MODAL_WIDE, TEXT_LG, TEXT_SM, TEXT_XS, space};
+use crate::state::export_folder::ask_for_file;
 use crate::theme::ActivePalette as _;
 
 const TABS: [(HistoryTab, &str); 4] = [
@@ -358,15 +358,14 @@ impl HistoryDialog {
             format!("{}_typing-test-history", self.device_name)
         };
         let name = if slug.is_empty() { base } else { format!("{base}_{slug}") };
-        let start = std::env::home_dir().unwrap_or_else(|| PathBuf::from("."));
-        let chosen = cx.prompt_for_new_path(&start, Some(&format!("{name}.csv")));
+        let chosen = ask_for_file(format!("{name}.csv"), cx);
         let services = Arc::clone(&self.services);
         self.export_failed = false;
         cx.notify();
         cx.spawn(async move |this, cx| {
             // Nothing is written when the dialog is closed.
             let written = match chosen.await {
-                Ok(Ok(Some(path))) => {
+                Ok(Some(path)) => {
                     let written = services.export_csv(path.clone(), csv).await;
                     if !written {
                         log::warn!("[typing-test] the CSV could not be written to {}", path.display());
@@ -374,11 +373,11 @@ impl HistoryDialog {
                     written
                 }
                 // No dialog, as without a desktop portal.
-                Ok(Err(err)) => {
-                    log::warn!("[typing-test] no place could be chosen for the CSV: {err:#}");
+                Err(err) => {
+                    log::warn!("[typing-test] no place could be chosen for the CSV: {err}");
                     false
                 }
-                Ok(Ok(None)) | Err(_) => true,
+                Ok(None) => true,
             };
             // Gone with the dialog.
             let _ = this.update(cx, |this, cx| {

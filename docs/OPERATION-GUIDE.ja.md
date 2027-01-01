@@ -1229,6 +1229,7 @@ Keyboard タブを開くと、接続中の Vial 対応キーボードの一覧�
 ![オーバーレイパネル — Save](screenshots/overlay-save.png)
 
 - **Export Current State**: キーマップを `.vil`、`keymap.c`、PDF キーマップチートシート、PDF レイアウトエクスポート（キーアウトラインと Tap Dance・Macro・Combo・Key Override・Alt Repeat Key のサマリーページ付き）としてダウンロード
+- 保存ダイアログは、最後にエクスポートしたフォルダから始まります。このフォルダは Pipette のすべてのエクスポート（レイアウト・お気に入り・パック・Analyze・タイピングデータ・Typing Test の履歴）で共通で、次の起動にも引き継がれます
 - **Save Current State**: 現在のキーボード状態をラベル付きで保存
 - **Synced**（同期しました）: 保存済みスナップショットの一覧。Load・Rename・Delete・Export の操作が可能。Load が途中で失敗した場合も上の `.vil` Import と同様に扱われます — 同じ書き戻し処理、スナップショットに含まれないものの同じ扱い、同じメッセージです
 - このタブの詳細は §6 で説明しています

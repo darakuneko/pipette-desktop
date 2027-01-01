@@ -56,6 +56,10 @@ test('saves a layout, writes it to a file and reads it back through the file dia
   await again.keyboardShown()
   await again.click('menu-button')
   await again.shown('layout-store-list')
+  // So does the folder of the last export.
+  await again.click('layout-store-current-export-keymap-c')
+  await until('the dialog', () => desktop.fileDialogs().length === 4)
+  expect(desktop.fileDialogs().map(({ folder }) => folder)).toEqual([desktop.env.HOME, '', desktop.root, desktop.root])
   expect(await again.quit()).toBe(0)
 })
 

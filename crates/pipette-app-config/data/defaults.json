@@ -48,6 +48,7 @@
     "startInTray",
     "restoreLastSession",
     "lastDevice",
+    "lastExportFolder",
     "packsPulledOnce",
     "updateSkippedVersion",
     "debugMode",

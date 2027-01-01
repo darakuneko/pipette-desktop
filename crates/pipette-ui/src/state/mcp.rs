@@ -8,6 +8,7 @@
 //! The tools run on the services' runtime and reach this side by messages
 //! ([`Port`]), so that they never wait for the main thread.
 
+use super::export_folder::ask_for_file;
 use crate::state::pending_writes;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -451,20 +452,16 @@ impl McpModel {
         reveal_later(cx);
         let writes = pending_writes(cx);
         cx.spawn(async move |_, cx| {
-            let start = std::env::home_dir().unwrap_or_else(|| ".".into());
-            let chosen = cx.update(|cx| cx.prompt_for_new_path(&start, Some(&name)));
-            let exported = match chosen.await {
-                // The dialog has asked before a file that exists is taken.
-                Ok(Ok(Some(path))) => {
+            let exported = match cx.update(|cx| ask_for_file(name, cx)).await {
+                Ok(Some(path)) => {
                     let write = move || match write_user_file(&path, &bytes) {
                         Ok(()) => Exported::Saved(Some(path.to_string_lossy().into_owned())),
                         Err(err) => Exported::Failed(err.to_string()),
                     };
                     writes.spawn(cx.background_executor(), async move { write() }).await
                 }
-                Ok(Ok(None)) => Exported::Cancelled,
-                Ok(Err(err)) => Exported::Failed(err.to_string()),
-                Err(err) => Exported::Failed(err.to_string()),
+                Ok(None) => Exported::Cancelled,
+                Err(err) => Exported::Failed(err),
             };
             let _ = answer.send(exported);
         })

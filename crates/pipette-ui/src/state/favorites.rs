@@ -5,8 +5,8 @@
 //! keyboard. The store and the files are read and written off the window's
 //! thread.
 
+use super::export_folder::ask_for_file;
 use crate::state::pending_writes;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -140,11 +140,6 @@ fn listed(stores: &StoreContext, ty: FavoriteType) -> Option<Vec<Favorite>> {
 fn now_ms() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
-}
-
-/// Where a file dialog starts.
-fn start_dir() -> PathBuf {
-    std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 impl FavoritesModel {
@@ -455,25 +450,19 @@ impl FavoritesModel {
         cx.spawn(async move |this, cx| {
             let built = cx.background_spawn(async move { build(&stores) }).await;
             let written = match built {
-                Ok(file) => {
-                    let chosen =
-                        cx.update(|cx| cx.prompt_for_new_path(&start_dir(), Some(&file.default_filename)));
-                    match chosen.await {
-                        // The dialog has asked before a file that exists is taken.
-                        Ok(Ok(Some(path))) => {
-                            let write = move || {
-                                files("write");
-                                write_user_file(&path, file.content.as_bytes())
-                                    .map(|()| true)
-                                    .map_err(|e| e.to_string())
-                            };
-                            writes.spawn(cx.background_executor(), async move { write() }).await
-                        }
-                        Ok(Ok(None)) => Ok(false),
-                        Ok(Err(err)) => Err(err.to_string()),
-                        Err(err) => Err(err.to_string()),
+                Ok(file) => match cx.update(|cx| ask_for_file(file.default_filename, cx)).await {
+                    Ok(Some(path)) => {
+                        let write = move || {
+                            files("write");
+                            write_user_file(&path, file.content.as_bytes())
+                                .map(|()| true)
+                                .map_err(|e| e.to_string())
+                        };
+                        writes.spawn(cx.background_executor(), async move { write() }).await
                     }
-                }
+                    Ok(None) => Ok(false),
+                    Err(err) => Err(err),
+                },
                 Err(err) => Err(err),
             };
             let _ = this.update(cx, |this, cx| {

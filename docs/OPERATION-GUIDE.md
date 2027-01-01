@@ -1230,6 +1230,7 @@ Each setting takes a row of its own.
 ![Overlay Panel — Save](screenshots/overlay-save.png)
 
 - **Export Current State**: Download keymap as `.vil`, `keymap.c`, PDF keymap cheat sheet, or PDF layout export (key outlines with summary pages for Tap Dance, Macro, Combo, Key Override, and Alt Repeat Key entries)
+- The save dialog starts in the folder of your last export. All exports in Pipette share that folder (layouts, favorites, packs, Analyze, typing data and Typing Test history), and it is kept between starts
 - **Save Current State**: Save a snapshot of the current keyboard state with a label
 - **Synced**: List of saved snapshots with Load, Rename, Delete, and Export actions. A Load that fails partway through is handled the same way as `.vil` Import above — the same pre-load write-back, the same handling of what the snapshot does not contain, and the same messages
 - §6 describes this tab in more detail

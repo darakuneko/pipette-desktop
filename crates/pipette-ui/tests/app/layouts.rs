@@ -138,6 +138,39 @@ fn exports_and_imports_a_file(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_save_dialog_starts_where_the_last_export_went(cx: &mut TestAppContext) {
+    const TO_VIL: &str = "layout-store-current-export-vil";
+    const TO_C: &str = "layout-store-current-export-keymap-c";
+    let home = std::env::home_dir().unwrap();
+    let rig = start(cx, "");
+    rig.connect(cx);
+    open_save_tab(&rig, cx);
+    rig.click(cx, TO_VIL);
+    assert_eq!(rig.close_save_dialog(cx), home, "nothing was exported yet");
+
+    let folder = out(&rig, "my exports");
+    std::fs::create_dir(&folder).unwrap();
+    let vil = folder.join("board.vil");
+    rig.click(cx, TO_VIL);
+    rig.wait(cx, "the save dialog", |_, cx| cx.did_prompt_for_new_path());
+    rig.save_as(cx, vil.clone());
+    rig.wait(cx, "the .vil", |_, _| vil.exists());
+
+    // For another kind of file too, and a dialog closed again changes nothing.
+    for _ in 0..2 {
+        rig.click(cx, TO_C);
+        assert_eq!(rig.close_save_dialog(cx), folder);
+    }
+    let config = std::fs::read_to_string(rig.user_data().join("config.json")).unwrap();
+    let config: serde_json::Value = serde_json::from_str(&config).unwrap();
+    assert_eq!(config["lastExportFolder"], folder.to_str().unwrap(), "for the next start");
+
+    std::fs::remove_dir_all(&folder).unwrap();
+    rig.click(cx, TO_C);
+    assert_eq!(rig.close_save_dialog(cx), home, "the folder is gone");
+}
+
+#[gpui_kit::test]
 fn a_file_of_another_keyboard_asks_first(cx: &mut TestAppContext) {
     let rig = start(cx, "");
     rig.connect(cx);

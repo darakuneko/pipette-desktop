@@ -30,6 +30,9 @@ export interface Desktop {
   env: Record<string, string>
   /** The next file dialog is answered with these paths. */
   chooseFiles: (...paths: string[]) => void
+  /** The file dialogs asked for, oldest first: the name offered, and the
+   *  folder to start in, empty when that is left to the desktop. */
+  fileDialogs: () => Array<{ name: string; folder: string }>
   /** A picture of the whole screen, or of one window by its X id
    *  (ImageMagick's `import`). */
   screenshot: (path: string, window?: number) => Promise<void>
@@ -159,6 +162,11 @@ export async function openDesktop(screen = SCREEN): Promise<Desktop> {
       state,
       env,
       chooseFiles: (...paths) => writeFileSync(join(state, 'next.txt'), `${paths.join('\n')}\n`),
+      fileDialogs: () => {
+        const log = join(state, 'requests.log')
+        const lines = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : []
+        return lines.map((line) => line.split(' | ')).map(([, name, folder]) => ({ name, folder }))
+      },
       screenshot: async (path, window) => {
         const target = window === undefined ? 'root' : `0x${window.toString(16)}`
         await run('import', ['-display', display, '-window', target, '-depth', '8', `png24:${path}`], { env })
