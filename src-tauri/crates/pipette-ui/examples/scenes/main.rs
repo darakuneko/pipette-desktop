@@ -44,7 +44,7 @@ use pipette_ui::state::tray::status::TrayStatus;
 use pipette_ui::state::{self, Backend, BackendDeps, app_state};
 
 /// A keyboard definition with layout options.
-const WITH_OPTIONS: &str = include_str!("../../../../../e2e-tauri/fixtures/e2e_test_001.json");
+const WITH_OPTIONS: &str = include_str!("../../tests/fixtures/definitions/e2e_test_001.json");
 
 struct NoTray;
 

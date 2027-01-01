@@ -3,7 +3,7 @@
 // The View Matrix screenshots. Scene A connects the virtual keyboard and
 // captures the View Wires overlay on the editor, the View Matrix modal, a
 // selected key, and the duplicate-position highlight. Scene B, after a fresh launch,
-// loads a direct-pin dummy definition (fixtures/e2e_direct_pin.json, a
+// loads a direct-pin dummy definition (e2e_direct_pin.json, a
 // degenerate 1x6 matrix) to show both Row/Col selects offering the widened
 // 0..5 range.
 //
@@ -26,7 +26,7 @@ import {
 } from '../common'
 import { Page } from '../page'
 
-const DIRECT_PIN_FIXTURE = resolve(dirname(fileURLToPath(import.meta.url)), '../../fixtures/e2e_direct_pin.json')
+const DIRECT_PIN_FIXTURE = resolve(dirname(fileURLToPath(import.meta.url)), '../../../src-tauri/crates/pipette-ui/tests/fixtures/definitions/e2e_direct_pin.json')
 
 const MODAL = '[data-testid="view-matrix-modal"]'
 

@@ -13,7 +13,7 @@ import { recreateKeyboardKeycodes, serialize, type CustomKeycodeDefinition } fro
 import { CRATE, ROOT } from './pipette-keyboard-data-common'
 
 const definition = JSON.parse(
-  readFileSync(join(ROOT, 'e2e-tauri/fixtures/gpk60-63r-definition.json'), 'utf8'),
+  readFileSync(join(ROOT, 'src-tauri/crates/pipette-ui/tests/fixtures/definitions/gpk60-63r-definition.json'), 'utf8'),
 ) as { customKeycodes: CustomKeycodeDefinition[] }
 
 const FEATURES = ['caps_word', 'layer_lock', 'persistent_default_layer', 'repeat_key']

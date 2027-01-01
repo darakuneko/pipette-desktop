@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useTranslation } from 'react-i18next'
-import appIcon from '../assets/app-icon.png'
+import appIcon from '../../../src-tauri/crates/pipette-ui/assets/app-icon.png'
 import { LEGAL_SECTIONS } from './legal-content'
 import { AboutUpdateCheck } from './AboutUpdateCheck'
 

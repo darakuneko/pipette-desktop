@@ -2,7 +2,7 @@
 
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import english from './locales/english.json'
+import english from '../../../src-tauri/crates/pipette-ui/locales/english.json'
 
 const { name: _name, version: _version, ...englishTranslations } = english as Record<string, unknown>
 

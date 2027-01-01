@@ -10,7 +10,7 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { TransWithoutContext } from 'react-i18next'
 import i18n from '../../src/renderer/i18n/index'
 import { packResourceBundleId, syncBundlesWithStore } from '../../src/renderer/i18n/dynamic-bundles'
-import english from '../../src/renderer/i18n/locales/english.json'
+import english from '../../src-tauri/crates/pipette-ui/locales/english.json'
 import {
   buildSubsetFromKeys,
   computeCoverage,

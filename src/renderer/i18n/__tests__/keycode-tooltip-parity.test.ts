@@ -2,7 +2,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest'
 import i18next, { type i18n as I18n } from 'i18next'
-import english from '../locales/english.json'
+import english from '../../../../src-tauri/crates/pipette-ui/locales/english.json'
 import {
   KEYCODES,
   KEYCODES_LM_MODS,

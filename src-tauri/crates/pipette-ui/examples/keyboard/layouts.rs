@@ -18,7 +18,7 @@ const FIRST_LAYER: [u16; 70] = [
     0x0065, 0x5221, 0x004c, 0x0000, 0x0000,
 ];
 
-const VIRTUAL_DEFINITION: &str = include_str!("../../../../../e2e-tauri/fixtures/gpk60-63r-definition.json");
+const VIRTUAL_DEFINITION: &str = include_str!("../../tests/fixtures/definitions/gpk60-63r-definition.json");
 
 pub const ISO: &str = r#"[
   ["0,0", "0,1", "0,2", "0,3", "0,4", "0,5", "0,6", "0,7", "0,8", "0,9", "0,10", "0,11", "0,12", {"w": 2}, "0,13"],

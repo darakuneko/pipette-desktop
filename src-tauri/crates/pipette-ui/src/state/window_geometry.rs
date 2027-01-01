@@ -4,7 +4,7 @@
 //! over a [`WindowPort`]. The caller reads the window (its bounds and the
 //! display they are on) and runs the animation's ticks. The tests replay the
 //! window calls recorded for the Tauri app
-//! (`src-tauri/tests/fixtures/resident/window_ops.json`).
+//! (`src-tauri/crates/pipette-ui/tests/fixtures/window/ops.json`).
 //!
 //! Bounds are the window's outer bounds in logical pixels; `frame` is the
 //! outer size less the content size.
