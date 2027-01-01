@@ -283,13 +283,15 @@ fn keys_typed_while_recording_draw_nothing(cx: &mut TestAppContext) {
     let rig = start(cx, r#"{"trayResident": true}"#);
     rig.connect(cx);
     let uid = rig.snapshot(cx).keyboard.as_ref().unwrap().uid();
+    let minute = || std::time::UNIX_EPOCH.elapsed().unwrap().as_secs() / 60;
+    let began = minute();
     rig.record(cx, &uid);
     rig.settled(cx);
     let polls = Polls::watch(cx);
     let root = rig.root();
-    let minute = || std::time::UNIX_EPOCH.elapsed().unwrap().as_secs() / 60;
-    loop {
-        let started = minute();
+    // What was typed in a minute is saved a few seconds after its end, which
+    // draws once: typing is tried again as often as a minute has ended.
+    for saves in 1.. {
         let draws = draws_at_rest(cx, &root);
         let typed = rig.snapshot(cx).recording.keystrokes;
 
@@ -303,11 +305,10 @@ fn keys_typed_while_recording_draw_nothing(cx: &mut TestAppContext) {
         // The tray is told of the counts once a second.
         idle(cx, |_| rig.os.last().count == (typed + 3) as f64);
         let after = draws_at_rest(cx, &root);
-        // The end of a minute saves what was typed in it, which draws once.
-        if minute() == started {
-            assert_eq!(after, draws);
+        if after == draws {
             return;
         }
+        assert!(began + saves <= minute(), "drew {} times", after - draws);
     }
 }
 
