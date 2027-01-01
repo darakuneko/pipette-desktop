@@ -3,6 +3,7 @@
 //! first, and the write of their files into a chosen directory, or their
 //! upload to the Hub.
 
+use crate::state::export_folder::ask_for_folder;
 use crate::state::pending_writes;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -10,8 +11,8 @@ use std::sync::Arc;
 use gpui_kit::base::Button as BaseButton;
 use gpui_kit::{
     AnyElement, Context, EventEmitter, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    PathPromptOptions, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Window, div, prelude::*,
+    Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
+    div, prelude::*,
 };
 use pipette_analyze::export::{CATEGORIES, Category, category_available, specifics_for};
 use pipette_analyze::layout_comparison::{BUILTIN_QWERTY_LAYOUT_ID, BUILTIN_QWERTY_LAYOUT_NAME};
@@ -128,16 +129,12 @@ impl ExportModal {
         let writes = pending_writes(cx);
         cx.spawn(async move |this, cx| {
             let files = built.await;
-            let options =
-                PathPromptOptions { files: false, directories: true, multiple: false, prompt: None };
-            let chosen = cx.update(|cx| cx.prompt_for_paths(options)).await;
-            let chosen = match chosen {
-                Ok(Ok(paths)) => paths.and_then(|paths| paths.into_iter().next()),
-                Ok(Err(err)) => {
-                    let _ = this.update(cx, |this, cx| this.failed(err.to_string(), cx));
+            let chosen = match cx.update(|cx| ask_for_folder(cx)).await {
+                Ok(chosen) => chosen,
+                Err(err) => {
+                    let _ = this.update(cx, |this, cx| this.failed(err, cx));
                     return;
                 }
-                Err(_) => None,
             };
             // A closed dialog of the directory closes this one too.
             let Some(directory) = chosen else {

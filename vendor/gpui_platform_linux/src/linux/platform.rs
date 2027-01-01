@@ -826,6 +826,9 @@ impl Platform for LinuxPlatform {
         let _ = (done_tx.send(Ok(None)), options);
 
         #[cfg(any(feature = "wayland", feature = "x11"))]
+        let folder = OPEN_DIALOG_FOLDER.take();
+
+        #[cfg(any(feature = "wayland", feature = "x11"))]
         let identifier = self.connection.borrow().window_identifier();
 
         #[cfg(any(feature = "wayland", feature = "x11"))]
@@ -837,16 +840,19 @@ impl Platform for LinuxPlatform {
                     "Open File"
                 };
 
-                let request = match ashpd::desktop::file_chooser::OpenFileRequest::default()
+                let mut request = ashpd::desktop::file_chooser::OpenFileRequest::default()
                     .identifier(identifier.await)
                     .modal(true)
                     .title(title)
                     .accept_label(options.prompt.as_ref().map(gpui::SharedString::as_str))
                     .multiple(options.multiple)
-                    .directory(options.directories)
-                    .send()
-                    .await
-                {
+                    .directory(options.directories);
+                if let Some(folder) = folder {
+                    request = request
+                        .current_folder(folder)
+                        .expect("pathbuf should not be nul terminated");
+                }
+                let request = match request.send().await {
                     Ok(request) => request,
                     Err(err) => {
                         let result = match err {
@@ -1464,6 +1470,16 @@ fn guess_ascii(keycode: Keycode, shift: bool) -> Option<char> {
     };
 
     Some(c)
+}
+
+thread_local! {
+    static OPEN_DIALOG_FOLDER: std::cell::Cell<Option<PathBuf>> = const { std::cell::Cell::new(None) };
+}
+
+/// Has the next dialog that opens files or folders start in `folder`. Without
+/// it the desktop chooses.
+pub fn start_next_open_dialog_in(folder: PathBuf) {
+    OPEN_DIALOG_FOLDER.set(Some(folder));
 }
 
 #[cfg(any(feature = "wayland", feature = "x11"))]

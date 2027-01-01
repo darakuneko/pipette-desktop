@@ -5,8 +5,8 @@ Usage: DBUS_SESSION_BUS_ADDRESS=... python3 file-chooser-portal.py DIR
 
 Each OpenFile or SaveFile request is answered with the paths in DIR/next.txt,
 one per line, and the file is removed. With no such file the request is
-answered as cancelled. Title and suggested name of every request are appended
-to DIR/requests.log.
+answered as cancelled. Title, suggested name and starting folder of every
+request are appended to DIR/requests.log.
 """
 
 import os
@@ -41,8 +41,10 @@ class Portal(dbus.service.Object):
         request = Request(bus, path)
 
         def send():
+            # A path as its bytes, with a NUL at the end.
+            folder = os.fsdecode(bytes(options.get("current_folder", b"")).rstrip(b"\0"))
             with open(os.path.join(STATE, "requests.log"), "a") as log:
-                log.write("%s | %s\n" % (title, options.get("current_name", "")))
+                log.write("%s | %s | %s\n" % (title, options.get("current_name", ""), folder))
             answer = os.path.join(STATE, "next.txt")
             if os.path.exists(answer):
                 with open(answer) as file:

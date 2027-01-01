@@ -2,6 +2,7 @@
 //! The files of the saved layouts: import, export and a sideloaded definition,
 //! each through a dialog of the system.
 
+use crate::state::export_folder::ask_for_file;
 use crate::state::pending_writes;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,11 +28,6 @@ use crate::state::hub::replace::HubLink;
 /// The suggested name of an exported file.
 fn file_name(name: &str, export: ExportAs) -> String {
     format!("{}{}", sanitize_filename(name), export.suffix())
-}
-
-/// Where a file dialog starts.
-fn start_dir() -> PathBuf {
-    std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// The text of a file, each invalid sequence replaced.
@@ -238,23 +234,21 @@ impl LayoutsModel {
 
     /// Asks where to save `bytes` as `name` and writes them there.
     fn write_chosen(&mut self, name: &str, bytes: Vec<u8>, failed: &'static str, cx: &mut Context<Self>) {
-        let chosen = cx.prompt_for_new_path(&start_dir(), Some(name));
+        let chosen = ask_for_file(name.to_owned(), cx);
         let generation = self.generation;
         let steps = self.file_watcher();
         let writes = pending_writes(cx);
         cx.spawn(async move |this, cx| {
             let written = match chosen.await {
-                // The dialog has asked before a file that exists is taken.
-                Ok(Ok(Some(path))) => {
+                Ok(Some(path)) => {
                     let write = move || {
                         steps("write");
                         write_user_file(&path, &bytes).map(|()| true).map_err(|e| e.to_string())
                     };
                     writes.spawn(cx.background_executor(), async move { write() }).await
                 }
-                Ok(Ok(None)) => Ok(false),
-                Ok(Err(err)) => Err(err.to_string()),
-                Err(err) => Err(err.to_string()),
+                Ok(None) => Ok(false),
+                Err(err) => Err(err),
             };
             let _ = this.update(cx, |this, cx| {
                 this.busy = false;

@@ -23,6 +23,7 @@ pub(crate) use headless::*;
 pub(crate) use keyboard::*;
 #[cfg(any(feature = "wayland", feature = "x11"))]
 pub use platform::last_key_code;
+pub use platform::start_next_open_dialog_in;
 pub(crate) use platform::*;
 #[cfg(any(feature = "wayland", feature = "x11"))]
 pub(crate) use text_system::*;

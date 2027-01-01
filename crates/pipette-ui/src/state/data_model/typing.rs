@@ -2,6 +2,7 @@
 //! The typing records of the Data window: the keyboards typed on, the days of
 //! this computer and of the other devices, their deletion, export and import.
 
+use crate::state::export_folder::ask_for_folder;
 use crate::state::pending_writes;
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
@@ -248,25 +249,21 @@ pub(super) fn export(
 ) {
     let services = Arc::clone(&model.services);
     let writes = pending_writes(cx);
-    let options = PathPromptOptions { files: false, directories: true, multiple: false, prompt: None };
-    let chosen = cx.prompt_for_paths(options);
+    let chosen = ask_for_folder(cx);
     cx.spawn(async move |this, cx| {
         let answer = match chosen.await {
-            Ok(Ok(paths)) => match paths.and_then(|paths| paths.into_iter().next()) {
-                None => DataAnswer::TypingExported(None),
-                Some(destination) => {
-                    let running = writes.spawn_on(&services, {
-                        let services = Arc::clone(&services);
-                        async move { export_days(&services, uid, dates, destination).await }
-                    });
-                    match running.await.map_err(|err| err.to_string()) {
-                        Ok(Ok(written)) => DataAnswer::TypingExported(Some(written)),
-                        Ok(Err(err)) | Err(err) => DataAnswer::Done(Err(Some(err))),
-                    }
+            Ok(None) => DataAnswer::TypingExported(None),
+            Ok(Some(destination)) => {
+                let running = writes.spawn_on(&services, {
+                    let services = Arc::clone(&services);
+                    async move { export_days(&services, uid, dates, destination).await }
+                });
+                match running.await.map_err(|err| err.to_string()) {
+                    Ok(Ok(written)) => DataAnswer::TypingExported(Some(written)),
+                    Ok(Err(err)) | Err(err) => DataAnswer::Done(Err(Some(err))),
                 }
-            },
-            Ok(Err(err)) => DataAnswer::Done(Err(Some(err.to_string()))),
-            Err(err) => DataAnswer::Done(Err(Some(err.to_string()))),
+            }
+            Err(err) => DataAnswer::Done(Err(Some(err))),
         };
         let _ = this.update(cx, |_, cx| DataModel::tell(origin, number, answer, cx));
     })

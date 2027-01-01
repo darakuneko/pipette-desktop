@@ -12,6 +12,7 @@ pub mod data_model;
 #[cfg(all(unix, feature = "dev-tools"))]
 mod dev_virtual;
 mod editor;
+pub(crate) mod export_folder;
 pub mod favorites;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod frame;

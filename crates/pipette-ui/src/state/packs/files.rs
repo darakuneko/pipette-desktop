@@ -3,6 +3,7 @@
 //! template of the missing keys, the coverage of the installed language
 //! packs and Pull from Cloud. A file that fails its checks changes nothing.
 
+use crate::state::export_folder::ask_for_file;
 use crate::state::pending_writes;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -59,10 +60,6 @@ impl Imported {
         }
         entries
     }
-}
-
-fn start_dir() -> PathBuf {
-    std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn pretty(value: &Value) -> String {
@@ -401,22 +398,18 @@ impl PacksModel {
         cx.spawn(async move |this, cx| {
             let built = cx.background_spawn(async move { build(&stores) }).await;
             let written = match built {
-                Ok(file) => {
-                    let chosen = cx.update(|cx| cx.prompt_for_new_path(&start_dir(), Some(&file.name)));
-                    match chosen.await {
-                        Ok(Ok(Some(path))) => {
-                            let write = move || {
-                                files("write");
-                                write_user_file(&path, file.content.as_bytes())
-                                    .map_err(|err| Message::Text(err.to_string()))
-                            };
-                            writes.spawn(cx.background_executor(), async move { write() }).await
-                        }
-                        Ok(Ok(None)) => Ok(()),
-                        Ok(Err(err)) => Err(Message::Text(err.to_string())),
-                        Err(err) => Err(Message::Text(err.to_string())),
+                Ok(file) => match cx.update(|cx| ask_for_file(file.name, cx)).await {
+                    Ok(Some(path)) => {
+                        let write = move || {
+                            files("write");
+                            write_user_file(&path, file.content.as_bytes())
+                                .map_err(|err| Message::Text(err.to_string()))
+                        };
+                        writes.spawn(cx.background_executor(), async move { write() }).await
                     }
-                }
+                    Ok(None) => Ok(()),
+                    Err(err) => Err(Message::Text(err)),
+                },
                 Err(err) => Err(err),
             };
             let _ = this.update(cx, |this, cx| {

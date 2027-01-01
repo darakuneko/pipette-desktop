@@ -420,6 +420,19 @@ impl Rig {
         self.frame(cx);
     }
 
+    /// Closes the save dialog without a place, and answers where it started.
+    pub fn close_save_dialog(&self, cx: &mut TestAppContext) -> PathBuf {
+        self.wait(cx, "the save dialog", |_, cx| cx.did_prompt_for_new_path());
+        let mut started = PathBuf::new();
+        cx.simulate_new_path_selection(|folder| {
+            started = folder.to_path_buf();
+            None
+        });
+        cx.run_until_parked();
+        self.frame(cx);
+        started
+    }
+
     /// Answers the save dialog with `path`.
     pub fn save_as(&self, cx: &mut TestAppContext, path: PathBuf) {
         cx.simulate_new_path_selection(move |_| Some(path));

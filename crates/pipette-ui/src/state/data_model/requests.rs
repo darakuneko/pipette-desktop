@@ -3,6 +3,7 @@
 //! fails leaves everything as it was. The files the user chooses are read and
 //! written off the window's thread.
 
+use crate::state::export_folder::ask_for_file;
 use crate::state::pending_writes;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -91,11 +92,6 @@ fn now_ms() -> i64 {
     pipette_time::now_ms()
 }
 
-/// Where a file dialog starts.
-fn start_dir() -> PathBuf {
-    std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
-}
-
 /// Asks for a file to open; `None` when none was chosen.
 async fn choose(cx: &mut AsyncApp) -> Result<Option<PathBuf>, String> {
     let options = PathPromptOptions { files: true, directories: false, multiple: false, prompt: None };
@@ -110,16 +106,13 @@ async fn choose(cx: &mut AsyncApp) -> Result<Option<PathBuf>, String> {
 /// closed without a path writes nothing.
 async fn save_as(cx: &mut AsyncApp, name: String, content: Vec<u8>) -> Result<(), String> {
     let writes = cx.update(|cx| pending_writes(cx));
-    let chosen = cx.update(|cx| cx.prompt_for_new_path(&start_dir(), Some(&name)));
-    match chosen.await {
-        // The dialog has asked before a file that exists is taken.
-        Ok(Ok(Some(path))) => writes
+    match cx.update(|cx| ask_for_file(name, cx)).await {
+        Ok(Some(path)) => writes
             .spawn(cx.background_executor(), async move { write_user_file(&path, &content) })
             .await
             .map_err(|err| err.to_string()),
-        Ok(Ok(None)) => Ok(()),
-        Ok(Err(err)) => Err(err.to_string()),
-        Err(err) => Err(err.to_string()),
+        Ok(None) => Ok(()),
+        Err(err) => Err(err),
     }
 }
 
