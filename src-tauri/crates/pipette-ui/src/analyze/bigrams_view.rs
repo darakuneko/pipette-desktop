@@ -403,7 +403,8 @@ impl BigramsView {
         let row = || div().flex().flex_1().min_h_0().gap(space(3.));
         let body = div().flex().flex_col().flex_1().min_h_0().gap(space(3.));
         let Some(pairs) = &tables.pairs else {
-            return body.child(row().child(top).child(slow)).into_any_element();
+            let body = body.child(row().child(top).child(slow));
+            return body.id("analyze-bigrams-content").test_support().into_any_element();
         };
         let finger_limit = self.limit(
             ("analyze-bigrams-finger-limit-select", "analyze.bigrams.quadrant.fingerIki"),
@@ -445,7 +446,8 @@ impl BigramsView {
             classes,
             cx,
         );
-        body.child(row().child(top).child(finger)).child(row().child(slow).child(classes)).into_any_element()
+        let body = body.child(row().child(top).child(finger)).child(row().child(slow).child(classes));
+        body.id("analyze-bigrams-content").test_support().into_any_element()
     }
 }
 
@@ -516,7 +518,7 @@ fn quadrant<V: 'static>(
 impl Render for BigramsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.clone();
-        let Some(Model::Bigrams(model)) = model.as_deref() else { return div() };
+        let Some(Model::Bigrams(model)) = model.as_deref() else { return div().into_any_element() };
         let body = match &model.body {
             Body::Loading => message("analyze-bigrams-loading", cx.t("analyze.bigrams.loading"), cx),
             Body::Empty => message("analyze-bigrams-empty", cx.t("analyze.bigrams.empty"), cx),
@@ -529,5 +531,8 @@ impl Render for BigramsView {
             .gap(space(2.))
             .child(self.gram_toggle(model.filters.gram, cx))
             .child(body)
+            .id("analyze-bigrams-root")
+            .test_support()
+            .into_any_element()
     }
 }

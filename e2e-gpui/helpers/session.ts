@@ -12,8 +12,8 @@ import { openDesktop, type Desktop } from './desktop'
 const RESULTS = join(import.meta.dirname, '..', 'results')
 const LOG_LINES = 80
 
-export async function desktopFor(context: TestContext): Promise<Desktop> {
-  const desktop = await openDesktop()
+export async function desktopFor(context: TestContext, screen?: string): Promise<Desktop> {
+  const desktop = await openDesktop(screen)
   onTestFinished(async () => {
     try {
       if (context.task.result?.state === 'fail') await keep(desktop, context.task.name)

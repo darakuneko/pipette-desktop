@@ -30,7 +30,7 @@
     "test:update-manifest": "vitest run --config scripts/update-manifest/vitest.config.ts",
     "test:third-party-licenses": "vitest run --config scripts/third-party-licenses/vitest.config.ts",
     "licenses:third-party": "tsx scripts/third-party-licenses/cli.ts",
-    "doc:screenshots": "wdio run e2e-tauri/doc-capture/wdio.conf.ts",
+    "doc:screenshots": "vitest run --config e2e-gpui/doc-capture/vitest.config.ts",
     "doc:guide": "node docs/build-guide.mjs"
   },
   "dependencies": {
