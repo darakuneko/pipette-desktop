@@ -225,7 +225,7 @@ jobs:
       - uses: ./.github/actions/metal-toolchain
         if: runner.os == 'macOS'
 
-      # For `tauri bundle` and `tauri signer`.
+      # For `tauri bundle` and the scripts.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Set the version
@@ -388,12 +388,12 @@ jobs:
       # The release file names, which the README links to and the AppImage
       # update information names. The update files take the name of what
       # they update, their signatures that name plus .sig: the Windows update
-      # is the installer itself. The AppImage is signed here (bound to the
-      # version as `tauri bundle` binds the others).
-      - name: Collect the files
+      # is the installer itself. Each signature binds the version, which the
+      # app requires, and is checked with the key the app has.
+      - name: Collect and sign the files
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          UPDATE_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          UPDATE_SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           bundle=target/release/bundle
           one() {
@@ -408,27 +408,23 @@ jobs:
           version=$(node -p "require('./package.json').version")
           case "${{ matrix.platform }}" in
             linux)
-              if [ "$UPDATER_SIGN" = true ]; then
-                pnpm exec tauri signer sign --app-version "$version" dist/Pipette-linux-x86_64.AppImage
-              fi
+              update=dist/Pipette-linux-x86_64.AppImage
               ;;
             win)
-              src=$(one "$bundle"/nsis/*-setup.exe)
-              cp "$src" dist/Pipette-win-x64.exe
-              if [ "$UPDATER_SIGN" = true ]; then
-                cp "$(one "$src.sig")" dist/Pipette-win-x64.exe.sig
-              fi
+              update=dist/Pipette-win-x64.exe
+              cp "$(one "$bundle"/nsis/*-setup.exe)" "$update"
               ;;
             mac)
-              src=$(one "$bundle"/dmg/*.dmg)
-              cp "$src" dist/Pipette-mac-arm64.dmg
+              cp "$(one "$bundle"/dmg/*.dmg)" dist/Pipette-mac-arm64.dmg
+              update=dist/Pipette-mac-arm64.app.tar.gz
               if [ "$UPDATER_SIGN" = true ]; then
-                src=$(one "$bundle"/macos/*.app.tar.gz)
-                cp "$src" dist/Pipette-mac-arm64.app.tar.gz
-                cp "$(one "$src.sig")" dist/Pipette-mac-arm64.app.tar.gz.sig
+                cp "$(one "$bundle"/macos/*.app.tar.gz)" "$update"
               fi
               ;;
           esac
+          if [ "$UPDATER_SIGN" = true ]; then
+            pnpm exec tsx scripts/update-manifest/cli.ts sign --version "$version" "$update"
+          fi
           ls -l dist
 
       # The app in the dmg is the one users get: signed with the hardened

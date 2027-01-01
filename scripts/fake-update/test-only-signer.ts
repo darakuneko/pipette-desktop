@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // TEST ONLY. A fixed minisign key pair for the fake update server and its
-// tests, and signatures in the form `tauri signer sign` writes them. The
+// tests, and the signatures the release's signer makes with it. The
 // private key is in this public repository on purpose: it signs nothing but
 // test payloads, and only a build with the development tools accepts its
 // public key (PIPETTE_DEV_UPDATER_PUBKEY). It is not, and must never
 // become, the release key of crates/pipette-ui/tauri.conf.json.
 
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto'
-import { keyIdHex, signedBytes } from '../update-manifest/minisign'
+import { keyIdHex } from '../update-manifest/minisign'
+import { signUpdate } from '../update-manifest/sign'
 
 /** The DER prefix of an Ed25519 private key in PKCS#8 form. */
 const ED25519_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex')
@@ -32,17 +33,16 @@ export interface SignOptions {
   timestamp?: number
 }
 
-/** `data` signed with the test key, as Tauri's `.sig` (base64 of the file). */
+/** `data` signed with the test key as the release's signer signs, or without
+ *  a version, which the app refuses. */
 export function testOnlySign(data: Buffer, options: SignOptions = {}): string {
-  const signature = sign(null, signedBytes(data, true), privateKey)
-  const fields = [`timestamp:${options.timestamp ?? 1_760_000_000}`, `file:${options.file ?? 'update'}`]
-  if (options.version !== undefined) fields.push(`version:${options.version}`)
-  const trustedComment = fields.join('\t')
-  const global = sign(null, Buffer.concat([signature, Buffer.from(trustedComment, 'utf8')]), privateKey)
-  const file =
-    'untrusted comment: signature from tauri secret key\n' +
-    `${Buffer.concat([Buffer.from('ED', 'latin1'), TEST_ONLY_KEY_ID, signature]).toString('base64')}\n` +
-    `trusted comment: ${trustedComment}\n` +
-    `${global.toString('base64')}\n`
-  return Buffer.from(file, 'utf8').toString('base64')
+  const file = options.file ?? 'update'
+  const timestamp = options.timestamp ?? 1_760_000_000
+  const signed = signUpdate({ keyIdBytes: TEST_ONLY_KEY_ID, key: privateKey }, data, file, options.version ?? 'none', timestamp * 1000)
+  if (options.version !== undefined) return signed
+  const [untrusted, line] = Buffer.from(signed, 'base64').toString('utf8').split('\n')
+  const comment = `timestamp:${timestamp}\tfile:${file}`
+  const signature = Buffer.from(line, 'base64').subarray(10)
+  const global = sign(null, Buffer.concat([signature, Buffer.from(comment, 'utf8')]), privateKey)
+  return Buffer.from(`${untrusted}\n${line}\ntrusted comment: ${comment}\n${global.toString('base64')}\n`, 'utf8').toString('base64')
 }

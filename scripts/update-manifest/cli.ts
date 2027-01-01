@@ -12,13 +12,17 @@
 //     downloaded anonymously; --current: the channel's manifest now, left
 //     out when it has none. Exits 1 with the reasons when the release may
 //     not become the channel's manifest.
+//   npx tsx scripts/update-manifest/cli.ts sign --version <v> <file>...
+//     writes <file>.sig for each update file, with the key in
+//     UPDATE_SIGNING_KEY and its password in UPDATE_SIGNING_KEY_PASSWORD.
+//     Exits 1 when it is not the key the app checks updates with.
 //   npx tsx scripts/update-manifest/cli.ts pubkey
 //     prints the public key's minisign line (for `minisign -V -P`)
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { verifySignature } from './minisign'
+import { decodePublicKey, verifySignature } from './minisign'
 import {
   UPDATE_ASSETS,
   buildLatestJson,
@@ -27,6 +31,7 @@ import {
   type ReleaseInfo,
   type SignedFile,
 } from './manifest'
+import { openSecretKey, publicKeyOf, signUpdate } from './sign'
 
 function fail(message: string): never {
   console.error(`::error::${message}`)
@@ -60,6 +65,24 @@ function build(args: string[]): void {
   })
   writeFileSync(join(dir, 'latest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   console.log(`wrote ${join(dir, 'latest.json')} for ${manifest.version}`)
+}
+
+function signFiles(args: string[]): void {
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { version: { type: 'string' } } })
+  const version = required(values.version, 'version')
+  if (positionals.length === 0) fail('no file to sign')
+  const secret = openSecretKey(process.env.UPDATE_SIGNING_KEY ?? '', process.env.UPDATE_SIGNING_KEY_PASSWORD ?? '')
+  const [own, released] = [publicKeyOf(secret), readPubkey()].map(decodePublicKey)
+  if (!own.key.equals(released.key) || own.keyId !== released.keyId) {
+    fail(`the signing key is ${own.keyId}, not the key of the app, ${released.keyId}`)
+  }
+  for (const path of positionals) {
+    const data = readFileSync(path)
+    const signature = signUpdate(secret, data, basename(path), version)
+    verifySignature(data, signature, readPubkey(), version)
+    writeFileSync(`${path}.sig`, signature)
+    console.log(`signed ${path} as ${version}`)
+  }
 }
 
 function checkPromotion(args: string[]): void {
@@ -112,6 +135,9 @@ switch (command) {
   case 'build':
     build(rest)
     break
+  case 'sign':
+    signFiles(rest)
+    break
   case 'check-promotion':
     checkPromotion(rest)
     break
@@ -119,5 +145,5 @@ switch (command) {
     pubkeyLine()
     break
   default:
-    fail('usage: cli.ts build | check-promotion | pubkey')
+    fail('usage: cli.ts build | sign | check-promotion | pubkey')
 }
