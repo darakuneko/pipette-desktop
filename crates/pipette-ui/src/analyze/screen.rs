@@ -260,14 +260,6 @@ impl AnalyzeScreen {
         &self.state
     }
 
-    /// Whether every read of the shown view has been answered and drawn.
-    pub fn is_settled(&self) -> bool {
-        self.building.is_none()
-            && self.syncing.is_none()
-            && self.built.is_some()
-            && self.state.queries(&self.format.zone, &self.today).iter().all(|q| !self.queries.is_running(q))
-    }
-
     /// The share of presses the shown layout comparison could not place;
     /// `None` while none is shown.
     pub fn skip_rate(&self) -> Option<f64> {
