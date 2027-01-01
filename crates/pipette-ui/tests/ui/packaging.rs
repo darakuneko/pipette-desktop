@@ -10,9 +10,11 @@ use pipette_ui::app::{APP_ID, APP_TITLE};
 
 const DESKTOP: &str = include_str!("../../packaging/linux/pipette-desktop.desktop");
 const METAINFO: &str = include_str!("../../../../build/linux/app.pipette.desktop.metainfo.xml");
-/// What `tauri bundle` packs the Windows installer and the macOS app by.
+/// What `tauri bundle` packs the Windows installer by.
 const TAURI: &str = include_str!("../../tauri.conf.json");
 const APPIMAGE: &str = include_str!("../../../../scripts/package-appimage.sh");
+const MAC: &str = include_str!("../../../../scripts/package-macos.sh");
+const PLIST: &str = include_str!("../../packaging/macos/Info.plist");
 const RELEASE: &str = include_str!("../../../../.github/workflows/release.yml");
 const CI: &str = include_str!("../../../../.github/workflows/ci.yml");
 const LICENCE_TABLES: &str = include_str!("../../../../scripts/third-party-licenses/tables.ts");
@@ -46,6 +48,23 @@ fn the_desktop_entry_names_the_program_and_its_windows() {
     assert!(METAINFO.contains(r#"<launchable type="desktop-id">pipette-desktop.desktop</launchable>"#));
 }
 
+/// The value of `key` in the macOS app's Info.plist.
+fn plist(key: &str) -> &str {
+    let (_, rest) = PLIST.split_once(&format!("<key>{key}</key>")).unwrap();
+    rest.split_once("<string>").unwrap().1.split_once("</string>").unwrap().0
+}
+
+/// The update replaces an installed app, whose permissions and login item go
+/// by these names.
+#[test]
+fn the_macos_app_keeps_its_names() {
+    assert_eq!(plist("CFBundleIdentifier"), APP_ID);
+    assert_eq!((plist("CFBundleName"), plist("CFBundleDisplayName")), (APP_TITLE, APP_TITLE));
+    let program = Path::new(env!("CARGO_BIN_EXE_pipette")).file_stem().unwrap();
+    assert_eq!(Some(plist("CFBundleExecutable")), program.to_str());
+    assert!(MAC.contains(r#"APP="$VOLUME/Pipette.app""#));
+}
+
 #[test]
 fn every_package_carries_the_licences() {
     assert!(LICENCE_TABLES.contains(&format!("'dist/{NOTICES}'")));
@@ -53,6 +72,7 @@ fn every_package_carries_the_licences() {
     let resources = &config["bundle"]["resources"];
     assert_eq!(resources["../../LICENSE"], "LICENSE");
     assert_eq!(resources[format!("../../dist/{NOTICES}")], NOTICES);
+    assert!(MAC.contains(r#""$ROOT/LICENSE" "$NOTICES" "$ROOT/build/icon.icns" "$APP/Contents/Resources/""#));
     for name in ["LICENSE", NOTICES] {
         assert!(APPIMAGE.contains(&format!("\"$APPDIR/usr/share/doc/pipette/{name}\"")), "{name}");
     }
@@ -84,7 +104,9 @@ fn the_windows_programs_link_the_c_runtime_and_are_checked_for_it() {
 fn the_release_writes_the_list_before_it_packs() {
     let build = job(RELEASE, "build", "release");
     let listed = build.find("pnpm exec tsx scripts/third-party-licenses/cli.ts").unwrap();
-    for packs in ["pnpm exec tauri bundle --ci", "run: bash scripts/package-appimage.sh"] {
+    for packs in
+        ["pnpm exec tauri bundle --ci", "bash scripts/package-macos.sh", "bash scripts/package-appimage.sh"]
+    {
         assert!(listed < build.find(packs).unwrap(), "{packs}");
     }
 }

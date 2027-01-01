@@ -276,16 +276,6 @@ jobs:
           done
           exit "$missing"
 
-      # `tauri bundle` runs in the directory of its configuration
-      # (crates/pipette-ui), which the paths given to --config are
-      # relative to. The update files are made with the key
-      # (tauri.updater.conf.json there turns them on); each is signed with
-      # --app-version, binding the version, which the app requires
-      # (requireSignedVersion).
-      - name: Turn on the update files
-        if: env.UPDATER_SIGN == 'true'
-        run: echo "UPDATER_CONFIG=--config tauri.updater.conf.json" >> "$GITHUB_ENV"
-
       - name: Require the signing secrets
         if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/')
         env:
@@ -305,45 +295,10 @@ jobs:
           done
           exit "$missing"
 
-      # The certificate Tauri imports must hold the identity it is told to
-      # sign with, a Developer ID Application one (the only kind Gatekeeper
-      # accepts outside the App Store). Checked in a keychain of its own,
-      # deleted afterwards; nothing of the certificate is printed.
-      - name: Check the signing certificate
-        if: runner.os == 'macOS' && env.MAC_SIGN == 'true'
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-        run: |
-          keychain="$RUNNER_TEMP/check-signing.keychain-db"
-          p12="$RUNNER_TEMP/check-signing.p12"
-          trap 'rm -f "$p12"; security delete-keychain "$keychain" 2>/dev/null || true' EXIT
-          if ! printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$p12"; then
-            echo "::error::CSC_LINK is not a base64-encoded .p12 certificate"
-            exit 1
-          fi
-          security create-keychain -p "" "$keychain"
-          if ! security import "$p12" -k "$keychain" -f pkcs12 -P "$APPLE_CERTIFICATE_PASSWORD" >/dev/null; then
-            echo "::error::CSC_LINK cannot be imported with CSC_KEY_PASSWORD"
-            exit 1
-          fi
-          if [[ "$APPLE_SIGNING_IDENTITY" != "Developer ID Application: "* ]]; then
-            echo "::error::APPLE_SIGNING_IDENTITY is not a Developer ID Application identity"
-            exit 1
-          fi
-          if ! security find-identity -v -p codesigning "$keychain" | grep -qF "\"$APPLE_SIGNING_IDENTITY\""; then
-            echo "::error::The certificate of CSC_LINK has no valid identity named APPLE_SIGNING_IDENTITY"
-            exit 1
-          fi
-
-      # Tauri's names for the secrets: the certificate (base64 of the .p12)
-      # and its password, and the Apple ID, app-specific password and team
-      # the app is notarized with. Tauri signs, notarizes and staples the app
-      # before it builds the dmg.
-      - name: Package (macOS, signed)
-        if: runner.os == 'macOS' && env.MAC_SIGN == 'true'
-        working-directory: crates/pipette-ui
+      # The script signs the app, has Apple notarize it and staples it. A tag
+      # has the secrets (the step above).
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
         env:
           APPLE_CERTIFICATE: ${{ secrets.CSC_LINK }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -351,34 +306,19 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        # UPDATER_CONFIG is two words (--config and the path) or nothing.
         run: |
-          # shellcheck disable=SC2086
-          pnpm exec tauri bundle --ci --bundles app,dmg $UPDATER_CONFIG
+          if [ "$MAC_SIGN" != true ]; then
+            echo "::warning::No signing secrets: the macOS app is not signed or notarized"
+            unset APPLE_SIGNING_IDENTITY
+          fi
+          bash scripts/package-macos.sh
 
-      - name: Package (macOS, unsigned)
-        if: runner.os == 'macOS' && env.MAC_SIGN != 'true'
-        working-directory: crates/pipette-ui
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          echo "::warning::No signing secrets: the macOS app is not signed or notarized"
-          # shellcheck disable=SC2086
-          pnpm exec tauri bundle --ci --no-sign --bundles app,dmg $UPDATER_CONFIG
-
-      # Windows is not code-signed.
+      # Windows is not code-signed. `tauri bundle` runs in the directory of its
+      # configuration.
       - name: Package (Windows)
         if: runner.os == 'Windows'
         working-directory: crates/pipette-ui
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          # shellcheck disable=SC2086
-          pnpm exec tauri bundle --ci --bundles nsis $UPDATER_CONFIG
+        run: pnpm exec tauri bundle --ci --bundles nsis
 
       # The AppImage, with patchelf of setup-rust's packages.
       - name: Package (Linux)
@@ -415,11 +355,7 @@ jobs:
               cp "$(one "$bundle"/nsis/*-setup.exe)" "$update"
               ;;
             mac)
-              cp "$(one "$bundle"/dmg/*.dmg)" dist/Pipette-mac-arm64.dmg
               update=dist/Pipette-mac-arm64.app.tar.gz
-              if [ "$UPDATER_SIGN" = true ]; then
-                cp "$(one "$bundle"/macos/*.app.tar.gz)" "$update"
-              fi
               ;;
           esac
           if [ "$UPDATER_SIGN" = true ]; then
