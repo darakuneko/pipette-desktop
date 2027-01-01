@@ -187,9 +187,12 @@ fn enable_row(this: &SettingsDialog, cx: &mut Cx) -> Div {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Hub(HubRequest::Enable))));
         return div().flex().flex_col().child(enable).children(requires);
     }
-    let status = with_text(text_sm().id("hub-enabled-status"), cx.t("hub.enabled"))
-        .test_support()
-        .text_color(palette.accent);
+    // Without the Google sign-in nothing is connected, as the note below says.
+    let status = data.authenticated.then(|| {
+        with_text(text_sm().id("hub-enabled-status"), cx.t("hub.enabled"))
+            .test_support()
+            .text_color(palette.accent)
+    });
     let actions: AnyElement = if this.hub.confirming {
         let confirm = Button::new("hub-disconnect-confirm", cx.t("hub.confirmDisconnect"))
             .variant(ButtonVariant::DangerOutline)
@@ -216,7 +219,15 @@ fn enable_row(this: &SettingsDialog, cx: &mut Cx) -> Div {
     div()
         .flex()
         .flex_col()
-        .child(div().flex().items_center().justify_between().gap(space(2.)).child(status).child(actions))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(space(2.))
+                .child(div().children(status))
+                .child(actions),
+        )
         .children(requires)
 }
 

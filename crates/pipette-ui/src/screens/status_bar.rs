@@ -315,10 +315,19 @@ impl Footer {
             },
         ));
         // The selects are what may be cut short: down to 64 pixels each, with
-        // two gaps between them.
-        let mut group = div().flex().items_center().gap(space(2.)).children(choices);
+        // two gaps between them. In a bar too narrow even then they lie over
+        // the last texts of the left, which the bar's own colour hides, so that
+        // none shows between them.
+        let mut group = div()
+            .flex()
+            .items_center()
+            .gap(space(2.))
+            .bg(cx.palette().surface_alt)
+            .pl(space(2.))
+            .ml(space(-2.))
+            .children(choices);
         if !self.editing {
-            group = group.min_w(space(52.));
+            group = group.min_w(space(54.));
         }
         // A narrower gap before Edit than the rest of the bar keeps.
         [group.into_any_element(), div().ml(space(-1.)).child(edit).into_any_element()]
