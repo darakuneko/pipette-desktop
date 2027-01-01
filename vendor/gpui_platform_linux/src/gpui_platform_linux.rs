@@ -6,4 +6,6 @@ mod linux;
 pub use linux::last_key_code;
 pub use linux::{current_platform, linux_platform};
 #[cfg(feature = "wayland")]
-pub use linux::set_window_hidden as set_wayland_window_hidden;
+pub use linux::{
+    set_window_hidden as set_wayland_window_hidden, set_window_min_size as set_wayland_window_min_size,
+};

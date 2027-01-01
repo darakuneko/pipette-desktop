@@ -8,13 +8,14 @@
 use std::num::NonZeroIsize;
 use std::ptr;
 
-use pipette_native::{Error, set_content_aspect_ratio, set_opacity};
+use pipette_native::{Error, set_content_aspect_ratio, set_content_min_size, set_opacity};
 use raw_window_handle::{HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, GWL_EXSTYLE, GetClientRect, GetLayeredWindowAttributes, GetWindowLongW,
-    GetWindowRect, LWA_ALPHA, SendMessageW, SetWindowLongW, WM_SIZING, WMSZ_BOTTOM, WMSZ_RIGHT,
-    WS_EX_LAYERED, WS_OVERLAPPEDWINDOW,
+    GetWindowRect, LWA_ALPHA, MINMAXINFO, SendMessageW, SetWindowLongW, WM_GETMINMAXINFO, WM_SIZING,
+    WMSZ_BOTTOM, WMSZ_RIGHT, WS_EX_LAYERED, WS_OVERLAPPEDWINDOW,
 };
 
 /// A hidden framed window, destroyed on drop.
@@ -73,6 +74,26 @@ impl TestWindow {
             (window.right - window.left) - (client.right - client.left),
             (window.bottom - window.top) - (client.bottom - client.top),
         )
+    }
+
+    /// The smallest content the window answers, in logical pixels.
+    fn min_content(&self) -> (i32, i32) {
+        let zero = POINT { x: 0, y: 0 };
+        let mut info = MINMAXINFO {
+            ptReserved: zero,
+            ptMaxSize: zero,
+            ptMaxPosition: zero,
+            ptMinTrackSize: zero,
+            ptMaxTrackSize: zero,
+        };
+        // SAFETY: WM_GETMINMAXINFO takes a pointer to a MINMAXINFO, a local
+        // that lives for the whole synchronous call; the window is alive.
+        let dpi = unsafe {
+            SendMessageW(self.0, WM_GETMINMAXINFO, 0, &mut info as *mut MINMAXINFO as LPARAM);
+            GetDpiForWindow(self.0) as i32
+        };
+        let (width, height) = self.frame();
+        ((info.ptMinTrackSize.x - width) * 96 / dpi, (info.ptMinTrackSize.y - height) * 96 / dpi)
     }
 
     /// The rectangle the window's procedures leave of `rect` dragged at
@@ -175,16 +196,35 @@ fn the_aspect_ratio_fits_the_content_of_the_dragged_rectangle() {
 }
 
 #[test]
+fn the_minimum_size_can_be_changed_and_the_aspect_ratio_keeps_to_it() {
+    let window = TestWindow::new();
+    set_content_min_size(&window, 1280, 1024).unwrap();
+    assert_eq!(window.min_content(), (1280, 1024));
+    set_content_min_size(&window, 300, 100).unwrap();
+    assert_eq!(window.min_content(), (300, 100));
+
+    set_content_aspect_ratio(&window, Some(2.0)).unwrap();
+    assert_eq!(window.min_content(), (300, 100));
+    let (frame_width, _) = window.frame();
+    let narrow = window.sizing(WMSZ_RIGHT, rect(50, 400));
+    assert!(narrow.right - narrow.left >= 300 + frame_width);
+}
+
+#[test]
 fn another_thread_gets_wrong_thread() {
     let window = TestWindow::new();
     let hwnd = window.0 as isize;
     let result = std::thread::spawn(move || {
         let other = Borrowed(hwnd);
-        (set_opacity(&other, 0.5), set_content_aspect_ratio(&other, Some(2.0)))
+        (
+            set_opacity(&other, 0.5),
+            set_content_aspect_ratio(&other, Some(2.0)),
+            set_content_min_size(&other, 300, 100),
+        )
     })
     .join()
     .unwrap();
-    assert_eq!(result, (Err(Error::WrongThread), Err(Error::WrongThread)));
+    assert_eq!(result, (Err(Error::WrongThread), Err(Error::WrongThread), Err(Error::WrongThread)));
     assert_eq!(window.ex_style() & WS_EX_LAYERED, 0);
 }
 

@@ -839,7 +839,8 @@ pub enum ImeInput {
 }
 
 thread_local! {
-    /// The windows of this thread, for [`set_window_hidden`].
+    /// The windows of this thread, for [`set_window_hidden`] and
+    /// [`set_window_min_size`].
     static WINDOWS: RefCell<Vec<WaylandWindowStatePtr>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -847,16 +848,28 @@ thread_local! {
 /// window handle), keeping it and what it holds, or maps it again. False when
 /// this thread has no such window. Called outside of any update of the app.
 pub fn set_window_hidden(surface: *const std::ffi::c_void, hidden: bool) -> bool {
-    let window = WINDOWS.with(|windows| {
+    let Some(window) = window_of_surface(surface) else { return false };
+    window.set_unmapped(hidden);
+    true
+}
+
+/// Sets the minimum size of the window whose `wl_surface` is `surface`, in
+/// place of the one it was opened with. False when this thread has no such
+/// window.
+pub fn set_window_min_size(surface: *const std::ffi::c_void, size: Size<Pixels>) -> bool {
+    let Some(window) = window_of_surface(surface) else { return false };
+    window.set_min_size(size);
+    true
+}
+
+fn window_of_surface(surface: *const std::ffi::c_void) -> Option<WaylandWindowStatePtr> {
+    WINDOWS.with(|windows| {
         windows
             .borrow()
             .iter()
             .find(|window| window.state.borrow().surface.id().as_ptr().cast_const().cast() == surface)
             .cloned()
-    });
-    let Some(window) = window else { return false };
-    window.set_unmapped(hidden);
-    true
+    })
 }
 
 impl Drop for WaylandWindow {
@@ -1141,6 +1154,20 @@ impl WaylandWindowStatePtr {
 
     pub fn is_configured(&self) -> bool {
         self.frame_loop.get() != FrameLoop::Unconfigured
+    }
+
+    /// The compositor takes the size with the commit. An unmapped window gets
+    /// it with its next toplevel.
+    fn set_min_size(&self, size: Size<Pixels>) {
+        let mut state = self.state.borrow_mut();
+        state.min_size = Some(size);
+        if state.unmapped {
+            return;
+        }
+        if let Some(toplevel) = state.surface_state.toplevel() {
+            toplevel.set_min_size(f32::from(size.width) as i32, f32::from(size.height) as i32);
+            state.surface.commit();
+        }
     }
 
     /// Unmaps the window, keeping it and everything in it, or maps it again.

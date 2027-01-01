@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Win32 calls. The opacity makes the window a layered window once and
 //! sets its alpha; the aspect ratio fits the rectangle of every `WM_SIZING`
-//! (the user's drags only) to it. Both live in subclass procedures
+//! (the user's drags only) to it; the minimum size answers
+//! `WM_GETMINMAXINFO`. All three live in subclass procedures
 //! (comctl32's `SetWindowSubclass`), installed on the window's own thread
 //! and removed when the window goes (`WM_NCDESTROY`):
 //!
@@ -12,27 +13,34 @@
 //! - the aspect one carries the ratio in its reference data (the bits of an
 //!   `f32`, the precision Chromium keeps the ratio in), so it needs no
 //!   allocation; it reads the frame and the minimum and maximum sizes of
-//!   the window at each `WM_SIZING`.
+//!   the window at each `WM_SIZING`;
+//! - the minimum size one carries the width and height of the content in
+//!   logical pixels in its reference data, 16 bits each, and turns them into
+//!   the window's pixels at each message, since a window moves between
+//!   screens of different scales.
 
 use std::ptr;
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Win32::Foundation::{GetLastError, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, HWND_NOTOPMOST,
     HWND_TOPMOST, IsIconic, IsWindow, LWA_ALPHA, MINMAXINFO, STYLESTRUCT, SW_HIDE, SW_RESTORE, SW_SHOW,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SendMessageW, SetLayeredWindowAttributes, SetWindowLongW,
-    SetWindowPos, ShowWindow, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING, WM_STYLECHANGING, WS_EX_LAYERED,
+    SetWindowPos, ShowWindow, USER_DEFAULT_SCREEN_DPI, WM_GETMINMAXINFO, WM_NCDESTROY, WM_SIZING,
+    WM_STYLECHANGING, WS_EX_LAYERED,
 };
 
 use crate::Error;
 use crate::aspect::{self, Bounds, Edge, Extent};
 
-/// The ids of the two subclass procedures on a window.
+/// The ids of the subclass procedures on a window.
 const LAYERED_ID: usize = 1;
 const ASPECT_ID: usize = 2;
+const MIN_SIZE_ID: usize = 3;
 
 /// The window of `window`, when the calling thread owns it.
 fn hwnd(window: &impl HasWindowHandle) -> Result<HWND, Error> {
@@ -159,6 +167,62 @@ pub(crate) fn set_content_aspect_ratio(
     Ok(())
 }
 
+pub(crate) fn set_content_min_size(
+    window: &impl HasWindowHandle,
+    width: u16,
+    height: u16,
+) -> Result<(), Error> {
+    let hwnd = hwnd(window)?;
+    let data = (usize::from(width) << 16) | usize::from(height);
+    // SAFETY: as in `set_content_aspect_ratio`.
+    if unsafe { SetWindowSubclass(hwnd, Some(answer_min_size), MIN_SIZE_ID, data) } == 0 {
+        return Err(last_error("SetWindowSubclass"));
+    }
+    Ok(())
+}
+
+/// Answers `WM_GETMINMAXINFO` with the minimum size in `data`, and with the
+/// rest as the window's own procedure does.
+///
+/// # Safety
+///
+/// Only the system calls it, as the subclass procedure of a window, with
+/// the arguments of a message of that window.
+unsafe extern "system" fn answer_min_size(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    id: usize,
+    data: usize,
+) -> LRESULT {
+    if message == WM_NCDESTROY {
+        // SAFETY: removes this procedure from its own window, on the
+        // window's thread, as the subclass documentation advises for
+        // WM_NCDESTROY.
+        unsafe { RemoveWindowSubclass(hwnd, Some(answer_min_size), id) };
+    }
+    // SAFETY: passes the message on to the next procedure of the chain,
+    // from within a subclass procedure.
+    let answer = unsafe { DefSubclassProc(hwnd, message, wparam, lparam) };
+    if message == WM_GETMINMAXINFO
+        && lparam != 0
+        && let Some(frame) = frame_of(hwnd)
+    {
+        // SAFETY: `hwnd` is the window whose message is being handled; 0
+        // stands for a window without a DPI.
+        let dpi = unsafe { GetDpiForWindow(hwnd) }.max(USER_DEFAULT_SCREEN_DPI);
+        let pixels =
+            |logical: usize| (logical as u64 * u64::from(dpi)).div_ceil(USER_DEFAULT_SCREEN_DPI.into());
+        // SAFETY: for WM_GETMINMAXINFO, lParam points to a MINMAXINFO the
+        // window procedures fill in for the length of the call.
+        let info = unsafe { &mut *(lparam as *mut MINMAXINFO) };
+        info.ptMinTrackSize.x = pixels(data >> 16 & 0xffff) as i32 + frame.width;
+        info.ptMinTrackSize.y = pixels(data & 0xffff) as i32 + frame.height;
+    }
+    answer
+}
+
 /// Keeps `WS_EX_LAYERED` in every extended style the window is given.
 ///
 /// # Safety
@@ -230,23 +294,25 @@ unsafe extern "system" fn fit_to_ratio(
     unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
 }
 
-/// The frame of `hwnd` (window minus client size) and its minimum and
-/// maximum tracking sizes as its window procedure answers `WM_GETMINMAXINFO`
-/// (zero for a size it does not set), in physical pixels.
-fn frame_and_track_sizes(hwnd: HWND) -> Option<(Extent, Extent, Extent)> {
+/// The frame of `hwnd` (window minus client size) in physical pixels.
+fn frame_of(hwnd: HWND) -> Option<Extent> {
     let mut window = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     let mut client = window;
     // SAFETY: both pointers are to RECTs on this stack frame, written
     // during the calls only; `hwnd` is the window whose message is being
     // handled, on its own thread.
     let read = unsafe { GetWindowRect(hwnd, &mut window) != 0 && GetClientRect(hwnd, &mut client) != 0 };
-    if !read {
-        return None;
-    }
-    let margin = Extent {
+    read.then(|| Extent {
         width: (window.right - window.left) - (client.right - client.left),
         height: (window.bottom - window.top) - (client.bottom - client.top),
-    };
+    })
+}
+
+/// The frame of `hwnd` ([`frame_of`]) and its minimum and
+/// maximum tracking sizes as its window procedure answers `WM_GETMINMAXINFO`
+/// (zero for a size it does not set), in physical pixels.
+fn frame_and_track_sizes(hwnd: HWND) -> Option<(Extent, Extent, Extent)> {
+    let margin = frame_of(hwnd)?;
     let zero = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
     let mut info = MINMAXINFO {
         ptReserved: zero,
