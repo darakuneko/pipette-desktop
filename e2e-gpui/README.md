@@ -65,5 +65,4 @@ pointer and types by keycode for the captures.
 ## The Tauri data folder
 
 `fixtures/tauri-data` is a data folder written by the Tauri app of version
-0.6.4. `tools/make-tauri-data-folder.e2e.ts` writes it again; its first lines
-say how.
+0.6.4, which the repository no longer builds; the folder stays as recorded.

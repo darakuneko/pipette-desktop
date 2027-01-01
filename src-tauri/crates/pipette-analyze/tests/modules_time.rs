@@ -21,7 +21,6 @@ use pipette_analyze::streak::{self, DailyKeystrokes, GoalHistoryEntry, GoalPair}
 use pipette_analyze::weekly;
 use pipette_analyze::wpm;
 use pipette_analyze::{SummaryItem, filters};
-use pipette_i18n::Catalog;
 use pipette_stats::bucket::{pick_bucket_ms, snap_bucket_start_local};
 use pipette_stats::locale::Locale;
 use serde_json::{Value, json};
@@ -168,7 +167,7 @@ fn trend_calculations_match() {
 
 #[test]
 fn activity_calculations_match() {
-    let catalog = Catalog::english();
+    let catalog = catalog();
     replay(&["analyze-activity", "analyze-activity-format", "analyze-activity-calendar"], |call| {
         let zone = &call.zone;
         let a = |i| call.arg(i);
@@ -299,7 +298,7 @@ fn filter_values_match() {
     replay(&["analyze-filters", "clamp-range", "analyze-loading-phase", "filter-labels"], |call| {
         let zone = &call.zone;
         let a = |i| call.arg(i);
-        let catalog = Catalog::english();
+        let catalog = catalog();
         let scopes =
             |v: &Value| list(v).iter().filter_map(|s| device_scope_from_value(&js(s))).collect::<Vec<_>>();
         let devices = |v: &Value| {

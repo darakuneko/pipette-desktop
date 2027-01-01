@@ -207,19 +207,10 @@ async fn replay(scenario: &Value) {
 }
 
 #[test]
-fn the_sync_format_version_is_the_recorded_and_shared_one() {
+fn the_sync_format_version_is_the_recorded_one() {
     let recorded = fixture();
     assert_eq!(recorded["syncFormatVersion"].as_u64(), Some(SYNC_FORMAT_VERSION));
     assert_eq!(recorded["startMs"].as_u64(), Some(START_MS));
-    let constants = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../src/shared/constants/sync-format.ts"),
-    )
-    .unwrap();
-    assert!(
-        constants
-            .lines()
-            .any(|line| line == format!("export const SYNC_FORMAT_VERSION = {SYNC_FORMAT_VERSION}"))
-    );
 }
 
 #[tokio::test]

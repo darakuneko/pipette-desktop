@@ -12,6 +12,7 @@ use pipette_analyze::bigram::{BigramEntry, HistTotal, KeycodeFingers};
 use pipette_analyze::ergonomics::{HeatCell, HeatmapByCell};
 use pipette_analyze::filters::FingerAssignments;
 use pipette_analyze::snapshot::{KeymapSnapshot, SnapshotLayout};
+use pipette_i18n::Catalog;
 use pipette_keycodes::{CustomKeycode, KeyboardContext, KeycodeTable};
 use pipette_layout::ergonomics::FingerType;
 use pipette_stats::{LocalZone, RangeMs};
@@ -49,6 +50,13 @@ impl Call {
     pub fn context(&self) -> String {
         format!("{}.{} {}", self.module, self.function, self.raw_args)
     }
+}
+
+/// The English the recorded texts were made from (the copy of pipette-i18n's
+/// tests), which a change of english.json leaves as it is.
+pub fn catalog() -> Catalog {
+    let english = include_str!("../../../pipette-i18n/tests/fixtures/english.json");
+    Catalog::english().with_base(&pipette_js_json::parse(english).unwrap())
 }
 
 pub fn read(name: &str) -> Value {

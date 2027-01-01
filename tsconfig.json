@@ -1,7 +1,7 @@
 {
   // Solution-style root: no files of its own, only points editors at the
-  // real projects below. Vite handles the actual build, so these projects
-  // are noEmit — run `pnpm typecheck` to check them.
+  // real projects below. Nothing is emitted — run `pnpm typecheck` to check
+  // them.
   "files": [],
-  "references": [{ "path": "./tsconfig.renderer.json" }, { "path": "./tsconfig.scripts.json" }]
+  "references": [{ "path": "./tsconfig.scripts.json" }, { "path": "./e2e-gpui/tsconfig.json" }]
 }

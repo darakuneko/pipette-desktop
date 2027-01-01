@@ -55,7 +55,7 @@ fn filters_json(filters: &AnalyzeFilters) -> Value {
 
 #[test]
 fn stored_filters_and_conditions_match() {
-    let catalog = Catalog::english();
+    let catalog = catalog();
     replay(&["state"], |call| {
         let zone: &LocalZone = &call.zone;
         let a = |i| call.arg(i);

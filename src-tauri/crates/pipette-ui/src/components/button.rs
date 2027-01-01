@@ -474,7 +474,3 @@ impl RenderOnce for Button {
             .children(focus_ring(&focus, look.radius, window, cx))
     }
 }
-
-#[cfg(test)]
-#[path = "button_tests.rs"]
-mod tests;

@@ -1,10 +1,9 @@
-# What scripts/package-appimage.sh and scripts/repack-appimage.sh share: the
-# pinned appimagetool and static type2 runtime (no libfuse2 needed on the
-# host), and the step that packs an AppDir as
-# dist/Pipette-linux-x86_64.AppImage, the release name, with AppImage update
-# information that names the release's .zsync, and ships that .zsync next to
-# it. Sourced, after `set -euo pipefail`; SCRIPT_NAME names the caller in
-# errors.
+# The AppImage tools of scripts/package-appimage.sh: the pinned appimagetool
+# and static type2 runtime (no libfuse2 needed on the host), and the step that
+# packs an AppDir as dist/Pipette-linux-x86_64.AppImage, the release name,
+# with AppImage update information that names the release's .zsync, and ships
+# that .zsync next to it. Sourced, after `set -euo pipefail`; SCRIPT_NAME
+# names the caller in errors.
 # Requires: curl, sha256sum. x86_64 only.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

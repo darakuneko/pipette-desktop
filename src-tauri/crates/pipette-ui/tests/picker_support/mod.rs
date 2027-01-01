@@ -13,6 +13,7 @@ use gpui_kit::{Context, Entity, EventEmitter, TestAppContext, Window, div};
 use pipette_keycodes::{KeyboardContext, KeycodeTable};
 use pipette_ui::picker::{Picker, PickerEvent, PickerProps};
 
+use super::common::recorded_catalog;
 pub use super::common::{Fixture, Host, init, open_sized};
 
 /// A Vial 6 keyboard with four layers, macros and tap dances.
@@ -61,13 +62,14 @@ fn draw<V: gpui_kit::Render + EventEmitter<E>, E: Clone + 'static>(
         .into_any_element()
 }
 
-/// A window of `size` showing what `build` makes.
+/// A window of `size` showing what `build` makes, in the recorded English.
 pub fn show<V: gpui_kit::Render + EventEmitter<E>, E: Clone + 'static>(
     cx: &mut TestAppContext,
     size: (f32, f32),
     build: fn(&mut Window, &mut gpui_kit::App) -> Entity<V>,
 ) -> Fixture<Shown<V, E>> {
     init(cx);
+    cx.update(|cx| pipette_ui::i18n::set_catalog(recorded_catalog(), cx));
     let state = Shown { view: None, events: Rc::default(), build, size };
     let ui = open_sized(cx, size, state, draw::<V, E>);
     // The panes measure their width in the first frame and draw again.

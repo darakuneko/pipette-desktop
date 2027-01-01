@@ -3,8 +3,9 @@
 // and tints it to match the menu bar).
 // Usage: pnpm run generate:tray-template-icon
 //
-// The tray (src-tauri/src/tray.rs) draws any icon 18pt high, so the canvas
-// is 18pt at 2x: 36x36 pixels, with 1pt left clear on each side.
+// The tray (src-tauri/crates/pipette-ui/src/state/tray/native.rs) draws any
+// icon 18pt high, so the canvas is 18pt at 2x: 36x36 pixels, with 1pt left
+// clear on each side.
 
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -16,7 +17,10 @@ const MARGIN = 2
 /** Samples per pixel along each axis: the alpha is the covered fraction. */
 const SUPERSAMPLE = 16
 
-const OUTPUT = join(dirname(fileURLToPath(import.meta.url)), '../src-tauri/icons/tray-template.png')
+const OUTPUT = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../src-tauri/crates/pipette-ui/assets/tray-template.png',
+)
 
 /**
  * The dropper in its own frame: `u` runs along it from the tip (0) to the

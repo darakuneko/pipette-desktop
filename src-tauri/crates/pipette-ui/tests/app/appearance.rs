@@ -14,6 +14,10 @@ use crate::wire::Plug;
 
 /// "Disconnect" in the sample Japanese pack.
 const DISCONNECT: &str = "切断";
+/// pipette-i18n's copy of the sample Japanese pack, whose texts the tests
+/// expect.
+const JAPANESE: &str =
+    "src-tauri/crates/pipette-i18n/tests/fixtures/sample-packs/i18n/i18n-packs-Japanese.json";
 
 fn repo(path: &str) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
@@ -25,7 +29,7 @@ fn repo(path: &str) -> String {
 fn install_packs(dir: &Path) -> (String, String) {
     let stores = pipette_services::stores::context(dir, std::sync::Arc::new(|_| {}));
     let parse = |text: &str| pipette_js_json::parse(text).unwrap();
-    let japanese = parse(&repo("sample-packs/i18n/i18n-packs-Japanese.json"));
+    let japanese = parse(&repo(JAPANESE));
     let language = pipette_pack_stores::i18n::save_pack(
         &stores,
         pipette_pack_stores::i18n::SavePackInput { pack: Some(japanese), ..Default::default() },

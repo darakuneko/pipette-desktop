@@ -257,7 +257,7 @@ describe('the tables', () => {
 
   it('walks the graph from a released program on each released system', () => {
     const workflow = readFileSync(join(REPO_ROOT, '.github/workflows/release.yml'), 'utf8')
-    const build = workflow.slice(workflow.indexOf('\n  build:\n'), workflow.indexOf('\n  build-tauri:\n'))
+    const build = workflow.slice(workflow.indexOf('\n  build:\n'), workflow.indexOf('\n  release:\n'))
     const platforms = [...build.matchAll(/platform: (\w+)/g)].map((match) => match[1])
     expect(platforms.sort()).toEqual(Object.keys(RELEASE.targets).sort())
     // The released build turns no feature on.

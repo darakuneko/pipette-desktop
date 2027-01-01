@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The semantic colour tokens of src/renderer/style.css, light and dark.
-//! A test (tests/style_css.rs) compares every value with that file.
 
 use gpui_kit::Rgba;
 

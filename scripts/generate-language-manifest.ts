@@ -1,13 +1,10 @@
-// Fetches the monkeytype language list from GitHub and generates a manifest.
-// Usage: pnpm run generate:language-manifest [commit-hash]
-// Writes src/shared/data/language-manifest.json. When updating, set the same
-// hash in `MONKEYTYPE_COMMIT` (src/shared/data/typing-test-providers.ts).
-// src-tauri/crates/pipette-typing-datasets/data/provider-defaults.json is a
-// copy of those defaults (src/shared/__tests__/rust-data-copies.test.ts
-// compares them) and embeds the manifest as the monkeytype `languages`, so
-// update its `version`, `downloadUrlBase` and `languages` as well.
+// Fetches the monkeytype language list from GitHub and pins the monkeytype
+// provider of
+// src-tauri/crates/pipette-typing-datasets/data/provider-defaults.json to a
+// commit: its `version`, `downloadUrlBase` and `languages`.
+// Usage: pnpm run generate:language-manifest <commit-hash>
 
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -23,7 +20,14 @@ interface GithubContentEntry {
   type: string
 }
 
-const COMMIT = process.argv[2] || 'master'
+interface ProviderDefaults {
+  provider: string
+  version: string
+  downloadUrlBase: string
+  languages: ManifestEntry[]
+}
+
+const COMMIT = process.argv[2] ?? ''
 const REPO_CONTENTS_URL =
   `https://api.github.com/repos/monkeytypegame/monkeytype/contents/frontend/static/languages?ref=${COMMIT}`
 const DOWNLOAD_URL_BASE =
@@ -31,7 +35,10 @@ const DOWNLOAD_URL_BASE =
 const CONCURRENCY = 8
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
-const OUTPUT = join(scriptDir, '../src/shared/data/language-manifest.json')
+const OUTPUT = join(
+  scriptDir,
+  '../src-tauri/crates/pipette-typing-datasets/data/provider-defaults.json',
+)
 
 async function fetchLanguageNames(): Promise<string[]> {
   const res = await fetch(REPO_CONTENTS_URL, {
@@ -79,6 +86,11 @@ async function processInBatches(names: string[], concurrency: number): Promise<M
 }
 
 async function main(): Promise<void> {
+  if (!/^[0-9a-f]{40}$/.test(COMMIT)) throw new Error('usage: generate-language-manifest.ts <commit-hash>')
+  const providers = JSON.parse(await readFile(OUTPUT, 'utf-8')) as ProviderDefaults[]
+  const monkeytype = providers.find((p) => p.provider === 'monkeytype')
+  if (monkeytype === undefined) throw new Error(`no monkeytype provider in ${OUTPUT}`)
+
   console.log(`Fetching language list from GitHub (ref: ${COMMIT})...`)
   const names = await fetchLanguageNames()
   console.log(`Found ${names.length} languages. Fetching metadata...`)
@@ -86,8 +98,11 @@ async function main(): Promise<void> {
   const entries = await processInBatches(names, CONCURRENCY)
   entries.sort((a, b) => a.name.localeCompare(b.name))
 
-  await writeFile(OUTPUT, JSON.stringify(entries, null, 2) + '\n', 'utf-8')
-  console.log(`Generated manifest with ${entries.length} entries → ${OUTPUT}`)
+  monkeytype.version = COMMIT
+  monkeytype.downloadUrlBase = DOWNLOAD_URL_BASE
+  monkeytype.languages = entries
+  await writeFile(OUTPUT, JSON.stringify(providers, null, 2) + '\n', 'utf-8')
+  console.log(`Wrote ${entries.length} monkeytype languages → ${OUTPUT}`)
 }
 
 main().catch((err) => {

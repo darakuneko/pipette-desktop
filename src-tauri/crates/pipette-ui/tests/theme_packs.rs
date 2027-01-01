@@ -38,3 +38,25 @@ fn every_sample_pack_loads() {
     }
     assert!(count >= 16, "{count} packs");
 }
+
+/// A pack without its own colour for a simulated label gets a derived one,
+/// and one equal to the remapped colour does not tell the two apart: the
+/// samples set their own.
+#[test]
+fn every_sample_pack_tells_simulated_labels_from_remapped_ones() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../sample-packs/themes");
+    for entry in std::fs::read_dir(dir).expect("sample-packs/themes") {
+        let path = entry.expect("an entry").path();
+        let text = std::fs::read_to_string(&path).expect("a pack");
+        let pack = ThemePack::from_json(&text).unwrap_or_else(|error| panic!("{path:?}: {error}"));
+        let simulated = pack.color("key-label-simulated").unwrap_or_else(|| panic!("{path:?}: no colour"));
+        assert!(
+            simulated
+                .strip_prefix('#')
+                .is_some_and(|hex| hex.len() == 6 && hex.chars().all(|digit| digit.is_ascii_hexdigit())),
+            "{path:?}: {simulated}"
+        );
+        let remapped = pack.color("key-label-remap").unwrap_or_else(|| panic!("{path:?}: no remap colour"));
+        assert!(!simulated.eq_ignore_ascii_case(remapped), "{path:?}: both are {simulated}");
+    }
+}

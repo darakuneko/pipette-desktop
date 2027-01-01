@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The release workflows' entry to the update manifests (manifest.ts). The
-// public key is always the one in src-tauri/tauri.conf.json.
+// public key is always the one in src-tauri/crates/pipette-ui/tauri.conf.json.
 //
 //   npx tsx scripts/update-manifest/cli.ts build --version <v> --dir <dir> [--notes-file <f>]
 //     reads each update file and its .sig from <dir>, verifies them and

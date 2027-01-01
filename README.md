@@ -284,8 +284,6 @@ See [Data Guide](https://darakuneko.github.io/pipette-desktop/guide.html#data) f
   sudo apt-get install libudev-dev libdbus-1-dev libxkbcommon-x11-dev libfontconfig-dev
   ```
 
-  The Tauri app (see [Architecture](#architecture)) also needs `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf`.
-
 ### Commands
 
 The app is a Cargo workspace in `src-tauri/`:
@@ -295,12 +293,12 @@ cd src-tauri
 cargo build -p pipette-mcp                              # the MCP server the app starts beside it
 cargo run -p pipette-ui --features dev-tools            # Run the app with the development tools
 cargo build --release -p pipette-ui -p pipette-mcp      # Release programs
-cargo test --workspace --features pipette-app/dev-tools,pipette-ui/dev-tools
-cargo clippy --workspace --all-targets --features pipette-app/dev-tools,pipette-ui/dev-tools -- -D warnings
+cargo test --workspace --features pipette-ui/dev-tools
+cargo clippy --workspace --all-targets --features pipette-ui/dev-tools -- -D warnings
 cargo fmt --all
 ```
 
-On Linux, `bash scripts/package-appimage.sh` packs the AppImage from a release build made in `src-tauri/target/gpui` (`CARGO_TARGET_DIR`), after `(cd src-tauri && cargo fetch --locked) && pnpm run licenses:third-party` has written the list of third-party licences. The installers for Windows and macOS are made by the release workflow in `.github/workflows/`.
+On Linux, `bash scripts/package-appimage.sh` packs the AppImage from the release build in `src-tauri/target/release` (it needs `patchelf`), after `(cd src-tauri && cargo fetch --locked) && pnpm run licenses:third-party` has written the list of third-party licences. The installers for Windows and macOS are made by the release workflow in `.github/workflows/`.
 
 The end-to-end tests (`e2e-gpui/`, Linux only) drive the built app on private X servers and session buses with a virtual keyboard and a temporary data folder, never your own. See [e2e-gpui/README.md](e2e-gpui/README.md) for what they need.
 
@@ -311,7 +309,7 @@ pnpm install
 pnpm test:e2e-gpui
 ```
 
-Checks of the TypeScript parts (the Tauri app, the scripts and the tests):
+Checks of the TypeScript parts (the scripts and the tests):
 
 ```bash
 pnpm test           # Vitest
@@ -319,8 +317,6 @@ pnpm lint           # ESLint
 pnpm typecheck      # TypeScript
 pnpm doc:guide      # Rebuild docs/guide.html from the Markdown docs
 ```
-
-The Tauri app has its own commands: `pnpm dev`, `pnpm build`, `pnpm build:debug` and `pnpm test:e2e` (WebdriverIO through [tauri-driver](https://crates.io/crates/tauri-driver), Linux only, after `pnpm build:debug`).
 
 ## Architecture
 
@@ -333,10 +329,9 @@ src-tauri/crates/                   The library crates: HID, Vial protocol, virt
                                     stores, cloud sync, Google auth, Drive, Hub, typing
                                     analytics, OS key store, autostart, ...
 src-tauri/vendor/                   A patched copy of GPUI's Linux platform crate
-src-tauri/src/, src/                The Tauri app (React UI in the OS web view)
 ```
 
-The tree also holds the Tauri app that Pipette was up to 0.6. It shares the library crates and the data folder. The release workflow builds it only when asked to, as a way back.
+Up to 0.6, Pipette was a Tauri app. Its source is at the tag `v0.6.4`.
 
 USB HID I/O goes through hidapi (`pipette-hid`).
 
@@ -358,9 +353,9 @@ Contributions are welcome! In particular:
   See the [Operation Guide](https://darakuneko.github.io/pipette-desktop/guide.html) §6.3 for the pack format and management workflow.
 - **Theme packs** — Design a colour theme `.json` and share it on Pipette Hub.
   See the [Theme Pack Authoring Guide](https://darakuneko.github.io/pipette-desktop/guide.html#theme) for the full colour token reference and design tips.
-- **Keyboard layout composite labels** — `KeyboardLayoutDef.compositeLabels` in `src/renderer/data/keyboard-layouts.ts`
-  lets a layout override the label of an individual composite keycode (e.g. `LALT(KC_L)` → "Cmd L" on macOS).
-  Add the full qmkId → display string mapping to the relevant layout. Reviewers must check that the
+- **Keyboard layout composite labels** — the `compositeLabels` of a Key Label file (see `sample-packs/key-labels/`)
+  overrides the label of an individual composite keycode (e.g. `LALT(KC_L)` → "Cmd L" on macOS).
+  Add the full qmkId → display string mapping to the file. Reviewers must check that the
   same label is not assigned to two different composite qmkIds within one layout (label collision).
 - **Bug reports & feature requests** — Open an issue to let us know.
 

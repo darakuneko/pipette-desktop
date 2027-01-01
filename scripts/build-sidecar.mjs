@@ -2,31 +2,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Builds the MCP sidecar (src-tauri/crates/pipette-mcp) for the host and
-// puts it where tauri.conf.json's externalBin looks for it:
-// src-tauri/binaries/pipette-mcp-<host triple>[.exe]. The app's build
-// script (tauri-build) fails when that file is missing, so this runs before
-// any cargo command that builds the app (dev, build, clippy, test).
+// puts it where the externalBin of
+// src-tauri/crates/pipette-ui/tauri.conf.json looks for it:
+// src-tauri/crates/pipette-ui/binaries/pipette-mcp-<host triple>[.exe].
+// `tauri bundle` fails when that file is missing, so this runs before the
+// app is packed.
 //
-// Usage: node scripts/build-sidecar.mjs [--debug | --stub]
-//   (none)   release build
-//   --debug  debug build (faster; for `pnpm dev`)
-//   --stub   no build: writes an empty placeholder when the file is
-//            missing, for jobs that only lint or test and never run or
-//            bundle the sidecar
-// Plain JavaScript and Node's standard library only, so the Rust-only
-// CI jobs run it without installing the pnpm packages.
+// Usage: node scripts/build-sidecar.mjs
+// Plain JavaScript and Node's standard library only.
 
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const srcTauri = join(dirname(fileURLToPath(import.meta.url)), '..', 'src-tauri')
 const args = process.argv.slice(2)
-const unknown = args.filter((arg) => arg !== '--debug' && arg !== '--stub')
-if (unknown.length > 0) throw new Error(`unknown option: ${unknown.join(' ')}`)
-const stub = args.includes('--stub')
-const debug = args.includes('--debug')
+if (args.length > 0) throw new Error(`unknown option: ${args.join(' ')}`)
 
 function cargo(cargoArgs, options = {}) {
   return execFileSync('cargo', cargoArgs, { cwd: srcTauri, ...options })
@@ -37,19 +29,13 @@ const hostLine = info.split('\n').find((line) => line.startsWith('host: '))
 if (hostLine === undefined) throw new Error('rustc -vV printed no host triple')
 const triple = hostLine.slice('host: '.length).trim()
 const ext = triple.includes('windows') ? '.exe' : ''
-const out = join(srcTauri, 'binaries', `pipette-mcp-${triple}${ext}`)
+const out = join(srcTauri, 'crates', 'pipette-ui', 'binaries', `pipette-mcp-${triple}${ext}`)
 mkdirSync(dirname(out), { recursive: true })
 
-if (stub) {
-  if (!existsSync(out)) writeFileSync(out, '')
-  console.log(`[build-sidecar] placeholder ${out}`)
-} else {
-  const profile = debug ? 'debug' : 'release'
-  const cargoArgs = ['build', '-p', 'pipette-mcp', ...(debug ? [] : ['--release'])]
-  console.log(`[build-sidecar] cargo ${cargoArgs.join(' ')}`)
-  cargo(cargoArgs, { stdio: 'inherit' })
-  // The target directory cargo used: CARGO_TARGET_DIR or the configured one.
-  const metadata = JSON.parse(cargo(['metadata', '--format-version', '1', '--no-deps'], { encoding: 'utf8' }))
-  copyFileSync(join(metadata.target_directory, profile, `pipette-mcp${ext}`), out)
-  console.log(`[build-sidecar] ${out}`)
-}
+const cargoArgs = ['build', '-p', 'pipette-mcp', '--release']
+console.log(`[build-sidecar] cargo ${cargoArgs.join(' ')}`)
+cargo(cargoArgs, { stdio: 'inherit' })
+// The target directory cargo used: CARGO_TARGET_DIR or the configured one.
+const metadata = JSON.parse(cargo(['metadata', '--format-version', '1', '--no-deps'], { encoding: 'utf8' }))
+copyFileSync(join(metadata.target_directory, 'release', `pipette-mcp${ext}`), out)
+console.log(`[build-sidecar] ${out}`)

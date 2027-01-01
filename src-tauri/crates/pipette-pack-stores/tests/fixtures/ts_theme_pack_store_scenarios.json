@@ -2678,16 +2678,16 @@
       "imports/array.json": "[1,2]",
       "imports/lone.json": "{\"name\":\"Lone \\ud800\",\"version\":\"1.0.0\",\"colorScheme\":\"dark\",\"colors\":{\"surface\":\"#000000\",\"surface-alt\":\"#000001\",\"surface-dim\":\"#000002\",\"surface-raised\":\"#000003\",\"content\":\"#000004\",\"content-secondary\":\"#000005\",\"content-muted\":\"#000006\",\"content-inverse\":\"#000007\",\"edge\":\"#000008\",\"edge-subtle\":\"#000009\",\"edge-strong\":\"#000010\",\"accent\":\"#000011\",\"accent-hover\":\"#000012\",\"accent-alt\":\"#000013\",\"success\":\"#000014\",\"warning\":\"#000015\",\"danger\":\"#000016\",\"pending\":\"#000017\",\"key-bg\":\"#000018\",\"key-bg-hover\":\"#000019\",\"key-bg-active\":\"#000020\",\"key-border\":\"#000021\",\"key-shadow\":\"#000022\",\"key-label\":\"#000023\",\"key-sublabel\":\"#000024\",\"key-label-remap\":\"#000025\",\"key-bg-multi-selected\":\"#000026\",\"tab-bg-active\":\"#000027\",\"tab-text\":\"#000028\",\"tab-text-active\":\"#000029\",\"picker-bg\":\"#000030\",\"picker-item-bg\":\"#000031\",\"picker-item-hover\":\"#000032\",\"picker-item-text\":\"#000033\",\"picker-item-border\":\"#000034\"}}",
       "imports/catppuccin-mocha.json": {
-        "copyOf": "sample-packs/themes/catppuccin-mocha.json"
+        "copyOf": "src-tauri/crates/pipette-pack-stores/tests/fixtures/sample-packs/themes/catppuccin-mocha.json"
       },
       "imports/gruvbox-light.json": {
-        "copyOf": "sample-packs/themes/gruvbox-light.json"
+        "copyOf": "src-tauri/crates/pipette-pack-stores/tests/fixtures/sample-packs/themes/gruvbox-light.json"
       },
       "imports/tokyo-night.json": {
-        "copyOf": "sample-packs/themes/tokyo-night.json"
+        "copyOf": "src-tauri/crates/pipette-pack-stores/tests/fixtures/sample-packs/themes/tokyo-night.json"
       },
       "imports/solarized-dark.json": {
-        "copyOf": "sample-packs/themes/solarized-dark.json"
+        "copyOf": "src-tauri/crates/pipette-pack-stores/tests/fixtures/sample-packs/themes/solarized-dark.json"
       },
       "exports/": null
     },

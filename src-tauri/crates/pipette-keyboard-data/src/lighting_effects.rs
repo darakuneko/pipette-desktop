@@ -92,38 +92,3 @@ pub const VIALRGB: [&str; 45] = [
     "Pixel Rain",
     "Pixel Fractal",
 ];
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-
-    use super::*;
-
-    /// Each `name: '…'` of the list `list` of lighting.ts, with its
-    /// `hasColorPicker`.
-    fn recorded(text: &str, list: &str) -> Vec<(String, bool)> {
-        let start = text.find(&format!("export const {list}")).unwrap();
-        let body = &text[start..start + text[start..].find("\n]").unwrap()];
-        body.split("name: '")
-            .skip(1)
-            .map(|rest| {
-                let (name, rest) = rest.split_once('\'').unwrap();
-                let entry = rest.split_once('}').map_or(rest, |(entry, _)| entry);
-                (name.to_owned(), entry.contains("hasColorPicker: true"))
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_names_are_the_ones_of_the_web_app() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../src/shared/constants/lighting.ts");
-        let text = std::fs::read_to_string(path).unwrap();
-        let rgblight: Vec<(String, bool)> =
-            RGBLIGHT.iter().map(|&(name, colored)| (name.to_owned(), colored)).collect();
-        assert_eq!(recorded(&text, "QMK_RGBLIGHT_EFFECTS"), rgblight);
-        let vialrgb: Vec<String> =
-            recorded(&text, "VIALRGB_EFFECTS").into_iter().map(|(name, _)| name).collect();
-        assert_eq!(vialrgb, VIALRGB);
-    }
-}

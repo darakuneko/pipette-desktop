@@ -18,14 +18,13 @@ use pipette_analyze::learning_curve;
 use pipette_analyze::profile::{self, ProfileInput};
 use pipette_analyze::tapping_term;
 use pipette_analyze::weekly;
-use pipette_i18n::Catalog;
 use pipette_stats::locale::Locale;
 use pipette_stats::results::TypingTestResult;
 use serde_json::{Value, json};
 
 #[test]
 fn values_on_a_threshold_match() {
-    let catalog = Catalog::english();
+    let catalog = catalog();
     replay(&["edges"], |call| {
         let zone = &call.zone;
         let a = |i| call.arg(i);
