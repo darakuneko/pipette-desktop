@@ -48,6 +48,14 @@ impl DisplayLayout {
             (columns.max(key.column + key.column_span), rows.max(key.row + key.row_span))
         })
     }
+
+    /// The distance between two columns of cells in a pane of `width` design
+    /// pixels: [`CELL_PITCH`], or less where the keyboard would be wider than
+    /// the pane, so that all of it shows.
+    pub fn column_pitch(&self, width: f64) -> f64 {
+        let (columns, _) = self.grid();
+        CELL_PITCH.min((width + CELL_GAP) / f64::from(columns.max(1)))
+    }
 }
 
 /// The key label: the keycode the key stands for.

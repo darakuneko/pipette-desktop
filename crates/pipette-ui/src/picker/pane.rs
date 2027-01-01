@@ -21,7 +21,7 @@ use super::labels::tooltip_text;
 use super::layouts::{CELL_GAP, CELL_PITCH};
 use super::stepped::{Stepped, clicked_inside};
 use super::view::{Picker, PickerProps};
-use crate::components::{child_id, sideways};
+use crate::components::child_id;
 use crate::i18n::{self, Translate as _};
 use crate::keyboard::{KeycodeTile, TileEvent, TileHalf, TileHandler, TileState};
 use crate::metrics::{KEY_SIZE, LINE_XS, REM_PX, TEXT_XS, rem, space};
@@ -36,7 +36,6 @@ pub(super) struct Pane {
     content: Option<Rc<TabContent>>,
     scroll: ScrollHandle,
     /// Sideways, of the drawn keyboard.
-    layout_scroll: ScrollHandle,
     keycode_bubble: Entity<KeycodeBubble>,
     entry_bubble: Entity<EntryBubble>,
     /// The L-shaped tile under the pointer.
@@ -74,7 +73,6 @@ impl Pane {
             width,
             content: None,
             scroll: ScrollHandle::new(),
-            layout_scroll: ScrollHandle::new(),
             keycode_bubble,
             entry_bubble,
             stepped_hover: None,
@@ -264,12 +262,14 @@ impl Pane {
     ) -> gpui_kit::Div {
         let dim = cx.palette().surface_dim;
         let (columns, rows) = keyboard.layout.grid();
-        let span = |cells: u32| rem((f64::from(cells) * CELL_PITCH - CELL_GAP) as f32);
-        let at = |cell: u32| rem((f64::from(cell) * CELL_PITCH) as f32);
+        let across = keyboard.layout.column_pitch(self.width);
+        let span = |cells: u32, pitch: f64| rem((f64::from(cells) * pitch - CELL_GAP) as f32);
+        let at = |cell: u32, pitch: f64| rem((f64::from(cell) * pitch) as f32);
         let cells = keyboard.cells.iter().map(|cell| {
             let key = &keyboard.layout.keys[cell.key];
-            let (width, height) = (span(key.column_span), span(key.row_span));
-            let place = div().absolute().left(at(key.column)).top(at(key.row)).w(width).h(height);
+            let (width, height) = (span(key.column_span, across), span(key.row_span, CELL_PITCH));
+            let place =
+                div().absolute().left(at(key.column, across)).top(at(key.row, CELL_PITCH)).w(width).h(height);
             match (&cell.tile, key.outline) {
                 (None, _) => place.child(div().size_full().rounded(rem(6.)).bg(dim).opacity(0.3)),
                 (Some(tile), Some(outline)) => place.child(self.stepped(tile, outline, cx)),
@@ -277,7 +277,7 @@ impl Pane {
             }
         });
         let cells: Vec<_> = cells.collect();
-        div().relative().flex_none().w(span(columns)).h(span(rows)).children(cells)
+        div().relative().flex_none().w(span(columns, across)).h(span(rows, CELL_PITCH)).children(cells)
     }
 
     fn rows(
@@ -350,7 +350,7 @@ impl Render for Pane {
         }
         if let Some(keyboard) = &content.keyboard {
             let layout = self.keyboard(keyboard, &targets, &handler, cx).id("picker-layout").test_support();
-            body = body.child(sideways("picker-layout-scroll".into(), &self.layout_scroll, layout));
+            body = body.child(layout);
             if !content.rows.is_empty() {
                 let rows = self.rows(&content, &targets, &handler, cx);
                 body = body.child(div().mt(space(1.)).flex().flex_col().children(rows));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Connecting and editing the keymap.
 
-use gpui_kit::{Modifiers, TestAppContext, point, px};
+use gpui_kit::{ElementId, Modifiers, TestAppContext, point, px};
 use pipette_session::Connection;
 use pipette_ui::state::{app_state, walk_keys};
 
@@ -254,19 +254,42 @@ fn an_enlarged_keymap_is_scrolled_sideways(cx: &mut TestAppContext) {
     assert!(card.right() <= surface.right() + px(1.), "the right end is in reach: {card:?} in {surface:?}");
 }
 
+/// At the window's smallest size the widest keyboard has less room than its
+/// keys ask for.
 #[gpui_kit::test]
-fn the_palette_keyboard_is_scrolled_sideways_in_a_narrow_window(cx: &mut TestAppContext) {
+fn the_palette_keyboard_fits_a_narrow_window(cx: &mut TestAppContext) {
     let rig = start(cx, "");
     rig.connect(cx);
-    rig.resize(cx, 1280., 900.);
+    for width in [1440., 1280., 1100., 1000.] {
+        rig.resize(cx, width, 900.);
+        let room = rig.find(cx, "picker-pane-basic").bounds();
+        let layout = rig.find(cx, "picker-layout").bounds();
+        assert!(layout.left() >= room.left(), "{width}: {layout:?} in {room:?}");
+        assert!(layout.right() <= room.right() + px(0.5), "{width}: {layout:?} in {room:?}");
+        let (q, w) = (rig.find(cx, "pick-KC_Q").bounds(), rig.find(cx, "pick-KC_W").bounds());
+        assert!((w.left() - q.right() - px(4.)).abs() < px(0.5), "{width}: {q:?} {w:?}");
+    }
+}
 
-    let room = rig.find(cx, "picker-layout-scroll").bounds();
-    let layout = rig.find(cx, "picker-layout").bounds();
-    assert!(layout.size.width > room.size.width, "the case needs a palette wider than its room");
-    assert!(layout.left() >= room.left(), "{layout:?} in {room:?}");
-    rig.scroll_sideways(cx, "picker-layout-scroll", -10_000.);
-    let layout = rig.find(cx, "picker-layout").bounds();
-    assert!(layout.right() <= room.right() + px(1.), "{layout:?} in {room:?}");
+/// The macros fill one row and a part of the next.
+#[gpui_kit::test]
+fn the_tiles_of_a_short_row_are_as_large_as_the_others(cx: &mut TestAppContext) {
+    let rig = start(cx, "");
+    rig.connect(cx);
+    rig.click(cx, "picker-tab-macro");
+    let tile = |cx: &mut TestAppContext, index: usize| {
+        rig.find(cx, ElementId::Name(format!("macro-tile-{index}").into())).bounds()
+    };
+    let (first, below) = (tile(cx, 0), tile(cx, 12));
+    assert!(below.top() > first.bottom(), "the case needs a second row");
+    assert!(!rig.exists(cx, "macro-tile-23"), "the case needs a short row");
+    assert!((below.left() - first.left()).abs() < px(0.5), "{first:?} {below:?}");
+    for (above, below) in [(0, 12), (1, 13), (2, 14)] {
+        let (above, below) = (tile(cx, above), tile(cx, below));
+        assert!((above.size.width - below.size.width).abs() < px(0.5), "{above:?} {below:?}");
+        assert!((above.size.height - below.size.height).abs() < px(0.5), "{above:?} {below:?}");
+        assert!((above.left() - below.left()).abs() < px(0.5), "{above:?} {below:?}");
+    }
 }
 
 /// The accent frame lies over the card's own border.
