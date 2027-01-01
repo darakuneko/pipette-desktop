@@ -109,7 +109,7 @@ fn wait_gone(rig: &Rig, cx: &mut TestAppContext, id: &str) {
 }
 
 /// Clicks the element once it takes clicks: a row takes none while its post is
-/// being changed.
+/// being changed, and the Hub is not turned on before the sign-in is known.
 fn click(rig: &Rig, cx: &mut TestAppContext, id: &str) {
     let id = name(id);
     rig.wait(cx, "the element to take a click", |rig, cx| {
@@ -139,7 +139,7 @@ fn click_in_settings(rig: &Rig, cx: &mut TestAppContext, id: &str) {
         });
         rig.frame(cx);
     }
-    rig.click(cx, shown);
+    click(rig, cx, id);
 }
 
 fn open_data_tab(rig: &Rig, cx: &mut TestAppContext) {
