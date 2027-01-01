@@ -19,7 +19,7 @@ on:
     branches: [main]
     paths:
       - Cargo.lock
-      - Cargo.toml
+      - '**/Cargo.toml'
       - rust-toolchain.toml
       - vendor/**
       - pnpm-lock.yaml
@@ -36,6 +36,9 @@ permissions:
 env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
   CARGO_TERM_COLOR: always
+  # In the key of the caches as well, which the build profiles of Cargo.toml are
+  # not: raise it when they change, or the old builds are read and never replaced.
+  CARGO_CACHE_VERSION: "2"
 
 # A newer push to the same pull request or branch cancels the run in
 # progress; on main every commit keeps its run (and the caches it saves).
@@ -275,6 +278,7 @@ jobs:
         with:
           key: gpui
           add-job-id-key: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: ./.github/actions/metal-toolchain
         if: runner.os == 'macOS'
@@ -338,6 +342,8 @@ jobs:
       # This workflow runs on no tag; the guard keeps it so if that changes.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test
         # One at a time: the accent a dead key leaves is shared by the threads.
@@ -461,6 +467,8 @@ jobs:
       # This workflow runs on no tag; the guard keeps it so if that changes.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: pnpm run generate:node-identity
 
@@ -499,6 +507,8 @@ jobs:
       # This workflow runs on no tag; the guard keeps it so if that changes.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Key store (Linux, without and with a Secret Service)
         if: runner.os == 'Linux'
