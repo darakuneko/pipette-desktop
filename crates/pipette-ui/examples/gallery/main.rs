@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Every component of the app in one window, for looking at them.
 //!
-//! `cargo run -p pipette-ui --example gallery -- [--theme light|dark|<pack file>]
+//! `cargo run -p pipette-ui --features gallery --example gallery -- [--theme light|dark|<pack file>]
 //! [--scene controls|forms|overlays|modal|stack] [--lang <pack file>]
 //! [--zoom <percent>] [--title-bar] [--keys "tab down"] [--hover <x>,<y>]`
 //!
 //! `--keys` presses the keys and `--hover` moves the pointer once the window
 //! is up, which opens a list, a popover or a bubble for a screenshot.
-//! scripts/gallery-screenshots.sh saves the screenshots under a virtual X
-//! server.
 
 mod scenes;
 

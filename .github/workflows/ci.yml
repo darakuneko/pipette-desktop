@@ -82,7 +82,7 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Clippy (debug, with the development tools)
-        run: cargo clippy --workspace --all-targets --features pipette-ui/dev-tools -- -D warnings
+        run: cargo clippy --workspace --all-targets --features pipette-ui/dev-tools,pipette-ui/gallery -- -D warnings
 
       # Without the development tools: build.rs rejects them in the release
       # profile.
@@ -289,7 +289,7 @@ jobs:
           fallback: none
 
       - name: Clippy (debug, with the development tools)
-        run: cargo clippy --workspace --all-targets --features pipette-ui/dev-tools -- -D warnings
+        run: cargo clippy --workspace --all-targets --features pipette-ui/dev-tools,pipette-ui/gallery -- -D warnings
 
       - name: Clippy (release)
         run: cargo clippy --workspace --all-targets --release -- -D warnings

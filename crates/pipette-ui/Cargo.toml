@@ -135,9 +135,12 @@ test-support = ["pipette-services/test-support"]
 # on the loopback interface and the plain-text key file. build.rs refuses it in
 # the release profile.
 dev-tools = ["pipette-services/dev-tools", "pipette-update/dev-tools"]
-# gpui-kit's UI driver, for the screenshot script; it starts only in a build
+# gpui-kit's UI driver, for the end-to-end tests; it starts only in a build
 # with debug assertions, and only when GPUI_KIT_DRIVER is set.
 driver = ["gpui-kit/driver"]
+# The gallery (examples/gallery). Without it cargo leaves the gallery out of the
+# tests, where building it would only take time.
+gallery = []
 
 [build-dependencies]
 # The Windows program's icon and version information (build.rs).
@@ -164,6 +167,10 @@ pipette-hub = { path = "../pipette-hub", features = ["test-util"] }
 pipette-drive = { path = "../pipette-drive", features = ["test-util"] }
 pipette-secret-store = { path = "../pipette-secret-store", features = ["test-util"] }
 tempfile = { workspace = true }
+
+[[example]]
+name = "gallery"
+required-features = ["gallery"]
 
 [lints]
 workspace = true
