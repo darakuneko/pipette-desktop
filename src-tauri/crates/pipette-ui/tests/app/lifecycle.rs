@@ -287,19 +287,28 @@ fn keys_typed_while_recording_draw_nothing(cx: &mut TestAppContext) {
     rig.settled(cx);
     let polls = Polls::watch(cx);
     let root = rig.root();
-    let draws = draws_at_rest(cx, &root);
-    let typed = rig.snapshot(cx).recording.keystrokes;
+    let minute = || std::time::UNIX_EPOCH.elapsed().unwrap().as_secs() / 60;
+    loop {
+        let started = minute();
+        let draws = draws_at_rest(cx, &root);
+        let typed = rig.snapshot(cx).recording.keystrokes;
 
-    for count in 1..=3 {
-        rig.plug.press(2, 2);
-        idle(cx, |cx| rig.snapshot(cx).recording.keystrokes == typed + count);
-        rig.plug.release(2, 2);
-        // Read as released, so that the next press is one of its own.
-        polls.wait(cx, 1, (2, 2), false);
+        for count in 1..=3 {
+            rig.plug.press(2, 2);
+            idle(cx, |cx| rig.snapshot(cx).recording.keystrokes == typed + count);
+            rig.plug.release(2, 2);
+            // Read as released, so that the next press is one of its own.
+            polls.wait(cx, 1, (2, 2), false);
+        }
+        // The tray is told of the counts once a second.
+        idle(cx, |_| rig.os.last().count == (typed + 3) as f64);
+        let after = draws_at_rest(cx, &root);
+        // The end of a minute saves what was typed in it, which draws once.
+        if minute() == started {
+            assert_eq!(after, draws);
+            return;
+        }
     }
-    // The tray is told of the counts once a second.
-    idle(cx, |_| rig.os.last().count == (typed + 3) as f64);
-    assert_eq!(draws_at_rest(cx, &root), draws);
 }
 
 #[gpui_kit::test]

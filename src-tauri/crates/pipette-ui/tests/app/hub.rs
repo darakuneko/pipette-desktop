@@ -108,9 +108,14 @@ fn wait_gone(rig: &Rig, cx: &mut TestAppContext, id: &str) {
     rig.wait(cx, "the element to go", |rig, cx| !rig.exists(cx, id.clone()));
 }
 
+/// Clicks the element once it takes clicks: a row takes none while its post is
+/// being changed.
 fn click(rig: &Rig, cx: &mut TestAppContext, id: &str) {
-    wait_for(rig, cx, id);
-    rig.click(cx, name(id));
+    let id = name(id);
+    rig.wait(cx, "the element to take a click", |rig, cx| {
+        rig.exists(cx, id.clone()) && rig.find(cx, id.clone()).disabled() != Some(true)
+    });
+    rig.click(cx, id);
 }
 
 fn replace_text(rig: &Rig, cx: &mut TestAppContext, id: &str, text: &str) {
