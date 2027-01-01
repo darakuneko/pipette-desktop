@@ -6,7 +6,6 @@ mod change;
 mod data;
 mod hub;
 mod mcp;
-mod notification;
 mod parts;
 mod password;
 mod tools;
@@ -20,23 +19,14 @@ use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscrip
 use self::hub::HubForm;
 pub use self::hub::{HubData, HubRequest};
 use super::model::{Features, McpInstall, McpStatus, ToolsConfig, Write, client_config, heal_layout};
-use super::notices::{Notice, UpdateCheck, UpdatePrompt};
 use super::sync::{SyncAnswer, SyncData, SyncForm, SyncRequest};
+use super::update::{UpdateCheck, UpdatePrompt};
 use crate::components::{
     Modal, ModalHeader, ModalHeight, NumberEvent, NumberState, TabBar, TabPanel, TabStyle, new_number_state,
 };
 use crate::i18n::Translate as _;
 use crate::metrics::{MODAL_HEIGHT_90VH, MODAL_SETTINGS_MAX_HEIGHT, MODAL_XL};
 use crate::theme::ActivePalette as _;
-
-/// The Notification tab's notices.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Notices {
-    Loading,
-    /// The newest ones ([`super::notices::recent`]); none when the fetch
-    /// failed.
-    Loaded(Vec<Notice>),
-}
 
 /// Where the About tab's check for updates is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -55,15 +45,13 @@ pub enum SettingsTab {
     #[default]
     Tools,
     Data,
-    Notification,
     About,
 }
 
 impl SettingsTab {
-    const ALL: [(Self, &'static str, &'static str); 4] = [
+    const ALL: [(Self, &'static str, &'static str); 3] = [
         (Self::Tools, "tools", "settings.tabTools"),
         (Self::Data, "data", "settings.tabData"),
-        (Self::Notification, "notification", "settings.tabNotification"),
         (Self::About, "about", "settings.tabAbout"),
     ];
 
@@ -93,7 +81,6 @@ pub struct SettingsProps {
     pub layouts_known: bool,
     /// The MCP bridge's state, while the integration is on.
     pub mcp: Option<McpStatus>,
-    pub notices: Notices,
     /// The app's version.
     pub app_version: String,
 }
@@ -339,7 +326,6 @@ impl Render for SettingsDialog {
         let body = match self.tab {
             SettingsTab::Tools => tools::view(self, window, cx),
             SettingsTab::Data => data::view(self, window, cx),
-            SettingsTab::Notification => notification::view(self, cx),
             SettingsTab::About => about::view(self, window, cx),
         };
         let label = SettingsTab::ALL

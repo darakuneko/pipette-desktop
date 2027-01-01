@@ -1036,7 +1036,6 @@
     "autoLockDescription": "しばらく触らはらへんかったら自動でロックしますえ",
     "autoLockMinutes": "{{minutes}}分どすえ",
     "maxKeymapHistory": "キーマップ履歴の上限",
-    "tabNotification": "お知らせ",
     "tabAbout": "情報",
     "about": {
       "version": "バージョン {{version}}",
@@ -2086,15 +2085,6 @@
       "expiresAt": "{{date}} に切れますえ",
       "noExpiry": "無期限",
       "removeConfirm": "Hubから消してもよろしおすか？ 非公開リンクはすぐに使えのうなりますえ"
-    }
-  },
-  "notification": {
-    "title": "お知らせ",
-    "empty": "お知らせがおへんなぁ",
-    "type": {
-      "Info": "情報どすえ",
-      "Warning": "気ぃつけておくれやす",
-      "Update": "更新どすえ"
     }
   },
   "update": {

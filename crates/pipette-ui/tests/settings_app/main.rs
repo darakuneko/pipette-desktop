@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The Settings and Data windows of the app in headless windows, on services
-//! whose Drive, key store, token endpoint and notice server are in memory: no
-//! account, network or key store of the machine is used.
+//! whose Drive, key store and token endpoint are in memory: no account,
+//! network or key store of the machine is used.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 

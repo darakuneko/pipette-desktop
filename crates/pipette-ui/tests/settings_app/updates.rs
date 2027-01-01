@@ -12,16 +12,15 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
 use gpui_kit::TestAppContext;
+use pipette_ui::state;
 use pipette_ui::state::updates::{self, STARTUP_DELAY};
-use pipette_ui::state::{self, settings_notices};
 #[cfg(unix)]
 use pipette_update::install::{AfterInstall, Relaunch};
 use pipette_update::{Setup, UpdateErrorCode, UpdateFailure, write_failure};
 use url::Url;
 
-use crate::rig::{Rig, set_notices, start};
+use crate::rig::{Rig, start};
 
-const NOTICES: &str = r#"{"notifications":[{"title":"Hello","body":"A new release.","type":"info","publishedAt":"2026-10-05T00:00:00Z"}]}"#;
 const NEW: &str = "99.0.0";
 
 struct Server {
@@ -110,14 +109,6 @@ fn point(cx: &mut TestAppContext, rig: &Rig, server: &Server) -> PathBuf {
     record
 }
 
-/// The start's notices, which the check waits for.
-fn notices(cx: &mut TestAppContext, answer: Result<&'static str, ()>) {
-    cx.update(|cx| {
-        set_notices(cx, answer);
-        settings_notices::fetch_at_startup(cx);
-    });
-}
-
 fn after_the_delay(cx: &mut TestAppContext, rig: &Rig) {
     for _ in 0..3 {
         cx.run_until_parked();
@@ -125,6 +116,13 @@ fn after_the_delay(cx: &mut TestAppContext, rig: &Rig) {
     }
     cx.executor().advance_clock(STARTUP_DELAY);
     rig.frame(cx);
+}
+
+/// [`point`], once the check of this start is over: it ran before the server
+/// was named, so the test sees only the checks it asks for.
+fn point_after_the_start(cx: &mut TestAppContext, rig: &Rig, server: &Server) -> PathBuf {
+    after_the_delay(cx, rig);
+    point(cx, rig, server)
 }
 
 fn open_about(cx: &mut TestAppContext, rig: &Rig) {
@@ -146,7 +144,6 @@ fn a_new_version_is_offered_after_the_start_and_skipping_it_is_remembered(cx: &m
     server.release(NEW, "none");
     let rig = start(cx, "");
     point(cx, &rig, &server);
-    notices(cx, Err(()));
     rig.frame(cx);
     // Not before the delay.
     assert!(!rig.exists(cx, "update-modal"));
@@ -174,7 +171,6 @@ fn a_skipped_version_is_not_offered_at_the_start(cx: &mut TestAppContext) {
     server.release(NEW, "none");
     let rig = start(cx, &format!(r#"{{"updateSkippedVersion":"{NEW}"}}"#));
     point(cx, &rig, &server);
-    notices(cx, Err(()));
     after_the_delay(cx, &rig);
     rig.wait(cx, "the check", |_, _| server.checks() == 1);
     for _ in 0..10 {
@@ -183,22 +179,6 @@ fn a_skipped_version_is_not_offered_at_the_start(cx: &mut TestAppContext) {
     }
     rig.frame(cx);
     assert!(!rig.exists(cx, "update-modal"));
-}
-
-#[gpui_kit::test]
-fn the_update_waits_for_the_notices_to_be_closed(cx: &mut TestAppContext) {
-    let Some(server) = server() else { return };
-    server.release(NEW, "none");
-    let rig = start(cx, "");
-    point(cx, &rig, &server);
-    notices(cx, Ok(NOTICES));
-    rig.wait_for(cx, "notification-modal-close");
-    after_the_delay(cx, &rig);
-    assert!(!rig.exists(cx, "update-modal"));
-    assert_eq!(server.checks(), 0);
-    rig.click(cx, "notification-modal-close");
-    after_the_delay(cx, &rig);
-    rig.wait_for(cx, "update-modal-install");
 }
 
 #[gpui_kit::test]
@@ -214,7 +194,6 @@ fn the_failure_the_last_update_left_is_shown_instead_of_a_check(cx: &mut TestApp
         backup_path: Some("/home/u/Pipette (previous version).app".to_owned()),
     };
     write_failure(rig.user_data(), &failure);
-    notices(cx, Err(()));
     after_the_delay(cx, &rig);
     rig.wait_for(cx, "update-modal-error");
     assert!(rig.label(cx, "update-modal-error").contains("Pipette (previous version).app"));
@@ -230,7 +209,7 @@ fn an_update_is_installed_after_the_quit_sequence(cx: &mut TestAppContext) {
     let Some(server) = server() else { return };
     server.release(NEW, "none");
     let rig = start(cx, "");
-    let record = point(cx, &rig, &server);
+    let record = point_after_the_start(cx, &rig, &server);
     open_about(cx, &rig);
     rig.click_in(cx, "settings-panel", "about-update-open");
     assert!(!record.exists());
@@ -249,7 +228,7 @@ fn a_file_that_does_not_verify_is_told_and_nothing_quits(cx: &mut TestAppContext
     let Some(server) = server() else { return };
     server.release(NEW, "signature");
     let rig = start(cx, "");
-    let record = point(cx, &rig, &server);
+    let record = point_after_the_start(cx, &rig, &server);
     open_about(cx, &rig);
     rig.click_in(cx, "settings-panel", "about-update-open");
     rig.click(cx, "update-modal-install");
@@ -276,7 +255,7 @@ fn a_program_that_cannot_be_replaced_is_told_at_once_and_stays(cx: &mut TestAppC
     let Some(server) = server() else { return };
     server.release(NEW, "none");
     let rig = start(cx, "");
-    let record = point(cx, &rig, &server);
+    let record = point_after_the_start(cx, &rig, &server);
     let denied: updates::Check =
         Arc::new(|_| Err(pipette_update::UpdateError::Io(std::io::ErrorKind::PermissionDenied.into())));
     cx.update(|cx| updates::model(cx).update(cx, |model, _| model.set_check(denied)));
@@ -307,7 +286,7 @@ fn the_new_program_is_started_once_the_single_instance_is_given_up(cx: &mut Test
     let Some(server) = server() else { return };
     server.release(NEW, "none");
     let rig = start(cx, "");
-    point(cx, &rig, &server);
+    point_after_the_start(cx, &rig, &server);
     let given = rig.user_data().join("given-up");
     let started = rig.user_data().join("started");
     let script = format!("test -e '{}' && : > '{}'", given.display(), started.display());

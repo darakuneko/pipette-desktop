@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Settings window, and the notice and update windows ([`notices`]).
+//! The Settings window, the update window ([`update`]) and the banner of a
+//! newer sync format ([`banner`]).
 //!
 //! [`SettingsDialog`] shows what it is given ([`SettingsProps`]) and sends
 //! [`SettingsEvent`]s; it reads and writes nothing itself. The owner:
@@ -9,8 +10,8 @@
 //!   command and answers with [`SettingsDialog::mcp_installed`];
 //! - opens the pack windows and the addresses of
 //!   [`SettingsEvent::OpenExternal`];
-//! - fetches the notices once the Notification tab is first shown, and answers
-//!   [`SettingsEvent::CheckForUpdate`] with [`SettingsDialog::update_checked`];
+//! - answers [`SettingsEvent::CheckForUpdate`] with
+//!   [`SettingsDialog::update_checked`];
 //! - shows the update window on [`SettingsEvent::ShowUpdate`];
 //! - hands each [`sync::SyncRequest`] to the sync and password services and
 //!   answers with [`SettingsDialog::answer`], after giving the state they left
@@ -20,11 +21,12 @@
 //!   `pipette_services::Services::rate_password`: a new password needs a score
 //!   of 4 before the form sends it.
 
+pub mod banner;
 mod dialog;
 pub mod legal;
 mod link;
 pub mod model;
-pub mod notices;
 pub mod sync;
+pub mod update;
 
-pub use dialog::{HubData, HubRequest, Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
+pub use dialog::{HubData, HubRequest, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};

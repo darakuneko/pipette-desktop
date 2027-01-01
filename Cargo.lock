@@ -6590,19 +6590,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pipette-notification"
-version = "0.0.0"
-dependencies = [
- "log",
- "pipette-js-json",
- "pipette-net",
- "pipette-time",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "pipette-pack-stores"
 version = "0.0.0"
 dependencies = [
@@ -6933,7 +6920,6 @@ dependencies = [
  "pipette-mcp-wire",
  "pipette-native",
  "pipette-net",
- "pipette-notification",
  "pipette-pack-stores",
  "pipette-protocol",
  "pipette-secret-store",

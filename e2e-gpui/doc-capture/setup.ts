@@ -59,20 +59,10 @@ async function brightness(app: App): Promise<number> {
   return sum / (data.length / 4)
 }
 
-/** Closes the startup notice if one is up; the capture's apps have no notice
- *  server unless a test says so. */
-export async function dismissNotice(app: App): Promise<void> {
-  if (await app.exists('notification-modal')) {
-    await app.click('notification-modal-close')
-    await app.gone('notification-modal')
-  }
-}
-
 /** Starts the app and waits for the device list, in the light theme. */
 export async function launch(desktop: Desktop, env: Record<string, string> = {}): Promise<App> {
   const app = await App.launch(desktop, env)
   await app.shown('device-button-0')
-  await dismissNotice(app)
   await until('a light theme', async () => (await brightness(app)) > 160, 10_000)
   return app
 }

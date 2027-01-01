@@ -21,7 +21,6 @@
     "generate:node-identity": "tsx scripts/node-identity/record-node-identity.ts",
     "test:fake-drive": "vitest run --config scripts/fake-drive/vitest.config.ts",
     "test:fake-hub": "vitest run --config scripts/fake-hub/vitest.config.ts",
-    "test:fake-notification": "vitest run --config scripts/fake-notification/vitest.config.ts",
     "test:fake-update": "vitest run --config scripts/fake-update/vitest.config.ts",
     "test:update-manifest": "vitest run --config scripts/update-manifest/vitest.config.ts",
     "test:third-party-licenses": "vitest run --config scripts/third-party-licenses/vitest.config.ts",

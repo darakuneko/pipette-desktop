@@ -5,7 +5,7 @@ export default [
   {
     // The globs of scripts/ must match the include list of
     // tsconfig.scripts.json.
-    files: ['scripts/script-vitest-config.ts', 'scripts/generate-language-manifest.ts', 'scripts/generate-tray-template-icon.ts', 'scripts/fake-drive/**/*.ts', 'scripts/fake-hub/**/*.ts', 'scripts/fake-notification/**/*.ts', 'scripts/fake-update/**/*.ts', 'scripts/update-manifest/**/*.ts', 'scripts/third-party-licenses/**/*.ts', 'scripts/pe-imports/**/*.ts', 'scripts/fake-server/**/*.ts', 'scripts/node-identity/**/*.ts', 'scripts/takeover-rehearsal/**/*.ts', 'e2e-gpui/**/*.ts'],
+    files: ['scripts/script-vitest-config.ts', 'scripts/generate-language-manifest.ts', 'scripts/generate-tray-template-icon.ts', 'scripts/fake-drive/**/*.ts', 'scripts/fake-hub/**/*.ts', 'scripts/fake-update/**/*.ts', 'scripts/update-manifest/**/*.ts', 'scripts/third-party-licenses/**/*.ts', 'scripts/pe-imports/**/*.ts', 'scripts/fake-server/**/*.ts', 'scripts/node-identity/**/*.ts', 'scripts/takeover-rehearsal/**/*.ts', 'e2e-gpui/**/*.ts'],
     languageOptions: {
       parser: tsparser,
       parserOptions: {

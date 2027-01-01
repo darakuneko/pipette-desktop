@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gpui_kit::{App, AppContext as _, Context, Entity, Global, Subscription, Task};
+use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use pipette_services::Services;
 use pipette_services::e2e_run::e2e_mark_present;
 use pipette_update::install::{AfterInstall, check_replaceable, install_and_record};
@@ -17,12 +17,11 @@ use pipette_update::{
 use semver::Version;
 use tokio::sync::mpsc::unbounded_channel;
 
-use super::settings_notices::{self, NoticesModel};
 use super::{APP_VERSION, ConfigModel, app_state, is_quitting, lifecycle};
-use crate::settings::notices::{InstallPhase, UpdateCheck, UpdateError, UpdatePrompt};
+use crate::settings::update::{InstallPhase, UpdateCheck, UpdateError, UpdatePrompt};
 
-/// How long after the window is on screen, and the startup notices are done,
-/// the update is checked, so the check does not compete with the start.
+/// How long after the window is on screen the update is checked, so the check
+/// does not compete with the start.
 pub const STARTUP_DELAY: Duration = Duration::from_secs(3);
 
 /// How often the download's progress is passed on at most.
@@ -56,14 +55,6 @@ enum Activity {
     Applying,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Start {
-    NotAsked,
-    /// Waits for the startup notices to be done and closed.
-    Waiting,
-    Begun,
-}
-
 struct Held(Entity<UpdatesModel>);
 
 impl Global for Held {}
@@ -71,7 +62,6 @@ impl Global for Held {}
 pub struct UpdatesModel {
     services: Arc<Services>,
     config: Entity<ConfigModel>,
-    notices: Entity<NoticesModel>,
     user_data: PathBuf,
     /// How this process updates itself, or why not; settled on first use.
     setup: Option<Result<Setup, String>>,
@@ -83,8 +73,8 @@ pub struct UpdatesModel {
     shown: Option<Shown>,
     phase: InstallPhase,
     windows: u64,
-    start: Start,
-    _notices: Subscription,
+    /// The check of this start has been asked for.
+    started: bool,
 }
 
 /// The one [`UpdatesModel`] of the app.
@@ -92,12 +82,11 @@ pub fn model(cx: &mut App) -> Entity<UpdatesModel> {
     if let Some(held) = cx.try_global::<Held>() {
         return held.0.clone();
     }
-    let notices = settings_notices::model(cx);
     let state = app_state(cx);
     let backend = state.backend();
     let (services, config) = (Arc::clone(&backend.services), state.config.clone());
     let user_data = backend.user_data().to_path_buf();
-    let model = cx.new(|cx| UpdatesModel {
+    let model = cx.new(|_| UpdatesModel {
         services,
         config,
         user_data,
@@ -109,9 +98,7 @@ pub fn model(cx: &mut App) -> Entity<UpdatesModel> {
         shown: None,
         phase: InstallPhase::Idle,
         windows: 0,
-        start: Start::NotAsked,
-        _notices: cx.observe(&notices, |this: &mut UpdatesModel, _, cx| this.begin_when_ready(cx)),
-        notices,
+        started: false,
     });
     cx.set_global(Held(model.clone()));
     model
@@ -183,19 +170,10 @@ impl UpdatesModel {
     /// Checks for an update once per start, when a window is on screen: see
     /// [`STARTUP_DELAY`]. A failure the last update left is shown instead.
     pub fn check_at_start(&mut self, cx: &mut Context<Self>) {
-        if self.start == Start::NotAsked {
-            self.start = Start::Waiting;
-            self.begin_when_ready(cx);
-        }
-    }
-
-    fn begin_when_ready(&mut self, cx: &mut Context<Self>) {
-        let notices = self.notices.read(cx);
-        // The two windows never show together.
-        if self.start != Start::Waiting || !notices.settled() || !notices.unseen().is_empty() {
+        if self.started {
             return;
         }
-        self.start = Start::Begun;
+        self.started = true;
         let delay = cx.background_executor().timer(STARTUP_DELAY);
         cx.spawn(async move |this, cx| {
             delay.await;

@@ -84,10 +84,10 @@ and `XDG_STATE_HOME` under the rehearsal home, so its userData directory is
 `<root>/home/.config/autostart`; no `PIPETTE_*` variable is inherited (so the
 userData directory and the autostart entry are resolved as for the user);
 `PIPETTE_HUB_TEST=1` with `PIPETTE_HUB_URL=http://127.0.0.1:9` and
-`PIPETTE_E2E=1` keep the Hub and the startup notices off the network; and the
-session bus address points at nothing, so the app does not hand over to a
-Pipette already running and does not reach the user's keyring or tray. The
-app's output and a JSON report go to `<root>/reports`.
+`PIPETTE_E2E=1` keep the Hub off the network; and the session bus address
+points at nothing, so the app does not hand over to a Pipette already running
+and does not reach the user's keyring or tray. The app's output and a JSON
+report go to `<root>/reports`.
 
 ## Windows and macOS
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The app set up as the program sets it up, on a temporary userData
-//! directory, with a Drive, a key store, a token endpoint and a notice server
-//! that are all in memory.
+//! directory, with a Drive, a key store and a token endpoint that are all in
+//! memory.
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
@@ -19,7 +19,6 @@ use pipette_secret_store::MemoryKeystore;
 use pipette_services::owner::UserDataLock;
 use pipette_services::test_support::Fakes;
 use pipette_services::{Services, sync};
-use pipette_ui::state::settings_notices::{self, NoticeSource};
 use pipette_ui::state::{self, Backend, BackendDeps, FRAME, app_state};
 use tempfile::TempDir;
 
@@ -95,28 +94,11 @@ pub fn start_in(cx: &mut TestAppContext, dir: TempDir, world: World) -> Rig {
     cx.update(|cx| {
         pipette_ui::app::init(cx);
         state::init(backend, received, hooks, cx);
-        // Offline until a test gives the notices.
-        set_notices(cx, Err(()));
     });
     cx.run_until_parked();
     let mut rig = Rig { dir, world, window: None };
     rig.open_window(cx);
     rig
-}
-
-/// What the notice server answers: the body, or no network.
-pub fn set_notices(cx: &mut App, answer: Result<&'static str, ()>) {
-    let requester = move |_: HttpRequest| match answer {
-        Ok(body) => Ok(HttpReply {
-            status: 200,
-            retry_after: None,
-            content_type: Some("application/json".to_owned()),
-            body: body.as_bytes().to_vec(),
-        }),
-        Err(()) => Err(HttpError::Network("offline".to_owned())),
-    };
-    let source = NoticeSource { url: "http://127.0.0.1:9/".to_owned(), requester: Arc::new(requester) };
-    settings_notices::model(cx).update(cx, |model, _| model.set_source(source));
 }
 
 /// The value of `name` in the query of `url`.

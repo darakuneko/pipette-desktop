@@ -1046,7 +1046,6 @@
     "autoLockDescription": "無操作時に自動ロック",
     "autoLockMinutes": "{{minutes}}分",
     "maxKeymapHistory": "キーマップ履歴の上限",
-    "tabNotification": "お知らせ",
     "tabAbout": "情報",
     "about": {
       "version": "バージョン {{version}}",
@@ -2096,15 +2095,6 @@
       "titleTooLong": "タイトルが長すぎます（200 文字以内）。",
       "authFailed": "Hub の認証に失敗しました。一度サインアウトして再度サインインしてください。",
       "payloadTooLarge": "ペイロードが大きすぎてアップロードできません。送信するチャートを減らすか期間を短くしてください。"
-    }
-  },
-  "notification": {
-    "title": "お知らせ",
-    "empty": "お知らせはありません",
-    "type": {
-      "Info": "情報",
-      "Warning": "警告",
-      "Update": "更新"
     }
   },
   "update": {

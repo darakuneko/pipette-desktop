@@ -66,9 +66,9 @@ const DROPPED = ['APPIMAGE', 'APPDIR', 'ARGV0', 'OWD']
 
 /** The environment the app runs with: every per-user location under the
  *  rehearsal home (the display and the runtime directory stay the
- *  session's), the Hub and the startup notices kept off the network, and a
- *  session bus that does not exist, so the app neither hands over to a
- *  Pipette the user has running nor reaches the user's keyring or tray. */
+ *  session's), the Hub kept off the network, and a session bus that does not
+ *  exist, so the app neither hands over to a Pipette the user has running nor
+ *  reaches the user's keyring or tray. */
 export function appEnv(layout: Layout, inherited: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {}
   for (const [name, value] of Object.entries(inherited)) {
@@ -84,7 +84,6 @@ export function appEnv(layout: Layout, inherited: NodeJS.ProcessEnv): NodeJS.Pro
     DBUS_SESSION_BUS_ADDRESS: `unix:path=${join(layout.root, 'no-session-bus')}`,
     PIPETTE_HUB_TEST: '1',
     PIPETTE_HUB_URL: 'http://127.0.0.1:9',
-    PIPETTE_NOTIFICATION_URL: 'http://127.0.0.1:9',
     PIPETTE_E2E: '1',
   }
 }

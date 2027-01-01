@@ -31,7 +31,6 @@ mod pending_writes;
 pub mod qmk_form;
 pub mod refusal;
 mod session;
-pub mod settings_notices;
 pub mod settings_sync;
 pub mod single_instance;
 pub mod start;

@@ -6,7 +6,7 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, IntoElement, Render, Subscription, Window, div};
 
-use crate::settings::notices::{InstallPhase, UpdateDialog, UpdateEvent};
+use crate::settings::update::{InstallPhase, UpdateDialog, UpdateEvent};
 use crate::state::updates::{self, UpdatesModel};
 
 pub(super) struct Overlay {

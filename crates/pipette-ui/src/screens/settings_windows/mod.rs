@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Settings and Data windows, the startup notices and the sync banner,
-//! each on the app's state ([`crate::state`]). The windows show what the
-//! state holds and pass on what is asked of them.
+//! The Settings and Data windows and the sync banner, each on the app's
+//! state ([`crate::state`]). The windows show what the state holds and pass
+//! on what is asked of them.
 
 mod data;
-mod notices;
 mod settings;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -12,10 +11,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use gpui_kit::{AnyElement, App, IntoElement as _};
 
 pub(super) use data::{DataHost, Place};
-pub(super) use notices::overlay;
 pub(super) use settings::SettingsHost;
 
-use crate::settings::notices::{RELEASES_URL, sync_update_banner};
+use crate::settings::banner::{RELEASES_URL, sync_update_banner};
 use crate::state::settings_sync;
 
 /// The window asked to close.

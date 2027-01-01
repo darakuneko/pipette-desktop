@@ -1812,7 +1812,7 @@ Macro の場合、変更を保存するにはキーボードのアンロック�
 この章では 2 つの場所を説明します:
 
 - **Menu**（メニュー）の **Save** タブ — エディタ右上の角にある **Menu** ボタンで開くキーコードオーバーレイパネル (§3.14) のタブです。現在のキーボード状態の保存とエクスポートを行います。この直後で説明します。
-- **設定** モーダル — デバイス選択画面の **設定** ボタン（歯車アイコン）で開きます。§6.1〜§6.8 はこのモーダルの説明です。クラウド同期 (§6.1) は **接続** タブ、デフォルト (§6.1 の最後)・Key Labels・Language Packs・Theme Packs・ズーム・起動とトレイのトグル・MCP 連携 (§6.2〜§6.6、§6.8) は **ツール（Tools）** タブにあります。§6.7 は起動時に表示される更新モーダルと、**情報（About）** タブの **アップデートを確認（Check for updates）** を説明します。**お知らせ** タブには最近のお知らせが表示され、**接続** タブの Pipette Hub は §7 で説明します。
+- **設定** モーダル — デバイス選択画面の **設定** ボタン（歯車アイコン）で開きます。§6.1〜§6.8 はこのモーダルの説明です。クラウド同期 (§6.1) は **接続** タブ、デフォルト (§6.1 の最後)・Key Labels・Language Packs・Theme Packs・ズーム・起動とトレイのトグル・MCP 連携 (§6.2〜§6.6、§6.8) は **ツール（Tools）** タブにあります。§6.7 は起動時に表示される更新モーダルと、**情報（About）** タブの **アップデートを確認（Check for updates）** を説明します。**接続** タブの Pipette Hub は §7 で説明します。
 
 ![Menu — Save タブ](screenshots/editor-settings-save.png)
 
@@ -2425,7 +2425,7 @@ Tools タブの Theme Packs / Zoom 行の下に 5 つのトグルがあります
 
 ### 6.7 Pipette のアップデート
 
-Pipette は起動するたびに 1 回、ウィンドウが表示されてから約 3 秒後に新しいバージョンを確認します。起動時のお知らせが表示されている場合は、それを閉じるまで確認を待ちます（2 つが同時に表示されることはありません）。トレイ常駐で起動した場合は、最初にウィンドウを表示するまで待ちます。新しいバージョンがあると **アップデートがあります（Update available）** モーダルが開きます:
+Pipette は起動するたびに 1 回、ウィンドウが表示されてから約 3 秒後に新しいバージョンを確認します。トレイ常駐で起動した場合は、最初にウィンドウを表示するまで待ちます。新しいバージョンがあると **アップデートがあります（Update available）** モーダルが開きます:
 
 ![アップデートがあります](screenshots/update-modal.png)
 
@@ -2655,7 +2655,7 @@ Hub 認証の詳細は [Data Guide](Data.md) を参照してください。
 
 ## 8. モーダルの操作
 
-Pipette はすべての top-level モーダル (Settings、Data、Macro、QMK Settings、Tap Dance、Combo、Key Override、Alt Repeat Key、Notification、Language Packs、Theme Packs、Language Selector、Layout Store、Favorite Store、および History Toggle ダイアログ) に共通のキーボード操作・閉じ方ルールを適用します。
+Pipette はすべての top-level モーダル (Settings、Data、Macro、QMK Settings、Tap Dance、Combo、Key Override、Alt Repeat Key、Language Packs、Theme Packs、Language Selector、Layout Store、Favorite Store、および History Toggle ダイアログ) に共通のキーボード操作・閉じ方ルールを適用します。
 
 ### Escape で閉じる
 

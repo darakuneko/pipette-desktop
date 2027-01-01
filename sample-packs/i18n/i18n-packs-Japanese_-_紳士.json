@@ -1036,7 +1036,6 @@
     "autoLockDescription": "お休みになれば封印いたします",
     "autoLockMinutes": "{{minutes}}分",
     "maxKeymapHistory": "地図の履歴の上限",
-    "tabNotification": "お知らせ",
     "tabAbout": "この Pipette について",
     "about": {
       "version": "版 {{version}}",
@@ -2086,15 +2085,6 @@
       "expiresAt": "{{date}} に失効いたします",
       "noExpiry": "無期限",
       "removeConfirm": "Hubから抹消いたしますか？ 非公開リンクは即座に無効となります"
-    }
-  },
-  "notification": {
-    "title": "お知らせ",
-    "empty": "特にお知らせはございません",
-    "type": {
-      "Info": "情報",
-      "Warning": "警告",
-      "Update": "更新"
     }
   },
   "update": {

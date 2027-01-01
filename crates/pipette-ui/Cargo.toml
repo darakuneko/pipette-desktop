@@ -54,8 +54,6 @@ pipette-layout = { path = "../pipette-layout" }
 # The entries the picker's tiles show: macro actions and the dynamic entries.
 pipette-keyboard-data = { path = "../pipette-keyboard-data" }
 pipette-vial = { path = "../pipette-vial" }
-# The startup notices the notice windows show.
-pipette-notification = { path = "../pipette-notification" }
 # `localeCompare` of the Data window's keyboard names.
 icu_collator = "=2.4.1"
 # The sync password a form sends is zeroed once dropped.
