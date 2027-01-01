@@ -115,3 +115,25 @@ fn every_sync_credential_failure_has_an_english_text() {
     }
     assert!(missing.is_empty(), "english.json has no text for {missing:#?}");
 }
+
+/// A key the packs lack shows in English.
+#[test]
+fn the_bundled_packs_have_every_english_text() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sample-packs/i18n");
+    let mut packs = 0;
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        let pack = pipette_js_json::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let version = pack.as_object().and_then(|pack| pack.get("version")).and_then(Value::as_str);
+        assert_eq!(version, Some(pipette_i18n::base_revision()), "{path:?}");
+        let texts = flatten_translations(&pack);
+        let missing: Vec<_> =
+            english().keys().filter(|key| texts.get(&key.to_string_lossy()).is_none()).cloned().collect();
+        assert!(missing.is_empty(), "{path:?} lacks {missing:?}");
+        packs += 1;
+    }
+    assert!(packs >= 4, "{packs}");
+}
