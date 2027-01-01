@@ -76,10 +76,15 @@ impl SecretKind {
     /// The file name under `local/auth/`.
     pub fn file_name(self) -> &'static str {
         match self {
-            SecretKind::OauthTokens => "tauri-oauth-tokens.bin",
-            SecretKind::SyncPassword => "tauri-sync-password.bin",
-            SecretKind::SyncPasswordChangeKeys => "tauri-sync-password-change-keys.bin",
+            SecretKind::OauthTokens => "oauth-tokens.bin",
+            SecretKind::SyncPassword => "sync-password.bin",
+            SecretKind::SyncPasswordChangeKeys => "sync-password-change-keys.bin",
         }
+    }
+
+    /// The name versions 0.5.0 to 0.7.0 gave the file. Its content is the same.
+    fn former_file_name(self) -> String {
+        format!("tauri-{}", self.file_name())
     }
 }
 
@@ -196,9 +201,28 @@ fn write_account_record(path: &Path, account: &str) -> std::io::Result<()> {
     pipette_fs::write_file_atomic(path, format!("{account}\n").as_bytes())
 }
 
+/// Gives the files of versions 0.5.0 to 0.7.0 in `auth_dir` their names of
+/// now. A file that already has its name of now is the newer one.
+fn rename_former_files(auth_dir: &Path) {
+    for kind in SecretKind::ALL {
+        let (former, path) = (auth_dir.join(kind.former_file_name()), auth_dir.join(kind.file_name()));
+        if !former.exists() {
+            continue;
+        }
+        let done =
+            if path.exists() { std::fs::remove_file(&former) } else { std::fs::rename(&former, &path) };
+        if let Err(err) = done {
+            // It is read where it is, and the next start tries again.
+            log::warn!("[secret-store] {} could not be renamed: {err}", former.display());
+        }
+    }
+}
+
 /// Whether `auth_dir` holds a secret file of any kind.
 fn has_secret_files(auth_dir: &Path) -> bool {
-    SecretKind::ALL.iter().any(|kind| auth_dir.join(kind.file_name()).exists())
+    SecretKind::ALL.iter().any(|kind| {
+        auth_dir.join(kind.file_name()).exists() || auth_dir.join(kind.former_file_name()).exists()
+    })
 }
 
 /// The account name of the master key of `user_data`, `None` when the
@@ -247,6 +271,7 @@ impl SecretStore {
             log::warn!("[secret-store] the userData directory could not be created: {err}");
         }
         let auth_dir = user_data.join("local").join("auth");
+        rename_former_files(&auth_dir);
         let account = resolve_account(user_data, &auth_dir);
         let closed = account.is_none();
         // A closed store does not know the key's name: the path's name may
@@ -320,7 +345,7 @@ impl SecretStore {
         if self.closed {
             return Err(SecretFailure::KeystoreUnavailable);
         }
-        let Ok(file) = read_file(self.path(kind)).await else {
+        let Ok(file) = self.read_file(kind).await else {
             return Err(if self.key.available().await {
                 SecretFailure::NoPasswordFile
             } else {
@@ -350,7 +375,7 @@ impl SecretStore {
         if self.closed {
             return Err(ReadError::KeystoreUnavailable);
         }
-        let file = match read_file(self.path(kind)).await {
+        let file = match self.read_file(kind).await {
             Ok(file) => file,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(err) => return Err(ReadError::Io(err)),
@@ -364,11 +389,27 @@ impl SecretStore {
         }
     }
 
-    /// Removes the `kind` file; a missing one is no error.
+    /// Removes the `kind` file; a missing one is no error. One that kept its
+    /// former name goes too, or the next start would bring it back.
     pub async fn clear(&self, kind: SecretKind) -> std::io::Result<()> {
-        let path = self.path(kind);
-        blocking(move || match std::fs::remove_file(&path) {
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        let paths = [self.path(kind), self.auth_dir.join(kind.former_file_name())];
+        blocking(move || {
+            for path in paths {
+                match std::fs::remove_file(path) {
+                    Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err),
+                    _ => {}
+                }
+            }
+            Ok(())
+        })
+        .await
+    }
+
+    /// The content of the `kind` file, also under its former name.
+    async fn read_file(&self, kind: SecretKind) -> std::io::Result<Vec<u8>> {
+        let (path, former) = (self.path(kind), self.auth_dir.join(kind.former_file_name()));
+        blocking(move || match std::fs::read(path) {
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => std::fs::read(former),
             other => other,
         })
         .await
@@ -386,10 +427,6 @@ fn utf8(mut bytes: Zeroizing<Vec<u8>>) -> Option<Zeroizing<String>> {
             None
         }
     }
-}
-
-async fn read_file(path: PathBuf) -> std::io::Result<Vec<u8>> {
-    blocking(move || std::fs::read(path)).await
 }
 
 /// Runs file work on the blocking threads of the runtime.
@@ -448,11 +485,10 @@ mod tests {
     }
 
     #[test]
-    fn the_kinds_have_file_names_the_0_4_build_does_not_use() {
+    fn the_files_are_named_by_their_kind_and_never_as_those_of_0_4() {
         for kind in SecretKind::ALL {
-            assert!(kind.file_name().starts_with("tauri-"), "{kind:?}");
-            assert!(kind.file_name().ends_with(".bin"), "{kind:?}");
-            assert_eq!(kind.file_name(), format!("tauri-{}.bin", kind.name()));
+            assert_eq!(kind.file_name(), format!("{}.bin", kind.name()));
+            assert_eq!(kind.former_file_name(), format!("tauri-{}.bin", kind.name()));
         }
     }
 

@@ -3,7 +3,7 @@
 //! ([`keystore`], [`master_key`]) and the files of `local/auth/` encrypted
 //! with it ([`secret_file`]).
 //!
-//! The files are `tauri-*.bin`, never the 0.4 build's `*.enc`: this crate
+//! The files are `*.bin`, never the 0.4 build's `*.enc`: this crate
 //! neither reads nor writes those. The app removes them at startup
 //! (`remove_v04_leftovers` in `pipette-fs/src/v04_leftovers.rs`).
 

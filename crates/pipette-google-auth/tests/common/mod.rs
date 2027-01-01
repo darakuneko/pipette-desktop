@@ -226,6 +226,6 @@ impl Harness {
     }
 
     pub fn token_file(&self) -> std::path::PathBuf {
-        self.user_data.path().join("local/auth/tauri-oauth-tokens.bin")
+        self.user_data.path().join("local/auth/oauth-tokens.bin")
     }
 }

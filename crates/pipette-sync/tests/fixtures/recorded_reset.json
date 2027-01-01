@@ -18,7 +18,7 @@
         "sync/meta/keyboard-names.json": "{\n  \"type\": \"keyboard-meta\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"uid\": \"uid1\",\n      \"deviceName\": \"Board uid1\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    },\n    {\n      \"uid\": \"uid2\",\n      \"deviceName\": \"Board uid2\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    }\n  ]\n}",
         "local/auth/oauth-tokens.enc": "electron tokens",
         "local/auth/sync-password.enc": "electron password",
-        "local/auth/tauri-sync-password.bin": "tauri password",
+        "local/auth/sync-password.bin": "tauri password",
         "local/downloads/languages/tatoeba/english.json": "[]",
         "local/logs/main.log": "log",
         "local/sync-pending.json": "{\"version\":1,\"owner\":null,\"units\":[\"keyboards/uid1/settings\",\"keyboards/uid2/settings\",\"favorites/macro\",\"typing-test-texts\",\"key-labels\",\"i18n/index\",\"themes/index\",\"meta/keyboard-names\"],\"held\":{\"sub-b\":[\"favorites/combo\",\"keyboards/uid1/snapshots\"]}}"
@@ -112,7 +112,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -228,7 +228,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -342,7 +342,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -436,7 +436,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -510,7 +510,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -559,7 +559,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -602,7 +602,7 @@
         "sync/meta/keyboard-names.json": "{\n  \"type\": \"keyboard-meta\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"uid\": \"uid1\",\n      \"deviceName\": \"Board uid1\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    },\n    {\n      \"uid\": \"uid2\",\n      \"deviceName\": \"Board uid2\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    }\n  ]\n}",
         "local/auth/oauth-tokens.enc": "electron tokens",
         "local/auth/sync-password.enc": "electron password",
-        "local/auth/tauri-sync-password.bin": "tauri password",
+        "local/auth/sync-password.bin": "tauri password",
         "local/downloads/languages/tatoeba/english.json": "[]",
         "local/logs/main.log": "log",
         "local/sync-pending.json": "{\"version\":1,\"owner\":null,\"units\":[\"keyboards/uid1/settings\",\"keyboards/uid2/settings\",\"favorites/macro\",\"typing-test-texts\",\"key-labels\",\"i18n/index\",\"themes/index\",\"meta/keyboard-names\"],\"held\":{\"sub-b\":[\"favorites/combo\",\"keyboards/uid1/snapshots\"]}}"
@@ -657,7 +657,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -720,7 +720,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -777,7 +777,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -814,7 +814,7 @@
         "sync/meta/keyboard-names.json": "{\n  \"type\": \"keyboard-meta\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"uid\": \"uid1\",\n      \"deviceName\": \"Board uid1\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    },\n    {\n      \"uid\": \"uid2\",\n      \"deviceName\": \"Board uid2\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    }\n  ]\n}",
         "local/auth/oauth-tokens.enc": "electron tokens",
         "local/auth/sync-password.enc": "electron password",
-        "local/auth/tauri-sync-password.bin": "tauri password",
+        "local/auth/sync-password.bin": "tauri password",
         "local/downloads/languages/tatoeba/english.json": "[]",
         "local/logs/main.log": "log",
         "local/sync-pending.json": "{\"version\":1,\"owner\":null,\"units\":[\"keyboards/uid1/settings\",\"keyboards/uid2/settings\",\"favorites/macro\",\"typing-test-texts\",\"key-labels\",\"i18n/index\",\"themes/index\",\"meta/keyboard-names\"],\"held\":{\"sub-b\":[\"favorites/combo\",\"keyboards/uid1/snapshots\"]}}"
@@ -867,7 +867,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -930,7 +930,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -971,7 +971,7 @@
         "sync/meta/keyboard-names.json": "{\n  \"type\": \"keyboard-meta\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"uid\": \"uid1\",\n      \"deviceName\": \"Board uid1\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    },\n    {\n      \"uid\": \"uid2\",\n      \"deviceName\": \"Board uid2\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    }\n  ]\n}",
         "local/auth/oauth-tokens.enc": "electron tokens",
         "local/auth/sync-password.enc": "electron password",
-        "local/auth/tauri-sync-password.bin": "tauri password",
+        "local/auth/sync-password.bin": "tauri password",
         "local/downloads/languages/tatoeba/english.json": "[]",
         "local/logs/main.log": "log",
         "local/sync-pending.json": "{\"version\":1,\"owner\":null,\"units\":[\"keyboards/uid1/settings\",\"keyboards/uid2/settings\",\"favorites/macro\",\"typing-test-texts\",\"key-labels\",\"i18n/index\",\"themes/index\",\"meta/keyboard-names\"],\"held\":{\"sub-b\":[\"favorites/combo\",\"keyboards/uid1/snapshots\"]}}"
@@ -1023,7 +1023,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1075,7 +1075,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1117,7 +1117,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1144,7 +1144,7 @@
         "sync/meta/keyboard-names.json": "{\n  \"type\": \"keyboard-meta\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"uid\": \"uid1\",\n      \"deviceName\": \"Board uid1\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    },\n    {\n      \"uid\": \"uid2\",\n      \"deviceName\": \"Board uid2\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    }\n  ]\n}",
         "local/auth/oauth-tokens.enc": "electron tokens",
         "local/auth/sync-password.enc": "electron password",
-        "local/auth/tauri-sync-password.bin": "tauri password",
+        "local/auth/sync-password.bin": "tauri password",
         "local/downloads/languages/tatoeba/english.json": "[]",
         "local/logs/main.log": "log",
         "local/sync-pending.json": "{\"version\":1,\"owner\":null,\"units\":[\"keyboards/uid1/settings\",\"keyboards/uid2/settings\",\"favorites/macro\",\"typing-test-texts\",\"key-labels\",\"i18n/index\",\"themes/index\",\"meta/keyboard-names\"],\"held\":{\"sub-b\":[\"favorites/combo\",\"keyboards/uid1/snapshots\"]}}"
@@ -1224,7 +1224,7 @@
         "sync/meta/keyboard-names.json": "{\n  \"type\": \"keyboard-meta\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"uid\": \"uid1\",\n      \"deviceName\": \"Board uid1\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    },\n    {\n      \"uid\": \"uid2\",\n      \"deviceName\": \"Board uid2\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    }\n  ]\n}",
         "local/auth/oauth-tokens.enc": "electron tokens",
         "local/auth/sync-password.enc": "electron password",
-        "local/auth/tauri-sync-password.bin": "tauri password",
+        "local/auth/sync-password.bin": "tauri password",
         "local/downloads/languages/tatoeba/english.json": "[]",
         "local/logs/main.log": "log",
         "local/sync-pending.json": "{\"version\":1,\"owner\":null,\"units\":[\"keyboards/uid1/settings\",\"keyboards/uid2/settings\",\"favorites/macro\",\"typing-test-texts\",\"key-labels\",\"i18n/index\",\"themes/index\",\"meta/keyboard-names\"],\"held\":{\"sub-b\":[\"favorites/combo\",\"keyboards/uid1/snapshots\"]}}"
@@ -1289,7 +1289,7 @@
         "sync/meta/keyboard-names.json": "{\n  \"type\": \"keyboard-meta\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"uid\": \"uid1\",\n      \"deviceName\": \"Board uid1\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    },\n    {\n      \"uid\": \"uid2\",\n      \"deviceName\": \"Board uid2\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    }\n  ]\n}",
         "local/auth/oauth-tokens.enc": "electron tokens",
         "local/auth/sync-password.enc": "electron password",
-        "local/auth/tauri-sync-password.bin": "tauri password",
+        "local/auth/sync-password.bin": "tauri password",
         "local/downloads/languages/tatoeba/english.json": "[]",
         "local/logs/main.log": "log",
         "local/sync-pending.json": "{\"version\":1,\"owner\":null,\"units\":[\"keyboards/uid1/settings\",\"keyboards/uid2/settings\",\"favorites/macro\",\"typing-test-texts\",\"key-labels\",\"i18n/index\",\"themes/index\",\"meta/keyboard-names\"],\"held\":{\"sub-b\":[\"favorites/combo\",\"keyboards/uid1/snapshots\"]}}",
@@ -1344,7 +1344,7 @@
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password-change.json": "{}",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1403,7 +1403,7 @@
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password-change.json": "{}",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1465,7 +1465,7 @@
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password-change.json": "{}",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1526,7 +1526,7 @@
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password-change.json": "{}",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1584,7 +1584,7 @@
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password-change.json": "{}",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1642,7 +1642,7 @@
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password-change.json": "{}",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1678,7 +1678,7 @@
         "sync/meta/keyboard-names.json": "{\n  \"type\": \"keyboard-meta\",\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"uid\": \"uid1\",\n      \"deviceName\": \"Board uid1\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    },\n    {\n      \"uid\": \"uid2\",\n      \"deviceName\": \"Board uid2\",\n      \"updatedAt\": \"2026-10-13T00:00:00.000Z\"\n    }\n  ]\n}",
         "local/auth/oauth-tokens.enc": "electron tokens",
         "local/auth/sync-password.enc": "electron password",
-        "local/auth/tauri-sync-password.bin": "tauri password",
+        "local/auth/sync-password.bin": "tauri password",
         "local/downloads/languages/tatoeba/english.json": "[]",
         "local/logs/main.log": "log",
         "local/sync-pending.json": "{\"version\":1,\"owner\":null,\"units\":[\"keyboards/uid1/settings\",\"keyboards/uid2/settings\",\"favorites/macro\",\"typing-test-texts\",\"key-labels\",\"i18n/index\",\"themes/index\",\"meta/keyboard-names\"],\"held\":{\"sub-b\":[\"favorites/combo\",\"keyboards/uid1/snapshots\"]}}"
@@ -1793,7 +1793,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1879,7 +1879,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -1964,7 +1964,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -2050,7 +2050,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -2135,7 +2135,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -2220,7 +2220,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -2306,7 +2306,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -2404,7 +2404,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -2482,7 +2482,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -2562,7 +2562,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",
@@ -2648,7 +2648,7 @@
           "tree": {
             "local/auth/oauth-tokens.enc": "electron tokens",
             "local/auth/sync-password.enc": "electron password",
-            "local/auth/tauri-sync-password.bin": "tauri password",
+            "local/auth/sync-password.bin": "tauri password",
             "local/downloads/languages/tatoeba/english.json": "[]",
             "local/installation-id": "00000000-0000-4000-8000-00000000f1f0",
             "local/logs/main.log": "log",

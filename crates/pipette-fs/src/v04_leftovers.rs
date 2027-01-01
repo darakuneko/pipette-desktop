@@ -70,7 +70,7 @@ const AUTH_DIR: &str = "auth";
 const PRE_V04_LOCAL_CONFIG: &str = "config.json";
 
 /// The extension of the 0.4 build's secret files in `local/auth/`. This
-/// build's own are `tauri-*.bin`.
+/// build's own are `*.bin`.
 const V04_SECRET_EXTENSION: &str = ".enc";
 
 /// Removes the 0.4 build's leftovers from `user_data` and returns how many
@@ -193,7 +193,7 @@ mod tests {
         "typing-analytics/keymaps/x.json",
         "local/installation-id",
         "local/sync-pending.json",
-        "local/auth/tauri-oauth-tokens.bin",
+        "local/auth/oauth-tokens.bin",
         "local/auth/sync-password-change.json",
     ];
 
