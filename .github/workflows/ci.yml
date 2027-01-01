@@ -5,9 +5,7 @@ name: CI
 # succeeded: it is the status check the main branch requires. node-identity
 # and keystore report on their own and are not part of it.
 #
-# The jobs run on Avrea's machines (https://docs.avrea.com/runners), which have
-# the software of GitHub's own, but for windows-desktop. Nothing here is given a
-# secret. What is released is built on GitHub's machines, by release.yml.
+# Nothing here is given a secret. What is released is built by release.yml.
 #
 # A run by hand checks any branch: GitHub knows this workflow from the
 # default branch, and dispatches the file as it is on the branch chosen.
@@ -49,7 +47,7 @@ jobs:
   # The scripts: lint, types and unit tests, and the operation guide's
   # generated HTML.
   pnpm:
-    runs-on: avrea-ubuntu-24.04-2-vcpu
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -66,7 +64,7 @@ jobs:
 
   # Kept off the jobs below so the release build does not lengthen them.
   rust-lint:
-    runs-on: avrea-ubuntu-24.04-4-vcpu
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash
@@ -115,7 +113,7 @@ jobs:
   # The workspace's tests, and the checks of the scripts the tests and the
   # release rest on.
   rust-test:
-    runs-on: avrea-ubuntu-24.04-4-vcpu
+    runs-on: ubuntu-latest
     defaults:
       run:
         shell: bash
@@ -202,7 +200,7 @@ jobs:
   # with the development tools and the UI driver. They start Xvfb servers and
   # session buses of their own.
   e2e-gpui:
-    runs-on: avrea-ubuntu-24.04-4-vcpu
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
       run:
@@ -249,8 +247,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows, runner: avrea-windows-2025-8-vcpu }
-          - { name: macos, runner: avrea-macos-26-8-vcpu }
+          - { name: windows, runner: windows-2022 }
+          - { name: macos, runner: macos-latest }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     defaults:
@@ -297,7 +295,7 @@ jobs:
           PIPETTE_REQUIRE_FAKE_UPDATE: "1"
         run: |
           status=0
-          # Avrea's Windows has no desktop: windows-desktop tests this one.
+          # windows-desktop tests this one.
           exclude=()
           if [ "$RUNNER_OS" = Windows ]; then exclude=(--exclude pipette-native); fi
           cargo nextest run --workspace ${exclude[@]+"${exclude[@]}"} --features pipette-ui/dev-tools --no-fail-fast || status=$?
@@ -320,9 +318,9 @@ jobs:
           pnpm exec tsx scripts/pe-imports/cli.ts target/release/pipette.exe
           target/release/pipette-mcp.exe
 
-  # The system calls of Windows that need a desktop to work: a service, as the
-  # jobs of Avrea's Windows machines are, gets no keyboard layouts and no
-  # transparent windows. GitHub's machines run their jobs on a desktop.
+  # The system calls of Windows that need a desktop to work: a service gets no
+  # keyboard layouts and no transparent windows. GitHub's machines run their
+  # jobs on a desktop.
   windows-desktop:
     runs-on: windows-2022
     timeout-minutes: 30
@@ -351,7 +349,7 @@ jobs:
   check:
     if: always()
     needs: [pnpm, rust-lint, rust-test, gpui, windows-desktop, e2e-gpui]
-    runs-on: avrea-ubuntu-24.04-1-vcpu
+    runs-on: ubuntu-latest
     steps:
       - name: Every check passed
         env:
@@ -369,7 +367,7 @@ jobs:
   # screenshots rather than the app, so a failing capture does not hold a
   # change back.
   doc-capture:
-    runs-on: avrea-ubuntu-24.04-4-vcpu
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
       run:
@@ -441,9 +439,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux, runner: avrea-ubuntu-24.04-2-vcpu }
-          - { name: windows, runner: avrea-windows-2025-2-vcpu }
-          - { name: macos, runner: avrea-macos-26-8-vcpu }
+          - { name: linux, runner: ubuntu-latest }
+          - { name: windows, runner: windows-latest }
+          - { name: macos, runner: macos-latest }
     name: node-identity (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     defaults:
@@ -481,9 +479,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux, runner: avrea-ubuntu-24.04-2-vcpu }
-          - { name: windows, runner: avrea-windows-2025-2-vcpu }
-          - { name: macos, runner: avrea-macos-26-8-vcpu }
+          - { name: linux, runner: ubuntu-latest }
+          - { name: windows, runner: windows-latest }
+          - { name: macos, runner: macos-latest }
     name: keystore (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     defaults:
