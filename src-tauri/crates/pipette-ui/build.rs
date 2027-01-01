@@ -13,7 +13,7 @@ const PACKAGE_JSON: &str = "../../../package.json";
 const TAURI_CONF: &str = "../../tauri.conf.json";
 const ICON: &str = "../../../build/icon.ico";
 /// Shown as the time of the built-in English pack.
-const ENGLISH_JSON: &str = "../../../src/renderer/i18n/locales/english.json";
+const ENGLISH_JSON: &str = "locales/english.json";
 
 fn main() {
     println!("cargo:rerun-if-changed=src/state/release_gate.rs");

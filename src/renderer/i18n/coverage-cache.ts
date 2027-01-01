@@ -12,7 +12,7 @@
 // The cache is module-level — Settings UI components read it via the
 // `useCoverage` hook so multiple rows share the same computation.
 
-import english from './locales/english.json'
+import english from '../../../src-tauri/crates/pipette-ui/locales/english.json'
 import {
   computeCoverage,
   type CoverageResult,

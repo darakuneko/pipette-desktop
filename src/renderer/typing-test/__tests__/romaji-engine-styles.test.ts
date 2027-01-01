@@ -6,7 +6,7 @@
 // byte-for-byte unchanged.
 
 import { describe, it, expect } from 'vitest'
-import english from '../../i18n/locales/english.json'
+import english from '../../../../src-tauri/crates/pipette-ui/locales/english.json'
 import {
   createRomajiMatcher,
   KANA_TABLE,

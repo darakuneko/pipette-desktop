@@ -136,7 +136,7 @@ vi.mock('../../../i18n/coverage-cache', () => ({
   ENGLISH_PACK_BODY: { name: 'English', version: '0.1.0', common: { save: 'Save' } },
 }))
 
-vi.mock('../../../i18n/locales/english.json', () => ({
+vi.mock('../../../../../src-tauri/crates/pipette-ui/locales/english.json', () => ({
   default: { name: 'English', version: '0.1.0', common: { save: 'Save' } },
 }))
 

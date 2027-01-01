@@ -8,7 +8,7 @@ use super::*;
 use crate::state::window_state::display_matching;
 
 fn fixture() -> Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/resident/window_ops.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/window/ops.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

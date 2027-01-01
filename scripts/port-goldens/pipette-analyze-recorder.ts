@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInstance } from 'i18next'
-import english from '../../src/renderer/i18n/locales/english.json'
+import english from '../../src-tauri/crates/pipette-ui/locales/english.json'
 
 const { name: _name, version: _version, ...translations } = english as Record<string, unknown>
 

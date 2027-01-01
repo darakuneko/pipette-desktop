@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use super::*;
 
 fn golden() -> Value {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/resident/tray.json");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/window/tray.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

@@ -37,7 +37,7 @@ vi.mock('../../hooks/useAppConfig', () => ({
   }),
 }))
 
-vi.mock('../../assets/app-icon.png', () => ({ default: 'test-app-icon.png' }))
+vi.mock('../../../../src-tauri/crates/pipette-ui/assets/app-icon.png', () => ({ default: 'test-app-icon.png' }))
 
 // Stub useKeyLabels so the layout dropdown surfaces the legacy ids
 // synchronously — the layout-change test still selects 'dvorak'.

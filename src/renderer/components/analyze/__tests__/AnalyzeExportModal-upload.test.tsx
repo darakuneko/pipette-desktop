@@ -12,7 +12,7 @@ import '../../../../../src/renderer/__tests__/setup'
 import { I18nextProvider } from 'react-i18next'
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import en from '../../../i18n/locales/english.json'
+import en from '../../../../../src-tauri/crates/pipette-ui/locales/english.json'
 
 import { AnalyzeExportModal, type AnalyzeUploadCallbacks } from '../AnalyzeExportModal'
 import type { AnalyzeExportContext } from '../AnalyzeExportModal'

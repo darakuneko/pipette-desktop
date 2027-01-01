@@ -236,7 +236,7 @@ fn the_keymap_and_a_saved_layout_are_written_as_pdf(cx: &mut TestAppContext) {
 }
 
 /// A definition with layout options.
-const WITH_OPTIONS: &str = include_str!("../../../../../e2e-tauri/fixtures/e2e_test_001.json");
+const WITH_OPTIONS: &str = include_str!("../fixtures/definitions/e2e_test_001.json");
 
 #[gpui_kit::test]
 fn the_layout_options_are_written_as_pdf(cx: &mut TestAppContext) {

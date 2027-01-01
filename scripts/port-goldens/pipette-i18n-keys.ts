@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import english from '../../src/renderer/i18n/locales/english.json'
+import english from '../../src-tauri/crates/pipette-ui/locales/english.json'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = join(ROOT, 'src-tauri/crates/pipette-i18n/tests/fixtures/keys-used.json')

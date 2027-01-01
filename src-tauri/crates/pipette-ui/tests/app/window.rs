@@ -14,7 +14,7 @@ use pipette_ui::state::window_state::{
 mod release_gate;
 
 fn table() -> Value {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/window-bounds.json");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/window/bounds.json");
     pipette_js_json::parse(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
