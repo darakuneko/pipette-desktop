@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use gpui_kit::{App, Global, Task, Window};
 
+use super::window::{position_known, shadow};
 use super::window_geometry::{
     Animation, ApplyHints, Change, Controller, Hints, STEP_MS, Tick, WindowPort, clamp_view_only_opacity,
     min_size_for,
@@ -171,14 +172,24 @@ pub fn content_size(window: &Window) -> (f64, f64) {
     (size.width.as_f32().into(), size.height.as_f32().into())
 }
 
-/// The display the window at `bounds` is on.
-fn display(bounds: Rect, cx: &App) -> Option<Display> {
+/// The display `window` is on, for its `bounds`.
+fn display(window: &Window, bounds: Rect, cx: &App) -> Option<Display> {
     let rect = |b: gpui_kit::Bounds<gpui_kit::Pixels>| Rect {
         x: b.origin.x.as_f32().into(),
         y: b.origin.y.as_f32().into(),
         width: b.size.width.as_f32().into(),
         height: b.size.height.as_f32().into(),
     };
+    if !position_known(cx) {
+        // The bounds do not say where the window is, and they hold its shadow,
+        // which needs no room.
+        let shadow = shadow(window);
+        return window.display(cx).map(|on| {
+            let area = rect(on.visible_bounds());
+            let (width, height) = (area.width + shadow.width, area.height + shadow.height);
+            Display { bounds: rect(on.bounds()), work_area: Rect { width, height, ..area } }
+        });
+    }
     let displays: Vec<Display> = cx
         .displays()
         .iter()
@@ -192,7 +203,7 @@ fn controls(window: &Window, cx: &mut App) -> Controls {
     if cx.has_global::<Controls>() {
         return cx.remove_global::<Controls>();
     }
-    let min_size = min_size_for(display(content(window), cx).as_ref());
+    let min_size = min_size_for(display(window, content(window), cx).as_ref());
     Controls { controller: Controller::new(Some(min_size)), ..Controls::default() }
 }
 
@@ -252,7 +263,7 @@ pub fn enter_compact_mode(window: &mut Window, cx: &mut App, size: Option<(f64, 
 /// its size from before again.
 pub fn leave_compact_mode(window: &mut Window, cx: &mut App) -> Task<(f64, f64)> {
     let bounds = platform::bounds(window);
-    let display = display(bounds, cx);
+    let display = display(window, bounds, cx);
     let leave = act(window, cx, |controller, port| controller.leave(port, bounds, display.as_ref()));
     let size = (leave.size.width, leave.size.height);
     let Some(animation) = leave.animation else { return Task::ready(size) };

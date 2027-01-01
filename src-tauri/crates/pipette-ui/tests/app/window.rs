@@ -2,10 +2,12 @@
 //! The window's saved size and position, against the table recorded for the
 //! app, and the gate on the development tools.
 
+use std::time::{Duration, Instant};
+
 use pipette_js_json::Value;
 use pipette_ui::state::window_state::{
-    Display, MIN_SIZE, Rect, clamp_bounds_to_work_area, effective_min_size, load_window_state,
-    place_by_system, to_value,
+    Display, MIN_SIZE, NormalWindow, Rect, WindowReadout, clamp_bounds_to_work_area, effective_min_size,
+    load_window_state, place_by_system, to_value,
 };
 
 #[path = "../../src/state/release_gate.rs"]
@@ -130,6 +132,44 @@ fn a_window_the_system_places_fits_a_display_and_can_be_made_to_fit_all() {
 fn a_window_the_system_places_has_the_default_size_the_first_time() {
     let placement = place_by_system(None, &[display(0., 2752., 1152.)]);
     assert_eq!((placement.bounds.width, placement.bounds.height), (1440., 1024.));
+}
+
+/// The height saved for a window that had these heights, each after this many
+/// milliseconds, the last flag being whether it filled the screen.
+fn normal_height(seen: &[(u64, f64, bool)]) -> f64 {
+    let readout = |height| WindowReadout {
+        bounds: Rect { x: 0., y: 0., width: 1500., height },
+        visible: true,
+        minimized: false,
+        position_known: true,
+    };
+    let mut now = Instant::now();
+    let mut window = NormalWindow::new(readout(1030.), now);
+    for &(after, height, filling) in seen {
+        now += Duration::from_millis(after);
+        window.see(readout(height), filling, now);
+    }
+    window.readout().bounds.height
+}
+
+#[test]
+fn a_window_that_fills_the_screen_keeps_its_own_size() {
+    assert_eq!(normal_height(&[(9000, 1100., false)]), 1100.);
+    assert_eq!(normal_height(&[(9000, 1100., false), (9000, 1400., true)]), 1100.);
+    // Seen again while it fills the screen, then made normal.
+    let long = [(9000, 1100., false), (9000, 1400., true), (9000, 1400., true)];
+    assert_eq!(normal_height(&long), 1100.);
+    assert_eq!(normal_height(&[&long[..], &[(9000, 1100., false), (50, 1060., false)]].concat()), 1060.);
+}
+
+#[test]
+fn a_size_given_before_the_window_is_said_to_be_maximized_is_not_its_own() {
+    let at_once = [(9000, 1100., false), (9000, 1400., false), (20, 1400., true)];
+    assert_eq!(normal_height(&at_once), 1100.);
+    let in_steps = [(9000, 1200., false), (16, 1300., false), (16, 1400., true), (9000, 1400., true)];
+    assert_eq!(normal_height(&in_steps), 1030.);
+    // Maximized as it opens.
+    assert_eq!(normal_height(&[(5, 1400., true)]), 1030.);
 }
 
 #[test]

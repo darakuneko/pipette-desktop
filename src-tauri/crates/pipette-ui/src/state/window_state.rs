@@ -6,6 +6,8 @@
 //! `windowState` is `{x, y, width, height}`. `x` and `y` both -1 is the
 //! marker of a state with no position: the window then opens centered.
 
+use std::time::{Duration, Instant};
+
 use pipette_app_config::{Object, Value};
 
 /// The minimum size of the window wherever the work area is large enough.
@@ -211,7 +213,7 @@ fn intersection_area(a: &Rect, b: &Rect) -> f64 {
 }
 
 /// What a window reports when its state is about to be saved.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WindowReadout {
     /// In DIP.
     pub bounds: Rect,
@@ -220,6 +222,44 @@ pub struct WindowReadout {
     /// False where the window system does not let a window read its own
     /// position (Wayland).
     pub position_known: bool,
+}
+
+/// How long a size has to last to be the window's own. Some systems give a
+/// window the size of the screen, at once or in steps, before they say that it
+/// is maximized.
+const SETTLED: Duration = Duration::from_millis(200);
+
+/// The window as it is when it does not fill the screen: what it opens with
+/// again after it was closed maximized or full screen.
+#[derive(Clone, Copy, Debug)]
+pub struct NormalWindow {
+    last: WindowReadout,
+    since: Instant,
+    settled: WindowReadout,
+}
+
+impl NormalWindow {
+    pub fn new(readout: WindowReadout, now: Instant) -> Self {
+        Self { last: readout, since: now, settled: readout }
+    }
+
+    /// The window is `readout` now; `filling` while it is maximized or full
+    /// screen.
+    pub fn see(&mut self, readout: WindowReadout, filling: bool, now: Instant) {
+        if now.duration_since(self.since) >= SETTLED {
+            self.settled = self.last;
+        }
+        if filling {
+            self.last = self.settled;
+        } else if readout != self.last {
+            self.last = readout;
+            self.since = now;
+        }
+    }
+
+    pub fn readout(&self) -> WindowReadout {
+        self.last
+    }
 }
 
 /// The state to save for `window`, rounded to whole pixels, or none to keep the

@@ -4,7 +4,7 @@
 //! when it goes and when the app quits.
 
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, Decorations, Entity, Global, Task, TaskExt as _,
@@ -15,14 +15,15 @@ use super::app_state;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 use super::frame::Frames;
 use super::window_state::{
-    self, Display, Rect, Size, WindowReadout, load_window_state, place, place_by_system,
+    self, Display, NormalWindow, Rect, Size, WindowReadout, display_matching, load_window_state, place,
+    place_by_system,
 };
 use crate::app;
 use crate::screens::RootView;
 
 /// The window's bounds as last seen, for a window that is closed already.
 #[derive(Default)]
-struct LastBounds(Option<WindowReadout>);
+struct LastBounds(Option<NormalWindow>);
 
 impl Global for LastBounds {}
 
@@ -68,7 +69,7 @@ fn rect(bounds: Bounds<gpui_kit::Pixels>) -> Rect {
 
 /// Whether windows can read and choose their own position: not on Wayland,
 /// where the compositor places them.
-fn position_known(cx: &App) -> bool {
+pub(super) fn position_known(cx: &App) -> bool {
     cx.compositor_name() != "Wayland"
 }
 
@@ -259,6 +260,14 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
     } else {
         Bounds::centered(None, window_size, cx)
     };
+    // What it is without what the system makes of it, which may be to open it
+    // maximized.
+    let asked = WindowReadout {
+        bounds: placement.bounds,
+        visible: true,
+        minimized: false,
+        position_known: position_known(cx),
+    };
     let mut options = app::window_options(cx);
     options.window_bounds = Some(WindowBounds::Windowed(bounds));
     options.window_min_size =
@@ -287,13 +296,16 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
         cx.update(|cx| {
             cx.default_global::<Opening>().0 = false;
             cx.set_global(MainWindow(window));
-            cx.set_global(LastBounds::default());
+            cx.set_global(LastBounds(Some(NormalWindow::new(asked, Instant::now()))));
             cx.set_global(Hidden::default());
             tell_session(false, cx);
             super::window_controls::reset(cx);
         });
         window.update(cx, |_, window, cx| {
-            remember(window, cx);
+            // On Wayland it has its size only once the system has answered.
+            if asked.position_known {
+                remember(window, cx);
+            }
             window.on_window_should_close(cx, super::lifecycle::close_requested);
         })?;
         Ok((window, view))
@@ -303,7 +315,7 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
 /// The shadow drawn around `window`, as the width and height it adds to the
 /// window's. A window on Wayland opens at a size without it. An edge the window
 /// is tiled to has none.
-fn shadow(window: &Window) -> Size {
+pub(super) fn shadow(window: &Window) -> Size {
     let (Decorations::Client { tiling }, Some(inset)) = (window.window_decorations(), window.client_inset())
     else {
         return Size { width: 0., height: 0. };
@@ -319,35 +331,49 @@ fn shadow(window: &Window) -> Size {
 /// Keeps the window's bounds, to be saved when it is gone: the position of
 /// its frame, and the size of its content.
 pub(crate) fn remember(window: &Window, cx: &mut App) {
-    let mut bounds = rect(window.bounds());
-    // Compact mode's size is not the one to open with.
-    if let Some(size) = super::window_controls::normal_size(cx) {
-        bounds.width = size.width;
-        bounds.height = size.height;
+    // A hidden window does not say what it is like on the screen: the system may
+    // have dropped its state.
+    if cx.try_global::<Hidden>().is_some_and(|hidden| hidden.0.is_some()) {
+        return;
     }
-    if !position_known(cx) {
+    let mut bounds = rect(window.bounds());
+    // Windows moves a minimized window off all displays, and does not call it
+    // maximized.
+    if cfg!(windows) && display_matching(&bounds, &displays(cx).0).is_none() {
+        return;
+    }
+    let position_known = position_known(cx);
+    if !position_known {
         let shadow = shadow(window);
         bounds.width -= shadow.width;
         bounds.height -= shadow.height;
     }
+    // Compact mode's size is not the one to open with.
+    if let Some(size) = super::window_controls::normal_size(cx) {
+        let last = cx.try_global::<LastBounds>().and_then(|last| last.0);
+        let size = last.map_or(size, |normal| normal.readout().bounds.size());
+        bounds.width = size.width;
+        bounds.height = size.height;
+    }
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-    if position_known(cx)
-        && let Some((left, top)) = cx.default_global::<Frames>().offset(window)
-    {
+    if position_known && let Some((left, top)) = cx.default_global::<Frames>().offset(window) {
         bounds.x -= left;
         bounds.y -= top;
     }
-    let readout =
-        WindowReadout { bounds, visible: true, minimized: false, position_known: position_known(cx) };
-    cx.set_global(LastBounds(Some(readout)));
+    let readout = WindowReadout { bounds, visible: true, minimized: false, position_known };
+    let (filling, now) = (window.is_maximized() || window.is_fullscreen(), Instant::now());
+    match &mut cx.default_global::<LastBounds>().0 {
+        Some(normal) => normal.see(readout, filling, now),
+        none => *none = Some(NormalWindow::new(readout, now)),
+    }
 }
 
 /// Saves the window's bounds as `windowState`. A window that was not seen
 /// keeps the state saved before.
 pub fn save_window_state(cx: &mut App) {
-    let Some(readout) = cx.try_global::<LastBounds>().and_then(|last| last.0) else { return };
+    let Some(normal) = cx.try_global::<LastBounds>().and_then(|last| last.0) else { return };
     let config = app_state(cx).config.clone();
     let previous = config.read(cx).value("windowState").cloned();
-    let Some(state) = window_state::state_to_save(readout, previous.as_ref()) else { return };
+    let Some(state) = window_state::state_to_save(normal.readout(), previous.as_ref()) else { return };
     config.update(cx, |config, cx| config.set("windowState", window_state::to_value(state), cx));
 }
