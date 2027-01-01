@@ -75,7 +75,6 @@ export class App {
         PIPETTE_DEV_AUTOSTART_DIR: join(desktop.userData, 'autostart'),
         PIPETTE_DEV_VIRTUAL_CONTROL: keysPath,
         PIPETTE_HUB_URL: NOWHERE,
-        PIPETTE_NOTIFICATION_URL: NOWHERE,
         PIPETTE_UPDATER_MANIFEST_URL: NOWHERE,
         GPUI_KIT_DRIVER: `socket:${driverPath}`,
         GPUI_KIT_DRIVER_SIZE: '1440x1024',

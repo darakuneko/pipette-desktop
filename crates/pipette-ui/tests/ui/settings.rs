@@ -17,7 +17,7 @@ use pipette_ui::settings::sync::{
     AccountFailure, ChangeStatus, ChangeStep, DriveLock, LastResult, PasswordFailure, PasswordMode, Progress,
     Secret, StoredPassword, Strength, SyncAnswer, SyncData, SyncForm, SyncRequest, SyncState,
 };
-use pipette_ui::settings::{Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
+use pipette_ui::settings::{SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
 use serde_json::{Value, json};
 
 type Ui = Fixture<Shown<SettingsDialog, SettingsEvent>>;
@@ -41,7 +41,6 @@ fn props() -> SettingsProps {
         ],
         layouts_known: true,
         mcp: None,
-        notices: Notices::Loading,
         app_version: "1.2.3".to_owned(),
     }
 }

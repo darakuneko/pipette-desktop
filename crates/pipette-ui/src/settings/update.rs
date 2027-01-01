@@ -13,12 +13,24 @@ use gpui_kit::{
     App, Context, EventEmitter, IntoElement, Render, SharedString, TestSupportExt as _, Window, div, relative,
 };
 
-use super::scrolling_body;
-use crate::components::{Button, ButtonVariant, Modal, ModalHeader, ModalHeaderStyle, ModalHeight};
+use crate::components::{
+    Button, ButtonVariant, Modal, ModalBody, ModalHeader, ModalHeaderStyle, ModalHeight,
+};
 use crate::i18n::{Args, Translate as _};
-use crate::metrics::{LINE_SM, MODAL_NOTIFY, RADIUS, TEXT_SM, space};
+use crate::metrics::{LINE_SM, MODAL_HEIGHT_80VH, MODAL_NOTIFY, RADIUS, TEXT_SM, space};
 use crate::settings::link::link;
 use crate::theme::ActivePalette as _;
+
+/// The part of the window under its title, which scrolls once the window
+/// would be higher than 80% of the app's window.
+fn scrolling_body(id: &'static str, window: &Window) -> ModalBody {
+    // The panel's padding and the title's row.
+    let frame = space(24.).to_pixels(window.rem_size());
+    ModalBody::new(id)
+        .px(space(0.))
+        .pb(space(0.))
+        .max_h(window.viewport_size().height * MODAL_HEIGHT_80VH - frame)
+}
 
 /// Why an update failed (`UpdateErrorCode`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -124,7 +124,7 @@ Pipette draws its window itself, with the graphics card or the system's software
 
 ## Updating
 
-Pipette checks for a new version shortly after it starts (after any startup notice is closed) and shows what it found: open the release page to see what changed, **Update** to download, verify and install it, **Not now**, or **Skip this version** (a newer version is still offered). Settings → About → **Check for updates** checks at any time.
+Pipette checks for a new version shortly after it starts and shows what it found: open the release page to see what changed, **Update** to download, verify and install it, **Not now**, or **Skip this version** (a newer version is still offered). Settings → About → **Check for updates** checks at any time.
 
 - Every update is downloaded and verified with Pipette's signing key first. Pipette then saves your work and quits as usual, installs the update, and starts again as the new version.
 - A pre-release (beta) gets the betas and the releases; a release gets releases only.

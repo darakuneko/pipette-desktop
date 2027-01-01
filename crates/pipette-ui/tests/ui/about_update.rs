@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The notices, the About tab and the update window beside what those of
-//! 0.6.x showed and did for the same answers, recorded once
-//! (tests/fixtures/notices.json).
+//! The About tab, the update window and the sync's update banner beside what
+//! those of 0.6.x showed and did for the same answers, recorded once
+//! (tests/fixtures/about_update.json). The test replays the recording's
+//! About, update, install and legal parts.
 
 #![allow(clippy::unwrap_used)] // a recording that does not read fails the test
 
@@ -11,21 +12,20 @@ use std::rc::Rc;
 use crate::picker_support::{Fixture, Shown, open_sized, show};
 use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{App, ElementId, TestAppContext, Window, div};
+use gpui_kit::{App, TestAppContext, Window, div};
 use pipette_app_config::Object;
-use pipette_notification::AppNotification;
+use pipette_ui::settings::banner::sync_update_banner;
 use pipette_ui::settings::legal::LEGAL_SECTIONS;
 use pipette_ui::settings::model::{Features, ToolsConfig};
-use pipette_ui::settings::notices::{
-    self, InstallPhase, NoticeDialog, NoticeEvent, UpdateCheck, UpdateDialog, UpdateError, UpdateEvent,
-    UpdatePrompt, sync_update_banner,
-};
 use pipette_ui::settings::sync::SyncData;
-use pipette_ui::settings::{Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
+use pipette_ui::settings::update::{
+    InstallPhase, UpdateCheck, UpdateDialog, UpdateError, UpdateEvent, UpdatePrompt,
+};
+use pipette_ui::settings::{SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
 use serde_json::Value;
 
 fn goldens() -> Value {
-    serde_json::from_str(include_str!("../fixtures/notices.json")).unwrap()
+    serde_json::from_str(include_str!("../fixtures/about_update.json")).unwrap()
 }
 
 fn text(value: &Value) -> String {
@@ -34,46 +34,6 @@ fn text(value: &Value) -> String {
 
 fn list(value: &Value) -> &Vec<Value> {
     value.as_array().unwrap()
-}
-
-fn notifications(value: &Value) -> Vec<AppNotification> {
-    serde_json::from_value(value.clone()).unwrap()
-}
-
-/// The day the recording (in UTC) wrote for each notice, by its title.
-fn days(goldens: &Value) -> Vec<(String, String)> {
-    goldens["startup"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|case| case["shown"]["items"].as_array())
-        .flatten()
-        .map(|item| (text(&item["title"]), text(&item["date"])))
-        .collect()
-}
-
-/// The notices with their days, as the owner writes them.
-fn with_days(notices_: &[AppNotification]) -> Vec<notices::Notice> {
-    let days = days(&goldens());
-    let by_title = |title: &str| days.iter().find(|(have, _)| have == title).unwrap().1.clone();
-    let mut shown = notices::shown(notices_, str::to_owned);
-    for notice in &mut shown {
-        notice.date = by_title(&notice.title);
-    }
-    shown
-}
-
-/// Compares the list the window shows with the recorded items.
-fn same_items<S: 'static>(ui: &Fixture<S>, cx: &mut TestAppContext, items: &[Value]) {
-    for (index, item) in items.iter().enumerate() {
-        for name in ["title", "kind", "body", "date"] {
-            let id = ElementId::Name(format!("notice-{index}-{name}").into());
-            let label = ui.with(cx, |window, _| window.find(id).label().map(str::to_owned));
-            assert_eq!(label, Some(text(&item[name])), "notice {index} {name}");
-        }
-    }
-    let next = ElementId::Name(format!("notice-{}-title", items.len()).into());
-    assert!(ui.with(cx, |window, _| window.try_find(next).is_none()), "one notice too many");
 }
 
 fn props() -> SettingsProps {
@@ -88,7 +48,6 @@ fn props() -> SettingsProps {
         layouts: Vec::new(),
         layouts_known: false,
         mcp: None,
-        notices: Notices::Loading,
         app_version: "1.2.3".to_owned(),
     }
 }
@@ -96,7 +55,6 @@ fn props() -> SettingsProps {
 thread_local! {
     static PROPS: RefCell<Option<SettingsProps>> = const { RefCell::new(None) };
     static PROMPT: RefCell<Option<(UpdatePrompt, bool)>> = const { RefCell::new(None) };
-    static NOTICES: RefCell<Vec<notices::Notice>> = const { RefCell::new(Vec::new()) };
 }
 
 type Settings = Fixture<Shown<SettingsDialog, SettingsEvent>>;
@@ -120,66 +78,6 @@ fn click<S: 'static>(ui: &Fixture<S>, cx: &mut TestAppContext, id: &'static str)
     ui.with(cx, |window, cx| window.click(id, cx));
     ui.frame(cx);
     ui.frame(cx);
-}
-
-#[test]
-fn the_tab_shows_the_newest_three() {
-    for case in list(&goldens()["tabs"]) {
-        let shown = notices::recent(&notifications(&case["notices"]));
-        let titles: Vec<&str> = shown.iter().map(|notice| notice.title.as_str()).collect();
-        let recorded: Vec<String> =
-            list(&case["shown"]["items"]).iter().map(|item| text(&item["title"])).collect();
-        assert_eq!(titles, recorded);
-    }
-}
-
-#[test]
-fn startup_shows_what_was_not_seen_and_remembers_the_newest() {
-    for case in list(&goldens()["startup"]) {
-        let last_seen = case["lastSeen"].as_str();
-        let unseen = notices::unseen(&notifications(&case["notices"]), last_seen);
-        let titles: Vec<&str> = unseen.iter().map(|notice| notice.title.as_str()).collect();
-        let Some(items) = case["shown"]["items"].as_array() else {
-            assert!(titles.is_empty(), "{last_seen:?}: {titles:?}");
-            assert_eq!(notices::seen(&unseen), None);
-            continue;
-        };
-        let recorded: Vec<String> = items.iter().map(|item| text(&item["title"])).collect();
-        assert_eq!(titles, recorded, "{last_seen:?}");
-        let write = notices::seen(&unseen).unwrap();
-        let written = serde_json::json!([["set", write.0, write.1.as_str().unwrap()]]);
-        assert_eq!(written, case["onClose"], "{last_seen:?}");
-    }
-}
-
-#[gpui_kit::test]
-fn the_tab_shows_each_notice_as_recorded(cx: &mut TestAppContext) {
-    for case in list(&goldens()["tabs"]) {
-        let mut first = props();
-        let shown = with_days(&notices::recent(&notifications(&case["notices"])));
-        first.notices = Notices::Loaded(shown);
-        let ui = settings(cx, first, SettingsTab::Notification);
-        same_items(&ui, cx, list(&case["shown"]["items"]));
-        assert_eq!(label(&ui, cx, "notification-empty"), case["shown"]["empty"].as_str().map(str::to_owned));
-    }
-}
-
-#[gpui_kit::test]
-fn the_startup_window_shows_the_recorded_notices_and_closes(cx: &mut TestAppContext) {
-    let goldens = goldens();
-    let case = &goldens["startup"][0];
-    let unseen = notices::unseen(&notifications(&case["notices"]), None);
-    NOTICES.with_borrow_mut(|next| *next = with_days(&unseen));
-    let ui: Fixture<Shown<NoticeDialog, NoticeEvent>> =
-        show(cx, (1200., 1400.), |_: &mut Window, cx: &mut App| {
-            let notices = NOTICES.with_borrow_mut(std::mem::take);
-            cx.new(|_| NoticeDialog::new(notices))
-        });
-    assert_eq!(label(&ui, cx, "notification-modal"), Some(text(&case["shown"]["title"])));
-    same_items(&ui, cx, list(&case["shown"]["items"]));
-    click(&ui, cx, "notification-modal-close");
-    ui.press(cx, "escape");
-    assert_eq!(ui.take(cx), vec![NoticeEvent::Close, NoticeEvent::Close]);
 }
 
 fn check_of(value: &Value) -> UpdateCheck {

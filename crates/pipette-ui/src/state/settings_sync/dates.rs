@@ -21,7 +21,7 @@ pub(crate) fn read(text: &str) -> Option<i64> {
         let ms = LocalZone::system().date_parse(&text.replacen(' ', "T", 1));
         return ms.is_finite().then_some(ms as i64);
     }
-    pipette_notification::date_parse_ms(text)
+    pipette_time::parse_date_time_string(text)
 }
 
 /// A stored time to the second.
@@ -32,11 +32,6 @@ pub(crate) fn seconds(text: &str) -> String {
 /// `ms` since the epoch without the seconds.
 pub(crate) fn minutes_of(ms: i64) -> String {
     parts(ms).map(|p| format!("{} {:02}:{:02}", p.date(), p.hour, p.minute)).unwrap_or_else(|| ms.to_string())
-}
-
-/// The day alone.
-pub(crate) fn day(text: &str) -> String {
-    read(text).and_then(parts).map(|p| p.date()).unwrap_or_else(|| text.to_owned())
 }
 
 #[cfg(test)]

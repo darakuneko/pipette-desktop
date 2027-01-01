@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The Settings window's owner: gives it the app's config, the sync state and
-//! the notices, and passes on what it asks.
+//! The Settings window's owner: gives it the app's config and the sync state,
+//! and passes on what it asks.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, IntoElement, Render, Subscription, Task, Window};
@@ -9,14 +9,11 @@ use super::{Closed, next_origin};
 use crate::i18n::Translate as _;
 use crate::screens;
 use crate::settings::model::{Features, ToolsConfig};
-use crate::settings::notices;
-use crate::settings::{
-    HubData, HubRequest, Notices, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab,
-};
+use crate::settings::{HubData, HubRequest, SettingsDialog, SettingsEvent, SettingsProps, SettingsTab};
 use crate::state::hub::{self, HubModel, NameSaved};
 use crate::state::mcp::mcp_model;
-use crate::state::settings_sync::{self, SyncAnswered, SyncModel, dates};
-use crate::state::{APP_VERSION, BUILTIN_LANGUAGE, app_state, settings_notices, updates};
+use crate::state::settings_sync::{self, SyncAnswered, SyncModel};
+use crate::state::{APP_VERSION, BUILTIN_LANGUAGE, app_state, updates};
 
 /// The app's language when no pack is chosen.
 const ENGLISH: &str = "English";
@@ -31,9 +28,6 @@ pub(in crate::screens) struct SettingsHost {
     dialog: Entity<SettingsDialog>,
     sync: Entity<SyncModel>,
     hub: Entity<HubModel>,
-    notices: Notices,
-    /// The notices have been asked for.
-    fetched: bool,
     /// Reads the MCP bridge's state while the window is open.
     _mcp_status: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -41,7 +35,7 @@ pub(in crate::screens) struct SettingsHost {
 
 impl EventEmitter<Closed> for SettingsHost {}
 
-fn props(sync: &Entity<SyncModel>, notices: Notices, cx: &App) -> SettingsProps {
+fn props(sync: &Entity<SyncModel>, cx: &App) -> SettingsProps {
     let state = app_state(cx);
     let config = state.config.read(cx);
     let tools = ToolsConfig::read_with(|key| config.value(key));
@@ -71,7 +65,6 @@ fn props(sync: &Entity<SyncModel>, notices: Notices, cx: &App) -> SettingsProps 
         layouts: layouts.iter().map(|choice| (choice.id.clone(), choice.name.clone())).collect(),
         layouts_known: true,
         mcp: mcp_model(cx).and_then(|m| m.read(cx).status().map(screens::mcp::settings_status)),
-        notices,
         app_version: APP_VERSION.to_owned(),
     }
 }
@@ -90,7 +83,7 @@ impl SettingsHost {
     pub(in crate::screens) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let sync = settings_sync::model(cx);
         sync.update(cx, |sync, cx| sync.open(cx));
-        let initial = props(&sync, Notices::Loading, cx);
+        let initial = props(&sync, cx);
         let dialog = cx.new(|cx| SettingsDialog::new(initial, window, cx));
         let hub = hub::model(cx);
         let state = app_state(cx);
@@ -126,36 +119,18 @@ impl SettingsHost {
             dialog,
             sync,
             hub,
-            notices: Notices::Loading,
-            fetched: false,
             _mcp_status: mcp_status,
             _subscriptions: subscriptions,
         }
     }
 
     fn give(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let props = props(&self.sync, self.notices.clone(), cx);
+        let props = props(&self.sync, cx);
         let account = account(&self.hub, cx);
         self.dialog.update(cx, |dialog, cx| {
             dialog.set_props(props, window, cx);
             dialog.set_hub(account, window, cx);
         });
-    }
-
-    fn fetch_notices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.fetched {
-            return;
-        }
-        self.fetched = true;
-        let fetch = settings_notices::model(cx).update(cx, |model, cx| model.fetch(cx));
-        cx.spawn_in(window, async move |this, cx| {
-            let all = fetch.await;
-            let _ = this.update_in(cx, |this, window, cx| {
-                this.notices = Notices::Loaded(notices::shown(&notices::recent(&all), dates::day));
-                this.give(window, cx);
-            });
-        })
-        .detach();
     }
 
     fn asked(
@@ -167,7 +142,6 @@ impl SettingsHost {
     ) {
         match event {
             SettingsEvent::Close => cx.emit(Closed),
-            SettingsEvent::TabShown(SettingsTab::Notification) => self.fetch_notices(window, cx),
             SettingsEvent::TabShown(SettingsTab::Data) => {
                 self.sync.update(cx, |sync, cx| sync.open(cx));
             }

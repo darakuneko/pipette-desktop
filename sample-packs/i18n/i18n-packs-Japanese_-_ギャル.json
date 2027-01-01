@@ -1036,7 +1036,6 @@
     "autoLockDescription": "放置で自動ロック☆",
     "autoLockMinutes": "{{minutes}} 分っしょ",
     "maxKeymapHistory": "履歴の上限☆",
-    "tabNotification": "お知らせっしょ",
     "tabAbout": "情報☆",
     "about": {
       "version": "バージョン {{version}}",
@@ -2086,15 +2085,6 @@
       "expiresAt": "{{date}} に切れちゃう☆",
       "noExpiry": "無期限",
       "removeConfirm": "Hubから消しちゃう？ 非公開リンクはすぐ使えなくなるよ☆"
-    }
-  },
-  "notification": {
-    "title": "お知らせ☆",
-    "empty": "お知らせないじゃん",
-    "type": {
-      "Info": "情報っしょ☆",
-      "Warning": "警告！",
-      "Update": "アプデ☆"
     }
   },
   "update": {

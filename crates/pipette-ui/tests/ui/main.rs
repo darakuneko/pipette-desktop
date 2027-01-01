@@ -2,6 +2,7 @@
 //! The tests of the app's parts, each opened on its own. They are one program:
 //! every test program holds the whole app, which takes long to link.
 
+mod about_update;
 mod analyze_saved;
 mod analyze_screen;
 mod analyze_support;
@@ -31,7 +32,6 @@ mod modal;
 mod modal_layout;
 mod modal_stack;
 mod new_controls;
-mod notices;
 mod overlays;
 mod packaging;
 mod pdf;

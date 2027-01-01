@@ -183,10 +183,9 @@ pub fn existing(cx: &App) -> Option<Entity<SyncModel>> {
     cx.try_global::<Held>().map(|held| held.0.clone())
 }
 
-/// Reads the account and fetches the notices, as a launch of the app does.
+/// Reads the account, as a launch of the app does.
 pub fn start_at_launch(cx: &mut App) {
     model(cx).update(cx, |sync, cx| sync.open(cx));
-    super::settings_notices::fetch_at_startup(cx);
 }
 
 /// What the services told on their own.

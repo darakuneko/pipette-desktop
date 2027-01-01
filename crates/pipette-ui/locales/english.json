@@ -1046,7 +1046,6 @@
     "autoLockDescription": "Lock after inactivity.",
     "autoLockMinutes": "{{minutes}} min",
     "maxKeymapHistory": "Max Keymap History",
-    "tabNotification": "Notification",
     "tabAbout": "About",
     "about": {
       "version": "Version {{version}}",
@@ -2096,15 +2095,6 @@
       "titleTooLong": "Title is too long (max 200 characters).",
       "authFailed": "Authentication with the Hub failed. Sign out and back in, then retry.",
       "payloadTooLarge": "The payload is too large to upload. Pick fewer chart categories or shorten the range."
-    }
-  },
-  "notification": {
-    "title": "Notifications",
-    "empty": "No notifications",
-    "type": {
-      "Info": "Info",
-      "Warning": "Warning",
-      "Update": "Update"
     }
   },
   "update": {

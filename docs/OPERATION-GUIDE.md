@@ -1810,7 +1810,7 @@ For Macros, a warning is displayed indicating that keyboard unlock is required t
 This section covers two places:
 
 - The **Save** tab of the **Menu** — the Keycodes Overlay Panel (§3.14) that the **Menu** button in the editor's top-right corner opens. It saves and exports the current keyboard state and is described right below.
-- The **Settings** modal, opened with the **Settings** button (gear icon) on the device selection screen. §6.1–§6.8 describe it: Cloud Sync (§6.1) is on its **Connect** tab; the **Defaults** (end of §6.1), Key Labels, Language Packs, Theme Packs, Zoom, the startup and tray toggles, and MCP Integration (§6.2–§6.6, §6.8) are on its **Tools** tab; §6.7 covers the update modal shown at startup and **Check for updates** on its **About** tab. The **Notification** tab lists recent announcements, and Pipette Hub on the **Connect** tab is covered in §7.
+- The **Settings** modal, opened with the **Settings** button (gear icon) on the device selection screen. §6.1–§6.8 describe it: Cloud Sync (§6.1) is on its **Connect** tab; the **Defaults** (end of §6.1), Key Labels, Language Packs, Theme Packs, Zoom, the startup and tray toggles, and MCP Integration (§6.2–§6.6, §6.8) are on its **Tools** tab; §6.7 covers the update modal shown at startup and **Check for updates** on its **About** tab. Pipette Hub on the **Connect** tab is covered in §7.
 
 ![Menu — Save tab](screenshots/editor-settings-save.png)
 
@@ -2423,7 +2423,7 @@ All five are machine-local settings — they are not synced to other devices via
 
 ### 6.7 Updating Pipette
 
-Pipette checks for a new version once per launch, about 3 seconds after its window is on screen. When the startup notice is shown, the check waits until you close it, so the two never appear together; when Pipette starts hidden in the tray, the check waits until you first show the window. When a new version is available, the **Update available** modal opens:
+Pipette checks for a new version once per launch, about 3 seconds after its window is on screen; when Pipette starts hidden in the tray, the check waits until you first show the window. When a new version is available, the **Update available** modal opens:
 
 ![Update available](screenshots/update-modal.png)
 
@@ -2653,7 +2653,7 @@ See the [Data Guide](Data.md) for details on how Hub authentication works.
 
 ## 8. Modal Interactions
 
-Pipette applies a uniform set of keyboard and dismissal rules to every top-level modal (Settings, Data, Macro, QMK Settings, Tap Dance, Combo, Key Override, Alt Repeat Key, Notification, Language Packs, Theme Packs, Language Selector, Layout Store, Favorite Store, and the History Toggle dialog).
+Pipette applies a uniform set of keyboard and dismissal rules to every top-level modal (Settings, Data, Macro, QMK Settings, Tap Dance, Combo, Key Override, Alt Repeat Key, Language Packs, Theme Packs, Language Selector, Layout Store, Favorite Store, and the History Toggle dialog).
 
 ### Escape to Close
 
