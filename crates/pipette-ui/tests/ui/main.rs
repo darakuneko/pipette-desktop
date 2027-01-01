@@ -17,6 +17,7 @@ mod editor_json;
 mod editor_macro_dialog;
 mod editor_macro_goldens;
 mod english_texts;
+mod gallery;
 mod keyboard_access;
 mod keyboard_drag;
 mod keyboard_goldens;

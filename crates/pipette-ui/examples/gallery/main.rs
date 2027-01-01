@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Every component of the app in one window, for looking at them.
+//! Every colour, size and component of the app in one window, for looking at
+//! them. `tests/ui/gallery.rs` checks that none is left out.
 //!
 //! `cargo run -p pipette-ui --features gallery --example gallery -- [--theme light|dark|<pack file>]
-//! [--scene controls|forms|overlays|modal|stack] [--lang <pack file>]
+//! [--scene controls|forms|overlays|modal|stack|tokens] [--lang <pack file>]
 //! [--zoom <percent>] [--title-bar] [--keys "tab down"] [--hover <x>,<y>]`
 //!
 //! `--keys` presses the keys and `--hover` moves the pointer once the window
 //! is up, which opens a list, a popover or a bubble for a screenshot.
 
 mod scenes;
+mod tokens;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,8 +24,8 @@ use gpui_kit::{
 use pipette_ui::app;
 use pipette_ui::assets::Assets;
 use pipette_ui::components::{
-    ConfirmAction, HoverBubble, NumberState, SelectOption, SelectOptions, SliderState, new_input_state,
-    new_number_state, new_slider_state, new_textarea_state,
+    ConfirmAction, HoverBubble, NumberState, PopoverAlign, PopoverSide, SelectOption, SelectOptions,
+    SliderState, new_input_state, new_number_state, new_slider_state, new_textarea_state,
 };
 use pipette_ui::i18n::{self, Catalog};
 use pipette_ui::shell::{TitleBarMode, set_title_bar_mode};
@@ -40,6 +42,7 @@ pub enum Scene {
     Overlays,
     Modal,
     Stack,
+    Tokens,
 }
 
 /// What the scenes show, kept by the window's view.
@@ -57,13 +60,14 @@ pub struct Gallery {
     tab: SharedString,
     picker_tab: SharedString,
     pack_tab: SharedString,
+    overlay_tab: SharedString,
     on: bool,
     checked: bool,
     group_open: bool,
     choice: SharedString,
     language: SharedString,
     confirm: ConfirmAction,
-    popover: bool,
+    popover: Option<(PopoverSide, PopoverAlign)>,
 }
 
 impl Gallery {
@@ -98,13 +102,14 @@ impl Gallery {
             tab: "tools".into(),
             picker_tab: "basic".into(),
             pack_tab: "installed".into(),
+            overlay_tab: "keys".into(),
             on: true,
             checked: true,
             group_open: true,
             choice: "ansi".into(),
             language: "qwerty".into(),
             confirm: ConfirmAction::default(),
-            popover: false,
+            popover: None,
         }
     }
 }
@@ -144,6 +149,7 @@ fn options() -> Result<Options, String> {
                     "overlays" => Scene::Overlays,
                     "modal" => Scene::Modal,
                     "stack" => Scene::Stack,
+                    "tokens" => Scene::Tokens,
                     _ => return Err(format!("unknown scene {value}")),
                 }
             }
