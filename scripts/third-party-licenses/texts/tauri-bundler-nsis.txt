@@ -1,9 +1,9 @@
-The Windows installer holds the NSIS plug-in nsis_tauri_utils
-(https://github.com/tauri-apps/nsis-tauri-utils).
+The script the Windows installer is compiled from is derived from the NSIS
+installer of tauri-bundler (https://github.com/tauri-apps/tauri).
 
 MIT License
 
-Copyright (c) 2019 - 2022 Tauri Programme within The Commons Conservancy
+Copyright (c) 2017 - Present Tauri Apps Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

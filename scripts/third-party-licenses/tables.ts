@@ -218,10 +218,10 @@ export const COMPONENTS: Component[] = [
     files: [`${TEXTS}/nsis.txt`],
   },
   {
-    name: 'nsis_tauri_utils',
+    name: 'NSIS installer script of tauri-bundler (the base of the installer\'s own)',
     license: 'MIT OR Apache-2.0',
-    source: 'https://github.com/tauri-apps/nsis-tauri-utils',
+    source: 'https://github.com/tauri-apps/tauri',
     packages: WINDOWS,
-    files: [`${TEXTS}/nsis-tauri-utils.txt`, `${TEXTS}/Apache-2.0.txt`],
+    files: [`${TEXTS}/tauri-bundler-nsis.txt`, `${TEXTS}/Apache-2.0.txt`],
   },
 ]

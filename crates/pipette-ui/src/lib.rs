@@ -14,7 +14,8 @@
 //! - [`assets`]: the icons;
 //! - [`state`]: the app's state, which holds no window, and its start and
 //!   quit;
-//! - [`screens`]: what the window shows.
+//! - [`screens`]: what the window shows;
+//! - [`windows_resource`]: the Windows program's icon and version information.
 //!
 //! # Redrawing
 //!
@@ -49,6 +50,5 @@ pub mod state;
 pub mod theme;
 mod title_bar;
 pub mod typing_test;
-#[cfg(test)]
-mod windows_resource;
+pub mod windows_resource;
 pub mod zoom;

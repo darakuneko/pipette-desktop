@@ -1,5 +1,4 @@
-; Installer hooks of the NSIS installer (bundle > windows > nsis >
-; installerHooks in tauri.windows.conf.json).
+; Removes an installed Pipette 0.4, for installer.nsi.
 ;
 ; Pipette up to 0.4 was installed by an installer of its own, under its
 ; own uninstall entry and in another folder. Before
@@ -10,19 +9,22 @@
 
 ; The 0.4 installer names the uninstall entry after the UUID v5 of the appId
 ; (app.pipette.desktop) in its namespace 50e065bc-3134-11e6-9bab-38c9862bdaf3,
-; without braces.
+; without braces. pipette-autostart (windows_run.rs) reads the same entry.
 !define PIPETTE_V04_UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ea2785fe-f9f8-5f54-9882-47312c59a4b9"
 
-; Stops the installation with a message. Tauri's template creates $INSTDIR
-; (SetOutPath) before this hook; RMDir without /r removes it only while it is
-; still empty, so a folder that already held files is left alone.
+; Stops the installation with a message. The Install section creates $INSTDIR
+; (SetOutPath) before PIPETTE_REMOVE_V04; RMDir without /r removes it only
+; while it is still empty, so a folder that already held files is left alone.
+; SetOutPath also made it the working folder, which Windows does not remove, so
+; another one is taken first.
 !macro PIPETTE_STOP MESSAGE
   MessageBox MB_OK|MB_ICONSTOP "${MESSAGE}" /SD IDOK
+  SetOutPath "$TEMP"
   RMDir "$INSTDIR"
   Abort "${MESSAGE}"
 !macroend
 
-!macro NSIS_HOOK_PREINSTALL
+!macro PIPETTE_REMOVE_V04
   Push $0
   Push $1
   Push $2

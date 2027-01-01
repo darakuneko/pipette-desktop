@@ -53,8 +53,8 @@ impl Platform {
 }
 
 /// The uninstaller the NSIS installer writes next to the installed
-/// executable (`WriteUninstaller "$INSTDIR\uninstall.exe"` of Tauri's
-/// installer template).
+/// executable (`WriteUninstaller "$INSTDIR\uninstall.exe"` in
+/// pipette-ui/packaging/windows/installer.nsi).
 const WINDOWS_UNINSTALLER: &str = "uninstall.exe";
 
 /// The file Cargo keeps at the root of every target directory.

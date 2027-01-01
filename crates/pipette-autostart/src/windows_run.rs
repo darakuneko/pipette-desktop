@@ -161,7 +161,8 @@ pub(crate) mod system {
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     /// The uninstall entry the 0.4 installer writes:
-    /// the UUID v5 of its appId, as in windows/hooks.nsh.
+    /// the UUID v5 of its appId, as in
+    /// pipette-ui/packaging/windows/remove-v04.nsh, which removes that installation.
     const V04_UNINSTALL: &str =
         r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ea2785fe-f9f8-5f54-9882-47312c59a4b9";
     /// `HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)`: no such key or value.

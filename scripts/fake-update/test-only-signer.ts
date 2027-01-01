@@ -4,7 +4,7 @@
 // private key is in this public repository on purpose: it signs nothing but
 // test payloads, and only a build with the development tools accepts its
 // public key (PIPETTE_DEV_UPDATER_PUBKEY). It is not, and must never
-// become, the release key of crates/pipette-ui/tauri.conf.json.
+// become, the release key of crates/pipette-update/release-key.pub.
 
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto'
 import { keyIdHex } from '../update-manifest/minisign'
@@ -19,7 +19,7 @@ const TEST_ONLY_KEY_ID = Buffer.from('7e57000000000001', 'hex')
 const privateKey = createPrivateKey({ key: Buffer.concat([ED25519_PKCS8_PREFIX, TEST_ONLY_SEED]), format: 'der', type: 'pkcs8' })
 const publicKeyBytes = createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).subarray(-32)
 
-/** The test key's public key in Tauri's form (base64 of the `.pub` file). */
+/** The test key's public key in the app's form (base64 of the `.pub` file). */
 export const TEST_ONLY_PUBKEY = Buffer.from(
   `untrusted comment: minisign public key: ${keyIdHex(TEST_ONLY_KEY_ID)}\n` +
     `${Buffer.concat([Buffer.from('Ed', 'latin1'), TEST_ONLY_KEY_ID, publicKeyBytes]).toString('base64')}\n`,

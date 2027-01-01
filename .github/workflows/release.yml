@@ -57,9 +57,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # A release must carry the updater's real public key: with the
-      # placeholder of crates/pipette-ui/tauri.conf.json the app
-      # accepts no update.
+      # A release must carry the updater's public key
+      # (crates/pipette-update/release-key.pub): without one the app accepts
+      # no update.
       - name: Require the updater's public key
         if: startsWith(github.ref, 'refs/tags/')
         run: npx tsx scripts/update-manifest/cli.ts pubkey
@@ -148,8 +148,8 @@ jobs:
           # cargo-nextest runs no doc tests.
           cargo test --workspace --features pipette-ui/dev-tools --doc
 
-  # The app, built by cargo and packed by `tauri bundle` (Windows, macOS) and
-  # scripts/package-appimage.sh (Linux).
+  # The app, built by cargo and packed by scripts/package-windows/,
+  # scripts/package-macos.sh and scripts/package-appimage.sh (Linux).
   build:
     # Signing and notarizing start only after every check passed.
     needs: [test, rust-lint, rust-test]
@@ -225,7 +225,7 @@ jobs:
       - uses: ./.github/actions/metal-toolchain
         if: runner.os == 'macOS'
 
-      # For `tauri bundle` and the scripts.
+      # For the scripts.
       - run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Set the version
@@ -241,10 +241,9 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then export CARGO_BUILD_JOBS=2; fi
           cargo build --release -p pipette-ui
 
-      # Where the bundle's externalBin looks for it; the Linux package takes
-      # it from the target directory.
+      # The program the app puts beside itself for MCP clients.
       - name: Build the MCP sidecar
-        run: node scripts/build-sidecar.mjs
+        run: cargo build --release -p pipette-mcp
 
       - name: Check what the programs need to start
         if: runner.os == 'Windows'
@@ -313,12 +312,12 @@ jobs:
           fi
           bash scripts/package-macos.sh
 
-      # Windows is not code-signed. `tauri bundle` runs in the directory of its
-      # configuration.
+      # Windows is not code-signed. The installer is compiled by the makensis
+      # the runner's image has (scripts/package-windows/installer.ts says
+      # which versions do).
       - name: Package (Windows)
         if: runner.os == 'Windows'
-        working-directory: crates/pipette-ui
-        run: pnpm exec tauri bundle --ci --bundles nsis
+        run: pnpm exec tsx scripts/package-windows/cli.ts
 
       # The AppImage, with patchelf of setup-rust's packages.
       - name: Package (Linux)
@@ -335,16 +334,6 @@ jobs:
           UPDATE_SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           UPDATE_SIGNING_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          bundle=target/release/bundle
-          one() {
-            local matches=("$@")
-            if [ "${#matches[@]}" -ne 1 ] || [ ! -f "${matches[0]}" ]; then
-              echo "::error::Expected one file, found: ${matches[*]}"
-              exit 1
-            fi
-            echo "${matches[0]}"
-          }
-          mkdir -p dist
           version=$(node -p "require('./package.json').version")
           case "${{ matrix.platform }}" in
             linux)
@@ -352,7 +341,6 @@ jobs:
               ;;
             win)
               update=dist/Pipette-win-x64.exe
-              cp "$(one "$bundle"/nsis/*-setup.exe)" "$update"
               ;;
             mac)
               update=dist/Pipette-mac-arm64.app.tar.gz
@@ -407,13 +395,38 @@ jobs:
             dist/*.sig
           if-no-files-found: error
 
+  # Installs, updates and uninstalls with the built installer and with the
+  # published 0.7.0's, on a runner of its own: what each leaves behind must
+  # agree (scripts/test-windows-installer.ps1). A failure keeps a tag from
+  # being released.
+  test-installer:
+    needs: [build]
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: artifact-win
+          path: dist
+
+      - name: Test the installer
+        shell: pwsh
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          $version = $env:VERSION_INPUT
+          if (-not $version) { $version = (Get-Content -Raw package.json | ConvertFrom-Json).version }
+          ./scripts/test-windows-installer.ps1 -Installer dist/Pipette-win-x64.exe -Version $version
+
   release:
     # A pushed tag only: a run by hand publishes nothing.
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    needs: [build]
+    needs: [build, test-installer]
     runs-on: ubuntu-latest
     steps:
-      # The public key (crates/pipette-ui/tauri.conf.json) and the
+      # The public key (crates/pipette-update/release-key.pub) and the
       # manifest scripts.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -427,7 +440,7 @@ jobs:
           merge-multiple: true
 
       # Every update file must verify, with minisign itself, against the
-      # public key the app has; the key line is read from tauri.conf.json.
+      # public key the app has; the key line is read from release-key.pub.
       - name: Verify the update signatures
         working-directory: release-files
         run: |

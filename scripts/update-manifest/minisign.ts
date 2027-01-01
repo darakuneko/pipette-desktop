@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // minisign as sign.ts writes it and the app's updater reads it: the
-// public key and each signature are the text of a minisign file, base64-encoded once more (the `pubkey` of
-// crates/pipette-ui/tauri.conf.json, the `.sig` files of a release and
+// public key and each signature are the text of a minisign file, base64-encoded once more (the key of
+// crates/pipette-update/release-key.pub, the `.sig` files of a release and
 // the `signature` of the update manifest). The app verifies with the
 // minisign-verify crate; this is the same check in Node, for the release
 // scripts and the fake update server of the tests.

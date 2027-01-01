@@ -12,7 +12,6 @@
     "typecheck": "tsc -p tsconfig.scripts.json && tsc -p e2e-gpui/tsconfig.json",
     "build": "cargo build --release -p pipette-ui -p pipette-mcp",
     "lint": "eslint scripts/ e2e-gpui/",
-    "build:sidecar": "node scripts/build-sidecar.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e-gpui": "vitest run --config e2e-gpui/vitest.config.ts",
@@ -29,7 +28,6 @@
     "doc:guide": "node docs/build-guide.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.12.1",
     "@types/node": "^24.13.3",
     "@typescript-eslint/eslint-plugin": "^8.66.0",
     "@typescript-eslint/parser": "^8.66.0",

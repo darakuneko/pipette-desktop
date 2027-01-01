@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { verifySignature } from './minisign'
+import { decodePublicKey, verifySignature } from './minisign'
 import { compareVersions, isPreRelease, parseVersion } from './version'
 
 export const DOWNLOAD_BASE = 'https://github.com/darakuneko/pipette-desktop/releases/download/'
@@ -30,8 +30,6 @@ export const UPDATE_ASSETS: readonly { file: string; platforms: readonly string[
   { file: 'Pipette-mac-arm64.app.tar.gz', platforms: ['darwin-aarch64-app', 'darwin-aarch64'] },
 ]
 
-export const PUBKEY_PLACEHOLDER = 'UPDATER-PUBLIC-KEY-PLACEHOLDER'
-
 export interface PlatformEntry {
   url: string
   signature: string
@@ -49,16 +47,17 @@ export function releaseDownloadUrl(tag: string, file: string): string {
   return `${DOWNLOAD_BASE}${tag}/${file}`
 }
 
-/** crates/pipette-ui/tauri.conf.json, where the updater's public key is. */
-export const TAURI_CONF = resolve(dirname(fileURLToPath(import.meta.url)), '../../crates/pipette-ui/tauri.conf.json')
+/** crates/pipette-update/release-key.pub, the updater's public key: the app
+ *  is built with it (policy.rs). */
+export const RELEASE_KEY_FILE = resolve(dirname(fileURLToPath(import.meta.url)), '../../crates/pipette-update/release-key.pub')
 
-/** The updater's public key in `confPath`; throws while it is the
- *  placeholder. */
-export function readPubkey(confPath: string = TAURI_CONF): string {
-  const config = JSON.parse(readFileSync(confPath, 'utf8')) as { plugins?: { updater?: { pubkey?: unknown } } }
-  const pubkey = config.plugins?.updater?.pubkey
-  if (typeof pubkey !== 'string' || pubkey.trim() === '' || pubkey === PUBKEY_PLACEHOLDER) {
-    throw new Error(`${confPath} has no updater public key`)
+/** The updater's public key in `keyFile`; throws when it holds none. */
+export function readPubkey(keyFile: string = RELEASE_KEY_FILE): string {
+  const pubkey = readFileSync(keyFile, 'utf8').trim()
+  try {
+    decodePublicKey(pubkey)
+  } catch (err) {
+    throw new Error(`${keyFile} has no updater public key: ${(err as Error).message}`)
   }
   return pubkey
 }
