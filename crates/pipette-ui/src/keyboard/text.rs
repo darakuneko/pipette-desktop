@@ -4,11 +4,10 @@
 //! GPUI's glyphs cannot be.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use gpui_kit::{
-    App, AppContext as _, Bounds, Font, FontWeight, Global, LineLayout, Pixels, Point, Rgba, SharedString,
-    SvgTextFont, TextRun, TransformationMatrix, Window, black, point, px,
+    App, Bounds, Font, FontWeight, Global, LineLayout, Pixels, Point, Rgba, SharedString, TextRun,
+    TransformationMatrix, Window, black, point, px,
 };
 
 /// The sans-serif fonts for the keyboard's legends, by preference.
@@ -77,33 +76,6 @@ pub(super) fn label_fonts(cx: &mut App) -> LabelFonts {
     let fonts = LabelFonts::pick(&cx.text_system().all_font_names());
     cx.set_global(fonts.clone());
     fonts
-}
-
-/// How long after the start the fonts of turned legends are loaded.
-const PRIME_DELAY: Duration = Duration::from_secs(1);
-
-/// Loads, once the app has settled, what the first turned key would otherwise
-/// wait for: the font database of the SVG renderer and the fonts of the
-/// legends. It runs off the main thread.
-pub fn prime_turned_legends(cx: &mut App) {
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(PRIME_DELAY).await;
-        cx.update(|cx| {
-            let fonts = label_fonts(cx);
-            let renderer = cx.svg_renderer();
-            cx.background_spawn(async move {
-                for (family, text) in [(fonts.latin, "A"), (fonts.japanese, "\u{3042}")] {
-                    let family = svg_family(&family);
-                    let font = SvgTextFont { family: &family, size: 12., weight: "normal", style: "normal" };
-                    // Only the loading matters; a failure shows when a key
-                    // is drawn.
-                    let _ = renderer.measure_text_width(text, &font);
-                }
-            })
-            .detach();
-        });
-    })
-    .detach();
 }
 
 /// The `font-family` list that names `family` in an SVG document.
