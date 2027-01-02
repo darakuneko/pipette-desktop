@@ -38,6 +38,10 @@ fn card(item: &SummaryItem, value: Option<AnyElement>, column: u16, cx: &App) ->
             .gap(space(1.))
             .child(
                 div()
+                    .id(SharedString::from(format!("{id}-value")))
+                    .test_support()
+                    // Breaks between words where the card is narrow.
+                    .min_w_0()
                     .text_size(TEXT_LG)
                     .line_height(rem(28.))
                     .font_weight(FontWeight::BOLD)
@@ -45,7 +49,9 @@ fn card(item: &SummaryItem, value: Option<AnyElement>, column: u16, cx: &App) ->
                     .child(SharedString::from(item.value.clone())),
             )
             .when(!unit.is_empty(), |this| {
-                this.child(div().text_size(TEXT_XS).text_color(palette.content_muted).child(unit))
+                this.child(
+                    div().flex_shrink_0().text_size(TEXT_XS).text_color(palette.content_muted).child(unit),
+                )
             })
             .into_any_element()
     });

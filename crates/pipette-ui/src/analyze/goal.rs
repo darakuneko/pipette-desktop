@@ -102,11 +102,20 @@ impl GoalEditor {
         });
         div()
             .flex()
+            // The unit goes below the number where the card is narrow.
+            .flex_wrap()
             .items_center()
             .gap(space(1.))
             // Room for five digits beside the arrows, or the first one scrolls away.
             .child(NumberInput::new(id, state, cx.t(label)).align_start().width(rem(104.)))
-            .child(div().text_size(TEXT_XS).text_color(cx.palette().content_muted).child(cx.t(unit)))
+            .child(
+                div()
+                    .id(format!("{id}-unit"))
+                    .test_support()
+                    .text_size(TEXT_XS)
+                    .text_color(cx.palette().content_muted)
+                    .child(cx.t(unit)),
+            )
             .children(confirm)
     }
 }
