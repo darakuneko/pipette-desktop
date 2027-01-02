@@ -164,7 +164,7 @@ The typing-view Monitor App toggle reads the name of the frontmost application, 
 
 #### Launch at Login on macOS 12
 
-On macOS 13 and later, **Launch at Login** registers Pipette as a login item and removes it again when turned off. On macOS 12 Pipette does not register a login item itself: a login item that Pipette 0.4 registered keeps starting Pipette, but turning **Launch at Login** off cannot remove it. Remove it in the system settings yourself.
+On macOS 13 and later, **Launch at Login** registers Pipette as a login item and removes it again when turned off. On macOS 12 Pipette does not register a login item itself.
 
 ## Features
 
