@@ -254,10 +254,9 @@ impl TrayModel {
                 // A window still on its way is closed at the next snapshot.
                 if let Some(handle) = window::main_window(cx) {
                     self.launch = Launch::Done;
+                    // Nothing was done in it but the unlock.
                     cx.defer(move |cx| {
-                        if let Err(err) =
-                            handle.update(cx, |_, window, cx| lifecycle::close_window(window, cx))
-                        {
+                        if let Err(err) = handle.update(cx, |_, window, _| window.remove_window()) {
                             log::warn!("The window could not be closed: {err}");
                         }
                     });

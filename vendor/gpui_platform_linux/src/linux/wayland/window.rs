@@ -675,7 +675,7 @@ impl WaylandWindowState {
                 // Prefer Mailbox to avoid blocking. Falls back to FIFO if Mailbox is unsupported.
                 preferred_present_mode: Some(wgpu::PresentMode::Mailbox),
             };
-            WgpuRenderer::new(gpu_context, &raw_window, config, compositor_gpu)?
+            crate::linux::gpu::new_renderer(gpu_context, &raw_window, config, compositor_gpu)?
         };
 
         let title = options.titlebar.and_then(|titlebar| titlebar.title).map(|title| title.to_string());

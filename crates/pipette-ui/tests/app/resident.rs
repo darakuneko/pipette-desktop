@@ -210,12 +210,10 @@ fn a_launch_into_the_tray_opens_the_window_for_the_unlock(cx: &mut TestAppContex
     next.adopt_window(cx);
     next.wait(cx, "the unlock dialog", |rig, cx| rig.exists(cx, "unlock-dialog"));
     next.plug.hold_unlock_keys();
-    next.wait(cx, "the window hidden again", |_, cx| cx.update(|cx| state::is_hidden(cx)));
+    next.wait(cx, "the window closed again", |_, cx| !has_window(cx));
     assert!(next.plug.unlocked());
     assert!(!cx.update(|cx| is_quitting(cx)));
-    assert_eq!(*next.os.visible.borrow(), [false]);
+    assert!(next.os.visible.borrow().is_empty(), "it is not hidden");
     send(&next, cx, Inbound::SecondLaunch);
-    assert!(!cx.update(|cx| state::is_hidden(cx)));
-    assert_eq!(*next.os.visible.borrow(), [false, true]);
     assert_eq!(windows(cx), 1);
 }

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, Decorations, Entity, Global, Task, TaskExt as _,
-    Window, WindowBounds, point, px, size,
+    WeakEntity, Window, WindowBounds, point, px, size,
 };
 
 use super::app_state;
@@ -19,6 +19,7 @@ use super::window_state::{
     place_by_system,
 };
 use crate::app;
+use crate::components::modal_count;
 use crate::screens::RootView;
 
 /// The window's bounds as last seen, for a window that is closed already.
@@ -27,7 +28,10 @@ struct LastBounds(Option<NormalWindow>);
 
 impl Global for LastBounds {}
 
-struct MainWindow(AnyWindowHandle);
+struct MainWindow {
+    handle: AnyWindowHandle,
+    root: WeakEntity<RootView>,
+}
 
 impl Global for MainWindow {}
 
@@ -87,7 +91,7 @@ fn displays(cx: &App) -> (Vec<Display>, Option<usize>) {
 
 /// The window that is open.
 pub fn main_window(cx: &App) -> Option<AnyWindowHandle> {
-    let handle = cx.try_global::<MainWindow>()?.0;
+    let handle = cx.try_global::<MainWindow>()?.handle;
     cx.windows().contains(&handle).then_some(handle)
 }
 
@@ -99,6 +103,17 @@ pub fn is_hidden(cx: &App) -> bool {
 /// Whether the window is there and on the screen.
 pub(super) fn is_shown(cx: &App) -> bool {
     main_window(cx).is_some() && !is_hidden(cx)
+}
+
+/// Whether closing `window` would lose work: an open dialog, which may hold
+/// what is not saved yet, or a typing test that is not finished or saved.
+pub(super) fn holds_work(window: &Window, cx: &App) -> bool {
+    let testing = || {
+        let root = cx.try_global::<MainWindow>()?.root.upgrade()?;
+        let screen = root.read(cx).typing_screen(cx)?;
+        Some(screen.read(cx).holds_run())
+    };
+    modal_count(window, cx) > 0 || testing().unwrap_or(false)
 }
 
 /// Hides `window` with all that is open in it; false where it cannot be.
@@ -173,6 +188,15 @@ fn replace(old: AnyWindowHandle, away: Away, cx: &mut App) {
 /// A window off the screen watches nothing of the keyboard.
 fn tell_session(hidden: bool, cx: &App) {
     app_state(cx).session.read(cx).handle().set_window_hidden(hidden);
+}
+
+/// Ends what went on for a window that is closed and not replaced. The next one
+/// starts on other tabs, so what was picked in this one would be pasted unseen.
+pub(super) fn forget_closed(cx: &mut App) {
+    tell_session(true, cx);
+    app_state(cx).session.read(cx).handle().set_device_list_active(false);
+    let editor = app_state(cx).editor.clone();
+    editor.update(cx, |editor, cx| editor.clear_picked(cx));
 }
 
 fn activate(window: AnyWindowHandle, shown_again: bool, cx: &mut App) {
@@ -274,6 +298,8 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
     options.window_min_size =
         Some(size(px(placement.min_size.width as f32), px(placement.min_size.height as f32)));
     cx.default_global::<Opening>().0 = true;
+    // Before its view is built, which may make it compact at once.
+    super::window_controls::reset(cx);
     let opened = app::open_window(options, cx, |window, cx| cx.new(|cx| RootView::new(window, cx)));
     cx.spawn(async move |cx| {
         let opened = opened.await;
@@ -296,11 +322,10 @@ pub fn open_main_window(cx: &mut App) -> Task<gpui_kit::Result<(AnyWindowHandle,
         };
         cx.update(|cx| {
             cx.default_global::<Opening>().0 = false;
-            cx.set_global(MainWindow(window));
+            cx.set_global(MainWindow { handle: window, root: view.downgrade() });
             cx.set_global(LastBounds(Some(NormalWindow::new(asked, Instant::now()))));
             cx.set_global(Hidden::default());
             tell_session(false, cx);
-            super::window_controls::reset(cx);
         });
         window.update(cx, |_, window, cx| {
             // On Wayland it has its size only once the system has answered.
@@ -333,7 +358,7 @@ fn fit_to_displays(cx: &mut App) {
     if cx.try_global::<Hidden>().is_some_and(|hidden| hidden.0.is_some()) {
         return;
     }
-    let Some(window) = cx.try_global::<MainWindow>().map(|window| window.0) else { return };
+    let Some(window) = cx.try_global::<MainWindow>().map(|window| window.handle) else { return };
     // Fails only for a window that is closed.
     window.update(cx, |_, window, cx| super::window_controls::displays_changed(window, cx)).ok();
 }

@@ -11,6 +11,7 @@ use pipette_session::TypingMode;
 use pipette_typing_test::run_state::RunStatus;
 use pipette_ui::state::{TypingView, app_state, quit_finished, request_quit, typing_model};
 
+use crate::lifecycle::ask_to_close;
 use crate::rig::{Rig, start, start_in};
 use crate::wire::{COLS, ROWS};
 
@@ -439,6 +440,46 @@ fn record(rig: &Rig, cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn closing_to_the_tray_keeps_a_test_underway_and_no_other(cx: &mut TestAppContext) {
+    let rig = start(cx, r#"{"trayResident": true, "typingRecordingConsentAccepted": true}"#);
+    rig.connect(cx);
+    enter_test(&rig, cx);
+    wait_words(&rig, cx);
+    assert!(ask_to_close(&rig, cx), "nothing is typed yet");
+
+    let first = words(&rig, cx)[0].chars().next().unwrap();
+    type_char(&rig, cx, first);
+    assert_eq!(status(&rig, cx), RunStatus::Running);
+    assert!(!ask_to_close(&rig, cx), "the window stays");
+    assert!(cx.update(|cx| pipette_ui::state::is_hidden(cx)));
+}
+
+/// With "save unnamed" off a result is saved only once it is named.
+#[gpui_kit::test]
+fn closing_to_the_tray_keeps_a_result_that_is_not_saved(cx: &mut TestAppContext) {
+    let rig = start(cx, r#"{"trayResident": true, "typingRecordingConsentAccepted": true}"#);
+    rig.connect(cx);
+    let uid = uid(&rig, cx);
+    patch(&rig, cx, &uid, &[("typingTestConfig", ONE_WORD)]);
+    enter_test(&rig, cx);
+    for save_unnamed in [true, false] {
+        let text = save_unnamed.to_string();
+        patch(&rig, cx, &uid, &[("typingTestSaveUnnamed", text.as_str())]);
+        rig.wait(cx, "the setting", |rig, _| {
+            field(rig, &uid, "typingTestSaveUnnamed") == Some(Value::Bool(save_unnamed))
+        });
+        rig.frame(cx);
+        wait_words(&rig, cx);
+        type_run(&rig, cx);
+        assert_eq!(status(&rig, cx), RunStatus::Finished);
+        assert_eq!(ask_to_close(&rig, cx), save_unnamed);
+        if save_unnamed {
+            rig.click(cx, "typing-start");
+        }
+    }
+}
+
+#[gpui_kit::test]
 fn record_keeps_going_with_the_window_closed_and_comes_back_with_the_keyboard(cx: &mut TestAppContext) {
     let mut rig = start(cx, r#"{"trayResident": true}"#);
     rig.connect(cx);
@@ -511,6 +552,24 @@ fn the_typing_view_makes_the_window_compact_until_the_keyboard_goes(cx: &mut Tes
 
     rig.plug.unplug();
 
+    rig.wait(cx, "the window as it was", |rig, cx| window_size(rig, cx) == before);
+}
+
+#[gpui_kit::test]
+fn a_typing_view_opened_again_still_knows_the_size_of_the_window(cx: &mut TestAppContext) {
+    let mut rig = start(cx, r#"{"trayResident": true}"#);
+    rig.connect(cx);
+    let before = window_size(&rig, cx);
+    rig.click(cx, "view-only-button");
+    rig.wait(cx, "the unlock prompt", |rig, cx| rig.exists(cx, "unlock-dialog"));
+    rig.unlock(cx);
+    rig.wait(cx, "the compact window", |rig, cx| window_size(rig, cx).0 < before.0);
+
+    rig.close_window(cx);
+    rig.open_window(cx);
+    rig.wait(cx, "the compact window again", |rig, cx| window_size(rig, cx).0 < before.0);
+
+    rig.plug.unplug();
     rig.wait(cx, "the window as it was", |rig, cx| window_size(rig, cx) == before);
 }
 

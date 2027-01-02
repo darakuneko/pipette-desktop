@@ -1,6 +1,8 @@
 // Modified for Pipette from gpui_platform_linux 0.3.0 (Apache-2.0).
 mod dispatcher;
 mod display_connection;
+#[cfg(any(feature = "wayland", feature = "x11"))]
+mod gpu;
 mod headless;
 mod keyboard;
 mod platform;
