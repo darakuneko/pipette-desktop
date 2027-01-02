@@ -4,6 +4,7 @@ use ashpd::WindowIdentifier;
 use calloop::{
     LoopHandle, RegistrationToken,
     generic::{FdWrapper, Generic},
+    ping::Ping,
 };
 use core::str;
 use gpui::{Capslock, GraphicalEnvironment};
@@ -189,6 +190,8 @@ pub struct X11ClientState {
     /// Long-lived sources this client registered on the loop, removed when its
     /// [`X11Connection`] drops.
     registrations: Vec<RegistrationToken>,
+    /// Wakes the loop to draw the windows that asked for a frame.
+    pub(crate) frame_ping: Option<Ping>,
     /// The environment this connection was made in, without its activation token.
     graphical_environment: GraphicalEnvironment,
 
@@ -521,6 +524,7 @@ impl X11Connection {
             RefCell::new(X11ClientState {
                 this: X11ClientStatePtr(this.clone()),
                 registrations: Vec::new(),
+                frame_ping: None,
                 graphical_environment: GraphicalEnvironment {
                     activation_token: None,
                     ..environment.clone()
@@ -654,6 +658,24 @@ impl X11Client {
             })
             .map_err(|err| anyhow!("Failed to initialize XDP event source: {err:?}"))?;
         self.0.borrow_mut().registrations.push(token);
+
+        let (frame_ping, frame_ping_source) =
+            calloop::ping::make_ping().context("Failed to create the X11 frame ping")?;
+        let token = handle
+            .insert_source(frame_ping_source, {
+                let this = this.clone();
+                move |(), _, _| {
+                    if let Some(client) = this.get_client() {
+                        client.0.borrow_mut().draw_wanted_frames();
+                    }
+                }
+            })
+            .map_err(|err| anyhow!("Failed to initialize X11 frame source: {err:?}"))?;
+        {
+            let mut state = self.0.borrow_mut();
+            state.registrations.push(token);
+            state.frame_ping = Some(frame_ping);
+        }
 
         // Runnables' requests can read events into xcb's queue, where they don't wake the loop.
         let common = self.0.borrow().common.clone();
@@ -2075,6 +2097,37 @@ impl X11ClientState {
         }
     }
 
+    /// Starts the refresh loop anew for the windows that changed after a rest: it ticks at
+    /// once, so that what a click or a key changed does not wait for the next tick. A window
+    /// that had a frame within the last interval is left to its loop, which keeps the rate.
+    fn draw_wanted_frames(&mut self) {
+        let now = Instant::now();
+        let wanted: Vec<_> = self
+            .windows
+            .iter()
+            .filter(|(_, window_ref)| window_ref.window.frame_wanted.take())
+            .filter_map(|(x_window, window_ref)| match window_ref.refresh_state {
+                Some(RefreshState::PeriodicRefresh {
+                    refresh_rate,
+                    event_loop_token,
+                }) if frame_due(window_ref.window.last_frame.get(), now, refresh_rate) => {
+                    Some((*x_window, refresh_rate, event_loop_token))
+                }
+                _ => None,
+            })
+            .collect();
+        for (x_window, refresh_rate, event_loop_token) in wanted {
+            self.loop_handle.remove(event_loop_token);
+            let event_loop_token = self.start_refresh_loop(x_window, refresh_rate);
+            if let Some(window_ref) = self.windows.get_mut(&x_window) {
+                window_ref.refresh_state = Some(RefreshState::PeriodicRefresh {
+                    refresh_rate,
+                    event_loop_token,
+                });
+            }
+        }
+    }
+
     #[must_use]
     fn start_refresh_loop(
         &self,
@@ -2100,6 +2153,11 @@ impl X11ClientState {
                                 signal_at: PlatformFrameSignal::capture(|| instant),
                                 signal_source: FrameRequestSource::LocalSchedule,
                             });
+                            // GPUI put the frame off and asked for it again, as it does to
+                            // limit the rate of a window without the focus.
+                            if window.frame_wanted.get() {
+                                window.last_frame.set(Some(Instant::now()));
+                            }
                         }
                         xcb_connection
                     };
@@ -2246,6 +2304,11 @@ impl X11ClientState {
         .log_err();
         self.xcb_connection.flush().log_err();
     }
+}
+
+/// Whether a window with its last frame at `last_frame` may have one `now` within its rate.
+fn frame_due(last_frame: Option<Instant>, now: Instant, refresh_rate: Duration) -> bool {
+    last_frame.is_none_or(|last_frame| now.saturating_duration_since(last_frame) >= refresh_rate)
 }
 
 // Adapted from:
@@ -2927,6 +2990,16 @@ fn xkb_state_for_key_event(xkb: &xkbc::State, event_state: xproto::KeyButMask) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_frame_is_due_an_interval_after_the_last() {
+        let interval = Duration::from_millis(16);
+        let drawn = Instant::now();
+        assert!(frame_due(None, drawn, interval));
+        assert!(!frame_due(Some(drawn), drawn, interval));
+        assert!(!frame_due(Some(drawn), drawn + interval / 2, interval));
+        assert!(frame_due(Some(drawn), drawn + interval, interval));
+    }
 
     fn test_keymap(layouts: &str) -> xkbc::Keymap {
         test_keymap_with_variant(layouts, "")

@@ -29,7 +29,14 @@ use x11rb::{
 };
 
 use std::{
-    cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc, sync::Arc,
+    cell::{Cell, RefCell},
+    ffi::c_void,
+    fmt::Display,
+    num::NonZeroU32,
+    ptr::NonNull,
+    rc::Rc,
+    sync::Arc,
+    time::Instant,
 };
 
 use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES};
@@ -317,6 +324,10 @@ pub(crate) struct X11WindowStatePtr {
     pub(crate) callbacks: Rc<RefCell<Callbacks>>,
     xcb: Rc<XCBConnection>,
     pub(crate) x_window: xproto::Window,
+    /// Something changed since the last time the client looked.
+    pub(crate) frame_wanted: Rc<Cell<bool>>,
+    /// When it last drew, or was asked to and put it off.
+    pub(crate) last_frame: Rc<Cell<Option<Instant>>>,
 }
 
 impl rwh::HasWindowHandle for RawWindow {
@@ -962,6 +973,8 @@ impl X11Window {
             callbacks: Rc::new(RefCell::new(Callbacks::default())),
             xcb: xcb.clone(),
             x_window,
+            frame_wanted: Rc::new(Cell::new(false)),
+            last_frame: Rc::new(Cell::new(None)),
         };
 
         let state = ptr.state.borrow_mut();
@@ -1727,6 +1740,17 @@ impl PlatformWindow for X11Window {
         self.0.state.borrow().fullscreen
     }
 
+    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+        let client = self.0.state.borrow().client.get_client()?;
+        let ping = client.0.borrow().frame_ping.clone()?;
+        let wanted = self.0.frame_wanted.clone();
+        Some(Rc::new(move || {
+            if !wanted.replace(true) {
+                ping.ping();
+            }
+        }))
+    }
+
     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
         self.0.callbacks.borrow_mut().request_frame = Some(callback);
     }
@@ -1779,6 +1803,7 @@ impl PlatformWindow for X11Window {
     }
 
     fn draw(&self, scene: &Scene) {
+        self.0.last_frame.set(Some(Instant::now()));
         let mut inner = self.0.state.borrow_mut();
         let inner = &mut *inner;
         let Some(renderer) = &mut inner.renderer else {
