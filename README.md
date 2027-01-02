@@ -14,7 +14,6 @@ Communicates with Vial keyboards via USB HID to configure keymaps, macros, light
 ## Table of Contents
 
 - [Installation](#installation)
-- [Migrating from 0.4](#migrating-from-04)
 - [System Requirements](#system-requirements)
 - [Usage](#usage)
 - [Updating](#updating)
@@ -58,41 +57,6 @@ Open `Pipette-mac-arm64.dmg` and drag **Pipette** into **Applications** (replace
 ### Linux AppImage
 
 Make the AppImage executable and run it; see [Platform Setup › Linux](#linux) for the udev rules keyboards need and [System Requirements](#system-requirements) for what the system has to provide.
-
-## Migrating from 0.4
-
-Pipette 0.5 and later take the 0.4 data over in place: it opens the same data folder that 0.4 used, without copying or converting it. The sync format is unchanged, so PCs still running 0.4 keep syncing with it.
-
-### Before you install
-
-1. Quit Pipette 0.4 from the tray menu (**Quit**), not just the window. If a sync password change is unfinished in 0.4, finish it first.
-2. Back up the data folder and the autostart entry:
-
-| OS | Data folder | Autostart entry |
-|---|---|---|
-| Windows | `%APPDATA%\pipette-desktop` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (export with `reg export`) |
-| macOS | `~/Library/Application Support/pipette-desktop` | Login item (note whether **Launch at Login** is on) |
-| Linux | `~/.config/pipette-desktop` | `~/.config/autostart/pipette.desktop` |
-
-There is no supported way back to 0.4; the backup is the safety net.
-
-### After the first launch
-
-- Sign in to Google again (Settings › Connect › Google Account › **Connect**) and enter your sync encryption password again. Sign-in data is now protected by the OS key store, and the files 0.4 saved are not read. Changes 0.4 had not uploaded are sent once you sign in with the same Google account.
-- **Launch at Login** is taken over: when on, the autostart entry starts 0.5; when off, it is removed.
-- Do not run 0.4 and 0.5 at the same time. 0.5 refuses to start while 0.4 is running; on Linux and macOS it cannot stop 0.4 from starting afterwards.
-
-#### Windows: from 0.4
-
-The installer uninstalls 0.4 for your user (the data folder is kept) and installs per user into `%LOCALAPPDATA%\Pipette` (`pipette.exe`). If 0.4 was installed for all users, uninstall it from **Settings › Apps** first. Taskbar pins are lost; the desktop shortcut is created only if you tick it at the end of the installer. Uninstalling 0.5 does not delete `%APPDATA%\pipette-desktop`.
-
-#### macOS: from 0.4
-
-Replace `Pipette.app` in Applications. On macOS 12, a login item registered by 0.4 keeps working, but turning **Launch at Login** off cannot remove it; remove it in the system settings. macOS 13 and later are not affected.
-
-#### Linux: from 0.4
-
-Install the udev rule again; see [udev Rules](#udev-rules). If 0.4 saved its window size under GNOME Wayland, the first launch opens the window slightly taller. Proxy settings come from the `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` environment variables; the GNOME proxy settings are not used.
 
 ## System Requirements
 
