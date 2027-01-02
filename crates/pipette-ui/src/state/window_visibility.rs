@@ -38,9 +38,10 @@ pub(super) fn of(window: &Window) -> Option<Visibility> {
                     let shown = X11Window::show_again(None, id, withdrawn.borrow().as_ref());
                     shown.map(|()| drop(withdrawn.borrow_mut().take()))
                 } else {
-                    X11Window::open(None, id)
-                        .and_then(|x11| x11.withdraw())
-                        .map(|found| *withdrawn.borrow_mut() = Some(found))
+                    X11Window::open(None, id).and_then(|x11| x11.withdraw()).map(|found| {
+                        *withdrawn.borrow_mut() = Some(found);
+                        gpui_platform_linux::release_x11_renderer(id);
+                    })
                 };
                 done.inspect_err(|err| log::warn!("The window could not be shown or hidden: {err}")).is_ok()
             }))

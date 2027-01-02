@@ -136,6 +136,8 @@ pub struct WaylandWindowState {
     visibility: WindowVisibility,
     /// Unmapped by [`set_window_hidden`]: nothing is drawn or presented.
     unmapped: bool,
+    /// What the window is drawn with was let go while it was unmapped.
+    renderer_released: bool,
     /// What was asked of the toplevel, asked again when it is mapped again.
     title: Option<String>,
     /// Maximized, and full screen, as it was unmapped.
@@ -606,6 +608,34 @@ pub struct WaylandWindowStatePtr {
 }
 
 impl WaylandWindowState {
+    /// Makes anew what the window is drawn with, after the GPU was lost or the window was
+    /// unmapped. What fails is tried again by the next frame.
+    fn recover_renderer(&mut self) {
+        let transparent = self.is_transparent();
+        let Some(renderer) = &mut self.renderer else {
+            return;
+        };
+        let raw_window = RawWindow {
+            window: self.surface.id().as_ptr().cast::<std::ffi::c_void>(),
+            display: self
+                .surface
+                .backend()
+                .upgrade()
+                .unwrap()
+                .display_ptr()
+                .cast::<std::ffi::c_void>(),
+        };
+        match renderer.recover(&raw_window) {
+            Ok(()) => {
+                // The recovery takes a surface that only inherits its alpha for a transparent
+                // one, which blends a little differently.
+                renderer.update_transparency(transparent);
+                self.renderer_released = false;
+            }
+            Err(err) => log::warn!("GPU recovery failed, will retry on next frame: {err}"),
+        }
+    }
+
     pub(crate) fn new(
         handle: AnyWindowHandle,
         surface: wl_surface::WlSurface,
@@ -675,6 +705,7 @@ impl WaylandWindowState {
             surface,
             app_id: options.app_id,
             unmapped: false,
+            renderer_released: false,
             title,
             mapped_as: (false, false),
             min_size: options.window_min_size,
@@ -1190,6 +1221,13 @@ impl WaylandWindowStatePtr {
             }
             state.surface.attach(None, 0, 0);
             state.visibility = WindowVisibility::Hidden;
+            state.presentation = PresentationState::Unpresented;
+            // Nothing is drawn until it is mapped again, so what it is drawn with goes.
+            if let Some(renderer) = &mut state.renderer {
+                renderer.destroy();
+                renderer.sprite_atlas().clear();
+                state.renderer_released = true;
+            }
         } else {
             // A toplevel of its own for the new mapping: what the compositor
             // sent for the old one, however late, is dropped with it, so the
@@ -1220,6 +1258,7 @@ impl WaylandWindowStatePtr {
                 (false, false) => {}
             }
             state.redraw_requested = true;
+            state.recover_renderer();
         }
         state.surface.commit();
         drop(state);
@@ -2265,31 +2304,18 @@ impl PlatformWindow for WaylandWindow {
         if state.unmapped {
             return;
         }
-        let Some(renderer) = &mut state.renderer else {
+        let Some(renderer) = &state.renderer else {
             return;
         };
 
-        if renderer.device_lost() {
-            let raw_window = RawWindow {
-                window: state.surface.id().as_ptr().cast::<std::ffi::c_void>(),
-                display: state
-                    .surface
-                    .backend()
-                    .upgrade()
-                    .unwrap()
-                    .display_ptr()
-                    .cast::<std::ffi::c_void>(),
-            };
-            match renderer.recover(&raw_window) {
-                Ok(()) => {}
-                Err(err) => {
-                    log::warn!("GPU recovery failed, will retry on next frame: {err}");
-                }
-            }
-
+        if renderer.device_lost() || state.renderer_released {
+            state.recover_renderer();
             state.redraw_requested = true;
             return;
         }
+        let Some(renderer) = &mut state.renderer else {
+            return;
+        };
 
         // Surface state changed during this GPUI tick is included in this presentation.
         state.redraw_requested = false;

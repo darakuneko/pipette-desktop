@@ -291,6 +291,8 @@ pub struct X11WindowState {
     visibility: WindowVisibility,
     hovered: bool,
     force_render_after_recovery: bool,
+    /// What the window is drawn with was let go by [`release_renderer`].
+    renderer_released: bool,
     fullscreen: bool,
     client_side_decorations_supported: bool,
     decorations: WindowDecorations,
@@ -316,6 +318,28 @@ impl X11WindowState {
         // Also while it is minimized: it keeps the size and is maximized again after.
         self.maximized_vertical && self.maximized_horizontal
     }
+}
+
+thread_local! {
+    /// The windows of this thread, for [`release_renderer`].
+    static WINDOWS: RefCell<Vec<X11WindowStatePtr>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Lets go of what the window `x_window` is drawn with, which takes most of the memory of a
+/// window on the GPU, while the app has it off the screen. It is made anew by the next frame.
+/// Called outside of any update of the app.
+pub fn release_renderer(x_window: u32) {
+    WINDOWS.with_borrow(|windows| {
+        let Some(window) = windows.iter().find(|window| window.x_window == x_window) else {
+            return;
+        };
+        let mut state = window.state.borrow_mut();
+        if let Some(renderer) = &mut state.renderer {
+            renderer.destroy();
+            renderer.sprite_atlas().clear();
+            state.renderer_released = true;
+        }
+    });
 }
 
 #[derive(Clone)]
@@ -859,6 +883,7 @@ impl X11WindowState {
                 visibility: WindowVisibility::Hidden,
                 hovered: false,
                 force_render_after_recovery: false,
+                renderer_released: false,
                 fullscreen: false,
                 maximized_vertical: false,
                 maximized_horizontal: false,
@@ -896,6 +921,7 @@ pub(crate) struct X11Window(pub X11WindowStatePtr);
 
 impl Drop for X11Window {
     fn drop(&mut self) {
+        WINDOWS.with_borrow_mut(|windows| windows.retain(|window| window.x_window != self.0.x_window));
         let mut state = self.0.state.borrow_mut();
 
         if let Some(parent) = state.parent.as_ref() {
@@ -979,6 +1005,7 @@ impl X11Window {
 
         let state = ptr.state.borrow_mut();
         ptr.set_wm_properties(state)?;
+        WINDOWS.with_borrow_mut(|windows| windows.push(ptr.clone()));
 
         Ok(Self(ptr))
     }
@@ -1806,11 +1833,12 @@ impl PlatformWindow for X11Window {
         self.0.last_frame.set(Some(Instant::now()));
         let mut inner = self.0.state.borrow_mut();
         let inner = &mut *inner;
+        let transparent = inner.is_transparent();
         let Some(renderer) = &mut inner.renderer else {
             return;
         };
 
-        if renderer.device_lost() {
+        if renderer.device_lost() || inner.renderer_released {
             let raw_window = RawWindow {
                 connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
                     &*self.0.xcb,
@@ -1820,7 +1848,12 @@ impl PlatformWindow for X11Window {
                 visual_id: inner.visual_id,
             };
             match renderer.recover(&raw_window) {
-                Ok(()) => {}
+                Ok(()) => {
+                    // The recovery takes a surface that only inherits its alpha for a
+                    // transparent one, which blends a little differently.
+                    renderer.update_transparency(transparent);
+                    inner.renderer_released = false;
+                }
                 Err(err) => {
                     log::warn!("GPU recovery failed, will retry on next frame: {err}");
                 }

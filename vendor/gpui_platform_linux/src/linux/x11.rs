@@ -9,5 +9,6 @@ pub(crate) use client::*;
 pub(crate) use clipboard::wait_for_clipboard_handovers;
 pub(crate) use display::*;
 pub(crate) use event::*;
+pub use window::release_renderer;
 pub(crate) use window::*;
 pub(crate) use xim_handler::*;

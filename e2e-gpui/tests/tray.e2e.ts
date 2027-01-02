@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from 'vitest'
+import { settled } from '../doc-capture/camera'
 import { App, programPath } from '../helpers/app'
 import type { Desktop } from '../helpers/desktop'
 import { keyboards, readJson, writeJson } from '../helpers/files'
@@ -34,6 +35,7 @@ test('closes into the tray, comes back at a second start and quits from the tray
   await until('the keyboard in the tray menu', async () =>
     (await tray(desktop)).menu.some((row) => row.label.includes('Virtual Keyboard')),
   )
+  const shown = await settled(app)
   await closeWindow(desktop, app.pid)
   await until('the window to hide', async () => (await windowCount(desktop, app.pid)) === 0)
 
@@ -44,6 +46,8 @@ test('closes into the tray, comes back at a second start and quits from the tray
   })
   await expect(second).resolves.toBeDefined()
   await until('the window to come back', async () => (await windowCount(desktop, app.pid)) === 1)
+  // What it is drawn with was let go meanwhile.
+  await until('the window to look as before', async () => (await settled(app)).data.equals(shown.data))
 
   await tray(desktop, 'Quit')
   expect(await app.ended()).toBe(0)
