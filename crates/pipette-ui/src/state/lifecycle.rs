@@ -100,14 +100,15 @@ pub fn keeps_running_without_windows(cx: &App) -> bool {
     cfg!(target_os = "macos") || app_state(cx).tray.read(cx).is_shown()
 }
 
-/// What a request to close `window` does. While the tray icon can bring it
-/// back it is hidden with all that is open in it; true lets it close.
+/// What a request to close `window` does: true lets it close, which gives its
+/// memory back. While the tray icon can bring it back, one that holds work is
+/// hidden with it instead.
 pub fn close_requested(window: &mut Window, cx: &mut App) -> bool {
     // A window of its own, such as a refusal's, has no app behind it.
     if !cx.has_global::<AppState>() || is_quitting(cx) || !app_state(cx).tray.read(cx).is_shown() {
         return true;
     }
-    if !window::hide(window, cx) {
+    if !window::holds_work(window, cx) || !window::hide(window, cx) {
         return true;
     }
     log::info!("[app] the window is hidden; the app keeps running");
@@ -116,9 +117,12 @@ pub fn close_requested(window: &mut Window, cx: &mut App) -> bool {
 
 /// Closes `window`, or hides it ([`close_requested`]).
 pub fn close_window(window: &mut Window, cx: &mut App) {
-    if close_requested(window, cx) {
-        window.remove_window();
-    }
+    // What asks for it may be a view of the window, which is not read then.
+    window.defer(cx, |window, cx| {
+        if close_requested(window, cx) {
+            window.remove_window();
+        }
+    });
 }
 
 fn window_closed(cx: &mut App) {
@@ -127,11 +131,34 @@ fn window_closed(cx: &mut App) {
         return;
     }
     if keeps_running_without_windows(cx) {
+        window::forget_closed(cx);
+        return_memory(cx);
         log::info!("[app] the last window closed; the app keeps running");
     } else {
         request_quit(cx);
     }
 }
+
+/// What goes with a window is gone by then.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const MEMORY_SETTLES: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Gives what the closed window used back to the system: the heap keeps it
+/// otherwise, for a window that may not come for days.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn return_memory(cx: &mut App) {
+    cx.background_spawn({
+        let timer = cx.background_executor().timer(MEMORY_SETTLES);
+        async move {
+            timer.await;
+            pipette_native::trim_heap();
+        }
+    })
+    .detach();
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn return_memory(_: &mut App) {}
 
 /// Whether the quit has started.
 pub fn is_quitting(cx: &App) -> bool {

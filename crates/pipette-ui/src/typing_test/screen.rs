@@ -570,6 +570,17 @@ impl TypingScreen {
         lock(&self.host).state().status == RunStatus::Running
     }
 
+    /// Whether a test was begun and is not finished, or its result is not
+    /// saved before it is named.
+    pub(crate) fn holds_run(&self) -> bool {
+        let host = lock(&self.host);
+        match host.state().status {
+            RunStatus::Running | RunStatus::Paused => true,
+            RunStatus::Finished => host.holds_result(),
+            _ => false,
+        }
+    }
+
     pub fn set_analyze_available(&mut self, available: bool, cx: &mut Context<Self>) {
         self.analyze_available = available;
         cx.notify();

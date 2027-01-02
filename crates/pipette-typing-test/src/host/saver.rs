@@ -111,6 +111,11 @@ impl ResultSaver {
         Some(listed.unwrap_or(&finished.result))
     }
 
+    /// Whether the finished result is saved only once it has a name.
+    pub fn holds_result(&self) -> bool {
+        self.finished.as_ref().is_some_and(|finished| finished.held)
+    }
+
     /// Names the finished result. A blank name leaves a held result
     /// unsaved, and clears the name of a saved one.
     pub fn name_finished_result(&mut self, name: &str) -> NameAction {

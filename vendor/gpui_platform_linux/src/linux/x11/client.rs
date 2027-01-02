@@ -270,6 +270,10 @@ impl X11ClientStatePtr {
         {
             state.loop_handle.remove(event_loop_token);
         }
+        if state.windows.is_empty() {
+            // The connection to the GPU goes with the last window; the next one makes its own.
+            state.gpu_context.borrow_mut().take();
+        }
         if state.mouse_focused_window == Some(x_window) {
             state.mouse_focused_window = None;
         }
@@ -1756,7 +1760,7 @@ impl X11Client {
         let atoms = state.atoms;
         let scale_factor = state.scale_factor;
         let appearance = state.common.borrow().appearance;
-        let compositor_gpu = state.compositor_gpu.take();
+        let compositor_gpu = state.compositor_gpu;
         let supports_xinput_gestures = state.supports_xinput_gestures;
         let is_bgr = state
             .resource_database

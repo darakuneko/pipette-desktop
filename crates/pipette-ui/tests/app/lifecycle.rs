@@ -338,11 +338,52 @@ fn the_key_tester_draws_only_when_the_keys_held_change(cx: &mut TestAppContext) 
 }
 
 /// Asks the window to close, as its close button does.
-fn ask_to_close(rig: &Rig, cx: &mut TestAppContext) -> bool {
+pub(crate) fn ask_to_close(rig: &Rig, cx: &mut TestAppContext) -> bool {
     let window = cx.update(|cx| pipette_ui::state::main_window(cx)).expect("a window");
     let closes = VisualTestContext::from_window(window, cx).simulate_close();
     rig.frame(cx);
     closes
+}
+
+/// Opens a dialog that holds what is not saved.
+fn open_an_editor(rig: &Rig, cx: &mut TestAppContext) {
+    rig.click(cx, ElementId::Name("picker-tab-tapDance".into()));
+    rig.click(cx, "tap-dance-json-editor-btn");
+    rig.wait(cx, "the JSON editor", |rig, cx| rig.exists(cx, "json-editor"));
+}
+
+#[gpui_kit::test]
+fn closing_to_the_tray_closes_a_window_that_holds_no_work(cx: &mut TestAppContext) {
+    let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
+    rig.close_app_window(cx);
+    rig.open_window(cx);
+    rig.connect(cx);
+    assert!(ask_to_close(&rig, cx));
+    assert!(rig.os.visible.borrow().is_empty(), "it is not hidden");
+    rig.close_app_window(cx);
+    assert!(!cx.update(|cx| is_quitting(cx)));
+
+    // From the tray it comes back with the keyboard.
+    rig.inbound.send(Inbound::Tray(TrayEvent::Show)).unwrap();
+    idle(cx, |cx| cx.update(|cx| main_window(cx).is_some()));
+    rig.adopt_window(cx);
+    rig.wait(cx, "the keymap", |rig, cx| rig.exists(cx, "primary-pane"));
+}
+
+/// The picker starts on its first tab again, so what was picked in another is
+/// no longer seen: a click on a key must not write it.
+#[gpui_kit::test]
+fn a_window_opened_again_has_no_keycodes_picked(cx: &mut TestAppContext) {
+    let mut rig = start(cx, r#"{"trayResident": true}"#);
+    rig.connect(cx);
+    cx.update(|cx| {
+        let editor = app_state(cx).editor.clone();
+        editor.update(cx, |editor, cx| editor.picked_click(0, &[4, 5], Default::default(), cx));
+    });
+    assert!(cx.update(|cx| app_state(cx).editor.read(cx).has_picked()));
+    rig.close_window(cx);
+    rig.open_window(cx);
+    assert!(!cx.update(|cx| app_state(cx).editor.read(cx).has_picked()));
 }
 
 #[gpui_kit::test]
@@ -351,9 +392,7 @@ fn closing_to_the_tray_hides_the_window_with_its_drafts(cx: &mut TestAppContext)
     rig.close_app_window(cx);
     rig.open_window(cx);
     rig.connect(cx);
-    rig.click(cx, ElementId::Name("picker-tab-tapDance".into()));
-    rig.click(cx, "tap-dance-json-editor-btn");
-    rig.wait(cx, "the JSON editor", |rig, cx| rig.exists(cx, "json-editor"));
+    open_an_editor(&rig, cx);
     rig.click(cx, "json-editor-textarea");
     rig.press(cx, "secondary-a");
     // No JSON, which the editor says: the draft is in it.
@@ -385,7 +424,7 @@ fn a_window_without_a_tray_closes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_hidden_window_does_not_read_the_keys_for_the_key_tester(cx: &mut TestAppContext) {
+fn a_window_off_the_screen_does_not_read_the_keys_for_the_key_tester(cx: &mut TestAppContext) {
     let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
     rig.close_app_window(cx);
     rig.open_window(cx);
@@ -398,8 +437,8 @@ fn a_hidden_window_does_not_read_the_keys_for_the_key_tester(cx: &mut TestAppCon
     rig.wait(cx, "the tester", |rig, cx| rig.snapshot(cx).matrix.tester);
 
     let polls = Polls::watch(cx);
-    ask_to_close(&rig, cx);
-    assert!(cx.update(|cx| pipette_ui::state::is_hidden(cx)));
+    assert!(ask_to_close(&rig, cx));
+    rig.close_app_window(cx);
     // The session has been told: no poll is made from here on.
     flushed(cx);
     let before = polls.count();
@@ -418,6 +457,8 @@ fn a_hidden_window_that_cannot_be_shown_gives_way_to_a_new_one(cx: &mut TestAppC
     let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
     rig.close_app_window(cx);
     rig.open_window(cx);
+    rig.connect(cx);
+    open_an_editor(&rig, cx);
     let old = cx.update(|cx| pipette_ui::state::main_window(cx)).expect("a window");
     ask_to_close(&rig, cx);
     rig.os.refused.set(Some(true));
@@ -432,6 +473,8 @@ fn a_window_that_cannot_be_hidden_stays_on_the_screen(cx: &mut TestAppContext) {
     let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
     rig.close_app_window(cx);
     rig.open_window(cx);
+    rig.connect(cx);
+    open_an_editor(&rig, cx);
     rig.os.refused.set(Some(false));
     ask_to_close(&rig, cx);
     idle(cx, |cx| cx.update(|cx| !pipette_ui::state::is_hidden(cx)));
@@ -458,6 +501,8 @@ fn a_window_in_full_screen_leaves_it_before_it_is_hidden(cx: &mut TestAppContext
     let mut rig = start_as_program(cx, r#"{"trayResident": true}"#, Answer::Shown);
     rig.close_app_window(cx);
     rig.open_window(cx);
+    rig.connect(cx);
+    open_an_editor(&rig, cx);
     let window = cx.update(|cx| pipette_ui::state::main_window(cx)).expect("a window");
     let full_screen =
         |cx: &mut TestAppContext| cx.update_window(window, |_, window, _| window.is_fullscreen()).unwrap();

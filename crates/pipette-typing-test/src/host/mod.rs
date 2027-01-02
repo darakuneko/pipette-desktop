@@ -487,6 +487,11 @@ impl TypingTestHost {
         self.saver.finished_result(self.profiles.history())
     }
 
+    /// Whether the finished run's result waits for a name to be saved.
+    pub fn holds_result(&self) -> bool {
+        self.saver.holds_result()
+    }
+
     /// The finished run's keystroke log, for the completion screen.
     pub fn last_finished_log(&self) -> Option<&RunKeystrokeLog> {
         self.saver.last_finished_log()

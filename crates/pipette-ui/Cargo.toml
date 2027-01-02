@@ -92,11 +92,11 @@ pipette-typing-analytics-db = { path = "../pipette-typing-analytics-db" }
 jiff = "=0.2.38"
 # The times the goal history is stamped with.
 pipette-time = { path = "../pipette-time" }
+# The system calls GPUI does not make.
+pipette-native = { path = "../pipette-native" }
 
 # The tray icon on Windows and macOS.
 [target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
-# The window calls GPUI does not make there.
-pipette-native = { path = "../pipette-native" }
 tray-icon = "=0.25.1"
 # The user's preferred language, which the environment does not tell there.
 sys-locale = "=0.3.2"

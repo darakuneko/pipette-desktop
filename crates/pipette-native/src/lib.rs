@@ -29,7 +29,9 @@
 //! (`typed_characters`).
 //!
 //! And, on Linux, `close_others_on_exec`: a program started afterwards takes
-//! along no descriptor but the standard ones (linux_descriptors.rs).
+//! along no descriptor but the standard ones (linux_descriptors.rs); and
+//! `trim_heap`: the free memory of the heap goes back to the system
+//! (linux_heap.rs).
 //!
 //! And, on Windows, [`create_user_only_pipe`]: a named pipe server only the
 //! current user can open (windows_pipe.rs).
@@ -53,6 +55,11 @@ mod aspect;
 mod linux_descriptors;
 #[cfg(target_os = "linux")]
 pub use linux_descriptors::close_others_on_exec;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[allow(unsafe_code)]
+mod linux_heap;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub use linux_heap::trim_heap;
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 mod macos;
