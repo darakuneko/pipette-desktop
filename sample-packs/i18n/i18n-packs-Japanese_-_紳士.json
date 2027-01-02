@@ -58,7 +58,6 @@
     "connecting": "接続を試みております{{dots}}",
     "selectDevices": "機材をお選びください",
     "connectedTo": "{{name}} に接続中でございます",
-    "udevHelp": "Linuxにて機材が見当たらぬ場合は、udevルールのご確認を。詳細はVialの指南書をご覧くださいませ。",
     "loadDummy": "JSONファイルより拝読…",
     "keyboardTab": "機材",
     "fileTab": "書物",
