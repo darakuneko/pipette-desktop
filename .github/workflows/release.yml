@@ -178,9 +178,9 @@ jobs:
       # updater key"); a run by hand without them builds no update files.
       UPDATER_SIGN: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
       CARGO_PROFILE_RELEASE_STRIP: "true"
-      # A smaller program, for a longer build. Set for the released programs
-      # only, not in Cargo.toml.
-      CARGO_PROFILE_RELEASE_LTO: thin
+      # A smaller program, which also takes less memory, for a longer build.
+      # Set for the released programs only, not in Cargo.toml.
+      CARGO_PROFILE_RELEASE_LTO: fat
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
       # The C runtime linked into the programs: a PC may not have the Visual
       # C++ runtime. Read on the Windows row only.
