@@ -33,6 +33,8 @@ pub(crate) use wayland::*;
 pub use wayland::{set_window_hidden, set_window_min_size};
 #[cfg(feature = "x11")]
 pub(crate) use x11::*;
+#[cfg(feature = "x11")]
+pub use x11::release_renderer;
 
 use std::rc::Rc;
 
