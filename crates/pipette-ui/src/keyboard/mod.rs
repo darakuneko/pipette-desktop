@@ -48,6 +48,5 @@ pub use palette::{
 };
 pub use pointer::DRAG_THRESHOLD_PX;
 pub use scene::{Direction, Face, Hit, KeyShape, Scene, Wire, Wires};
-pub use text::prime_turned_legends;
 pub use tile::{KeycodeTile, TileEvent, TileHalf, TileHandler, TileState};
 pub use view::{KeyboardView, RenderStats, keyboard};
