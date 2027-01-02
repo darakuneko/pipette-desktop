@@ -243,11 +243,9 @@ impl HeaderView {
         let chip = chip
             .child(Icon::new(IconName::ChevronDown).size(ICON_XS).color(palette.content_muted))
             .a11y_disabled(busy);
-        div().flex().min_w_0().child(Tooltip::new(
-            "analyze-filter-chip-tooltip",
-            all,
-            chip.into_any_element(),
-        ))
+        // The trigger is a box that gets narrower with the pane.
+        let trigger = div().id("analyze-filter-chip-trigger").flex().min_w_0().child(chip);
+        div().flex().min_w_0().child(Tooltip::new("analyze-filter-chip-tooltip", all, trigger))
     }
 
     fn labelled(label: SharedString, control: impl IntoElement, cx: &App) -> gpui_kit::Div {

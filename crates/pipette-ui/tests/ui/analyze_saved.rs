@@ -287,6 +287,33 @@ fn the_second_pane_keeps_filters_of_its_own(cx: &mut TestAppContext) {
     cx.update(|cx| assert!(page.read(cx).second_pane().is_some()));
 }
 
+/// Half a window is narrow for the cards: what does not fit goes on a line of
+/// its own or is cut short.
+#[gpui_kit::test]
+fn the_summary_stays_within_its_frames_in_the_split_view(cx: &mut TestAppContext) {
+    let (fixture, _) = open_page(cx, Stub::default());
+    let body = json(
+        r#"{"analyze":{"streakGoal":{"currentValue":"Three of ten days in a row"},
+"filters":{"appOption":{"none":"Every application"}}}}"#,
+    );
+    fixture.with(cx, |_, cx| set_catalog(Catalog::with_pack("test", &body), cx));
+    fixture.click(cx, "analyze-split-toggle");
+    let streak = "analyze-stat-analyze.streakGoal.currentStreakLabel";
+    let value = format!("{streak}-value");
+    let parts = [
+        (value.as_str(), streak),
+        ("analyze-streak-goal-keystrokes-unit", "analyze-stat-analyze.streakGoal.goalLabel"),
+        ("analyze-filter-chip", "analyze-filters"),
+    ];
+    let outside = fixture.with(cx, |window, _| {
+        let pane = window.within("analyze-pane-b");
+        let right = |name: &str| pane.find(ElementId::Name(name.to_owned().into())).bounds().right();
+        let over = parts.iter().map(|(part, frame)| (*part, right(part) - right(frame)));
+        over.filter(|(_, by)| *by > px(0.)).map(|(part, by)| format!("{part} by {by}")).collect::<Vec<_>>()
+    });
+    assert!(outside.is_empty(), "{outside:?}");
+}
+
 #[gpui_kit::test]
 fn the_footer_warns_of_a_comparison_and_asks_to_go_back(cx: &mut TestAppContext) {
     let (fixture, page) = open_page(cx, Stub::default());
