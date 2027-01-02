@@ -295,8 +295,6 @@ impl Render for DeviceSelector {
                 .text_center()
                 .text_color(palette.warning)
         });
-        let udev = (self.tab == Tab::Keyboard && snapshot.devices.is_empty())
-            .then(|| small(cx.t("app.udevHelp")).mt(space(4.)).text_color(palette.content_muted));
         let card = div()
             .id("device-selector")
             .test_support()
@@ -316,8 +314,7 @@ impl Render for DeviceSelector {
             .child(tabs)
             .children(content)
             .children(warning)
-            .children(sync_status)
-            .children(udev);
+            .children(sync_status);
         div()
             .relative()
             .flex_1()

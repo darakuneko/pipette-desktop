@@ -58,7 +58,6 @@
     "connecting": "つないでますえ{{dots}}",
     "selectDevices": "デバイスを選んでおくれやす",
     "connectedTo": "{{name}} につないでますえ",
-    "udevHelp": "Linuxでデバイスが見つからはらへん時は、udevルールが入ってるか確認しておくれやす。詳しゅうはVialのマニュアルを見ておくれやす。",
     "loadDummy": "JSONファイルから読み込みますえ…",
     "keyboardTab": "デバイス",
     "fileTab": "ファイル",
